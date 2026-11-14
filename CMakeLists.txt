@@ -33,7 +33,27 @@ FetchContent_Declare(
     GIT_TAG 7f07a129e8d77f4984fff8e623fd5be18ff42e74 # LVGL 9.2.2
     GIT_SHALLOW FALSE
 )
+# Sorane needs the LVGL core + SDL backend, not upstream demo/example objects.
+# Keep host builds small and avoid building unrelated optional ThorVG code.
+set(LV_CONF_BUILD_DISABLE_EXAMPLES ON CACHE BOOL "Do not build LVGL examples" FORCE)
+set(LV_CONF_BUILD_DISABLE_DEMOS ON CACHE BOOL "Do not build LVGL demos" FORCE)
+set(LV_CONF_BUILD_DISABLE_THORVG_INTERNAL ON CACHE BOOL "Do not build the LVGL ThorVG helper" FORCE)
 FetchContent_MakeAvailable(lvgl)
+
+# LVGL 9.2.2 unconditionally advertises __declspec(dllimport) for its
+# global font data to MSVC consumers, even when it builds a STATIC lvgl.lib.
+# DLL import is wrong for a static consumer: MSVC searches for __imp_* and
+# fails to link lv_font_montserrat_{16,20,24,32}. Keep the normal public
+# LV_CONF_* definitions while stripping ONLY that import declaration from
+# the static target's consumer interface. Never touch the fetched source.
+if(MSVC AND NOT BUILD_SHARED_LIBS)
+    get_target_property(_lvgl_public_definitions lvgl INTERFACE_COMPILE_DEFINITIONS)
+    if(_lvgl_public_definitions)
+        list(FILTER _lvgl_public_definitions EXCLUDE REGEX "^LV_ATTRIBUTE_EXTERN_DATA=")
+        set_property(TARGET lvgl PROPERTY
+            INTERFACE_COMPILE_DEFINITIONS "${_lvgl_public_definitions}")
+    endif()
+endif()
 
 # LVGL's SDL backend is compiled into LVGL and requires SDL includes/linkage.
 target_link_libraries(lvgl PUBLIC ${SORANE_SDL_TARGET})
