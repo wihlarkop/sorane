@@ -69,6 +69,7 @@ Alphabet behavior is a **proposed Sorane design**, not a verified implementation
 | S3-04 | Implement real adapter for verified play/pause, track metadata, seek and volume only where exact firmware contract supports it | **REQUIRED DEVICE PATH** |
 | S3-05 | SD library metadata, cover art/file handling, settings persistence on actual device using reviewed rights/perms | **REQUIRED DEVICE PATH** |
 | S3-06 | Process lifecycle and resource budget: startup, crash, reconnection, clean shutdown and RAM/CPU/frame-timing evidence | **REQUIRED DEVICE PATH** |
+| S3-07 | **Versioned capability/provider adapters**: keep UI state and commands separate from `stock-ipc-vX`, any later officially published FiiO API/SDK, and supported community-service backends; declare features and unsupported methods per firmware | **ARCHITECTURE REQUIREMENT, minimal seam only** |
 
 **Blockers:** stock-player IPC and QEMU execution are separate gates. No guessed proprietary struct fields or unverified version-specific offsets. Device-side package is not automatically safe when the MIPS linker succeeds.
 
@@ -81,6 +82,7 @@ Alphabet behavior is a **proposed Sorane design**, not a verified implementation
 | S4-03 | Actual short audio/PCM, SD catalog and playlist scenarios with version-specific fixtures/evidence | **BLOCKED on Lab M1** |
 | S4-04 | Firmware profiles and compatibility results: V2.57 initial, others only after independently established contracts | **BLOCKED on measured evidence** |
 | S4-05 | Owner-controlled physical device testing: touch, real buttons, DAC/headphone, battery, suspend, heat/performance and recovery | **BLOCKED on hardware approval** |
+| S4-06 | **FiiO Control compatibility matrix**: supported firmware, app version, discovery, playlist/control/transfer/wallpaper functions, privacy and state sync tested on stock vs Sorane; unsupported cases must be explicit | **BLOCKED on verified protocol and separate owner/device acceptance** |
 
 No firmware/license bypass or proprietary binaries in GitHub Actions. A PC mock or QEMU pass is **not** an actual DAC/USB/Bluetooth/wakeup PASS.
 
@@ -119,8 +121,12 @@ No firmware/license bypass or proprietary binaries in GitHub Actions. A PC mock 
 | S7-05 | Internet radio/network stream browser with validated URLs, timeouts, certificate/resource bounds | Optional |
 | S7-06 | Spotify/other streaming integration **feasibility and lawful API/SDK path only**; no unsupported certification or bypass | Research / optional |
 | S7-07 | Optional companion-service and app extension interfaces, but only when a real Sorane host contract exists | Later |
+| S7-08 | **FiiO Control / FiiO Link interoperability**: research the first-party Wi-Fi remote-discovery/control path, inspect only authorized/documented source or legally reviewed protocol behavior, decide whether an existing stock service can be preserved or a narrowly scoped compatibility adapter is necessary | **RECOMMENDED PRIORITY: research during S3, implementation only after evidence** |
+| S7-09 | Remote-control security/state continuity: on-network discovery, pairing/authentication if available, access controls, command arbitration with local touchscreen, reconnection, album/playlist/cover transfer permissions and opt-out | Research / depends on S7-08 |
 
 Avoid implementing unofficial DRM bypass, distributing unlicensed SDK binaries, or committing provider secrets. Resource, battery and network limits remain device acceptance issues.
+
+**Source grounding for FiiO Control research (not Sorane compatibility proof):** FiiO says Wi-Fi remote control arrived with DISC firmware V2.40 and requires FiiO Control v4.5.0+; the phone and DISC need the same Wi-Fi network. Android app 4.6.0 (2026-09) adds DISC image transfer. See [FiiO DISC firmware announcements](https://forum.fiio.com/note/showNoteContent.do?id=202601311712087234434&tid=17), [FiiO Japan DISC functions](https://fiio.jp/products/snowsky-disc), [FiiO Control release notes](https://forum.fiio.com/phoneNote/showNoteContent.do?id=202105071628040377809). diskOS's [RE catalogue](https://github.com/b0hemia/diskos/blob/v1.2.2/docs/RE_CATALOGUE.md) associates stock FiiO Link with multicast UDP discovery and TCP control, **not an openly specified Sorane API**. The function's process owner, auth/pairing, data transfer, stock-service longevity and coexistence under replacement `mq_ui` are **UNVERIFIED**; do not call these Sorane-supported from source hints alone.
 
 ### S8 — Distribution, updates and ecosystem
 
@@ -131,6 +137,28 @@ Avoid implementing unofficial DRM bypass, distributing unlicensed SDK binaries, 
 | S8-03 | Safe package preparation, explicit owner confirmation, documented recovery and actual post-install version readback | After device gates |
 | S8-04 | Register compatibility and update candidate metadata in Lab's eventual Community Update Center | Later |
 | S8-05 | Contributor onboarding, sample themes/extensions and documented source integration boundaries | Later |
+| S8-06 | **Official FiiO firmware update coexistence**: distinguish vendor firmware online/local ZIP update from Sorane update, inventory current main/recovery/player/UI/kernel identities; prepare backup/recovery and Sorane compatibility preview before owner uses the official update path; expect Sorane may need re-install/rebuild after a firmware update | **REQUIRED OPERATIONS DESIGN before Sorane device release; NOT auto-flash** |
+| S8-07 | **Sorane-only updates**: candidate release discovery and provenance, app-only package/signing/key enrollment, local owner confirmation, verified compatibility and atomic rollback/recovery **only where independently supported**; transport can be project-supported SD or opt-in Wi-Fi (not automatically both) | **REQUIRED UPDATE CHANNEL after device acceptance** |
+| S8-08 | **Future FiiO open-source/API adoption**: intake published upstream repository/SDK/API/BSP under its real license and revision; map capability/provider implementations, migrate verified adapters without rewriting Sorane screens; keep proprietary stock compatibility as a separately scoped fallback where lawful | **OPTIONAL / CONDITIONAL on genuine first-party publication** |
+| S8-09 | **Installed-base and recovery decisions**: distinguish Sorane update, Sorane reinstall, UI-family switch, stock restore and official firmware upgrade; show exactly supported paths, versions and risk; never assume a third-party installer/key/signature or rollback can be reused | **REQUIRED OPERATIONS DESIGN before hardware update** |
+
+## Update pathways and official-source adaptability (design proposal)
+
+**There are three fundamentally separate upgrade decisions**; never silently present them as the same generic OTA:
+
+| Requested action | Intended owner experience | Must establish first | Safe fallback |
+| --- | --- | --- | --- |
+| **A. FiiO official firmware** (stock system/base) | Lab/Sorane may **check and explain** a vendor announcement, exact device/kernel/recovery/base compatibility and the steps to use FiiO's official procedure. No autonomous Sorane firmware writer. | Official vendor ZIP/provenance, exact version and install requirements, power/backup/recovery, what the vendor update overwrites, whether Sorane will remain bootable. | Update with the verified **official** process or defer; treat Sorane as potentially overwritten/incompatible, then reinstall a separately compatible Sorane version only after new acceptance |
+| **B. Sorane application/UI-only** | Compare Sorane releases, explain required stock base, verify signed package and update **only Sorane-owned app files** with explicit user action. | Independently implemented project-specific key enrollment, package format/signature/rollback behavior and actual installed-state identification. No assumptions about diskOS/Disco! keys. | Preserve last accepted Sorane build; rollback only where tested; otherwise follow documented restore/reinstall |
+| **C. First installation / change from another custom UI / full image** | Offer compatibility advice and project-specific safe installation or restore instructions, not one-click "update". | Exact existing UI/firmware and image/boot hook identity, migration and keys, recovery image and owner consent; separate higher-risk review. | Use the appropriate tested installer/stock restore instructions, not an assumed interchangeable update bundle |
+
+**Official vendor update today:** [FiiO's own DISC update guide](https://www.fiio.com/newsinfo/1111807.html) documents **Online Update** via Settings → System Settings → System Update → Online Update with sufficient charge/Wi-Fi, and **Local Update** by placing the unmodified firmware ZIP at the root of a supported TF card and selecting Local Update. This is a **stock-device instruction**, not proof that either menu survives a replacement UI or that custom UI persists after a vendor update. The published 2026-09-11 firmware [V2.57 change log](https://forum.fiio.com/note/showNoteContent.do?id=202601311712087234434&tid=17) includes FiiO Link and indexing changes; compatibility must be scoped to each firmware base.
+
+**Third-party reference, not drop-in implementation:** diskOS v1.2.2 [INSTALL](https://github.com/b0hemia/diskos/blob/v1.2.2/docs/INSTALL.md) describes separately signed **app-only Wi-Fi updates** from its own key and a distinct full-image installer/stock restore. Sorane may study this design subject to its GPL/protocol/licensing boundaries, but cannot assume diskOS keys, install image or update service apply to Sorane. Earlier suggested signed SD updates are **only a candidate transport**, not a guaranteed supported stock mechanism. Do not promise automatic rollback until Sorane owns a validated implementation and physical recovery plan.
+
+**If FiiO publishes parts of its source or SDK someday:** no first-party DISC source release or formal compatible developer ABI was independently confirmed for this proposal. Treat publication as **conditional**. Keep the C/LVGL screens, navigation, player state and capability contracts owned by Sorane; introduce only thin **versioned provider adapters** (`stock-ipc-v2.57` / `official-sdk-vN` / supported community implementations) behind an explicit feature-query interface. Source intake must verify author, licensing/redistribution rights, source/version provenance, public headers versus proprietary blobs, device/kernel ABI and build/link obligations. Official releases may cover only kernel/BSP or a limited SDK, **not** all player/UI functionality; do not infer that a Linux kernel source package gives a public `mq_player` API. Test each adapter on a reviewed firmware profile, keep known-good compatibility separately, and only then migrate.
+
+**Interaction with the Lab:** Lab's multi-firmware registry and eventual Community Update Center may provide version intelligence, test receipts, update eligibility and local staging; Sorane remains responsible for its application UX and device-specific signed delivery. Neither project auto-installs vendor firmware, signs with someone else's key or claims a shared recovery pathway without proof.
 
 ## Recommended first usable MVP and what to omit
 
@@ -148,6 +176,10 @@ S0-01 (existing preview Draft PR #1) ───> S1 navigation shell ──> S1 s
                              screen + model interface (merged) ──> host UX integration
 
 S2 player contract + audited stock protocol + S3 toolchain ──> S3 MIPS/IPC device UI
+S3 provider/capability seam ──> reviewed FiiO Control integration research and later exact-protocol adapter
+S4 hardware+remote acceptance ──> Sorane-specific signed UI-only update path
+Verified official upgrade/recovery matrix ──> owner-guided official firmware compatibility update
+Future FiiO public source/SDK + license/ABI validation ──> optional replacement adapter (never unconditional)
 Lab M1 accepted + Sorane real MIPS/IPC ──> S4 stock QEMU acceptance
 S4 + owner hardware authorization ──> S4 physical acceptance
 Physical compatibility + signing/installer review ──> S8 UI-only delivery
@@ -164,5 +196,8 @@ These are open decisions, **not defaults silently encoded in source**:
 4. Progress/queue controls: swipe up/down, a dedicated button, or top tab? Hardware-key behavior must be separately observed.
 5. Which later extras matter first: lyrics, EQ, themes, Internet radio, AirPlay, Cast, Spotify feasibility or extensible apps?
 6. Should future releases initially support only stock V2.57, or formally set multiversion compatibility as a later Lab objective (recommended)?
+7. Is **FiiO Control compatibility** a required feature for the first Sorane **device release** (recommended), even though it is not part of the host-only v0.1?
+8. Update preference when the stock base changes: user-guided official FiiO upgrade and Sorane reinstall as necessary (safer initial choice), versus later separately approved integration?
+9. If FiiO publishes source/SDK, should the Lab/Sorane review it for an officially supported adapter before considering any new custom firmware architecture (recommended)?
 
 **Process after owner review:** revise this draft → mark selected capabilities in ROADMAP-001 → create scoped implementation GitHub Issues (one per safely independent deliverable) with exact dependencies/write reservations → Codex produces one Draft PR per issue → ChatGPT exact-HEAD review → owner visual/device QA as needed.
