@@ -1,6 +1,6 @@
 # Sorane — Candidate Roadmap (Owner Review Draft)
 
-**Status: DRAFT / PARTIAL OWNER DECISIONS.** Prepared 2026-11-15. The owner has selected **A — Quiet Signal** for Sorane v0.1 and prefers **one cohesive multi-feature development batch followed by a single Windows owner visual acceptance pass**. Exact v0.1 feature scope, gesture defaults, interface, QA and issue execution remain subject to review; this direction choice does not authorize source implementation. The canonical approval/dispatch issue is [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). [AGENTS.md](../AGENTS.md) defines the issue-first PR/agent rules.
+**Status: DRAFT / PARTIAL OWNER DECISIONS.** Prepared 2026-11-15. The owner has selected **A — Quiet Signal** for Sorane v0.1 and requires **one cohesive independent-subagent batch and one Windows manual acceptance pass PER completed host milestone (S1, then S2)**, not per feature and not once after both milestones together. Exact v0.1 feature scope, gesture defaults, interface, QA and issue execution remain subject to review; this direction choice does not authorize source implementation. The canonical approval/dispatch issue is [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). [AGENTS.md](../AGENTS.md) defines the issue-first PR/agent rules.
 
 ## Product position and acceptance tiers
 
@@ -163,14 +163,24 @@ Avoid implementing unofficial DRM bypass, distributing unlicensed SDK binaries, 
 ## Confirmed design choice and preferred development cadence (2026-11-15)
 
 - **Visual direction SELECTED:** **A — Quiet Signal** (dark-first, minimal modern, original artwork, restrained cool accent, high readability and low visual noise). Specific typography, accent, layout measurements, and gesture edge cases remain to be decided. Do not mix in Afterimage or Side B without a separate owner choice.
-- **Batch-first execution preference SELECTED:** once the specific v0.1 host-only feature scope and prerequisites are approved, Codex should coordinate separate file-owned subagents on independent modules, integrate them into **one runnable Windows UI candidate**, and request **one consolidated PowerShell preview/manual QA pass at the end**. Do not interrupt the owner for per-feature screenshots, rebuilds, or visual acceptance.
+- **Milestone-batch cadence SELECTED:** Codex uses separate file-owned workers and one integrated runnable candidate **for each milestone**. Complete S1 screens/gestures first, independently review the S1 PR, and request **one S1 PowerShell preview/checklist**. Then after required merge/acceptance, complete S2 player/queue/music workflows and request **one S2 PowerShell preview/checklist**. Do not interrupt the owner for per-feature tests, and do not defer S1 manual preview until S2 is finished.
 - **Engineering checks remain active:** lightweight CI configure/compile/link and firmware-free headless smoke during work and at final integration; the owner-delayed visual QA is **not** permission to defer fixing compile errors or falsely claim UI behavior. Keep QEMU, stock IPC and device acceptance separate and blocked until their own gates.
-- **Dependency/issue safety:** a single owner-approved bounded batch issue may contain multiple internally parallel file-disjoint sub-tasks with one accountable integration Draft PR. If the work is split across separate issues, the strict independent-review-and-merge dependency DAG still applies. No simultaneous writes to monolithic `src/ui.c`, shared player contract or CMake; arrange a stable interface first.
-- **Current status:** selection and cadence recorded, **NOT implementation authorization**. PR #1 source preview, PR #4 governance and PR #5 UX proposal remain separate Draft PRs until reviewed. PR #5 layout geometry findings must be repaired before approval/merge.
+- **Dependency/issue safety:** [S1 milestone issue #6](https://github.com/wihlarkop/sorane/issues/6) and [S2 milestone issue #8](https://github.com/wihlarkop/sorane/issues/8) are **separate** accountable batches/PRs/Windows checkpoints; S2 depends on S1 source merge AND S1 owner manual acceptance. Each milestone may use parallel file-disjoint workers behind a stable minimal interface. Do not simultaneously write monolithic `src/ui.c`, shared player contract or CMake.
+- **Current status:** PR #1 host baseline, PR #4 governance and PR #5 corrected Quiet Signal UX were all independently reviewed and **merged**. S1 implementation is explicitly authorized as #6; S2's previously approved host-only scope was moved to #8 but is **WAITING on S1 merge and owner QA**. S3+ device/firmware implementation remains unapproved.
+
+## Concrete milestone QA checkpoints (owner revision, 2026-11-15)
+
+| Milestone | GitHub issue | Acceptance cadence |
+| --- | --- | --- |
+| S1 — UI Experience | [#6](https://github.com/wihlarkop/sorane/issues/6) | One complete Windows preview **after all S1 UI/Library/A–Z features**, not after every feature |
+| S2 — Music Workflows | [#8](https://github.com/wihlarkop/sorane/issues/8) | After S1 source merge + S1 owner QA, one complete Windows preview **after all S2 mock player/Queue/music-workflow features** |
+| S3 — Stock/device adapter | Future issue only after owner scope and Lab prerequisites | Milestone-specific acceptance; host-only Windows preview is insufficient for stock MIPS/QEMU/device claims |
+
+**Automated compile/link and firmware-free smoke checks continue during every milestone.** The owner performs interactive Windows QA at milestone completion, with extra runs only for issues actually found. The previous combined S1+S2 batch contract is superseded; no auto-start of S2 or S3.
 
 ## Recommended first usable MVP and what to omit
 
-A reasonable **first owner-reviewable Sorane v0.1** is **S0 plus S1-01 through S1-07, S2-01 through S2-04 and S6-07**: one compelling Now Playing screen, album/artist/track navigation, long-press alphabet scrub, realistic synthetic library, explicit mock player state and reliable Windows PowerShell preview.
+A reasonable **host-only Sorane v0.1** comprises **S1 (#6)**: Quiet Signal Now Playing/Library/categories/detail, circle-safe navigation and long-press alphabet scrub backed by a small truthful demo fixture, followed by **S2 (#8)**: a separated mock player backend, richer deterministic library, read-only Queue, progress/state behavior and extended demo metadata. **Each milestone has its own integrated Windows PowerShell manual QA checkpoint.**
 
 The initial v0.1 is **host-only**, not a downloadable DISC firmware/update. Deliberately defer Spotify, Google Cast, AirPlay sending, extension hot-loading, cross-fork installation and general-purpose OTA/flash to independent future feasibility issues. Do not delay making the UI beautiful just because stock QEMU acceptance is separately blocked.
 
@@ -193,7 +203,7 @@ S4 + owner hardware authorization ──> S4 physical acceptance
 Physical compatibility + signing/installer review ──> S8 UI-only delivery
 ```
 
-**Parallel initially:** design concept proposals, review of platform capabilities and catalog fixture design can be **read-only**, while #1 is in review. After preview is merged, separate disjoint module writers can implement presentation components and mock player backend concurrently **only after a shared interface is merged and they own nonoverlapping paths**. If `src/ui.c` remains monolithic, assign one writer. No global wave barrier; issue-level prerequisites still must be independently reviewed/merged.
+**Milestone execution:** S0 preview is merged. Run S1 (#6) with parallel file-disjoint UI subagents and one integrated S1 Draft PR/Windows manual preview after all S1 features; only after S1's required source merge and owner manual QA, run S2 (#8) with its own parallel workers, separate Draft PR and Windows manual preview. If `src/ui.c` remains monolithic, one writer owns it. S3+ is not yet authorized and requires relevant Lab/QEMU/hardware acceptance rather than assuming a Windows host preview is equivalent. No global wave barrier across truly independent tasks; the **S1→S2 edge is a real dependency**.
 
 ## Questions for owner selection
 
