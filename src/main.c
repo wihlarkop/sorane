@@ -2,7 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <SDL2/SDL.h>
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
 #include "lvgl.h"
 #include "ui.h"
 
