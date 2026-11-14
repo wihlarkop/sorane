@@ -56,10 +56,10 @@ Use coordinate origin at the top-left. The proposed essential safe disk is cente
 | Title (one line) | (68, 194, 224, 25) | Ellipsis if long; full two-line title belongs to track detail or overlay instead of squeezing transport |
 | Artist/album context | (80, 220, 200, 23) | One line and ellipsis; can show artist only if album text is too long |
 | Progress + elapsed/total (optional) | (72, 244, 216, 18) | Omit if backend duration is unavailable; mock must say DEMO where shown |
-| Prev / Play / Next hit targets | (100, 264, 48, 46), (156, 264, 48, 46), (212, 264, 48, 46) | **Minimum height is 48**: implementation must use y=262..310 or better; extreme outside corner (x100,y310) is ~152.6 px from center |
+| Prev / Play / Next hit targets | (100, 262, 48, 48), (156, 262, 48, 48), (212, 262, 48, 48) | All hitboxes are ≥48 px on both axes; extreme outside corner (x100,y310) lies ~152.6 px from center |
 | Secondary destinations | Separate **MENU** overlay with individually ≥48px hitboxes | No always-visible 3-way bottom nav; there is insufficient safe space beneath transport |
 
-Correct final transport allocation is **(100,262,48,48), (156,262,48,48), (212,262,48,48)**. The preceding 46px draft height is explicitly superseded. The bottom row ends at y=310; no required 48px destinations are placed below it. An alternative is to shrink/omit artwork or move metadata to another page, **not** shrink targets.
+The transport row ends at y=310; no required 48px destinations are placed below it. An alternative is to shrink/omit artwork or move metadata to another page, **not** shrink targets.
 
 **Library Albums (similar category list for Artists/Tracks):**
 
