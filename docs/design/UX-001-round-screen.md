@@ -1,12 +1,12 @@
 # UX-001 — Sorane 360×360 round-screen design proposal
 
-**Status: proposal for independent review and owner selection.** This document is design-only. It does not select or approve a visual direction or roadmap feature, and it does not authorize implementation. ROADMAP-001 #2 remains DRAFT / OWNER FEATURE SELECTION PENDING.
+**Status: design-only, owner has selected direction A — Quiet Signal (2026-11-15).** Specific visual tokens, UI feature priorities and input edge rules remain proposals. This document does not authorize implementation; ROADMAP-001 #2 remains DRAFT for remaining feature decisions. Independent review found circular-geometry/layout issues at original HEAD `ea21327f2460901dea0657e192145ffe552ae8b4`, addressed below.
 
 ## Context and evidence boundary
 
 - Live `main` at design start: `bc05a88907eb5b624004743e178a7af37b262b6e` (README-only baseline).
-- Source Draft PR #1 is open, unmerged and draft at `c678adcfe834821d7eec708c2a5be4d3fcb82365`. It is a C/LVGL 9.2.2 + SDL2 host preview with mock playback, a Now Playing view, a three-track Library and demo volume. It is not audio playback, stock-player IPC, a device build, or device acceptance.
-- Governance Draft PR #4 is open, unmerged and draft at `25eb48fb0179cf39c664528c628be9f4fcaa20d2`. Its AGENTS.md, roadmap and parallel-execution playbook are treated as proposed guidance, not merged prerequisites.
+- Source Draft PR #1 was open at design start, at `c678adcfe834821d7eec708c2a5be4d3fcb82365` (later adjusted its `.gitignore` in the same PR). It is a C/LVGL 9.2.2 + SDL2 host preview with mock playback, a Now Playing view, a three-track Library and demo volume. It is not audio playback, stock-player IPC, a device build, or device acceptance. Check its actual merged state before source work.
+- Governance PR #4 was a Draft at design start (`25eb48fb0179cf39c664528c628be9f4fcaa20d2` was a historical intermediate head); it was subsequently updated for the owner's Quiet Signal + batch-first QA preference and **squash merged into `main` at `99f8da0978efc16a560e56a51ef0dbed443b7253`**. Its AGENTS.md and parallel-execution playbook now govern further agent work; verify the latest `main` before dispatch.
 - The alphabet gesture below is a Sorane proposal. It is not a verified stock UI gesture.
 - This PR contains only this design specification. No source, CMake, player runtime, firmware, QEMU, or hardware work is part of it.
 
@@ -25,57 +25,87 @@ All three concepts use original Sorane composition and generated or rights-clear
 - **Quiet Signal** is the leanest first direction: it leaves room for long labels, maintains focus on playback and needs the least animation.
 - **Afterimage** gives Sorane the clearest editorial personality, with extra care needed for Japanese glyph availability, mixed-script line breaks and text contrast.
 - **Side B** makes the round display feel intentional, but can overemphasize disc decoration and imply physical playback states that do not exist.
-- A direction choice is an owner decision. Mixing all three would weaken hierarchy; this proposal recommends A for v0.1 while leaving B or C available as a deliberate owner selection.
+- **Owner selection:** A — Quiet Signal is selected for v0.1. Afterimage and Side B remain archived comparison ideas, not parallel design implementations. Mixing all three would weaken hierarchy.
 
 ## Proposed v0.1 visual foundation
 
-**Recommendation pending owner choice:** Quiet Signal, dark-first, one cool accent, original abstract cover art, static artwork, short state changes only. Preserve a clean metadata surface and allow the owner to choose the accent and type family before implementation.
+**Selected by owner for Sorane v0.1:** Quiet Signal, dark-first, a restrained cool accent, original abstract cover art and short state changes only. Exact accent, font families and later light-mode support remain owner-reviewable. No working UI implementation is authorized by this selection.
 
 ### Round geometry and content rules
 
 Coordinates below assume a 360×360 logical display with center (180, 180). They are layout guidance, not measurements of a physical panel mask.
 
 - Keep essential content inside a centered safe circle with radius **156 px** (24 px inset from the logical rim). Decorative art may extend behind that circle, but labels, focus indicators and controls may not.
-- Prefer a central **240×240 px square** for dense content; it remains within the 360 px circle with a modest corner margin. Use the wider middle band for one-line labels and control groups. Avoid placing essential content at the top/bottom poles.
+- A **centered square entirely inside the radius-156 safe circle** has side at most `156 × sqrt(2) ≈ 220.6 px`; prefer **216×216 px** if essential content occupies its corners. A 240×240 square would place its corners ~169.7 px from center and **violate the safe circle**. Wider individual middle-band rows are allowed only where their entire *hitbox/focus outline* fits the circle's chord at each y position; decorative content may extend outside this essential-safe region. Avoid essential controls in the top/bottom poles.
 - Keep the window/canvas background dark beyond the circle so square host-window corners do not read as part of the screen. A future device mask must be checked independently.
 - Use **48×48 px minimum interactive hit areas** for primary actions and navigation, even if a visible icon is smaller. Use at least 48 px row height for track rows. Keep controls separated enough that adjacent targets do not overlap.
 - Titles may wrap to two lines on detail views. In compact rows, use a single-line ellipsis; never shrink below the chosen readable text size to force a full title. Provide a visible detail path to the full metadata.
 - Do not put play, Back, or destination controls in the narrow outer arcs. Do not communicate selected, playing, or unavailable state with color alone.
 - Review the final composition against a true circular mask at 360×360, including focus outline and longest mock title. A rectangular SDL window is not proof of device clipping behavior.
 
+### Measured 360×360 allocation (layout contract, not working screenshot)
+
+Use coordinate origin at the top-left. The proposed essential safe disk is centered at (180,180), radius 156: at any vertical position `y`, an essential box must fit within horizontal half-width `sqrt(156² - (y-180)²)` **at its top and bottom corners**. Include focus outlines and row interactions in the bounds. Design positions below are representative **48 px minimum square hit targets**; validate actual LVGL font metrics and pointer hitboxes in the later owner-approved build.
+
+**Now Playing, one-screen layout (Quiet Signal):**
+
+| Element | Proposed bounds (x, y, width, height) | Why / fallback |
+| --- | --- | --- |
+| **MENU** (opens a small destination panel) | (148, 32, 64, 48) | Top-pole safe: farthest corner ~151.4 px from center; one 48px-high entry, **not** three permanent tabs |
+| Original cover art | (122, 82, 116, 106) | Decorative art may be larger/trimmed, essential metadata remains outside; top corners are inside safe circle |
+| Title (one line) | (68, 194, 224, 25) | Ellipsis if long; full two-line title belongs to track detail or overlay instead of squeezing transport |
+| Artist/album context | (80, 220, 200, 23) | One line and ellipsis; can show artist only if album text is too long |
+| Progress + elapsed/total (optional) | (72, 244, 216, 18) | Omit if backend duration is unavailable; mock must say DEMO where shown |
+| Prev / Play / Next hit targets | (100, 264, 48, 46), (156, 264, 48, 46), (212, 264, 48, 46) | **Minimum height is 48**: implementation must use y=262..310 or better; extreme outside corner (x100,y310) is ~152.6 px from center |
+| Secondary destinations | Separate **MENU** overlay with individually ≥48px hitboxes | No always-visible 3-way bottom nav; there is insufficient safe space beneath transport |
+
+Correct final transport allocation is **(100,262,48,48), (156,262,48,48), (212,262,48,48)**. The preceding 46px draft height is explicitly superseded. The bottom row ends at y=310; no required 48px destinations are placed below it. An alternative is to shrink/omit artwork or move metadata to another page, **not** shrink targets.
+
+**Library Albums (similar category list for Artists/Tracks):**
+
+| Element | Proposed bounds | Why / fallback |
+| --- | --- | --- |
+| Heading `LIBRARY` | (142, 32, 76, 24) | Within the narrow top arc |
+| Albums/Artists/Tracks category hitboxes | (100, 66, 48, 48), (156, 66, 48, 48), (212, 66, 48, 48) | Three small labeled/icon category slots; if labels cannot fit readably, use one ≥48px category selector and a category overlay instead |
+| Three visible rows | (70, 122, 220, 48), (70, 177, 220, 48), (70, 232, 220, 48) | Fits in the wide middle; max horizontal offset 110 at y280, safe chord half-width ~118; truncate long album names |
+| Back to MENU/Now Playing | (156, 283, 48, 48) | At y331, radius ~153 px with x offset 24; avoids lower-pole clipping. The Back action must be meaningful and visible |
+| Queue and Now Playing destinations | Through MENU, not an always-visible bottom tab bar | A fourth row or permanent nav would collide with Back/safe bounds |
+
+The measured screen is **one possible layout**; details/Queue reuse a similar central list with fewer rows and explicit Back. Touch targets must not be obscured by text, artwork, overlays or gesture capture. If a 16px label cannot fit a 48px category control, open a labeled category selection panel rather than using unreadable glyphs. The MENU overlay itself needs separate geometry review before implementation.
+
 ### Screen sketches (conceptual, not screenshots)
 
 **Now Playing — Quiet Signal**
 
 ```
-                [SORANE]
+                [MENU]
           ┌──────────────────┐
           │   abstract cover │
-          │    128–144 px    │
+          │     ~116 px      │
           └──────────────────┘
-          Track title (up to 2 lines)
-          Artist · Album
-          01:24 ━━━━━●━━━━ 03:51
-          [Previous] [ Play ] [Next]
-          [Now Playing] [Library] [Queue]
+            Track title
+           Artist/Album
+          01:24 ━━━●━━━ 03:51
+          [Prev] [Play] [Next]
+          (MENU opens Library / Queue)
 ```
 
-Keep the time/progress row only when the backend reports meaningful position and duration. In the current mock preview, clearly mark playback values as demo state or omit them; do not imply audio is being produced.
+Keep the time/progress row only when the backend reports meaningful position and duration. In the current mock preview, clearly mark playback values as demo state or omit them; do not imply audio is being produced. The sketch's single-line title has a detail path for long metadata; the former two-line title plus fixed bottom navigation was not safely allocatable.
 
 **Library and album detail**
 
 ```
-                   [Back]
-              Library · Albums
-         [Albums] [Artists] [Tracks]
+                 LIBRARY
+         [Alb] [Art] [Tracks]
           ┌────────────────────┐
-          │ cover  Album title  │
-          │        Artist       │
+          │  Album title       │
           ├────────────────────┤
-          │ cover  Album title  │
-          │        Artist       │
+          │  Album title       │
+          ├────────────────────┤
+          │  Album title       │
           └────────────────────┘
-          [Now Playing] [Library] [Queue]
+                   [Back]
+           (other screens via MENU)
 ```
 
 The list scrolls vertically. Album detail uses a visible Back action, album/artist metadata and selectable track rows. Artist detail presents albums, then tracks. Track view presents selectable tracks with artist and album as secondary context. Preserve the same row hit area and selected-state treatment across all three categories.
@@ -100,7 +130,7 @@ A compact list with explicit labels and Back: display/theme, reduced motion, and
 
 ## Navigation and screen flow
 
-Use visible destinations for **Now Playing**, **Library**, and **Queue**. On detail and Settings screens, show a labeled Back control in addition to the destination navigation. Back returns to the originating list/category and preserves its scroll position and selected item. If a destination is disabled/unavailable, expose that state plainly rather than routing to a blank screen.
+Provide **discoverable access** to **Now Playing, Library, and Queue** through a visible, 48px-high MENU entry and a labeled destination overlay, rather than an impossible persistent three-tab bar in the 360px circle. On Library/detail/Settings screens, show a visible Back control; the menu overlay also has an explicit close action. Back returns to the originating list/category and preserves its scroll position and selected item. If a destination is disabled/unavailable, expose that state plainly rather than routing to a blank screen.
 
 ```mermaid
 flowchart TD
@@ -127,11 +157,13 @@ The flow is a proposal, not authorization for each screen. A smaller v0.1 may om
 
 ### Alphabet scrubber: long-press, then horizontal scrub
 
+**Drag geometry:** the alphabet is a continuous, not 26-target, control. Map relative x across a safe central band `x=55..305` to 26 evenly spaced bins `index = clamp(floor((x-55) * 26 / 250),0,25)`; clamp pointers outside the band to A/Z. The selected letter is displayed in large text in the middle of the overlay, optionally with **sparse** tick labels (e.g. A, G, M, S, Z) as decoration. Do not render 26 tiny labeled tap targets; 250/26 ≈ 9.6 px per bin is a drag resolution, not a minimum hit area. Use a visible, focusable “Jump to letter” alternative for keyboard/accessibility and review the overlay safe-area geometry separately.
+
 The scrubber supplements normal list use. It is not a visible 26-button keyboard and does not replace vertical scrolling or row selection.
 
 1. **Idle:** Library list scrolls vertically. A tap selects a row. A vertical drag scrolls the list.
 2. **Arm:** A stationary press on the list for **450 ms** enters scrub mode. Before the hold completes, vertical movement beyond the gesture slop (proposed 10 px) cancels the hold and scrolls normally; a tap still selects its row.
-3. **Scrub:** Show a high-contrast overlay within the safe circle: a large current letter, the A–Z rail across the broad middle band, and a small “Release to jump” instruction. Horizontal pointer/finger position maps continuously to the nearest letter. Disable list scrolling and row activation while the overlay is active.
+3. **Scrub:** Show a high-contrast overlay within the safe circle: a large current letter, a **continuous horizontal A–Z drag band** across the wide middle (sparse ticks optional), and “Release to jump”. Pointer/finger x maps to a letter via the explicit clamped-bin formula above. Disable list scrolling and row activation while the overlay is active.
 4. **Preview:** Update the large letter as the pointer moves. For an empty letter, show the nearest populated destination (proposed tie-break: next populated letter, then previous) so release never silently does nothing. The owner should confirm this behavior and the locale ordering.
 5. **Commit:** Release jumps to the first row in that populated bucket and exits overlay. Keep the destination row visibly selected/focused. If the library is empty, show the ordinary empty state and do not open the scrubber.
 6. **Cancel:** Pointer cancellation, system Back/Escape, or loss of the active pointer exits without changing list position or selection. A second finger is ignored while scrubbing. No haptic feedback is assumed.
@@ -171,7 +203,7 @@ Defer queue editing/reordering, search, favorites/playlists, lyrics, equalizer, 
 
 ## Owner choices needed
 
-1. Which visual direction should define v0.1: Quiet Signal, Afterimage, Side B, or an amended direction?
+1. **DECIDED:** Quiet Signal (direction A) for v0.1; retain the comparison as historical design alternatives.
 2. Which accent, text face(s), and artwork approach should be selected? Should v0.1 be dark-only or also offer a light variant?
 3. Should Library open on Albums (recommended for this scope), Artists, or a remembered category?
 4. Confirm the 450 ms hold and empty-letter snapping rule, and choose non-Latin/numeric grouping and collation behavior.
@@ -182,7 +214,7 @@ Defer queue editing/reordering, search, favorites/playlists, lyrics, equalizer, 
 
 ## Suggested future issue split (not created)
 
-These are dependency proposals only. They do not change ROADMAP-001 status or authorize implementation.
+These are dependency proposals only. The owner selected Quiet Signal and prefers **one cohesive feature batch with a single end-of-batch Windows manual preview**, while retaining firmware-free CI build/smoke checks; other feature selections remain draft. This document alone does not authorize source implementation.
 
 | Proposed slice | Strict dependency | Parallel eligibility after dependencies | Scope boundary |
 | --- | --- | --- | --- |
@@ -194,10 +226,10 @@ These are dependency proposals only. They do not change ROADMAP-001 status or au
 | **Read-only Queue** | Shared track shape and current-queue semantics reviewed and merged; owner selects Queue | Can run beside screen work only with a disjoint module and stable contract. | Display current/up-next truthfully; no reorder or mutation until a separate contract is approved. |
 | **Settings and motion/accessibility refinements** | Owner selects the settings included; selected visual tokens and screen shell merged | Independent additions only in disjoint modules; serialize any shared navigation/token changes. | Reduced motion and any selected UI settings; do not invent device indicators. |
 
-The strict source gate is that PR #1 is reviewed and merged before production source features depend on its host foundation. PR #4 is currently an unmerged draft: its governance files are source guidance for this design work, not merged dependencies. The exact implementation DAG, file reservations and issue granularity should be finalized only after the owner selects a direction/features and updates ROADMAP-001. No feature implementation issues are created by this proposal.
+The strict source gate is that PR #1 is reviewed and merged before production source features depend on its host foundation. PR #4 has been **merged**; its AGENTS.md applies to future implementation. For an explicitly approved **single bounded batch issue**, the parent can coordinate isolated file-disjoint workers behind one merged shared interface and deliver one integrated Draft PR; do not request manual Windows preview per feature. Other cross-issue strict dependencies still require independently merged PRs. The exact implementation DAG, file reservations and issue granularity should be finalized only after the owner selects a direction/features and updates ROADMAP-001. No feature implementation issues are created by this proposal.
 
 ## Review and acceptance boundary
 
-This is a written concept and interaction specification, not a rendered prototype, source UI, host visual acceptance, firmware/QEMU result, or hardware validation. Independent read-only design reviews informed this proposal. No build, firmware, QEMU or hardware action was performed. The next step is independent ChatGPT review of this exact Draft PR, followed by owner selection and requested amendments. Do not merge, create implementation issues, or start implementation from this document alone.
+This is a written concept and interaction specification, not a rendered prototype, source UI, host visual acceptance, firmware/QEMU result, or hardware validation. Independent read-only design reviews informed this proposal. No build, firmware, QEMU or hardware action was performed. The next step is independent ChatGPT exact-HEAD review of this repaired Draft PR, followed by confirmation of the outstanding visual tokens/feature choices. Do not merge, create implementation issues, or start implementation from this document alone.
 
 Refs #3 and #2.
