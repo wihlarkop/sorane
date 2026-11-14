@@ -7,6 +7,8 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 #define LV_USE_SDL 1
+/* SDL2 FetchContent uses include/SDL.h; Linux pkg-config supports the same path. */
+#define LV_SDL_INCLUDE_PATH <SDL.h>
 #define LV_USE_LOG 0
 #define LV_USE_ASSERT_MALLOC 1
 #define LV_FONT_MONTSERRAT_14 1
