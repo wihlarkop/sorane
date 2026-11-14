@@ -1,0 +1,20 @@
+name: Sorane host preview (firmware-free)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 development headers
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev pkg-config cmake
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Smoke (headless, synthetic UI only)
+        run: SDL_VIDEODRIVER=dummy ./build/sorane-preview --smoke
