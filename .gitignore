@@ -1,0 +1,12 @@
+build/
+build-win/
+build-*/
+.cache/
+.vscode/
+.idea/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+.DS_Store
