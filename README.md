@@ -23,7 +23,28 @@ The SNOWSKY DISC Lab remains the optional deep firmware-backed integration/compa
 
 This experimental preview is built with C + [LVGL 9.2.2](https://github.com/lvgl/lvgl/tree/7f07a129e8d77f4984fff8e623fd5be18ff42e74) + SDL2, using mock music metadata and controls. It does **not** decode/play audio, connect to `mq_player`, or access the DISC.
 
-In Ubuntu/WSL2 with a graphical desktop/WSLg:
+### Windows 11 — PowerShell + Visual Studio 2022 (no WSL)
+
+Requirements: Git, CMake, Visual Studio 2022 C++ Build Tools with MSVC and Windows SDK, and an internet connection for the first pinned SDL2/LVGL source fetch. **Do not use `sudo`, `apt-get`, or install pkg-config** in PowerShell. No proprietary firmware or physical DISC is needed.
+
+From the Sorane repository checkout, **on this PR branch**:
+
+```powershell
+git fetch origin
+git switch feature/native-host-preview-v0
+git pull --ff-only
+cmake -S . -B build-win -G "Visual Studio 17 2022" -A x64
+cmake --build build-win --config Release --parallel 2
+.\build-win\Release\sorane-preview.exe
+```
+
+If Git says the branch does not exist locally: `git switch --track origin/feature/native-host-preview-v0`.
+
+A separate `build-win` directory prevents conflicts with an earlier failed `build` configuration. MSVC multi-config generators place the executable under `Release\`, not directly under `build-win\`. Initial CMake configuration fetches pinned LVGL 9.2.2 and SDL2 2.32.10 sources; later builds reuse the populated cache. The UI remains a mock preview without audio or device access.
+
+### Linux / Ubuntu with graphical desktop
+
+
 
 ```sh
 sudo apt-get update
