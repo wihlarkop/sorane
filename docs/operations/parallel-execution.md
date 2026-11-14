@@ -27,7 +27,7 @@ Handoff: one Draft PR, exact base/HEAD, prerequisite merge SHAs, manual owner QA
 ```
 
 1. **Source of truth:** ROADMAP-001 #2 owns selected features and the canonical DAG. The issue owns its bounded contract; ADRs own cross-issue architecture; `docs/ROADMAP.md` is the *draft feature catalogue*, not a second execution queue.
-2. **No duplicates:** check existing PRs, issues, merges and whether upstream code already covers the behavior. The existing [Draft PR #1](https://github.com/wihlarkop/sorane/pull/1) owns host-preview source until merged; do not open overlapping S0 code PRs.
+2. **No duplicates:** check existing PRs, issues, merges and whether upstream code already covers the behavior. The original preview [PR #1](https://github.com/wihlarkop/sorane/pull/1) is merged and supplies the S0 baseline; do not duplicate it.
 3. **Status:** `PROPOSED → SELECTED → READY → DRAFT_PR → REVIEWED → MERGED`; with `BLOCKED`, `PARTIAL`, `DEFERRED_OWNER_QA` as real alternatives. Labels are tracking aids, never authority or proof.
 4. **Closure:** an issue closes only when it has satisfied its own approved acceptance; partially merged source is documented, not silently treated as all planned features.
 
@@ -54,11 +54,25 @@ These are **examples, not standing authorizations**; `src/screens/` and `src/pla
 - Link the implementing GitHub issue, exact source base and HEAD SHA, verified prerequisite merges, owned files, user-facing behavior, screenshots/recordings when legitimately produced, actual commands/CI outcomes, and any unknowns.
 - Keep the existing **Windows VS2022 PowerShell**, Linux native and SDL2 headless smoke paths. A test policy from other repos does not remove these builds. Compile/smoke PASS is not owner visual acceptance.
 - Use real mock UI events and explicit backend boundaries, not fake live audio, fake Bluetooth or claimed hardware support. Report visual clipping, gestures, title overflow, scroll interactions and exit as owner review items.
-- `--smoke` is only a headless startup check, not actual GUI behavior. Only the owner may record actual Windows UI results from their machine.
+- `--smoke` is only a headless startup check, not actual GUI behavior. Only the owner may record actual Windows UI results from their machine. **Preview exactly once per completed host-previewable milestone** (S1 then S2), not per individual feature and not once after combined S1+S2. Any additional manual run is for a real observed defect.
 - Codex must not merge/mark-ready/close or auto-dispatch future issues. ChatGPT reviews exact remote HEAD; actionable defects repaired in same Draft PR; verify again before permitted merge.
 - A UI-ready release needs later verified stock IPC, MIPS runtime, Lab QEMU and physical acceptance. No vendor firmware, proprietary assets, real device detection, firmware updates or flash actions in host-preview work.
 
-## D. Design handoff before implementation
+## D. Milestone checkpoints and issue boundaries (owner cadence, 2026-11-15)
+
+| Milestone | Scope boundary | When Codex hands off | Owner acceptance |
+| --- | --- | --- | --- |
+| **S1 — UI Experience** | [#6](https://github.com/wihlarkop/sorane/issues/6): Quiet Signal shell, Now Playing/Library UI, album/artist/track detail, letter scrub with a minimal truthful mock fixture | Integrated S1 Draft PR, exact-HEAD ChatGPT review and working Windows/Linux build/smoke; STOP | **One** S1 Windows PowerShell preview + a consolidated UI/gesture checklist after all S1 features |
+| **S2 — Music Workflows** | [#8](https://github.com/wihlarkop/sorane/issues/8): player model/mock contract, richer library, read-only Queue, progress/state polish | **After #6 required source merge and S1 manual QA**, one integrated S2 Draft PR and exact-HEAD review; STOP | **One** S2 Windows PowerShell preview + a consolidated music-state/queue checklist after all S2 features |
+| **S3 — Device/stock integration (not authorized)** | Future separately scoped milestones under Lab trust/runtime constraints | Only after owner scope, verified prerequisite merges, rights and trusted runtime admission | Windows preview can verify host-facing UI only; **real MIPS ABI / stock player IPC / QEMU acceptance requires separately authorized execution and evidence**, never a fabricated Windows PASS |
+
+- Each *milestone* has one owner-facing manual QA checkpoint; feature writers continue firmware-free build, link and smoke checks without requiring the owner to repeatedly open the Windows application.
+- Each milestone may contain several independent file-disjoint child agents in parallel with one accountable integrator. Do not prematurely mix S2 functionality into S1 merely to avoid a milestone handoff.
+- Keep independent issue DAG scheduling where tasks truly do not depend on the preceding milestone; **S2 as currently scoped explicitly depends on S1**. Do not treat this cadence as an artificial global synchronization barrier across unrelated project areas.
+- After a milestone's integrated Draft PR passes independent review, ask for its single manual preview; record outcome and merge/close only per project policy. Block the dependent milestone when acceptance is failing/NOT RUN.
+- If the user already launched Codex with the **old combined #6 contract**, the parent must fetch the refreshed issue body and AGENTS.md before further work, re-scope any unmerged changes, and report overlap rather than silently treating stale tasks as approved.
+
+## E. Design handoff before implementation
 
 One owner-scoped **design-only** issue may ask Codex to produce **2–3 original UI concepts**, interaction diagrams, circle-safe layout geometry, navigation map and a decision table for the proposed MVP. Design agents may perform independent read-only research/concept options; one writer integrates a concise design document and/or permitted mock/reference visuals. They **must not** change `src/ui.c`, create executable features, invent UI package compatibility or declare owner design approval.
 
