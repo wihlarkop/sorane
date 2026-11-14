@@ -1,6 +1,6 @@
 # Sorane — Candidate Roadmap (Owner Review Draft)
 
-**Status: DRAFT / NOT AN EXECUTION ORDER.** Prepared 2026-11-15 for owner feedback. No candidate below has been accepted into implementation scope merely because it appears here. Feature issue selection, sequencing, experience decisions and visual identity await the owner. The canonical approval/dispatch issue is [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). [AGENTS.md](../AGENTS.md) defines the issue-first PR/agent rules.
+**Status: DRAFT / PARTIAL OWNER DECISIONS.** Prepared 2026-11-15. The owner has selected **A — Quiet Signal** for Sorane v0.1 and prefers **one cohesive multi-feature development batch followed by a single Windows owner visual acceptance pass**. Exact v0.1 feature scope, gesture defaults, interface, QA and issue execution remain subject to review; this direction choice does not authorize source implementation. The canonical approval/dispatch issue is [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). [AGENTS.md](../AGENTS.md) defines the issue-first PR/agent rules.
 
 ## Product position and acceptance tiers
 
@@ -160,6 +160,14 @@ Avoid implementing unofficial DRM bypass, distributing unlicensed SDK binaries, 
 
 **Interaction with the Lab:** Lab's multi-firmware registry and eventual Community Update Center may provide version intelligence, test receipts, update eligibility and local staging; Sorane remains responsible for its application UX and device-specific signed delivery. Neither project auto-installs vendor firmware, signs with someone else's key or claims a shared recovery pathway without proof.
 
+## Confirmed design choice and preferred development cadence (2026-11-15)
+
+- **Visual direction SELECTED:** **A — Quiet Signal** (dark-first, minimal modern, original artwork, restrained cool accent, high readability and low visual noise). Specific typography, accent, layout measurements, and gesture edge cases remain to be decided. Do not mix in Afterimage or Side B without a separate owner choice.
+- **Batch-first execution preference SELECTED:** once the specific v0.1 host-only feature scope and prerequisites are approved, Codex should coordinate separate file-owned subagents on independent modules, integrate them into **one runnable Windows UI candidate**, and request **one consolidated PowerShell preview/manual QA pass at the end**. Do not interrupt the owner for per-feature screenshots, rebuilds, or visual acceptance.
+- **Engineering checks remain active:** lightweight CI configure/compile/link and firmware-free headless smoke during work and at final integration; the owner-delayed visual QA is **not** permission to defer fixing compile errors or falsely claim UI behavior. Keep QEMU, stock IPC and device acceptance separate and blocked until their own gates.
+- **Dependency/issue safety:** a single owner-approved bounded batch issue may contain multiple internally parallel file-disjoint sub-tasks with one accountable integration Draft PR. If the work is split across separate issues, the strict independent-review-and-merge dependency DAG still applies. No simultaneous writes to monolithic `src/ui.c`, shared player contract or CMake; arrange a stable interface first.
+- **Current status:** selection and cadence recorded, **NOT implementation authorization**. PR #1 source preview, PR #4 governance and PR #5 UX proposal remain separate Draft PRs until reviewed. PR #5 layout geometry findings must be repaired before approval/merge.
+
 ## Recommended first usable MVP and what to omit
 
 A reasonable **first owner-reviewable Sorane v0.1** is **S0 plus S1-01 through S1-07, S2-01 through S2-04 and S6-07**: one compelling Now Playing screen, album/artist/track navigation, long-press alphabet scrub, realistic synthetic library, explicit mock player state and reliable Windows PowerShell preview.
@@ -190,7 +198,7 @@ Physical compatibility + signing/installer review ──> S8 UI-only delivery
 ## Questions for owner selection
 
 These are open decisions, **not defaults silently encoded in source**:
-1. Visual direction: **minimal modern**, **Japanese/J-rock editorial**, or **analogue vinyl/CD**? Light/dark option?
+1. **DECIDED:** A — Quiet Signal (minimal modern, dark-first baseline). Still choose exact accent, font and whether to add a light variant later.
 2. Primary library: album-first, artist-first, or dashboard with direct shortcuts?
 3. Do we want the **stock-style long-press + horizontal alphabet scrub** as the v0.1 gesture (recommended), with an alternative mode to jump A–Z by touch?
 4. Progress/queue controls: swipe up/down, a dedicated button, or top tab? Hardware-key behavior must be separately observed.
