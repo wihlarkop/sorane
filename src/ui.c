@@ -112,11 +112,11 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *str,
 static void render_now_playing(void)
 {
     const mock_track *track = &tracks[track_index];
-    make_label(canvas, "S O R A N E", 21, 165, &lv_font_montserrat_14, 0x8FCEFA);
+    make_label(canvas, "S O R A N E", 25, 165, &lv_font_montserrat_14, 0x8FCEFA);
 
     lv_obj_t *disc = lv_obj_create(canvas);
-    lv_obj_set_size(disc, 137, 137);
-    lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 65);
+    lv_obj_set_size(disc, 126, 126);
+    lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 62);
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(disc, lv_color_hex(0x243C59), 0);
     lv_obj_set_style_bg_opa(disc, LV_OPA_COVER, 0);
@@ -130,28 +130,29 @@ static void render_now_playing(void)
     lv_obj_set_style_text_color(glyph, lv_color_hex(0xD6F1FF), 0);
     lv_obj_center(glyph);
 
-    make_label(canvas, track->title, 208, 240, &lv_font_montserrat_20, 0xF7F8FB);
-    make_label(canvas, track->artist, 237, 205, &lv_font_montserrat_14, 0x99AFC8);
+    make_label(canvas, track->title, 196, 240, &lv_font_montserrat_20, 0xF7F8FB);
+    make_label(canvas, track->artist, 226, 205, &lv_font_montserrat_14, 0x99AFC8);
 
-    make_button(canvas, "<<", 79, 273, 54, 48, ACTION_PREVIOUS);
-    make_button(canvas, playing ? "||" : ">", 153, 273, 54, 48, ACTION_PLAY);
-    make_button(canvas, ">>", 227, 273, 54, 48, ACTION_NEXT);
-    make_button(canvas, "LIBRARY", 135, 330, 90, 24, ACTION_LIBRARY);
+    make_button(canvas, "<<", 79, 258, 54, 46, ACTION_PREVIOUS);
+    make_button(canvas, playing ? "||" : ">", 153, 258, 54, 46, ACTION_PLAY);
+    make_button(canvas, ">>", 227, 258, 54, 46, ACTION_NEXT);
+    /* Keep the secondary action well inside the lower 360x360 circle. */
+    make_button(canvas, "LIBRARY", 128, 316, 104, 28, ACTION_LIBRARY);
 }
 
 static void render_library(void)
 {
-    make_label(canvas, "LIBRARY", 29, 190, &lv_font_montserrat_24, 0xF7F8FB);
+    make_label(canvas, "LIBRARY", 30, 190, &lv_font_montserrat_24, 0xF7F8FB);
     for(int i = 0; i < 3; ++i) {
-        make_button(canvas, tracks[i].title, 75, 82 + i * 62, 210, 48,
+        make_button(canvas, tracks[i].title, 75, 83 + i * 55, 210, 43,
                     ACTION_SELECT_FIRST + i);
     }
     char volume[40];
     snprintf(volume, sizeof(volume), "DEMO VOLUME %d", volume_level);
-    make_label(canvas, volume, 271, 195, &lv_font_montserrat_14, 0x99AFC8);
-    make_button(canvas, "-", 113, 300, 40, 36, ACTION_VOLUME_DOWN);
-    make_button(canvas, "+", 207, 300, 40, 36, ACTION_VOLUME_UP);
-    make_button(canvas, "BACK", 153, 335, 54, 22, ACTION_NOW_PLAYING);
+    make_label(canvas, volume, 254, 195, &lv_font_montserrat_14, 0x99AFC8);
+    make_button(canvas, "-", 113, 278, 40, 36, ACTION_VOLUME_DOWN);
+    make_button(canvas, "+", 207, 278, 40, 36, ACTION_VOLUME_UP);
+    make_button(canvas, "BACK", 143, 322, 74, 26, ACTION_NOW_PLAYING);
 }
 
 static void render(void *unused)
@@ -164,6 +165,9 @@ static void render(void *unused)
 
 void sorane_ui_init(void)
 {
+    /* Avoid bright rectangular corners outside the circular mock display. */
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x111927), 0);
+    lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
     canvas = lv_obj_create(lv_screen_active());
     lv_obj_set_size(canvas, 360, 360);
     lv_obj_align(canvas, LV_ALIGN_CENTER, 0, 0);
