@@ -59,4 +59,3 @@ The S2 player contract in `src/player.h` remains backend-neutral and unchanged. 
 - Shared contract, `src/main.c`, and build registration have one parent writer; an isolated worker may implement only `src/platform/host_sdl.c` after this contract is frozen.
 - `--smoke`, UI/player initialization order, 360×360 UI behavior, mock controls, navigation, queue and gestures remain covered by the existing host checks.
 - MIPS toolchain/ABI, DISC display/input/event loop, stock `mq_player` IPC, resource budgets and device acceptance remain UNKNOWN or BLOCKED as documented in S3-PREP-001. Host success cannot upgrade those statuses.
-
