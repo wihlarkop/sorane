@@ -76,4 +76,3 @@ without changing shared build configuration.
 - This ADR and the shared headers/CMake remain the HUX-00 single-writer surface.
 - A successful host build or SDL smoke check says nothing about MIPS, stock
   `mq_player`, firmware, QEMU, or physical-device support.
-
