@@ -17,6 +17,15 @@
 #define SORANE_SAFE_RADIUS      156
 #define SORANE_MIN_HIT_SIZE     48
 
+typedef enum {
+    SORANE_ICON_BACK = 0,
+    SORANE_ICON_CLOSE,
+    SORANE_ICON_PREVIOUS,
+    SORANE_ICON_PLAY,
+    SORANE_ICON_PAUSE,
+    SORANE_ICON_NEXT
+} sorane_icon_t;
+
 void sorane_theme_apply_page(lv_obj_t *page);
 void sorane_theme_set_label(lv_obj_t *label, const char *text,
                             const lv_font_t *latin_font);
@@ -28,5 +37,10 @@ lv_obj_t *sorane_theme_button(lv_obj_t *parent, const char *text,
                               int x, int y, int width, int height,
                               bool selected, lv_event_cb_t callback,
                               void *user_data);
+lv_obj_t *sorane_theme_icon_button(lv_obj_t *parent, sorane_icon_t icon,
+                                   int x, int y, int width, int height,
+                                   bool selected, lv_event_cb_t callback,
+                                   void *user_data);
+void sorane_theme_icon_button_set_icon(lv_obj_t *button, sorane_icon_t icon);
 
 #endif
