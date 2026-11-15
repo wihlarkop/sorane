@@ -3,6 +3,7 @@
 #endif
 
 #include "device_fb.h"
+#include "device_input_parser.h"
 
 #include <fcntl.h>
 #include <linux/fb.h>
