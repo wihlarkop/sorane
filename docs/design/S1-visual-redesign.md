@@ -34,10 +34,10 @@ All coordinates are logical pixels from the 360×360 top-left. For a point `(x,y
 | Abstract artwork | `(104,76,152,76)` | Decorative, no hitbox; original bands, orbit, and core remain static. |
 | Track title | `(46,160,268,48)` maximum | 18 px Latin / 16 px CJK; wrap to at most two lines, then end-ellipsis. |
 | Artist / album | `(46,211,268,22)` maximum | 14 px Latin / 16 px CJK; omit unavailable fields, join available values with a centered dot, end-ellipsis if needed. |
-| Previous | `(100,244,48,48)` | Icon target. Focus-expanded bottom-left corner radius ≈148 px. |
-| Play / Pause | `(152,240,56,56)` | Accent-filled primary target; focus-expanded bottom corner radius ≈129 px. Icon follows mock `playing` state. |
-| Next | `(212,244,48,48)` | Icon target, symmetric with Previous. |
-| Captions | Previous `(100,298,48,18)`; Play/Pause `(152,298,56,18)`; Next `(212,298,48,18)` | 14 px centered labels; bottom extreme radius <155 px. |
+| Previous | `(100,240,48,48)` | Icon target. Center aligns with Play/Pause; focus-expanded bounds remain within radius 156. |
+| Play / Pause | `(152,236,56,56)` | Accent-filled primary target; center aligns with side controls. Icon follows mock `playing` state. |
+| Next | `(212,240,48,48)` | Icon target, symmetric with Previous. |
+| Captions | Previous `(104,298,40,16)`; Play/Pause `(152,298,56,16)`; Next `(216,298,40,16)` | 14 px centered labels; a 1 px gap clears the center focus halo, and side-label outer corners remain within radius 156. |
 | Perimeter treatment | `(8,8,344,344)` | Decorative 1 px circular border, clipped to canvas; it is not interactive. |
 
 When the title has fewer lines, metadata follows it while the transport row remains anchored in the lower content band; leave the artwork and title visibly grouped. No progress or elapsed time is added because S1 has no deterministic duration/position contract.
