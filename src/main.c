@@ -23,7 +23,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "Failed to initialize SDL display\n");
         return 1;
     }
-    lv_sdl_window_set_title(display, "Sorane — host preview (mock only)");
+    lv_sdl_window_set_title(display, "Sorane - S1 host UI (demo fixture only)");
     lv_sdl_mouse_create();
     sorane_ui_init();
 
@@ -36,9 +36,13 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    /* There is intentionally no firmware loader, stock IPC, or device writes. */
-    while(true) {
+    /* Closing the SDL window removes the LVGL display; do not leave a dead loop. */
+    while(lv_display_get_default() != NULL) {
         lv_timer_handler();
         SDL_Delay(10);
     }
+
+    /* SDL_QUIT already deinitializes LVGL inside LVGL's SDL driver. */
+    if(SDL_WasInit(0) != 0) lv_deinit();
+    return 0;
 }

@@ -15,7 +15,7 @@ The SNOWSKY DISC Lab remains the optional deep firmware-backed integration/compa
 - Original Sorane screens, navigation and visual identity: **new code, not a wholesale diskOS fork**.
 - UI framework: LVGL 9.2.x, subject to source/dependency pinning.
 - Target hardware: 360×360 circular display, Ingenic X2000/MIPS32.
-- Initial backend: deterministic synthetic/mock player state, no audio output.
+- Initial host preview: bounded read-only demo metadata and local UI state, no audio output.
 - Later backend: separately reviewed POSIX message-queue integration with the stock `mq_player`; no unreviewed direct NAND/driver changes.
 - Dependencies, licenses, upstream acknowledgments and shipping scope must be documented before a binary is distributed.
 
@@ -60,7 +60,7 @@ On a headless Linux machine, verify startup without a display (not a visual acce
 SDL_VIDEODRIVER=dummy ./build/sorane-preview --smoke
 ```
 
-The first source-backed LVGL screen includes a circular Now Playing mock, transport controls, a sample library and demo volume. Clicks update synthetic state only. It intentionally uses **no** stock firmware, runtime VM, proprietary assets, SSH, USB passthrough or external UI binary.
+The S1 Quiet Signal preview includes a circular Now Playing screen, local mock transport controls, Albums/Artists/Tracks browsing, album and artist detail, and a long-press alphabet scrubber. The small immutable sample fixture supplies display metadata only; the Queue destination is visibly unavailable until S2. This preview produces no audio and intentionally uses **no** stock firmware, runtime VM, proprietary assets, SSH, USB passthrough or external UI binary.
 
 ## Next implementation slices
 
