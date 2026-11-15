@@ -33,14 +33,38 @@ static uint32_t track_duration(const sorane_demo_track_t *track)
 static void copy_text(char *out, size_t capacity, const char *text)
 {
     if(capacity == 0) return;
-    size_t i = 0;
-    if(text != NULL) {
-        while(i + 1u < capacity && text[i] != '\0') {
-            out[i] = text[i];
-            ++i;
+    size_t copied = 0;
+    const unsigned char *input = (const unsigned char *)text;
+    while(input != NULL && input[copied] != '\0') {
+        const unsigned char lead = input[copied];
+        size_t length;
+        if(lead <= 0x7fu) length = 1u;
+        else if(lead >= 0xc2u && lead <= 0xdfu) length = 2u;
+        else if(lead >= 0xe0u && lead <= 0xefu) length = 3u;
+        else if(lead >= 0xf0u && lead <= 0xf4u) length = 4u;
+        else break;
+
+        bool valid = true;
+        for(size_t j = 1u; j < length; ++j) {
+            const unsigned char byte = input[copied + j];
+            if(byte == '\0' || byte < 0x80u || byte > 0xbfu) {
+                valid = false;
+                break;
+            }
         }
+        if(!valid) break;
+
+        const unsigned char second = input[copied + 1u];
+        if((lead == 0xe0u && second < 0xa0u) ||
+           (lead == 0xedu && second > 0x9fu) ||
+           (lead == 0xf0u && second < 0x90u) ||
+           (lead == 0xf4u && second > 0x8fu)) break;
+        if(length > capacity - copied - 1u) break;
+
+        memcpy(out + copied, input + copied, length);
+        copied += length;
     }
-    out[i] = '\0';
+    out[copied] = '\0';
 }
 
 static bool make_track_info(const sorane_demo_track_t *track,

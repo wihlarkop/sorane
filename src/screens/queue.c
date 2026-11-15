@@ -6,12 +6,12 @@
 #include "theme.h"
 
 enum {
-    QUEUE_VISIBLE_UP_NEXT = 2,
-    QUEUE_CARD_X = 80,
-    QUEUE_CARD_WIDTH = 200,
-    QUEUE_CARD_HEIGHT = 38,
-    QUEUE_FIRST_CARD_Y = 216,
-    QUEUE_CARD_GAP = 4
+    QUEUE_LIST_X = 82,
+    QUEUE_LIST_Y = 220,
+    QUEUE_LIST_WIDTH = 196,
+    QUEUE_LIST_HEIGHT = 80,
+    QUEUE_ROW_HEIGHT = 48,
+    QUEUE_ROW_GAP = 4
 };
 
 typedef struct {
@@ -22,10 +22,8 @@ typedef struct {
     lv_obj_t *empty_current;
     lv_obj_t *up_next_heading;
     lv_obj_t *empty_queue;
-    lv_obj_t *cards[QUEUE_VISIBLE_UP_NEXT];
-    lv_obj_t *card_titles[QUEUE_VISIBLE_UP_NEXT];
-    lv_obj_t *card_artists[QUEUE_VISIBLE_UP_NEXT];
-    lv_obj_t *more_label;
+    lv_obj_t *list;
+    size_t row_count;
 } queue_view_t;
 
 static queue_view_t view;
@@ -61,6 +59,48 @@ static void on_escape(lv_event_t *event)
     if(target != NULL && target->context.navigate != NULL) {
         target->context.navigate(target->context.user_data,
                                  SORANE_DEST_NOW_PLAYING);
+    }
+}
+
+static lv_obj_t *create_row(lv_obj_t *list, size_t row_index)
+{
+    lv_obj_t *row = lv_obj_create(list);
+    if(row == NULL) return NULL;
+    lv_obj_set_pos(row, 0, (int)row_index * (QUEUE_ROW_HEIGHT + QUEUE_ROW_GAP));
+    lv_obj_set_size(row, QUEUE_LIST_WIDTH - 4, QUEUE_ROW_HEIGHT);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(row, 9, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(SORANE_COLOR_SURFACE), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(row, lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_t *title = sorane_theme_label(row, "", 8, 2,
+        QUEUE_LIST_WIDTH - 20, 19, &lv_font_montserrat_14,
+        SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *artist = sorane_theme_label(row, "", 8, 24,
+        QUEUE_LIST_WIDTH - 20, 17, &lv_font_montserrat_14,
+        SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
+    if(title == NULL || artist == NULL) {
+        lv_obj_delete(row);
+        return NULL;
+    }
+    return row;
+}
+
+static void resize_rows(queue_view_t *target, size_t desired_count)
+{
+    if(target == NULL || target->list == NULL) return;
+    while(target->row_count > desired_count) {
+        lv_obj_t *last = lv_obj_get_child(target->list,
+                                          (int32_t)(target->row_count - 1u));
+        if(last == NULL) break;
+        lv_obj_delete(last);
+        target->row_count--;
+    }
+    while(target->row_count < desired_count) {
+        if(create_row(target->list, target->row_count) == NULL) break;
+        target->row_count++;
     }
 }
 
@@ -107,43 +147,34 @@ static void refresh_view(queue_view_t *target)
                     (snapshot.capabilities & SORANE_PLAYER_CAP_READ_ONLY_QUEUE) != 0u;
 
     set_visible(target->up_next_heading, has_next);
+    set_visible(target->list, has_next);
     set_visible(target->empty_queue, !has_next);
     if(!has_next) {
+        resize_rows(target, 0);
         sorane_theme_set_label(target->empty_queue,
                                have_snapshot ? "No tracks up next" : "Queue unavailable",
                                &lv_font_montserrat_14);
+        return;
     }
 
-    for(size_t row = 0; row < QUEUE_VISIBLE_UP_NEXT; ++row) {
-        size_t queue_index = first_next + row;
+    resize_rows(target, next_count);
+    for(size_t row_index = 0; row_index < target->row_count; ++row_index) {
+        size_t queue_index = first_next + row_index;
         sorane_player_track_info_t track = { 0 };
-        bool available = has_next && queue_index < count &&
-            sorane_player_queue_track(target->context.player, queue_index,
-                                      &track);
-        bool show = has_next && queue_index < count;
-        set_visible(target->cards[row], show);
-        if(!show) continue;
-
-        sorane_theme_set_label(target->card_titles[row],
+        bool available = sorane_player_queue_track(target->context.player,
+                                                    queue_index, &track);
+        lv_obj_t *row = lv_obj_get_child(target->list, (int32_t)row_index);
+        if(row == NULL) continue;
+        lv_obj_t *title = lv_obj_get_child(row, 0);
+        lv_obj_t *artist = lv_obj_get_child(row, 1);
+        sorane_theme_set_label(title,
             available ? nonempty(track.title, "Untitled track")
-                          : "Track information unavailable",
+                      : "Track information unavailable",
             &lv_font_montserrat_14);
-        sorane_theme_set_label(target->card_artists[row],
+        sorane_theme_set_label(artist,
             available ? nonempty(track.artist, "Unknown artist")
-                          : "Unknown artist",
+                      : "Unknown artist",
             &lv_font_montserrat_14);
-    }
-
-    size_t remaining = next_count > QUEUE_VISIBLE_UP_NEXT
-        ? next_count - QUEUE_VISIBLE_UP_NEXT : 0u;
-    if(remaining > 0u) {
-        char more[48];
-        (void)snprintf(more, sizeof(more), "+ %zu more", remaining);
-        sorane_theme_set_label(target->more_label, more, &lv_font_montserrat_14);
-        set_visible(target->more_label, true);
-    }
-    else {
-        set_visible(target->more_label, false);
     }
 }
 
@@ -183,35 +214,28 @@ void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
     view.empty_current = sorane_theme_label(current_card, "", 12, 17, 212, 24,
         &lv_font_montserrat_16, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
 
-    view.up_next_heading = sorane_theme_label(page, "UP NEXT", QUEUE_CARD_X,
-        202, QUEUE_CARD_WIDTH, 16, &lv_font_montserrat_14,
+    view.up_next_heading = sorane_theme_label(page, "UP NEXT", QUEUE_LIST_X,
+        202, QUEUE_LIST_WIDTH, 18, &lv_font_montserrat_14,
         SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
 
-    for(size_t i = 0; i < QUEUE_VISIBLE_UP_NEXT; ++i) {
-        int y = QUEUE_FIRST_CARD_Y + (int)i * (QUEUE_CARD_HEIGHT + QUEUE_CARD_GAP);
-        view.cards[i] = lv_obj_create(page);
-        lv_obj_set_pos(view.cards[i], QUEUE_CARD_X, y);
-        lv_obj_set_size(view.cards[i], QUEUE_CARD_WIDTH, QUEUE_CARD_HEIGHT);
-        lv_obj_clear_flag(view.cards[i], LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_radius(view.cards[i], 10, 0);
-        lv_obj_set_style_bg_color(view.cards[i], lv_color_hex(SORANE_COLOR_SURFACE), 0);
-        lv_obj_set_style_bg_opa(view.cards[i], LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(view.cards[i], lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
-        lv_obj_set_style_border_width(view.cards[i], 1, 0);
-        lv_obj_set_style_pad_all(view.cards[i], 0, 0);
-        view.card_titles[i] = sorane_theme_label(view.cards[i], "", 9, 2,
-            QUEUE_CARD_WIDTH - 18, 18, &lv_font_montserrat_14,
-            SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
-        view.card_artists[i] = sorane_theme_label(view.cards[i], "", 9, 20,
-            QUEUE_CARD_WIDTH - 18, 15, &lv_font_montserrat_14,
-            SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
-    }
+    view.list = lv_obj_create(page);
+    lv_obj_set_pos(view.list, QUEUE_LIST_X, QUEUE_LIST_Y);
+    lv_obj_set_size(view.list, QUEUE_LIST_WIDTH, QUEUE_LIST_HEIGHT);
+    lv_obj_add_flag(view.list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(view.list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(view.list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_bg_opa(view.list, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(view.list, 0, 0);
+    lv_obj_set_style_pad_all(view.list, 0, 0);
+    lv_obj_set_style_bg_color(view.list, lv_color_hex(SORANE_COLOR_ACCENT),
+                              LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(view.list, LV_OPA_50, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(view.list, 3, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(view.list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
 
-    view.empty_queue = sorane_theme_label(page, "", QUEUE_CARD_X, 238,
-        QUEUE_CARD_WIDTH, 20, &lv_font_montserrat_14,
+    view.empty_queue = sorane_theme_label(page, "", QUEUE_LIST_X, 244,
+        QUEUE_LIST_WIDTH, 20, &lv_font_montserrat_14,
         SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
-    view.more_label = sorane_theme_label(page, "", 96, 307, 168, 18,
-        &lv_font_montserrat_14, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     refresh_view(&view);
 }
 
