@@ -59,6 +59,7 @@ endif()
 target_link_libraries(lvgl PUBLIC ${SORANE_SDL_TARGET})
 add_executable(sorane-preview
     src/main.c
+    src/platform/host_sdl.c
     src/ui.c
     src/theme.c
     src/player.c
