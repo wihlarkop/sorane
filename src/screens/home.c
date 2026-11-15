@@ -264,9 +264,9 @@ void sorane_home_create(lv_obj_t *page, const sorane_ui_context_t *context)
     left_input.side = -1;
     right_input.view = &home_view;
     right_input.side = 1;
-    home_view.left_card = create_side_hint(page, 30, &left_input,
+    home_view.left_card = create_side_hint(page, 32, &left_input,
                                             &home_view.left_title);
-    home_view.right_card = create_side_hint(page, 262, &right_input,
+    home_view.right_card = create_side_hint(page, 260, &right_input,
                                              &home_view.right_title);
 
     home_view.center_card = lv_button_create(page);
@@ -337,7 +337,7 @@ void sorane_home_create(lv_obj_t *page, const sorane_ui_context_t *context)
         page, "", 132, 254, 96, 20, &lv_font_montserrat_14,
         SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     (void)sorane_theme_label(page, "Swipe or Left / Right; Enter opens", 74,
-                             278, 212, 18, &lv_font_montserrat_14,
+                             274, 212, 18, &lv_font_montserrat_14,
                              SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
 
     render_selection(&home_view);
