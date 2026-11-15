@@ -59,14 +59,14 @@ Active-card focus-expanded corners remain within radius 153 px. Queue is explana
 
 | Element | Root bounds | Detail bounds | Notes |
 | --- | --- | --- | --- |
-| Back arrow | `(90,56,48,48)` | `(90,56,48,48)` | Sits above the category tabs and aligns to the header. It leaves 8 px from the button box to the tabs and about 3 px after the rounded focus outline; both remain inside radius 156. |
-| Header | `(146,66,138,24)` | `(73,106,239,26)` | Root shows current category; detail shows `ALBUM DETAIL` or `ARTIST DETAIL`. |
-| Gesture hint | `(146,93,138,18)` | Hidden | Compact “Hold row, slide A-Z”; 14 px muted but readable. |
-| Category tabs | `(50,112,80,48)`, `(140,112,80,48)`, `(230,112,80,48)` | Hidden | Albums / Artists / Tracks; focus-expanded corners stay below 156 px. |
-| Detail title | — | `(73,106,239,26)` | 20 px, end-ellipsis, left-aligned with row text. |
-| Detail context | — | `(73,134,239,18)` | 14 px artist/count/context; omit empty metadata. |
-| List viewport | `(58,170,244,96)` | `(58,170,244,96)` | Scrollbar stays inside viewport; exactly two 48 px rows are visible. |
-| Row card | `(63,170+48n,224,48)` | `(63,170+48n,224,48)` | 16 px title, 14 px secondary metadata; left-aligned consistently. A focused row clipped by the viewport keeps its outline inside the circle. |
+| Back arrow | `(90,62,48,48)` | `(90,62,48,48)` | Aligns vertically with the root header and stays inside radius 156. It leaves 18 px from its button box to the tabs; the expanded focus outlines have about 8 px between them. |
+| Header | `(146,73,138,24)` | `(73,119,239,26)` | Root shows current category; detail shows `ALBUM DETAIL` or `ARTIST DETAIL`. |
+| Gesture hint | `(146,100,138,18)` | Hidden | Compact “Hold row, slide A-Z”; 14 px muted but readable. |
+| Category tabs | `(50,128,80,48)`, `(140,128,80,48)`, `(230,128,80,48)` | Hidden | Albums / Artists / Tracks; focus-expanded corners stay below 156 px. The left tab's outer upper corner is about 147 px from center. |
+| Detail title | — | `(73,119,239,26)` | 20 px, end-ellipsis, left-aligned with row text and below the Back focus outline. |
+| Detail context | — | `(73,147,239,18)` | 14 px artist/count/context; omit empty metadata. |
+| List viewport | `(62,186,236,96)` | `(62,186,236,96)` | Scrollbar stays inside viewport; exactly two 48 px rows are visible. Its lower outer corner is about 154 px from center. |
+| Row card | `(67,186+48n,224,48)` | `(67,186+48n,224,48)` | 16 px title, 14 px secondary metadata; left-aligned consistently. A focused row clipped by the viewport keeps its outline inside the circle. |
 
 Selected rows use a leading accent marker plus border/fill, never color alone. The active detail stack retains category, parent selection, and per-level scroll. Long text ends with an ellipsis in fixed rows; full values remain available in the matching detail/context path. Japanese metadata stays in the CJK font and is never transliterated.
 
@@ -74,7 +74,7 @@ Selected rows use a leading accent marker plus border/fill, never color alone. T
 
 - Idle rows keep normal 48 px tap behavior and vertical scrolling.
 - A stationary press starts a 450 ms deadline. If the press is released, lost, or moves beyond 10 px before the deadline, cancel without a jump; vertical movement continues as list scrolling.
-- At the deadline, while the pointer is still down and within slop, show the overlay immediately at the current bucket. The centered overlay is `(60,128,240,104)`; its 32 px letter and 14 px instruction fit within radius 156. The overlay is visual-only and does not steal the pressed row.
+- At the deadline, while the pointer is still down and within slop, show the overlay immediately at the current bucket. The compact overlay is `(70,182,220,96)`, centered over the list rather than the tabs; its 32 px letter and 14 px instruction fit within radius 156. The overlay is visual-only and does not steal the pressed row.
 - While active, pointer x maps continuously over the list band `x=58..302` to `#`, `A–Z`, `Other`; update the large letter during the same pointer read, without easing. Disable list scrolling until release/cancel.
 - Release selects the first row in the bucket. Empty buckets show and select the next populated bucket, wrapping to the first, matching the existing S1 fixture ordering. Escape and LVGL press loss dismiss without moving scroll or changing selection. The originating row’s later click is consumed.
 

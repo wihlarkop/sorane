@@ -6,9 +6,9 @@
 #include "demo_library.h"
 
 enum {
-    LIBRARY_LIST_X = 58,
-    LIBRARY_LIST_Y = 170,
-    LIBRARY_LIST_WIDTH = 244,
+    LIBRARY_LIST_X = 62,
+    LIBRARY_LIST_Y = 186,
+    LIBRARY_LIST_WIDTH = 236,
     LIBRARY_LIST_HEIGHT = 96,
     LIBRARY_ROW_X = 5,
     LIBRARY_ROW_WIDTH = 224,
@@ -859,18 +859,18 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     lv_obj_add_event_cb(page, on_escape, LV_EVENT_KEY, target);
 
     target->back_button = sorane_theme_icon_button(page, SORANE_ICON_BACK,
-                                                    90, 56, 48, 48,
+                                                    90, 62, 48, 48,
                                                     false, on_back, target);
-    target->title = sorane_theme_label(page, "Albums", 146, 66, 138, 24,
+    target->title = sorane_theme_label(page, "Albums", 146, 73, 138, 24,
                                        &lv_font_montserrat_20,
                                        SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
-    target->hint = sorane_theme_label(page, "Hold row, slide A-Z", 146, 93, 138, 18,
+    target->hint = sorane_theme_label(page, "Hold row, slide A-Z", 146, 100, 138, 18,
                                       &lv_font_montserrat_14,
                                       SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
-    target->detail_title = sorane_theme_label(page, "", 73, 106, 239, 26,
+    target->detail_title = sorane_theme_label(page, "", 73, 119, 239, 26,
                                               &lv_font_montserrat_20,
                                               SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
-    target->detail_context = sorane_theme_label(page, "", 73, 134, 239, 18,
+    target->detail_context = sorane_theme_label(page, "", 73, 147, 239, 18,
                                                 &lv_font_montserrat_14,
                                                 SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
     lv_obj_add_flag(target->detail_title, LV_OBJ_FLAG_HIDDEN);
@@ -878,7 +878,7 @@ static void create_view(library_view_t *target, lv_obj_t *page,
 
     for(size_t i = 0; i < 3; ++i) {
         target->category_buttons[i] = sorane_theme_button(page, category_labels[i],
-                                                           50 + (int)i * 90, 112,
+                                                           50 + (int)i * 90, 128,
                                                            80, 48,
                                                            i == 0, on_category, target);
         lv_obj_set_style_radius(target->category_buttons[i], 13, 0);
@@ -902,8 +902,8 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     lv_obj_add_event_cb(target->list, on_list_scroll, LV_EVENT_SCROLL, target);
 
     target->scrub_overlay = lv_obj_create(page);
-    lv_obj_set_size(target->scrub_overlay, 240, 104);
-    lv_obj_center(target->scrub_overlay);
+    lv_obj_set_pos(target->scrub_overlay, 70, 182);
+    lv_obj_set_size(target->scrub_overlay, 220, 96);
     lv_obj_clear_flag(target->scrub_overlay, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_radius(target->scrub_overlay, 20, 0);
     lv_obj_set_style_bg_color(target->scrub_overlay, lv_color_hex(SORANE_COLOR_ACCENT_DK), 0);
@@ -912,13 +912,13 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     lv_obj_set_style_border_width(target->scrub_overlay, 2, 0);
     lv_obj_set_style_pad_all(target->scrub_overlay, 0, 0);
     target->scrub_overlay_label = sorane_theme_label(target->scrub_overlay,
-                                                      "A", 8, 4, 224, 52,
+                                                      "A", 8, 2, 204, 52,
                                                       &lv_font_montserrat_32,
                                                       SORANE_COLOR_TEXT,
                                                       LV_TEXT_ALIGN_CENTER);
     target->scrub_overlay_hint = sorane_theme_label(target->scrub_overlay,
                                                      "Slide, then release",
-                                                     8, 66, 224, 22,
+                                                     8, 62, 204, 22,
                                                      &lv_font_montserrat_14,
                                                      SORANE_COLOR_MUTED,
                                                      LV_TEXT_ALIGN_CENTER);
