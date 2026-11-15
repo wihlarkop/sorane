@@ -40,6 +40,7 @@ typedef struct {
     const char *album_id;
     const char *artist_id;
     uint32_t artwork_seed;
+    uint32_t duration_ms;
 } sorane_demo_track_t;
 
 size_t sorane_demo_count(sorane_demo_kind_t kind);
