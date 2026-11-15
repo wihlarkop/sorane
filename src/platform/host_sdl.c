@@ -52,7 +52,7 @@ bool sorane_platform_init(sorane_platform_t *platform)
     }
 
     lv_sdl_window_set_title(display, SORANE_HOST_WINDOW_TITLE);
-    if(lv_sdl_mouse_create() == NULL) {
+    if(lv_sdl_mouse_create() == NULL || lv_sdl_keyboard_create() == NULL) {
         release_lvgl();
         return false;
     }

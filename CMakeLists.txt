@@ -76,3 +76,24 @@ add_executable(sorane-preview
 )
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
 target_include_directories(sorane-preview PRIVATE src)
+
+# The pure parser fixture is portable and is built on both host platforms.
+enable_testing()
+add_subdirectory(tools/device)
+
+# Compile the Linux adapter against the native Linux host ABI as a source check.
+# Cross builds are deliberately excluded until S3-TGT-01 supplies verified
+# compiler/ELF evidence. This object target is not linked into the host app.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+    add_library(sorane-device-source-check OBJECT
+        src/platform/device_fb.c
+        src/platform/device_input.c
+        src/platform/device_input_parser.c
+        src/platform/device_platform.c
+    )
+    target_link_libraries(sorane-device-source-check PRIVATE lvgl)
+    target_include_directories(sorane-device-source-check PRIVATE src)
+    target_compile_options(sorane-device-source-check PRIVATE
+        -Wall -Wextra -Werror
+    )
+endif()

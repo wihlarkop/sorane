@@ -31,6 +31,16 @@ static const sorane_destination_t menu_destinations[] = {
     SORANE_DEST_QUEUE
 };
 
+static lv_indev_t *find_keypad_input(void)
+{
+    lv_indev_t *input = lv_indev_get_next(NULL);
+    while(input != NULL) {
+        if(lv_indev_get_type(input) == LV_INDEV_TYPE_KEYPAD) return input;
+        input = lv_indev_get_next(input);
+    }
+    return NULL;
+}
+
 static void refresh_active_page(void)
 {
     switch(app.active_destination) {
@@ -237,7 +247,7 @@ void sorane_ui_init(sorane_player_t *player)
     app.active_destination = SORANE_DEST_NOW_PLAYING;
     app.menu_origin_destination = SORANE_DEST_NOW_PLAYING;
     lv_group_set_default(app.groups[SORANE_DEST_NOW_PLAYING]);
-    app.keyboard = lv_sdl_keyboard_create();
+    app.keyboard = find_keypad_input();
     if(app.keyboard != NULL) lv_indev_set_group(app.keyboard, app.groups[SORANE_DEST_NOW_PLAYING]);
 
     sorane_player_snapshot_t snapshot;
