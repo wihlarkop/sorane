@@ -74,7 +74,7 @@ Selected rows use a leading accent marker plus border/fill, never color alone. T
 
 - Idle rows keep normal 48 px tap behavior and vertical scrolling.
 - A stationary press starts a 450 ms deadline. If the press is released, lost, or moves beyond 10 px before the deadline, cancel without a jump; vertical movement continues as list scrolling.
-- At the deadline, while the pointer is still down and within slop, show the overlay immediately at the current bucket. The centered overlay is `(32,136,296,88)`; its focused/drag band and text fit within radius 156. The overlay is visual-only and does not steal the pressed row.
+- At the deadline, while the pointer is still down and within slop, show the overlay immediately at the current bucket. The centered overlay is `(40,136,280,88)`; its letter and compact instruction fit within radius 156. The overlay is visual-only and does not steal the pressed row.
 - While active, pointer x maps continuously over the list band `x=58..302` to `#`, `A–Z`, `Other`; update the large letter during the same pointer read, without easing. Disable list scrolling until release/cancel.
 - Release selects the first row in the bucket. Empty buckets show and select the next populated bucket, wrapping to the first, matching the existing S1 fixture ordering. Escape and LVGL press loss dismiss without moving scroll or changing selection. The originating row’s later click is consumed.
 
