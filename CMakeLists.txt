@@ -57,6 +57,13 @@ endif()
 
 # LVGL's SDL backend is compiled into LVGL and requires SDL includes/linkage.
 target_link_libraries(lvgl PUBLIC ${SORANE_SDL_TARGET})
-add_executable(sorane-preview src/main.c src/ui.c)
+add_executable(sorane-preview
+    src/main.c
+    src/ui.c
+    src/theme.c
+    src/demo_library.c
+    src/screens/now_playing.c
+    src/screens/library.c
+)
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
 target_include_directories(sorane-preview PRIVATE src)

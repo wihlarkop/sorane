@@ -1,0 +1,943 @@
+#include "screens.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "demo_library.h"
+
+enum {
+    LIBRARY_LIST_X = 62,
+    LIBRARY_LIST_Y = 186,
+    LIBRARY_LIST_WIDTH = 236,
+    LIBRARY_LIST_HEIGHT = 96,
+    LIBRARY_ROW_X = 5,
+    LIBRARY_ROW_WIDTH = 224,
+    LIBRARY_ROW_HEIGHT = 48,
+    MAX_ITEMS = 16,
+    ALPHABET_BUCKETS = 28,
+    MAX_NAV_DEPTH = 2,
+    HOLD_MS = 450,
+    HOLD_SLOP = 10
+};
+
+typedef enum {
+    LIBRARY_ROOT = 0,
+    LIBRARY_ALBUM_DETAIL,
+    LIBRARY_ARTIST_DETAIL
+} library_mode_t;
+
+typedef struct {
+    library_mode_t mode;
+    const char *detail_id;
+    int scroll_y;
+    size_t selected;
+} library_history_entry_t;
+
+typedef enum {
+    ITEM_ALBUM = 0,
+    ITEM_ARTIST,
+    ITEM_TRACK
+} library_item_kind_t;
+
+typedef struct {
+    const char *id;
+    const char *title;
+    const char *subtitle;
+    char bucket;
+    library_item_kind_t kind;
+} library_item_t;
+
+typedef struct {
+    lv_obj_t *page;
+    sorane_ui_context_t context;
+    lv_obj_t *title;
+    lv_obj_t *hint;
+    lv_obj_t *detail_title;
+    lv_obj_t *detail_context;
+    lv_obj_t *back_button;
+    lv_obj_t *category_buttons[3];
+    lv_obj_t *list;
+    lv_obj_t *scrub_overlay;
+    lv_obj_t *scrub_overlay_label;
+    lv_obj_t *scrub_overlay_hint;
+    lv_timer_t *feedback_timer;
+    sorane_demo_kind_t category;
+    library_mode_t mode;
+    const char *detail_id;
+    int root_scroll_y;
+    size_t root_selected;
+    int detail_scroll_y;
+    size_t detail_selected;
+    library_history_entry_t history[MAX_NAV_DEPTH];
+    size_t history_depth;
+    library_item_t items[MAX_ITEMS];
+    size_t item_count;
+    lv_obj_t *row_buttons[MAX_ITEMS];
+    lv_obj_t *selection_marks[MAX_ITEMS];
+    bool rendering;
+    bool press_active;
+    bool scrub_active;
+    bool hold_cancelled;
+    lv_obj_t *press_row;
+    lv_obj_t *ignore_next_click;
+    lv_indev_t *press_indev;
+    lv_timer_t *hold_timer;
+    lv_point_t press_origin;
+    char scrub_bucket;
+    char shown_bucket;
+} library_view_t;
+
+typedef struct {
+    library_view_t *target;
+    library_mode_t mode;
+    const char *detail_id;
+} pending_detail_t;
+
+static library_view_t view;
+static const char *const category_labels[] = { "Albums", "Artists", "Tracks" };
+static const char bucket_labels[ALPHABET_BUCKETS + 1] = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+static void set_mode(library_view_t *target, library_mode_t mode, const char *detail_id);
+static void on_row_clicked(lv_event_t *event);
+static void on_row_input(lv_event_t *event);
+static void cancel_input(library_view_t *target, bool suppress_click);
+static void arm_scrub(lv_timer_t *timer);
+
+static void apply_pending_detail(void *user_data)
+{
+    pending_detail_t *pending = user_data;
+    if(pending == NULL) return;
+    set_mode(pending->target, pending->mode, pending->detail_id);
+    lv_free(pending);
+}
+
+static void defer_detail(library_view_t *target, library_mode_t mode,
+                         const char *detail_id)
+{
+    pending_detail_t *pending = lv_malloc(sizeof(*pending));
+    if(pending == NULL) return;
+    pending->target = target;
+    pending->mode = mode;
+    pending->detail_id = detail_id;
+    (void)lv_async_call(apply_pending_detail, pending);
+}
+
+static sorane_demo_kind_t category_for_index(size_t index)
+{
+    if(index > SORANE_DEMO_TRACKS) return SORANE_DEMO_ALBUMS;
+    return (sorane_demo_kind_t)index;
+}
+
+static char bucket_for_title(const char *title)
+{
+    if(title == NULL || title[0] == '\0') return '\0';
+    unsigned char first = (unsigned char)title[0];
+    if(first >= 0x80u) return '\0';
+    if(first >= 'a' && first <= 'z') return (char)(first - 'a' + 'A');
+    if(first >= 'A' && first <= 'Z') return (char)first;
+    return '#';
+}
+
+static void append_item(library_view_t *target, const char *id,
+                        const char *title, const char *subtitle,
+                        char bucket, library_item_kind_t kind)
+{
+    if(target->item_count >= MAX_ITEMS) return;
+    library_item_t *item = &target->items[target->item_count++];
+    item->id = id;
+    item->title = title;
+    item->subtitle = subtitle;
+    item->bucket = bucket;
+    item->kind = kind;
+}
+
+static void populate_items(library_view_t *target)
+{
+    target->item_count = 0;
+    if(target->mode == LIBRARY_ROOT) {
+        size_t count = sorane_demo_count(target->category);
+        for(size_t i = 0; i < count && i < MAX_ITEMS; ++i) {
+            const sorane_demo_row_t *row = sorane_demo_row(target->category, i);
+            if(row == NULL) continue;
+            library_item_kind_t kind = target->category == SORANE_DEMO_ALBUMS
+                ? ITEM_ALBUM : target->category == SORANE_DEMO_ARTISTS
+                    ? ITEM_ARTIST : ITEM_TRACK;
+            append_item(target, row->id, row->title, row->subtitle,
+                        row->bucket, kind);
+        }
+        return;
+    }
+
+    if(target->mode == LIBRARY_ALBUM_DETAIL) {
+        const sorane_demo_album_t *album = sorane_demo_album(target->detail_id);
+        if(album == NULL) return;
+        size_t count = sorane_demo_album_track_count(target->detail_id);
+        for(size_t i = 0; i < count && i < MAX_ITEMS; ++i) {
+            const sorane_demo_track_t *track = sorane_demo_album_track(target->detail_id, i);
+            if(track != NULL) {
+                append_item(target, track->id, track->title, track->artist,
+                            bucket_for_title(track->title), ITEM_TRACK);
+            }
+        }
+        return;
+    }
+
+    const sorane_demo_artist_t *artist = sorane_demo_artist(target->detail_id);
+    if(artist == NULL) return;
+    size_t album_count = sorane_demo_artist_album_count(target->detail_id);
+    for(size_t i = 0; i < album_count && i < MAX_ITEMS; ++i) {
+        const sorane_demo_album_t *album = sorane_demo_artist_album(target->detail_id, i);
+        if(album != NULL) {
+            append_item(target, album->id, album->title, "ALBUM",
+                        bucket_for_title(album->title), ITEM_ALBUM);
+        }
+    }
+    size_t track_count = sorane_demo_artist_track_count(target->detail_id);
+    for(size_t i = 0; i < track_count && i < MAX_ITEMS; ++i) {
+        const sorane_demo_track_t *track = sorane_demo_artist_track(target->detail_id, i);
+        if(track != NULL) {
+            append_item(target, track->id, track->title, "TRACK",
+                        bucket_for_title(track->title), ITEM_TRACK);
+        }
+    }
+}
+
+static size_t current_selection(const library_view_t *target)
+{
+    return target->mode == LIBRARY_ROOT ? target->root_selected : target->detail_selected;
+}
+
+static void style_row_selection(library_view_t *target, size_t index, bool selected)
+{
+    if(index >= MAX_ITEMS || target->row_buttons[index] == NULL) return;
+    lv_obj_t *button = target->row_buttons[index];
+    lv_obj_set_style_bg_color(button,
+                              lv_color_hex(selected ? SORANE_COLOR_ACCENT_DK
+                                                    : SORANE_COLOR_SURFACE), 0);
+    lv_obj_set_style_border_color(button,
+                                  lv_color_hex(selected ? SORANE_COLOR_ACCENT
+                                                        : SORANE_COLOR_SURFACE_2), 0);
+    lv_obj_set_style_border_width(button, 1, 0);
+    if(target->selection_marks[index] != NULL) {
+        if(selected) lv_obj_clear_flag(target->selection_marks[index], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(target->selection_marks[index], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void set_current_selection(library_view_t *target, size_t selected)
+{
+    size_t previous = current_selection(target);
+    if(target->mode == LIBRARY_ROOT) target->root_selected = selected;
+    else target->detail_selected = selected;
+
+    if(previous != selected) style_row_selection(target, previous, false);
+    style_row_selection(target, selected, true);
+}
+
+static int current_scroll(const library_view_t *target)
+{
+    return target->list != NULL ? lv_obj_get_scroll_y(target->list) : 0;
+}
+
+static void remember_current(library_view_t *target)
+{
+    if(target->history_depth >= MAX_NAV_DEPTH) return;
+    library_history_entry_t *entry = &target->history[target->history_depth++];
+    entry->mode = target->mode;
+    entry->detail_id = target->detail_id;
+    entry->scroll_y = current_scroll(target);
+    entry->selected = current_selection(target);
+}
+
+static void restore_history_entry(library_view_t *target,
+                                  const library_history_entry_t *entry)
+{
+    if(entry->mode == LIBRARY_ROOT) {
+        target->root_selected = entry->selected;
+        target->root_scroll_y = entry->scroll_y;
+    }
+    else {
+        target->detail_selected = entry->selected;
+        target->detail_scroll_y = entry->scroll_y;
+    }
+}
+
+static void render_list(library_view_t *target, int restore_scroll)
+{
+    if(target->list == NULL) return;
+    if(target->press_active || target->hold_timer != NULL) {
+        cancel_input(target, true);
+    }
+    target->rendering = true;
+    lv_obj_clean(target->list);
+    memset(target->row_buttons, 0, sizeof(target->row_buttons));
+    memset(target->selection_marks, 0, sizeof(target->selection_marks));
+    populate_items(target);
+    for(size_t i = 0; i < target->item_count; ++i) {
+        const library_item_t *item = &target->items[i];
+        int y = (int)i * LIBRARY_ROW_HEIGHT;
+        const char *title = item->title != NULL && item->title[0] != '\0'
+            ? item->title : "Untitled";
+        const bool has_subtitle = item->subtitle != NULL && item->subtitle[0] != '\0';
+        lv_obj_t *button = sorane_theme_button(target->list, title,
+                                               LIBRARY_ROW_X, y, LIBRARY_ROW_WIDTH,
+                                               LIBRARY_ROW_HEIGHT,
+                                               i == current_selection(target),
+                                               on_row_clicked, target);
+        if(button == NULL) continue;
+        target->row_buttons[i] = button;
+        lv_obj_add_flag(button, LV_OBJ_FLAG_PRESS_LOCK);
+        lv_obj_set_style_radius(button, 12, 0);
+        lv_obj_set_style_border_width(button, 1, 0);
+        lv_obj_set_style_pad_all(button, 0, 0);
+        lv_obj_t *label = lv_obj_get_child(button, 0);
+        if(label != NULL) {
+            sorane_theme_set_label(label, title, &lv_font_montserrat_16);
+            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+            lv_obj_set_width(label, LIBRARY_ROW_WIDTH - 18);
+            lv_obj_set_height(label, 22);
+            lv_obj_align(label, LV_ALIGN_TOP_LEFT, 9, has_subtitle ? 1 : 13);
+        }
+        lv_obj_t *mark = lv_obj_create(button);
+        if(mark != NULL) {
+            target->selection_marks[i] = mark;
+            lv_obj_set_pos(mark, 5, 10);
+            lv_obj_set_size(mark, 3, 28);
+            lv_obj_clear_flag(mark, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_style_radius(mark, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(mark, lv_color_hex(SORANE_COLOR_ACCENT), 0);
+            lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_width(mark, 0, 0);
+            if(i != current_selection(target)) lv_obj_add_flag(mark, LV_OBJ_FLAG_HIDDEN);
+        }
+        if(has_subtitle) {
+            lv_obj_t *subtitle = sorane_theme_label(button, item->subtitle,
+                                                    0, 0, LIBRARY_ROW_WIDTH - 18, 18,
+                                                    &lv_font_montserrat_14,
+                                                    SORANE_COLOR_MUTED,
+                                                    LV_TEXT_ALIGN_LEFT);
+            if(subtitle != NULL) lv_obj_align(subtitle, LV_ALIGN_TOP_LEFT, 9, 26);
+        }
+        lv_obj_add_event_cb(button, on_row_input, LV_EVENT_PRESSED, target);
+        lv_obj_add_event_cb(button, on_row_input, LV_EVENT_PRESSING, target);
+        lv_obj_add_event_cb(button, on_row_input, LV_EVENT_RELEASED, target);
+        lv_obj_add_event_cb(button, on_row_input, LV_EVENT_PRESS_LOST, target);
+    }
+    if(target->item_count == 0u) {
+        const char *empty_text = target->mode == LIBRARY_ALBUM_DETAIL
+            ? "No tracks in this album"
+            : target->mode == LIBRARY_ARTIST_DETAIL
+                ? "No albums or tracks for this artist"
+                : "Nothing here yet";
+        (void)sorane_theme_label(target->list, empty_text, 8, 14,
+                                 LIBRARY_LIST_WIDTH - 16, 24,
+                                 &lv_font_montserrat_16,
+                                 SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    }
+    lv_obj_scroll_to_y(target->list, restore_scroll, LV_ANIM_OFF);
+    target->rendering = false;
+    int actual_scroll = lv_obj_get_scroll_y(target->list);
+    if(target->mode == LIBRARY_ROOT) target->root_scroll_y = actual_scroll;
+    else target->detail_scroll_y = actual_scroll;
+}
+
+static void update_title(library_view_t *target)
+{
+    if(target->mode == LIBRARY_ROOT) {
+        sorane_theme_set_label(target->title, category_labels[target->category],
+                               &lv_font_montserrat_20);
+        lv_obj_clear_flag(target->title, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(target->hint, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(target->detail_title, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(target->detail_context, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+
+    const char *detail_name = "Untitled";
+    char context_text[128];
+    const char *heading = target->mode == LIBRARY_ALBUM_DETAIL
+        ? "ALBUM DETAIL" : "ARTIST DETAIL";
+    if(target->mode == LIBRARY_ALBUM_DETAIL) {
+        const sorane_demo_album_t *album = sorane_demo_album(target->detail_id);
+        if(album != NULL && album->title != NULL && album->title[0] != '\0') {
+            detail_name = album->title;
+        }
+        const char *artist_name = album != NULL && album->artist != NULL
+            ? album->artist : "";
+        size_t track_count = sorane_demo_album_track_count(target->detail_id);
+        if(artist_name[0] != '\0') {
+            (void)snprintf(context_text, sizeof(context_text), "%s / %zu tracks",
+                           artist_name, track_count);
+        }
+        else {
+            (void)snprintf(context_text, sizeof(context_text), "%zu tracks", track_count);
+        }
+    }
+    else {
+        const sorane_demo_artist_t *artist = sorane_demo_artist(target->detail_id);
+        if(artist != NULL && artist->name != NULL && artist->name[0] != '\0') {
+            detail_name = artist->name;
+        }
+        (void)snprintf(context_text, sizeof(context_text), "%zu albums / %zu tracks",
+                       sorane_demo_artist_album_count(target->detail_id),
+                       sorane_demo_artist_track_count(target->detail_id));
+    }
+
+    sorane_theme_set_label(target->title, heading, &lv_font_montserrat_14);
+    sorane_theme_set_label(target->detail_title, detail_name, &lv_font_montserrat_20);
+    sorane_theme_set_label(target->detail_context, context_text, &lv_font_montserrat_14);
+    lv_obj_clear_flag(target->title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->detail_title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->detail_context, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void set_mode(library_view_t *target, library_mode_t mode, const char *detail_id)
+{
+    target->mode = mode;
+    target->detail_id = detail_id;
+    if(target->back_button != NULL) {
+        lv_obj_clear_flag(target->back_button, LV_OBJ_FLAG_HIDDEN);
+    }
+    for(size_t i = 0; i < 3; ++i) {
+        if(target->category_buttons[i] == NULL) continue;
+        if(mode == LIBRARY_ROOT) lv_obj_clear_flag(target->category_buttons[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(target->category_buttons[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    update_title(target);
+    render_list(target, mode == LIBRARY_ROOT ? target->root_scroll_y : target->detail_scroll_y);
+    if(mode == LIBRARY_ROOT) {
+        size_t selected = current_selection(target);
+        if(selected < target->item_count && target->row_buttons[selected] != NULL) {
+            lv_group_focus_obj(target->row_buttons[selected]);
+        }
+    }
+    else if(target->back_button != NULL) {
+        lv_group_focus_obj(target->back_button);
+    }
+}
+
+static void on_list_scroll(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_SCROLL) return;
+    library_view_t *target = lv_event_get_user_data(event);
+    if(target == NULL || target->list == NULL || target->rendering) return;
+    int scroll_y = lv_obj_get_scroll_y(target->list);
+    if(target->mode == LIBRARY_ROOT) target->root_scroll_y = scroll_y;
+    else target->detail_scroll_y = scroll_y;
+}
+
+static void on_list_scroll_begin(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_SCROLL_BEGIN) return;
+    library_view_t *target = lv_event_get_user_data(event);
+    if(target != NULL && target->press_active && !target->scrub_active) {
+        target->hold_cancelled = true;
+        if(target->hold_timer != NULL) {
+            lv_timer_delete(target->hold_timer);
+            target->hold_timer = NULL;
+        }
+    }
+}
+
+static void navigate_to_track(library_view_t *target, const char *track_id)
+{
+    const sorane_demo_track_t *track = sorane_demo_track(track_id);
+    if(track == NULL || target->context.state == NULL) return;
+    for(size_t i = 0; i < sorane_demo_count(SORANE_DEMO_TRACKS); ++i) {
+        const sorane_demo_track_t *candidate = sorane_demo_track_at(i);
+        if(candidate != NULL && candidate == track) {
+            target->context.state->current_track_index = i;
+            break;
+        }
+    }
+    if(target->context.navigate != NULL) {
+        target->context.navigate(target->context.user_data, SORANE_DEST_NOW_PLAYING);
+    }
+}
+
+static void on_row_clicked(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    library_view_t *target = lv_event_get_user_data(event);
+    lv_obj_t *button = lv_event_get_target(event);
+    if(target == NULL || button == NULL) return;
+    if(target->ignore_next_click == button) {
+        target->ignore_next_click = NULL;
+        return;
+    }
+    size_t index = 0;
+    while(index < target->item_count && target->row_buttons[index] != button) ++index;
+    if(index >= target->item_count) return;
+    library_item_t item = target->items[index];
+    if(target->mode == LIBRARY_ROOT) {
+        set_current_selection(target, index);
+        target->root_scroll_y = current_scroll(target);
+        if(item.kind == ITEM_ALBUM) {
+            remember_current(target);
+            target->detail_selected = 0;
+            target->detail_scroll_y = 0;
+            defer_detail(target, LIBRARY_ALBUM_DETAIL, item.id);
+        }
+        else if(item.kind == ITEM_ARTIST) {
+            remember_current(target);
+            target->detail_selected = 0;
+            target->detail_scroll_y = 0;
+            defer_detail(target, LIBRARY_ARTIST_DETAIL, item.id);
+        }
+        else navigate_to_track(target, item.id);
+        return;
+    }
+    set_current_selection(target, index);
+    target->detail_scroll_y = current_scroll(target);
+    if(item.kind == ITEM_ALBUM) {
+        remember_current(target);
+        target->detail_selected = 0;
+        target->detail_scroll_y = 0;
+        defer_detail(target, LIBRARY_ALBUM_DETAIL, item.id);
+    }
+    else if(item.kind == ITEM_TRACK) {
+        navigate_to_track(target, item.id);
+    }
+}
+
+static void go_back(library_view_t *target)
+{
+    if(target->mode != LIBRARY_ROOT) {
+        if(target->history_depth == 0) return;
+        library_history_entry_t entry = target->history[--target->history_depth];
+        restore_history_entry(target, &entry);
+        set_mode(target, entry.mode, entry.detail_id);
+        return;
+    }
+    if(target->context.navigate != NULL) {
+        target->context.navigate(target->context.user_data, SORANE_DEST_NOW_PLAYING);
+    }
+}
+
+static void on_back(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    go_back(lv_event_get_user_data(event));
+}
+
+static void deferred_back(void *user_data)
+{
+    go_back(user_data);
+}
+
+static void on_escape(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_KEY) return;
+    uint32_t key = lv_event_get_key(event);
+    if(key != LV_KEY_ESC && key != LV_KEY_BACKSPACE) return;
+    library_view_t *target = lv_event_get_user_data(event);
+    if(target == NULL) return;
+    if(target->press_active || target->scrub_active) {
+        cancel_input(target, true);
+        return;
+    }
+    if(target->mode == LIBRARY_ROOT) go_back(target);
+    else (void)lv_async_call(deferred_back, target);
+}
+
+static int bucket_index(char bucket)
+{
+    if(bucket == '#') return 0;
+    if(bucket >= 'A' && bucket <= 'Z') return 1 + bucket - 'A';
+    return ALPHABET_BUCKETS - 1;
+}
+
+static char bucket_for_x(int x)
+{
+    int local_x = x - LIBRARY_LIST_X;
+    if(local_x < 0) local_x = 0;
+    if(local_x > LIBRARY_LIST_WIDTH) local_x = LIBRARY_LIST_WIDTH;
+    int index = (local_x * ALPHABET_BUCKETS + LIBRARY_LIST_WIDTH / 2) /
+                LIBRARY_LIST_WIDTH;
+    if(index >= ALPHABET_BUCKETS) index = ALPHABET_BUCKETS - 1;
+    return bucket_labels[index];
+}
+
+static int distance_squared(const lv_point_t *a, const lv_point_t *b)
+{
+    int dx = a->x - b->x;
+    int dy = a->y - b->y;
+    return dx * dx + dy * dy;
+}
+
+static size_t nearest_bucket_item(library_view_t *target, char selected,
+                                  char *resolved)
+{
+    int start = bucket_index(selected);
+    int best_distance = ALPHABET_BUCKETS + 1;
+    size_t best = target->item_count;
+    char best_bucket = selected;
+    for(size_t i = 0; i < target->item_count; ++i) {
+        char bucket = target->items[i].bucket;
+        int index = bucket_index(bucket);
+        int distance = index - start;
+        if(distance < 0) distance += ALPHABET_BUCKETS;
+        if(distance < best_distance) {
+            best_distance = distance;
+            best = i;
+            best_bucket = bucket;
+        }
+    }
+    if(resolved != NULL) *resolved = best_bucket;
+    return best;
+}
+
+static void hide_feedback(lv_timer_t *timer)
+{
+    library_view_t *target = lv_timer_get_user_data(timer);
+    if(target != NULL) {
+        target->feedback_timer = NULL;
+        if(target->scrub_overlay != NULL) {
+            lv_obj_add_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    lv_timer_delete(timer);
+}
+
+static void update_scrub_visual(library_view_t *target, char bucket)
+{
+    target->scrub_bucket = bucket;
+    char line[32];
+    if(bucket == '\0') (void)snprintf(line, sizeof(line), "OTHER");
+    else (void)snprintf(line, sizeof(line), " %c ", bucket);
+    sorane_theme_set_label(target->scrub_overlay_label, line,
+                           bucket == '\0' ? &lv_font_montserrat_20
+                                           : &lv_font_montserrat_32);
+    lv_obj_clear_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void begin_scrub(library_view_t *target, int x)
+{
+    target->scrub_active = true;
+    lv_obj_set_scroll_dir(target->list, LV_DIR_NONE);
+    target->shown_bucket = bucket_for_x(x);
+    update_scrub_visual(target, target->shown_bucket);
+}
+
+static void cancel_input(library_view_t *target, bool suppress_click)
+{
+    if(target == NULL) return;
+    if(suppress_click && target->press_row != NULL) {
+        target->ignore_next_click = target->press_row;
+    }
+    else if(!suppress_click && target->press_row != NULL &&
+            target->ignore_next_click == target->press_row) {
+        target->ignore_next_click = NULL;
+    }
+    if(target->list != NULL) {
+        lv_obj_set_scroll_dir(target->list, LV_DIR_VER);
+    }
+    if(target->hold_timer != NULL) {
+        lv_timer_delete(target->hold_timer);
+        target->hold_timer = NULL;
+    }
+    if(target->feedback_timer != NULL) {
+        lv_timer_delete(target->feedback_timer);
+        target->feedback_timer = NULL;
+    }
+    if(target->scrub_overlay != NULL) {
+        lv_obj_add_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
+    target->press_active = false;
+    target->scrub_active = false;
+    target->hold_cancelled = false;
+    target->press_row = NULL;
+    target->press_indev = NULL;
+}
+
+static void finish_scrub(library_view_t *target)
+{
+    lv_obj_set_scroll_dir(target->list, LV_DIR_VER);
+    char resolved = target->scrub_bucket;
+    size_t index = nearest_bucket_item(target, target->scrub_bucket, &resolved);
+    if(index >= target->item_count) {
+        cancel_input(target, true);
+        return;
+    }
+
+    lv_obj_scroll_to_y(target->list, (int)index * LIBRARY_ROW_HEIGHT, LV_ANIM_OFF);
+    set_current_selection(target, index);
+    if(target->row_buttons[index] != NULL) lv_group_focus_obj(target->row_buttons[index]);
+    int scroll_y = current_scroll(target);
+    if(target->mode == LIBRARY_ROOT) target->root_scroll_y = scroll_y;
+    else target->detail_scroll_y = scroll_y;
+    target->ignore_next_click = target->press_row;
+
+    if(resolved != target->scrub_bucket) {
+        char notice[32];
+        if(target->scrub_bucket == '\0') {
+            (void)snprintf(notice, sizeof(notice), "OTHER -> %c", resolved);
+        }
+        else if(resolved == '\0') {
+            (void)snprintf(notice, sizeof(notice), "%c -> OTHER", target->scrub_bucket);
+        }
+        else {
+            (void)snprintf(notice, sizeof(notice), "%c -> %c",
+                           target->scrub_bucket, resolved);
+        }
+        sorane_theme_set_label(target->scrub_overlay_label, notice,
+                               &lv_font_montserrat_20);
+        lv_obj_invalidate(target->scrub_overlay);
+        target->feedback_timer = lv_timer_create(hide_feedback, 700, target);
+    }
+    else {
+        lv_obj_add_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    target->press_active = false;
+    target->scrub_active = false;
+    target->hold_cancelled = false;
+    target->press_row = NULL;
+    target->press_indev = NULL;
+}
+
+static size_t row_index_from_target(const library_view_t *target, lv_obj_t *row)
+{
+    size_t index = 0;
+    while(index < target->item_count && target->row_buttons[index] != row) ++index;
+    return index;
+}
+
+static void arm_scrub(lv_timer_t *timer)
+{
+    library_view_t *target = lv_timer_get_user_data(timer);
+    if(target == NULL) return;
+    target->hold_timer = NULL;
+    if(!target->press_active || target->hold_cancelled || target->press_row == NULL ||
+       target->press_indev == NULL ||
+       lv_indev_get_state(target->press_indev) != LV_INDEV_STATE_PRESSED) {
+        return;
+    }
+    if(lv_indev_get_scroll_obj(target->press_indev) != NULL) {
+        target->hold_cancelled = true;
+        return;
+    }
+
+    lv_point_t point = { 0, 0 };
+    lv_indev_get_point(target->press_indev, &point);
+    if(distance_squared(&point, &target->press_origin) > HOLD_SLOP * HOLD_SLOP) {
+        target->hold_cancelled = true;
+        return;
+    }
+
+    begin_scrub(target, point.x);
+}
+
+static void on_row_input(lv_event_t *event)
+{
+    library_view_t *target = lv_event_get_user_data(event);
+    if(target == NULL) return;
+    lv_event_code_t code = lv_event_get_code(event);
+    lv_obj_t *row = lv_event_get_target(event);
+
+    if(code == LV_EVENT_PRESS_LOST) {
+        if(target->ignore_next_click == row) target->ignore_next_click = NULL;
+        if(target->press_row == row) cancel_input(target, false);
+        return;
+    }
+
+    if(code == LV_EVENT_RELEASED) {
+        lv_indev_t *indev = lv_event_get_indev(event);
+        bool click_will_follow = indev != NULL && lv_indev_get_scroll_obj(indev) == NULL;
+        if(!click_will_follow && target->ignore_next_click == row) {
+            target->ignore_next_click = NULL;
+        }
+        if(!target->press_active || target->press_row != row) return;
+
+        if(target->scrub_active) {
+            /* Scrubbing keeps the list from scrolling, so LVGL sends CLICKED next. */
+            finish_scrub(target);
+        }
+        else {
+            if(target->hold_timer != NULL) {
+                lv_timer_delete(target->hold_timer);
+                target->hold_timer = NULL;
+            }
+            if(target->hold_cancelled && click_will_follow) {
+                target->ignore_next_click = target->press_row;
+            }
+            target->press_active = false;
+            target->hold_cancelled = false;
+            target->press_row = NULL;
+            target->press_indev = NULL;
+        }
+        return;
+    }
+
+    if(code == LV_EVENT_PRESSED) {
+        lv_indev_t *indev = lv_event_get_indev(event);
+        if(indev == NULL || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return;
+        if(target->press_active && indev != target->press_indev) return;
+        if(row_index_from_target(target, row) >= target->item_count) return;
+
+        target->ignore_next_click = NULL;
+        target->press_row = row;
+        target->press_indev = indev;
+        target->press_active = true;
+        target->scrub_active = false;
+        target->hold_cancelled = false;
+        lv_indev_get_point(indev, &target->press_origin);
+        if(target->hold_timer != NULL) lv_timer_delete(target->hold_timer);
+        if(target->feedback_timer != NULL) {
+            lv_timer_delete(target->feedback_timer);
+            target->feedback_timer = NULL;
+        }
+        lv_obj_add_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+        /* LVGL sends PRESSED/PRESSING to the active object before scroll handling.
+         * A stationary press has no movement delta, so arm from its own deadline. */
+        target->hold_timer = lv_timer_create(arm_scrub, HOLD_MS, target);
+        if(target->hold_timer != NULL) lv_timer_set_repeat_count(target->hold_timer, 1);
+        return;
+    }
+
+    if(!target->press_active || target->press_row != row) return;
+
+    if(code == LV_EVENT_PRESSING) {
+        if(target->press_indev == NULL) return;
+        lv_point_t point = { 0, 0 };
+        lv_indev_get_point(target->press_indev, &point);
+        if(target->scrub_active) {
+            char bucket = bucket_for_x(point.x);
+            if(bucket != target->shown_bucket) {
+                target->shown_bucket = bucket;
+                update_scrub_visual(target, bucket);
+            }
+        }
+        else if(!target->hold_cancelled &&
+                distance_squared(&point, &target->press_origin) > HOLD_SLOP * HOLD_SLOP) {
+            if(target->hold_timer != NULL) {
+                lv_timer_delete(target->hold_timer);
+                target->hold_timer = NULL;
+            }
+            target->hold_cancelled = true;
+        }
+        return;
+    }
+
+}
+
+static void on_category(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    library_view_t *target = lv_event_get_user_data(event);
+    if(target == NULL) return;
+    lv_obj_t *button = lv_event_get_target(event);
+    for(size_t i = 0; i < 3; ++i) {
+        if(button == target->category_buttons[i]) {
+            target->category = category_for_index(i);
+            target->root_selected = 0;
+            target->root_scroll_y = 0;
+            target->history_depth = 0;
+            update_title(target);
+            for(size_t j = 0; j < 3; ++j) {
+                lv_obj_set_style_bg_color(target->category_buttons[j],
+                    lv_color_hex(j == i ? SORANE_COLOR_ACCENT_DK : SORANE_COLOR_SURFACE), 0);
+                lv_obj_set_style_border_color(target->category_buttons[j],
+                    lv_color_hex(j == i ? SORANE_COLOR_ACCENT : SORANE_COLOR_SURFACE_2), 0);
+                lv_obj_set_style_border_width(target->category_buttons[j], j == i ? 2 : 1, 0);
+            }
+            render_list(target, 0);
+            break;
+        }
+    }
+}
+
+static void create_view(library_view_t *target, lv_obj_t *page,
+                        const sorane_ui_context_t *context)
+{
+    memset(target, 0, sizeof(*target));
+    target->page = page;
+    if(context != NULL) target->context = *context;
+    target->category = SORANE_DEMO_ALBUMS;
+    target->mode = LIBRARY_ROOT;
+    lv_obj_add_event_cb(page, on_escape, LV_EVENT_KEY, target);
+
+    target->back_button = sorane_theme_icon_button(page, SORANE_ICON_BACK,
+                                                    90, 62, 48, 48,
+                                                    false, on_back, target);
+    target->title = sorane_theme_label(page, "Albums", 146, 73, 138, 24,
+                                       &lv_font_montserrat_20,
+                                       SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
+    target->hint = sorane_theme_label(page, "Hold row, slide A-Z", 146, 100, 138, 18,
+                                      &lv_font_montserrat_14,
+                                      SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
+    target->detail_title = sorane_theme_label(page, "", 73, 119, 239, 26,
+                                              &lv_font_montserrat_20,
+                                              SORANE_COLOR_TEXT, LV_TEXT_ALIGN_LEFT);
+    target->detail_context = sorane_theme_label(page, "", 73, 147, 239, 18,
+                                                &lv_font_montserrat_14,
+                                                SORANE_COLOR_MUTED, LV_TEXT_ALIGN_LEFT);
+    lv_obj_add_flag(target->detail_title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->detail_context, LV_OBJ_FLAG_HIDDEN);
+
+    for(size_t i = 0; i < 3; ++i) {
+        target->category_buttons[i] = sorane_theme_button(page, category_labels[i],
+                                                           50 + (int)i * 90, 128,
+                                                           80, 48,
+                                                           i == 0, on_category, target);
+        lv_obj_set_style_radius(target->category_buttons[i], 13, 0);
+    }
+
+    target->list = lv_obj_create(page);
+    lv_obj_set_pos(target->list, LIBRARY_LIST_X, LIBRARY_LIST_Y);
+    lv_obj_set_size(target->list, LIBRARY_LIST_WIDTH, LIBRARY_LIST_HEIGHT);
+    lv_obj_add_flag(target->list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(target->list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(target->list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_bg_opa(target->list, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(target->list, 0, 0);
+    lv_obj_set_style_pad_all(target->list, 0, 0);
+    lv_obj_set_style_bg_color(target->list, lv_color_hex(SORANE_COLOR_ACCENT),
+                              LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(target->list, LV_OPA_50, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(target->list, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(target->list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
+    lv_obj_add_event_cb(target->list, on_list_scroll_begin, LV_EVENT_SCROLL_BEGIN, target);
+    lv_obj_add_event_cb(target->list, on_list_scroll, LV_EVENT_SCROLL, target);
+
+    target->scrub_overlay = lv_obj_create(page);
+    lv_obj_set_pos(target->scrub_overlay, 70, 182);
+    lv_obj_set_size(target->scrub_overlay, 220, 96);
+    lv_obj_clear_flag(target->scrub_overlay, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(target->scrub_overlay, 20, 0);
+    lv_obj_set_style_bg_color(target->scrub_overlay, lv_color_hex(SORANE_COLOR_ACCENT_DK), 0);
+    lv_obj_set_style_bg_opa(target->scrub_overlay, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(target->scrub_overlay, lv_color_hex(SORANE_COLOR_ACCENT), 0);
+    lv_obj_set_style_border_width(target->scrub_overlay, 2, 0);
+    lv_obj_set_style_pad_all(target->scrub_overlay, 0, 0);
+    target->scrub_overlay_label = sorane_theme_label(target->scrub_overlay,
+                                                      "A", 8, 2, 204, 52,
+                                                      &lv_font_montserrat_32,
+                                                      SORANE_COLOR_TEXT,
+                                                      LV_TEXT_ALIGN_CENTER);
+    target->scrub_overlay_hint = sorane_theme_label(target->scrub_overlay,
+                                                     "Slide, then release",
+                                                     8, 62, 204, 22,
+                                                     &lv_font_montserrat_14,
+                                                     SORANE_COLOR_MUTED,
+                                                     LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(target->scrub_overlay, LV_OBJ_FLAG_HIDDEN);
+    update_title(target);
+    render_list(target, 0);
+}
+
+void sorane_library_create(lv_obj_t *page, const sorane_ui_context_t *context)
+{
+    if(page == NULL) return;
+    create_view(&view, page, context);
+}
+
+void sorane_library_refresh(lv_obj_t *page, const sorane_ui_context_t *context)
+{
+    if(page == NULL || view.page != page) return;
+    if(context != NULL) view.context = *context;
+    update_title(&view);
+    render_list(&view, view.mode == LIBRARY_ROOT
+                       ? view.root_scroll_y : view.detail_scroll_y);
+}
