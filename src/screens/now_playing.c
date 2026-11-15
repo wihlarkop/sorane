@@ -14,12 +14,13 @@ enum {
     COVER_HEIGHT = 76,
     TITLE_X = 46,
     TITLE_Y = 160,
+    TITLE_Y_WITHOUT_CONTEXT = 176,
     TITLE_WIDTH = 268,
-    TITLE_HEIGHT = 48,
+    TITLE_HEIGHT = 26,
     CONTEXT_X = 46,
-    CONTEXT_Y = 211,
+    CONTEXT_Y = 190,
     CONTEXT_WIDTH = 268,
-    CONTEXT_HEIGHT = 22,
+    CONTEXT_HEIGHT = 18,
     PREVIOUS_X = 100,
     SIDE_CONTROL_Y = 240,
     SIDE_CONTROL_SIZE = 48,
@@ -190,9 +191,9 @@ static void set_playback_style(now_playing_view_t *view, bool playing)
                            &lv_font_montserrat_14);
 }
 
-static void set_context(now_playing_view_t *view, const sorane_demo_track_t *track)
+static bool set_context(now_playing_view_t *view, const sorane_demo_track_t *track)
 {
-    if(view->context == NULL) return;
+    if(view->context == NULL) return false;
     const char *artist = track != NULL && track->artist != NULL ? track->artist : "";
     const char *album = track != NULL && track->album != NULL ? track->album : "";
     bool has_artist = artist[0] != '\0';
@@ -215,6 +216,7 @@ static void set_context(now_playing_view_t *view, const sorane_demo_track_t *tra
 
     sorane_theme_set_label(view->context, context_text, &lv_font_montserrat_14);
     set_visible(view->context, context_text[0] != '\0');
+    return context_text[0] != '\0';
 }
 
 static void refresh_view(now_playing_view_t *view)
@@ -231,7 +233,11 @@ static void refresh_view(now_playing_view_t *view)
             ? track->title : "Untitled track";
         sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
         set_visible(view->title, true);
-        set_context(view, track);
+        bool has_context = set_context(view, track);
+        if(view->title != NULL) {
+            lv_obj_set_pos(view->title, TITLE_X,
+                           has_context ? TITLE_Y : TITLE_Y_WITHOUT_CONTEXT);
+        }
         update_artwork(view, track->artwork_seed);
     }
     else {
@@ -240,6 +246,7 @@ static void refresh_view(now_playing_view_t *view)
             ? "No demo tracks available" : "Open Library to choose a track";
         sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
         sorane_theme_set_label(view->context, context, &lv_font_montserrat_14);
+        if(view->title != NULL) lv_obj_set_pos(view->title, TITLE_X, TITLE_Y);
         set_visible(view->title, true);
         set_visible(view->context, true);
         update_artwork(view, 0u);
