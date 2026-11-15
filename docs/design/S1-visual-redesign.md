@@ -20,7 +20,7 @@ The owner rejected the current Windows S1 preview for an unfinished Now Playing 
 - Existing Quiet Signal colors only: background `#11171C`, surface `#202A30`, secondary surface `#2B373E`, text `#F2F5F4`, muted `#BEC9C8`, accent `#91D8C9`, accent-dark `#193B38`.
 - Native icons use LVGL line primitives inside a 24 px local draw canvas, with roughly 14–18 px visible silhouettes and consistent 2 px rounded strokes. Hitboxes remain at least 48×48. Focus and selected state use shape/border as well as color.
 - Motion is limited to immediate state feedback. No spinning art, decorative pulse, or continuous marquee.
-- Long Latin titles use end ellipsis in fixed rows; the selected track’s Now Playing title may wrap to two 18 px lines (16 px CJK fallback). Japanese text uses the existing CJK fallback. Missing optional metadata omits its line; it does not render an empty dash. Detail headings and rows share left alignment.
+- Long Latin titles use end ellipsis in fixed rows; Now Playing uses a single ellipsis line so the title never crowds metadata or transport controls. Use the existing CJK fallback for Japanese text. Missing optional metadata omits its line; it does not render an empty dash. Detail headings and rows share left alignment.
 
 ## Measured layout
 
@@ -32,13 +32,13 @@ All coordinates are logical pixels from the 360×360 top-left. For a point `(x,y
 | --- | --- | --- |
 | MENU | `(148,34,64,48)` | Existing clear label; topmost focus corner is 155.5 px from center. |
 | Abstract artwork | `(104,76,152,76)` | Decorative, no hitbox; original bands, orbit, and core remain static. |
-| Track title | `(46,160,268,48)` maximum | 18 px Latin / 16 px CJK; wrap to at most two lines, then end-ellipsis. |
-| Artist / album | `(46,211,268,22)` maximum | 14 px Latin / 16 px CJK; omit unavailable fields, join available values with a centered dot, end-ellipsis if needed. |
+| Track title | `(46,160,268,26)` | 20 px Latin / 16 px CJK; one line with end ellipsis. When optional metadata is absent, place the title lower within this content band. |
+| Artist / album | `(46,190,268,18)` maximum | 14 px Latin / 16 px CJK; omit unavailable fields, join available values with a centered dot, end-ellipsis if needed. |
 | Previous | `(100,240,48,48)` | Icon target. Center aligns with Play/Pause; focus-expanded bounds remain within radius 156. |
 | Play / Pause | `(152,236,56,56)` | Accent-filled primary target; center aligns with side controls. Icon follows mock `playing` state. |
 | Next | `(212,240,48,48)` | Icon target, symmetric with Previous. |
-| Captions | Previous `(104,298,40,16)`; Play/Pause `(152,298,56,16)`; Next `(216,298,40,16)` | 14 px centered labels; a 1 px gap clears the center focus halo, and side-label outer corners remain within radius 156. |
-| Perimeter treatment | `(8,8,344,344)` | Decorative 1 px circular border, clipped to canvas; it is not interactive. |
+| Captions | Previous `(104,298,40,18)`; Play/Pause `(152,298,56,18)`; Next `(216,298,40,18)` | 14 px centered labels; a 1 px gap clears the center focus halo, and side-label outer corners remain within radius 156. |
+| Perimeter treatment | `(8,8,344,344)` | Decorative 2 px circular border in a low-contrast surface tone, clipped to canvas; it is not interactive. |
 
 When the title has fewer lines, metadata follows it while the transport row remains anchored in the lower content band; leave the artwork and title visibly grouped. No progress or elapsed time is added because S1 has no deterministic duration/position contract.
 
