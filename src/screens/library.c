@@ -542,6 +542,7 @@ static void on_category(lv_event_t *event)
             target->category = category_for_index(i);
             target->root_selected = 0;
             target->root_scroll_y = 0;
+            update_title(target);
             for(size_t j = 0; j < 3; ++j) {
                 lv_obj_set_style_bg_color(target->category_buttons[j],
                     lv_color_hex(j == i ? SORANE_COLOR_ACCENT_DK : SORANE_COLOR_SURFACE), 0);
