@@ -68,6 +68,11 @@ add_executable(sorane-preview
     src/screens/now_playing.c
     src/screens/library.c
     src/screens/queue.c
+    src/screens/home.c
+    src/screens/artwork_focus.c
+    src/screens/library_extras.c
+    src/demo_lyrics.c
+    src/demo_collections.c
 )
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
 target_include_directories(sorane-preview PRIVATE src)
