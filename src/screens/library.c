@@ -486,9 +486,17 @@ static void on_scrubber(lv_event_t *event)
             char resolved = target->scrub_bucket;
             size_t index = nearest_bucket_item(target, target->scrub_bucket, &resolved);
             if(index < target->item_count) {
-                if(target->mode == LIBRARY_ROOT) target->root_selected = index;
                 int y = (int)index * LIBRARY_ROW_HEIGHT;
                 lv_obj_scroll_to_y(target->list, y, LV_ANIM_OFF);
+                int scroll_y = lv_obj_get_scroll_y(target->list);
+                if(target->mode == LIBRARY_ROOT) {
+                    target->root_selected = index;
+                    target->root_scroll_y = scroll_y;
+                }
+                else {
+                    target->detail_selected = index;
+                    target->detail_scroll_y = scroll_y;
+                }
                 if(index < MAX_ITEMS && target->row_buttons[index] != NULL) {
                     lv_obj_set_style_border_color(target->row_buttons[index],
                                                   lv_color_hex(SORANE_COLOR_ACCENT), 0);
