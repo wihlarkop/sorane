@@ -165,7 +165,7 @@ void sorane_ui_init(void)
                        &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
 
     const char *labels[] = { "Now Playing", "Library" };
-    const int positions[] = { 130, 184 };
+    const int positions[] = { 136, 190 };
     for(size_t i = 0; i < 2; ++i) {
         app.menu_buttons[i] = sorane_theme_button(app.menu_overlay, labels[i],
                                                    88, positions[i], 184, 48,
@@ -174,7 +174,7 @@ void sorane_ui_init(void)
     }
 
     lv_obj_t *queue_status = lv_obj_create(app.menu_overlay);
-    lv_obj_set_pos(queue_status, 88, 238);
+    lv_obj_set_pos(queue_status, 88, 244);
     lv_obj_set_size(queue_status, 184, 52);
     lv_obj_clear_flag(queue_status,
                       LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);

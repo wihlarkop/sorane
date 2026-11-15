@@ -1,79 +1,23 @@
 #include "theme.h"
 
-typedef struct {
-    const lv_point_precise_t *points;
-    uint32_t count;
-} icon_path_t;
-
-typedef struct {
-    icon_path_t paths[4];
-    uint32_t count;
-} icon_shape_t;
-
-static const lv_point_precise_t back_head_top[] = {{17, 5}, {8, 12}};
-static const lv_point_precise_t back_shaft[] = {{8, 12}, {21, 12}};
-static const lv_point_precise_t back_head_bottom[] = {{8, 12}, {17, 19}};
-static const lv_point_precise_t close_upper[] = {{7, 7}, {17, 17}};
-static const lv_point_precise_t close_lower[] = {{17, 7}, {7, 17}};
-static const lv_point_precise_t previous_mark[] = {
-    {19, 5}, {9, 12}, {19, 19}, {19, 5}
-};
-static const lv_point_precise_t previous_bar[] = {{6, 5}, {6, 19}};
-static const lv_point_precise_t next_mark[] = {
-    {5, 5}, {15, 12}, {5, 19}, {5, 5}
-};
-static const lv_point_precise_t next_bar[] = {{18, 5}, {18, 19}};
-static const lv_point_precise_t play_mark[] = {
-    {7, 4}, {19, 12}, {7, 20}, {7, 4}
-};
-static const lv_point_precise_t pause_left[] = {{7, 5}, {7, 19}};
-static const lv_point_precise_t pause_right[] = {{17, 5}, {17, 19}};
-
-static icon_shape_t icon_shape(sorane_icon_t icon)
+static const char *icon_symbol(sorane_icon_t icon)
 {
-    icon_shape_t shape = {0};
-#define SET_ICON_PATH(index, point_array) \
-    do { \
-        shape.paths[(index)].points = (point_array); \
-        shape.paths[(index)].count = \
-            (uint32_t)(sizeof(point_array) / sizeof((point_array)[0])); \
-    } while(0)
     switch(icon) {
-        case SORANE_ICON_BACK:
-            SET_ICON_PATH(0, back_head_top);
-            SET_ICON_PATH(1, back_shaft);
-            SET_ICON_PATH(2, back_head_bottom);
-            shape.count = 3;
-            break;
         case SORANE_ICON_CLOSE:
-            SET_ICON_PATH(0, close_upper);
-            SET_ICON_PATH(1, close_lower);
-            shape.count = 2;
-            break;
+            return LV_SYMBOL_CLOSE;
+        case SORANE_ICON_BACK:
+            return LV_SYMBOL_LEFT;
         case SORANE_ICON_PREVIOUS:
-            SET_ICON_PATH(0, previous_mark);
-            SET_ICON_PATH(1, previous_bar);
-            shape.count = 2;
-            break;
+            return LV_SYMBOL_PREV;
         case SORANE_ICON_PLAY:
-            SET_ICON_PATH(0, play_mark);
-            shape.count = 1;
-            break;
+            return LV_SYMBOL_PLAY;
         case SORANE_ICON_PAUSE:
-            SET_ICON_PATH(0, pause_left);
-            SET_ICON_PATH(1, pause_right);
-            shape.count = 2;
-            break;
+            return LV_SYMBOL_PAUSE;
         case SORANE_ICON_NEXT:
-            SET_ICON_PATH(0, next_mark);
-            SET_ICON_PATH(1, next_bar);
-            shape.count = 2;
-            break;
+            return LV_SYMBOL_NEXT;
         default:
-            break;
+            return "";
     }
-#undef SET_ICON_PATH
-    return shape;
 }
 
 static bool has_non_ascii(const char *text)
@@ -85,9 +29,22 @@ static bool has_non_ascii(const char *text)
     return false;
 }
 
+static const lv_font_t *cjk_font_with_latin_fallback(void)
+{
+    static lv_font_t font;
+    static bool initialized;
+
+    if(!initialized) {
+        font = lv_font_simsun_16_cjk;
+        font.fallback = &lv_font_montserrat_16;
+        initialized = true;
+    }
+    return &font;
+}
+
 static const lv_font_t *font_for_text(const char *text, const lv_font_t *latin_font)
 {
-    return has_non_ascii(text) ? &lv_font_simsun_16_cjk : latin_font;
+    return has_non_ascii(text) ? cjk_font_with_latin_fallback() : latin_font;
 }
 
 void sorane_theme_apply_page(lv_obj_t *page)
@@ -176,18 +133,11 @@ lv_obj_t *sorane_theme_button(lv_obj_t *parent, const char *text,
 void sorane_theme_icon_button_set_icon(lv_obj_t *button, sorane_icon_t icon)
 {
     if(button == NULL) return;
-    icon_shape_t shape = icon_shape(icon);
-    uint32_t line_count = lv_obj_get_child_count(button);
-    for(uint32_t i = 0; i < line_count; ++i) {
-        lv_obj_t *line = lv_obj_get_child(button, (int32_t)i);
-        if(line == NULL) continue;
-        if(i < shape.count) {
-            lv_line_set_points(line, shape.paths[i].points, shape.paths[i].count);
-        }
-        else {
-            lv_line_set_points(line, NULL, 0);
-        }
-    }
+    lv_obj_t *label = lv_obj_get_child(button, 0);
+    if(label == NULL || !lv_obj_check_type(label, &lv_label_class)) return;
+    lv_label_set_text(label, icon_symbol(icon));
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
+    lv_obj_center(label);
 }
 
 lv_obj_t *sorane_theme_icon_button(lv_obj_t *parent, sorane_icon_t icon,
@@ -195,28 +145,18 @@ lv_obj_t *sorane_theme_icon_button(lv_obj_t *parent, sorane_icon_t icon,
                                    bool selected, lv_event_cb_t callback,
                                    void *user_data)
 {
+    if(width < SORANE_MIN_HIT_SIZE) width = SORANE_MIN_HIT_SIZE;
+    if(height < SORANE_MIN_HIT_SIZE) height = SORANE_MIN_HIT_SIZE;
+
     lv_obj_t *button = sorane_theme_button(parent, "", x, y, width, height,
                                            selected, callback, user_data);
     if(button == NULL) return NULL;
 
     lv_obj_t *label = lv_obj_get_child(button, 0);
-    if(label != NULL) lv_obj_delete(label);
+    if(label == NULL) return button;
 
-    int icon_size = 24;
-    int icon_x = (lv_obj_get_width(button) - icon_size) / 2;
-    int icon_y = (lv_obj_get_height(button) - icon_size) / 2;
-    for(uint32_t i = 0; i < 4; ++i) {
-        lv_obj_t *line = lv_line_create(button);
-        if(line == NULL) return button;
-        lv_obj_set_pos(line, icon_x, icon_y);
-        lv_obj_set_size(line, icon_size, icon_size);
-        lv_obj_clear_flag(line, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_line_color(line, lv_color_hex(SORANE_COLOR_TEXT), 0);
-        lv_obj_set_style_line_width(line, 2, 0);
-        lv_obj_set_style_line_rounded(line, true, 0);
-        lv_obj_set_style_bg_opa(line, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(line, 0, 0);
-    }
+    lv_obj_set_style_pad_all(button, 0, 0);
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
     sorane_theme_icon_button_set_icon(button, icon);
     return button;
 }
