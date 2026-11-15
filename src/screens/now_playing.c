@@ -1,1 +1,425 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíçÎ¸N‹Z–‹­¦ëeŠw¬Ô¥¹±Õ‘”€‰ÍÉ••¹Ì¹ ˆ4(4(¥¹±Õ‘”€ñÍÑ‘¥¼¹ ø4(¥¹±Õ‘”€ñÍÑÉ¥¹œ¹ ø4(4(¥¹±Õ‘”€‰‘•µ½}±¥‰É…Éä¹ ˆ4(¥¹±Õ‘”€‰Ñ¡•µ”¹ ˆ4(4)•¹Õ´ì4(€€€AI%5QI}%9MP€ô€à°4(€€€=YI}`€ô€ÄÀÐ°4(€€€=YI}d€ô€ÜØ°4(€€€=YI}]%Q €ô€ÄÔÈ°4(€€€=YI}!%!P€ô€ÜØ°4(€€€Q%Q1}`€ô€ÐØ°4(€€€Q%Q1}d€ô€ÄØÀ°4(€€€Q%Q1}e}]%Q!=UQ}=9QaP€ô€ÄÜØ°4(€€€Q%Q1}]%Q €ô€ÈØà°4(€€€Q%Q1}!%!P€ô€ÈØ°4(€€€=9QaQ}`€ô€ÐØ°4(€€€=9QaQ}d€ô€ÄäÐ°4(€€€=9QaQ}]%Q €ô€ÈØà°4(€€€=9QaQ}!%!P€ô€ÈÀ°4(€€€AIY%=UM}`€ô€ÄÀÀ°4(€€€M%}=9QI=1}d€ô€ÈÐÀ°4(€€€M%}=9QI=1}M%i€ô€Ðà°4(€€€A1e}`€ô€ÄÔÈ°4(€€€A1e}d€ô€ÈÌØ°4(€€€A1e}M%i€ô€ÔØ°4(€€€9aQ}`€ô€ÈÄÈ°4(€€€AQ%=9}d€ô€Èäà°4(€€€AQ%=9}!%!P€ô€Äà4)ôì4(4)ÑåÁ•‘•˜ÍÑÉÕÐ¹½Ý}Á±…å¥¹}Ù¥•Üì4(€€€ÍÑÉÕÐ¹½Ý}Á±…å¥¹}Ù¥•Ü€©¹•áÐì4(€€€±Ù}½‰©}Ð€©Á…”ì4(€€€Í½É…¹•}Õ¥}ÍÑ…Ñ•}Ð€©ÍÑ…Ñ”ì4(€€€±Ù}½‰©}Ð€©Á•É¥µ•Ñ•Èì4(€€€±Ù}½‰©}Ð€©½Ù•Èì4(€€€±Ù}½‰©}Ð€©½Ù•É}™¥•±ì4(€€€±Ù}½‰©}Ð€©½Ù•É}½É‰¥Ðì4(€€€±Ù}½‰©}Ð€©½Ù•É}É¥¹œì4(€€€±Ù}½‰©}Ð€©½Ù•É}½É”ì4(€€€±Ù}½‰©}Ð€©½Ù•É}½É•}•¹Ñ•Èì4(€€€±Ù}½‰©}Ð€©Ñ¥Ñ±”ì4(€€€±Ù}½‰©}Ð€©½¹Ñ•áÐì4(€€€±Ù}½‰©}Ð€©ÁÉ•Ù¥½ÕÍ}‰ÕÑÑ½¸ì4(€€€±Ù}½‰©}Ð€©Á±…å}‰ÕÑÑ½¸ì4(€€€±Ù}½‰©}Ð€©¹•áÑ}‰ÕÑÑ½¸ì4(€€€±Ù}½‰©}Ð€©ÁÉ•Ù¥½ÕÍ}…ÁÑ¥½¸ì4(€€€±Ù}½‰©}Ð€©Á±…å}…ÁÑ¥½¸ì4(€€€±Ù}½‰©}Ð€©¹•áÑ}…ÁÑ¥½¸ì4)ô¹½Ý}Á±…å¥¹}Ù¥•Ý}Ðì4(4)ÍÑ…Ñ¥Œ¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•ÝÌì4(4)ÍÑ…Ñ¥Œ¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©™¥¹‘}Ù¥•Ü¡±Ù}½‰©}Ð€©Á…”¤4)ì4(€€€™½È¡¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•Ü€ôÙ¥•ÝÌìÙ¥•Ü€„ô9U10ìÙ¥•Ü€ôÙ¥•Ü´ù¹•áÐ¤ì4(€€€€€€€¥˜¡Ù¥•Ü´ùÁ…”€ôôÁ…”¤É•ÑÕÉ¸Ù¥•Üì4(€€€ô4(€€€É•ÑÕÉ¸9U10ì4)ô4(4)ÍÑ…Ñ¥ŒÙ½¥Õ¹±¥¹­}Ù¥•Ü¡¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•Ü¤4)ì4(€€€¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€¨©ÕÉÍ½È€ô€™Ù¥•ÝÌì4(€€€Ý¡¥±” ©ÕÉÍ½È€„ô9U10¤ì4(€€€€€€€¥˜ ©ÕÉÍ½È€ôôÙ¥•Ü¤ì4(€€€€€€€€€€€€©ÕÉÍ½È€ôÙ¥•Ü´ù¹•áÐì4(€€€€€€€€€€€É•ÑÕÉ¸ì4(€€€€€€€ô4(€€€€€€€ÕÉÍ½È€ô€˜ ©ÕÉÍ½È¤´ù¹•áÐì4(€€€ô4)ô4(4)ÍÑ…Ñ¥ŒÙ½¥½¹}Ù¥•Ý}‘•±•Ñ”¡±Ù}•Ù•¹Ñ}Ð€©•Ù•¹Ð¤4)ì4(€€€¥˜¡±Ù}•Ù•¹Ñ}•Ñ}½‘”¡•Ù•¹Ð¤€„ô1Y}Y9Q}1Q¤É•ÑÕÉ¸ì4(€€€¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•Ü€ô±Ù}•Ù•¹Ñ}•Ñ}ÕÍ•É}‘…Ñ„¡•Ù•¹Ð¤ì4(€€€¥˜¡Ù¥•Ü€ôô9U10¤É•ÑÕÉ¸ì4(€€€Õ¹±¥¹­}Ù¥•Ü¡Ù¥•Ü¤ì4(€€€±Ù}™É•”¡Ù¥•Ü¤ì4)ô4(4)ÍÑ…Ñ¥Œ±Ù}½‰©}Ð€©µ…­•}Í¡…Á”¡±Ù}½‰©}Ð€©Á…É•¹Ð°¥¹Ðà°¥¹Ðä°¥¹ÐÝ¥‘Ñ °¥¹Ð¡•¥¡Ð°4(€€€€€€€€€€€€€€€€€€€€€€€€€€€Õ¥¹ÐÌÉ}Ð½±½È°¥¹ÐÉ…‘¥ÕÌ¤4)ì4(€€€±Ù}½‰©}Ð€©Í¡…Á”€ô±Ù}½‰©}É•…Ñ”¡Á…É•¹Ð¤ì4(€€€¥˜¡Í¡…Á”€ôô9U10¤É•ÑÕÉ¸9U10ì4(€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Í¡…Á”°à°ä¤ì4(€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Í¡…Á”°Ý¥‘Ñ °¡•¥¡Ð¤ì4(€€€±Ù}½‰©}±•…É}™±…œ¡Í¡…Á”°1Y}=	)}1}MI=11	1ð1Y}=	)}1}1%-	1¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}É…‘¥ÕÌ¡Í¡…Á”°É…‘¥ÕÌ°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½±½È¡Í¡…Á”°±Ù}½±½É}¡•à¡½±½È¤°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½Á„¡Í¡…Á”°1Y}=A}=YH°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰½É‘•É}Ý¥‘Ñ ¡Í¡…Á”°€À°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}Á…‘}…±°¡Í¡…Á”°€À°€À¤ì4(€€€É•ÑÕÉ¸Í¡…Á”ì4)ô4(4)ÍÑ…Ñ¥Œ±Ù}½‰©}Ð€©µ…­•}Á•É¥µ•Ñ•È¡±Ù}½‰©}Ð€©Á…”¤4)ì4(€€€±Ù}½‰©}Ð€©Á•É¥µ•Ñ•È€ô±Ù}½‰©}É•…Ñ”¡Á…”¤ì4(€€€¥˜¡Á•É¥µ•Ñ•È€ôô9U10¤É•ÑÕÉ¸9U10ì4(€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Á•É¥µ•Ñ•È°AI%5QI}%9MP°AI%5QI}%9MP¤ì4(€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Á•É¥µ•Ñ•È°€ÌØÀ€´AI%5QI}%9MP€¨€È°4(€€€€€€€€€€€€€€€€€€€€ÌØÀ€´AI%5QI}%9MP€¨€È¤ì4(€€€±Ù}½‰©}±•…É}™±…œ¡Á•É¥µ•Ñ•È°1Y}=	)}1}MI=11	1ð1Y}=	)}1}1%-	1¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}É…‘¥ÕÌ¡Á•É¥µ•Ñ•È°1Y}I%UM}%I1°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½Á„¡Á•É¥µ•Ñ•È°1Y}=A}QI9M@°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰½É‘•É}½±½È¡Á•É¥µ•Ñ•È°±Ù}½±½É}¡•à¡M=I9}=1=I}MUI|È¤°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰½É‘•É}Ý¥‘Ñ ¡Á•É¥µ•Ñ•È°€È°€À¤ì4(€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}Á…‘}…±°¡Á•É¥µ•Ñ•È°€À°€À¤ì4(€€€É•ÑÕÉ¸Á•É¥µ•Ñ•Èì4)ô4(4)ÍÑ…Ñ¥ŒÙ½¥ÕÁ‘…Ñ•}…ÉÑÝ½É¬¡¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•Ü°Õ¥¹ÐÌÉ}ÐÍ••¤4)ì4(€€€ÍÑ…Ñ¥Œ½¹ÍÐÕ¥¹ÐÌÉ}Ð™¥•±‘}½±½ÉÍmt€ôì4(€€€€€€€€ÁàÌÄÔÐÔÄ°€ÁàÌÌÑØÀ°€ÁàÔÄÐäØÔ°€ÁàÍÕÕ4(€€€ôì4(€€€ÍÑ…Ñ¥Œ½¹ÍÐÕ¥¹ÐÌÉ}Ð½É‰¥Ñ}½±½ÉÍmt€ôì4(€€€€€€€€ÁàÈÐÐÄÍ°€ÁàÈØÍÑ°€ÁàÐÀÍÔÀ°€ÁàÉÐÜÐà4(€€€ôì4(€€€ÍÑ…Ñ¥Œ½¹ÍÐÕ¥¹ÐÌÉ}Ð½É•}½±½ÉÍmt€ôì4(€€€€€€€M=I9}=1=I}9P°€ÁàåÔ°€ÁáÝáÀ°€ÁáÝåÈ4(€€€ôì4(4(€€€Í¥é•}ÐÁ…±•ÑÑ”€ôÍ••€”€¡Í¥é•½˜¡™¥•±‘}½±½ÉÌ¤€¼Í¥é•½˜¡™¥•±‘}½±½ÉÍlÁt¤¤ì4(€€€¥¹Ð™¥•±‘}Ý¥‘Ñ €ô€ÐÀ€¬€¡¥¹Ð¤¡Í••€”€åÔ¤ì4(€€€¥¹Ð½É‰¥Ñ}Í¥é”€ô€ØÀ€¬€¡¥¹Ð¤ ¡Í••€øø€Ð¤€”€ÝÔ¤ì4(€€€¥¹Ð½É‰¥Ñ}à€ô€ÜÜì4(€€€¥¹Ð½É‰¥Ñ}ä€ô€¡=YI}!%!P€´½É‰¥Ñ}Í¥é”¤€¼€Èì4(€€€¥¹Ð½É•}Í¥é”€ô€ÈÐ€¬€¡¥¹Ð¤ ¡Í••€øø€ÄÈ¤€”€åÔ¤ì4(€€€¥¹Ð½É•}à€ô½É‰¥Ñ}à€¬€¡½É‰¥Ñ}Í¥é”€´½É•}Í¥é”¤€¼€Èì4(€€€¥¹Ð½É•}ä€ô½É‰¥Ñ}ä€¬€¡½É‰¥Ñ}Í¥é”€´½É•}Í¥é”¤€¼€Èì4(€€€¥¹Ð•¹Ñ•É}Í¥é”€ô€àì4(€€€¥¹Ð•¹Ñ•É}à€ô½É•}à€¬€¡½É•}Í¥é”€´•¹Ñ•É}Í¥é”¤€¼€Èì4(€€€¥¹Ð•¹Ñ•É}ä€ô½É•}ä€¬€¡½É•}Í¥é”€´•¹Ñ•É}Í¥é”¤€¼€Èì4(4(€€€¥˜¡Ù¥•Ü´ù½Ù•É}™¥•±€„ô9U10¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Ù¥•Ü´ù½Ù•É}™¥•±°™¥•±‘}Ý¥‘Ñ °=YI}!%!P¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½±½È¡Ù¥•Ü´ù½Ù•É}™¥•±°4(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€±Ù}½±½É}¡•à¡™¥•±‘}½±½ÉÍmÁ…±•ÑÑ•t¤°€À¤ì4(€€€ô4(€€€¥˜¡Ù¥•Ü´ù½Ù•É}½É‰¥Ð€„ô9U10¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Ù¥•Ü´ù½Ù•É}½É‰¥Ð°½É‰¥Ñ}à°½É‰¥Ñ}ä¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Ù¥•Ü´ù½Ù•É}½É‰¥Ð°½É‰¥Ñ}Í¥é”°½É‰¥Ñ}Í¥é”¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½±½È¡Ù¥•Ü´ù½Ù•É}½É‰¥Ð°4(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€±Ù}½±½É}¡•à¡½É‰¥Ñ}½±½ÉÍmÁ…±•ÑÑ•t¤°€À¤ì4(€€€ô4(€€€¥˜¡Ù¥•Ü´ù½Ù•É}É¥¹œ€„ô9U10¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Ù¥•Ü´ù½Ù•É}É¥¹œ°½É‰¥Ñ}à°½É‰¥Ñ}ä¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Ù¥•Ü´ù½Ù•É}É¥¹œ°½É‰¥Ñ}Í¥é”°½É‰¥Ñ}Í¥é”¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰½É‘•É}½±½È¡Ù¥•Ü´ù½Ù•É}É¥¹œ°4(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€±Ù}½±½É}¡•à¡½É•}½±½ÉÍmÁ…±•ÑÑ•t¤°€À¤ì4(€€€ô4(€€€¥˜¡Ù¥•Ü´ù½Ù•É}½É”€„ô9U10¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Ù¥•Ü´ù½Ù•É}½É”°½É•}à°½É•}ä¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Ù¥•Ü´ù½Ù•É}½É”°½É•}Í¥é”°½É•}Í¥é”¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}ÍÑå±•}‰}½±½È¡Ù¥•Ü´ù½Ù•É}½É”°4(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€±Ù}½±½É}¡•à¡½É•}½±½ÉÍmÁ…±•ÑÑ•t¤°€À¤ì4(€€€ô4(€€€¥˜¡Ù¥•Ü´ù½Ù•É}½É•}•¹Ñ•È€„ô9U10¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Á½Ì¡Ù¥•Ü´ù½Ù•É}½É•}•¹Ñ•È°•¹Ñ•É}à°•¹Ñ•É}ä¤ì4(€€€€€€€±Ù}½‰©}Í•Ñ}Í¥é”¡Ù¥•Ü´ù½Ù•É}½É•}•¹Ñ•È°•¹Ñ•É}Í¥é”°•¹Ñ•É}Í¥é”¤ì4(€€€ô4)ô4(4)ÍÑ…Ñ¥ŒÙ½¥Í•Ñ}Ù¥Í¥‰±”¡±Ù}½‰©}Ð€©½‰©•Ð°‰½½°Ù¥Í¥‰±”¤4)ì4(€€€¥˜¡½‰©•Ð€ôô9U10¤É•ÑÕÉ¸ì4(€€€¥˜¡Ù¥Í¥‰±”¤±Ù}½‰©}±•…É}™±…œ¡½‰©•Ð°1Y}=	)}1}!%8¤ì4(€€€•±Í”±Ù}½‰©}…‘‘}™±…œ¡½‰©•Ð°1Y}=	)}1}!%8¤ì4)ô4(4)ÍÑ…Ñ¥ŒÙ½¥Í•Ñ}Á±…å‰…­}ÍÑå±”¡¹½Ý}Á±…å¥¹}Ù¥•Ý}Ð€©Ù¥•Ü°‰½½°Á±…ç_:âÚ$z{-®éÜj×Æ–fWF–ÖUöæ6†÷"ÓÒåTÄÂ’°Ð¢VæÆ–æµ÷f–Wr‡f–Wr“°Ð¢Çeög&VR‡f–Wr“°Ð¢&WGW&ã°Ð¢ÐÐ¢Çeöö&¥÷6WE÷6—¦R†Æ–fWF–ÖUöæ6†÷"ÂÂ“°Ð¢Çeöö&¥÷6WE÷÷2†Æ–fWF–ÖUöæ6†÷"ÂÂ“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&uö÷†Æ–fWF–ÖUöæ6†÷"ÂÅeôõõE$å5Â“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&÷&FW%÷v–GF‚†Æ–fWF–ÖUöæ6†÷"ÂÂ“°Ð¢Çeöö&¥öFEöfÆr†Æ–fWF–ÖUöæ6†÷"ÂÅeôô$¥ôdÄuô„”DDTâ“°Ð¢Çeöö&¥öFEöWfVçEö6"†Æ–fWF–ÖUöæ6†÷"Âöå÷f–WuöFVÆWFRÂÅeôUdTåEôDTÄUDRÂf–Wr“°Ð Ð¢f–WrÓçW&–ÖWFW"ÒÖ¶U÷W&–ÖWFW"‡vR“°Ð¢f–WrÓæ6÷fW"ÒÖ¶U÷6†R‡vRÂ4õdU%õ‚Â4õdU%õ’Â4õdU%õt”ED‚Â4õdU%ô„T”t…BÀÐ¢4õ$äUô4ôÄõ%õ5U$d4RÂ"“°Ð¢–b‡f–WrÓæ6÷fW"ÒåTÄÂ’°Ð¢Çeöö&¥÷6WE÷7G–ÆUö6Æ—ö6÷&æW"‡f–WrÓæ6÷fW"ÂG'VRÂ“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&÷&FW%ö6öÆ÷"‡f–WrÓæ6÷fW"ÀÐ¢Çeö6öÆ÷%ö†W‚…4õ$äUô4ôÄõ%õ5U$d4Uó"’Â“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&÷&FW%÷v–GF‚‡f–WrÓæ6÷fW"ÂÂ“°Ð¢f–WrÓæ6÷fW%öf–VÆBÒÖ¶U÷6†R‡f–WrÓæ6÷fW"ÂÂÂCBÂ4õdU%ô„T”t…BÀÐ¢ƒ3SCSÂ“°Ð¢‡fö–B–Ö¶U÷6†R‡f–WrÓæ6÷fW"ÂBÂRÂ#rÂ2ÀÐ¢4õ$äUô4ôÄõ%ô44TåBÂ"“°Ð¢‡fö–B–Ö¶U÷6†R‡f–WrÓæ6÷fW"ÂBÂ#2Â#Â"ÀÐ¢4õ$äUô4ôÄõ%ôÕUDTBÂ“°Ð¢‡fö–B–Ö¶U÷6†R‡f–WrÓæ6÷fW"ÂBÂSrÂ3ÂBÀÐ¢4õ$äUô4ôÄõ%ô44TåBÂ"“°Ð¢‡fö–B–Ö¶U÷6†R‡f–WrÓæ6÷fW"ÂS2Â’ÂÂS‚ÀÐ¢4õ$äUô4ôÄõ%õ5U$d4Uó"Â“°Ð¢f–WrÓæ6÷fW%ö÷&&—BÒÖ¶U÷6†R‡f–WrÓæ6÷fW"ÂsrÂ‚ÂcÂcÀÐ¢ƒ#CC4bÂÅeõ$D•U5ô4•$4ÄR“°Ð¢f–WrÓæ6÷fW%÷&–ærÒÇeöö&¥ö7&VFR‡f–WrÓæ6÷fW"“°Ð¢–b‡f–WrÓæ6÷fW%÷&–ærÒåTÄÂ’°Ð¢Çeöö&¥÷6WE÷÷2‡f–WrÓæ6÷fW%÷&–ærÂsrÂ‚“°Ð¢Çeöö&¥÷6WE÷6—¦R‡f–WrÓæ6÷fW%÷&–ærÂcÂc“°Ð¢Çeöö&¥ö6ÆV%öfÆr‡f–WrÓæ6÷fW%÷&–ærÀÐ¢Åeôô$¥ôdÄuõ45$ôÄÄ$ÄRÂÅeôô$¥ôdÄuô4Ä”4´$ÄR“°Ð¢Çeöö&¥÷6WE÷7G–ÆU÷&F—W2‡f–WrÓæ6÷fW%÷&–ærÂÅeõ$D•U5ô4•$4ÄRÂ“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&uö÷‡f–WrÓæ6÷fW%÷&–ærÂÅeôõõE$å5Â“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&÷&FW%ö6öÆ÷"‡f–WrÓæ6÷fW%÷&–ærÀÐ¢Çeö6öÆ÷%ö†W‚…4õ$äUô4ôÄõ%ô44TåB’Â“°Ð¢Çeöö&¥÷6WE÷7G–ÆUö&÷&FW%÷v–GF‚‡f–WrÓæ6÷fW%÷&–ærÂ"Â“°Ð¢Çeöö&¥÷6WE÷7G–ÆU÷EöÆÂ‡f–WrÓæ6÷fW%÷&–ærÂÂ“°Ð¢ÐÐ¢f–WrÓæ6÷fW%ö6÷&RÒÖ¶U÷6†R‡f–WrÓæ6÷fW"Â“RÂ#bÂ#BÂ#BÀÐ¢4õ$äUô4ôÄõ%ô44TåBÂÅeõ$D•U5ô4•$4ÄR“°Ð¢f–WrÓæ6÷fW%ö6÷&Uö6VçFW"ÒÖ¶U÷6†R‡f–WrÓæ6÷fW"Â2Â3BÂ‚Â‚ÀÐ¢4õ$äUô4ôÄõ%ô44TåEôD²ÀÐ¢Åeõ$D•U5ô4•$4ÄR“°Ð¢ÐÐ Ð¢f–WrÓçF—FÆRÒ6÷&æU÷F†VÖUöÆ&VÂ‡vRÂ$æòG&6²6VÆV7FVB"ÀÐ¢D•DÄUõ‚ÂD•DÄUõ’ÂD•DÄUõt”ED‚ÂD•DÄUô„T”t…BÀÐ¢fÇeöföçEöÖöçG6W'&Eó#ÀÐ¢4õ$äUô4ôÄõ%õDU…BÂÅeõDU…EôÄ”tåô4TåDU"“°Ð¢f–WrÓæ6öçFW‡BÒ6÷&æU÷F†VÖUöÆ&VÂ‡vRÂ""Â4ôåDU…Eõ‚Â4ôåDU…Eõ’ÀÐ¢4ôåDU…Eõt”ED‚Â4ôåDU…Eô„T”t…BÀÐ¢fÇeöföçEöÖöçG6W'&EóbÀÐ¢4õ$äUô4ôÄõ%ôÕUDTBÂÅeõDU…EôÄ”tåô4TåDU"“°Ð¢f–WrÓç&Wf–÷W5ö'WGFöâÒ6÷&æU÷F†VÖUö–6öåö'WGFöâ‡vRÂ4õ$äUô”4ôåõ$Ud”õU2ÀÐ¢$Ud”õU5õ‚Â4”DUô4ôåE$ôÅõ’ÀÐ¢4”DUô4ôåE$ôÅõ4•¤RÂ4”DUô4ôåE$ôÅõ4•¤RÀÐ¢fÇ6RÂöå÷&Wf–÷W2Âf–Wr“°Ð¢f–WrÓçÆ•ö'WGFöâÒ6÷&æU÷F†VÖUö–6öåö'WGFöâ‡vRÂ4õ$äUô”4ôåõÄ’ÀÐ¢Ä•õ‚ÂÄ•õ’ÂÄ•õ4•¤RÂÄ•õ4•¤RÀÐ¢fÇ6RÂöå÷Æ•÷W6RÂf–Wr“°Ð¢f–WrÓææW‡Eö'WGFöâÒ6÷&æU÷F†VÖUö–6öåö'WGFöâ‡vRÂ4õ$äUô”4ôåôäU…BÀÐ¢äU…Eõ‚Â4”DUô4ôåE$ôÅõ’ÀÐ¢4”DUô4ôåE$ôÅõ4•¤RÂ4”DUô4ôåE$ôÅõ4•¤RÀÐ¢fÇ6RÂöåöæW‡BÂf–Wr“°Ð Ð¢f–WrÓç&Wf–÷W5ö6F–öâÒ6÷&æU÷F†VÖUöÆ&VÂ‡vRÂ%$Ub"ÂBÂ4D”ôåõ’ÀÐ¢CÂ4D”ôåô„T”t…BÀÐ¢fÇeöföçEöÖöçG6W'&EóBÀÐ¢4õ$äUô4ôÄõ%ôÕUDTBÀÐ¢ÅeõDU…EôÄ”tåô4TåDU"“°Ð¢f–WrÓçÆ•ö6F–öâÒ6÷&æU÷F†VÖUöÆ&VÂ‡vRÂ%Ä’"ÂS"Â4D”ôåõ’ÀÐ¢SbÂ4D”ôåô„T”t…BÀÐ¢fÇeöföçEöÖöçG6W'&EóBÀÐ¢4õ$äUô4ôÄõ%õDU…BÀÐ¢ÅeõDU…EôÄ”tåô4TåDU"“°Ð¢f–WrÓææW‡Eö6F–öâÒ6÷&æU÷F†VÖUöÆ&VÂ‡vRÂ$äU…B"Â#bÂ4D”ôåõ’ÀÐ¢CÂ4D”ôåô„T”t…BÀÐ¢fÇeöföçEöÖöçG6W'&EóBÀÐ¢4õ$äUô4ôÄõ%ôÕUDTBÀÐ¢ÅeõDU…EôÄ”tåô4TåDU"“°Ð¢&Vg&W6…÷f–Wr‡f–Wr“°Ð§ÐÐ Ð§fö–B6÷&æUöæ÷u÷Æ––æuö7&VFR†Çeöö&¥÷B§vRÂ6öç7B6÷&æU÷V•ö6öçFW‡E÷B¦6öçFW‡BÐ§°Ð¢–b‡vRÓÒåTÄÂ’&WGW&ã°Ð¢æ÷u÷Æ––æu÷f–Wu÷B§f–WrÒf–æE÷f–Wr‡vR“°Ð¢–b‡f–WrÓÒåTÄÂ’°Ð¢7&VFU÷f–Wr‡vRÂ6öçFW‡B“°Ð¢&WGW&ã°Ð¢ÐÐ¢f–WrÓç7FFRÒ6öçFW‡BÓÒåTÄÂòåTÄÂ¢6öçFW‡BÓç7FFS°Ð¢&Vg&W6…÷f–Wr‡f–Wr“°Ð§ÐÐ Ð§fö–B6÷&æUöæ÷u÷Æ––æu÷&Vg&W6‚†Çeöö&¥÷B§vRÂ6öç7B6÷&æU÷V•ö6öçFW‡E÷B¦6öçFW‡BÐ§°Ð¢–b‡vRÓÒåTÄÂ’&WGW&ã°Ð¢æ÷u÷Æ––æu÷f–Wu÷B§f–WrÒf–æE÷f–Wr‡vR“°Ð¢–b‡f–WrÓÒåTÄÂ’°Ð¢7&VFU÷f–Wr‡vRÂ6öçFW‡B“°Ð¢&WGW&ã°Ð¢ÐÐ¢f–WrÓç7FFRÒ6öçFW‡BÓÒåTÄÂòåTÄÂ¢6öçFW‡BÓç7FFS°Ð¢&Vg&W6…÷f–Wr‡f–Wr“°Ð§ÐÐ 
+#include "screens.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "demo_library.h"
+#include "theme.h"
+
+enum {
+    PERIMETER_INSET = 8,
+    COVER_X = 104,
+    COVER_Y = 76,
+    COVER_WIDTH = 152,
+    COVER_HEIGHT = 76,
+    TITLE_X = 46,
+    TITLE_Y = 160,
+    TITLE_Y_WITHOUT_CONTEXT = 176,
+    TITLE_WIDTH = 268,
+    TITLE_HEIGHT = 26,
+    CONTEXT_X = 46,
+    CONTEXT_Y = 194,
+    CONTEXT_WIDTH = 268,
+    CONTEXT_HEIGHT = 20,
+    PREVIOUS_X = 100,
+    SIDE_CONTROL_Y = 240,
+    SIDE_CONTROL_SIZE = 48,
+    PLAY_X = 152,
+    PLAY_Y = 236,
+    PLAY_SIZE = 56,
+    NEXT_X = 212,
+    CAPTION_Y = 298,
+    CAPTION_HEIGHT = 18
+};
+
+typedef struct now_playing_view {
+    struct now_playing_view *next;
+    lv_obj_t *page;
+    sorane_ui_state_t *state;
+    lv_obj_t *perimeter;
+    lv_obj_t *cover;
+    lv_obj_t *cover_field;
+    lv_obj_t *cover_orbit;
+    lv_obj_t *cover_ring;
+    lv_obj_t *cover_core;
+    lv_obj_t *cover_core_center;
+    lv_obj_t *title;
+    lv_obj_t *context;
+    lv_obj_t *previous_button;
+    lv_obj_t *play_button;
+    lv_obj_t *next_button;
+    lv_obj_t *previous_caption;
+    lv_obj_t *play_caption;
+    lv_obj_t *next_caption;
+} now_playing_view_t;
+
+static now_playing_view_t *views;
+
+static now_playing_view_t *find_view(lv_obj_t *page)
+{
+    for(now_playing_view_t *view = views; view != NULL; view = view->next) {
+        if(view->page == page) return view;
+    }
+    return NULL;
+}
+
+static void unlink_view(now_playing_view_t *view)
+{
+    now_playing_view_t **cursor = &views;
+    while(*cursor != NULL) {
+        if(*cursor == view) {
+            *cursor = view->next;
+            return;
+        }
+        cursor = &(*cursor)->next;
+    }
+}
+
+static void on_view_delete(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_DELETE) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view == NULL) return;
+    unlink_view(view);
+    lv_free(view);
+}
+
+static lv_obj_t *make_shape(lv_obj_t *parent, int x, int y, int width, int height,
+                            uint32_t color, int radius)
+{
+    lv_obj_t *shape = lv_obj_create(parent);
+    if(shape == NULL) return NULL;
+    lv_obj_set_pos(shape, x, y);
+    lv_obj_set_size(shape, width, height);
+    lv_obj_clear_flag(shape, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(shape, radius, 0);
+    lv_obj_set_style_bg_color(shape, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(shape, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(shape, 0, 0);
+    lv_obj_set_style_pad_all(shape, 0, 0);
+    return shape;
+}
+
+static lv_obj_t *make_perimeter(lv_obj_t *page)
+{
+    lv_obj_t *perimeter = lv_obj_create(page);
+    if(perimeter == NULL) return NULL;
+    lv_obj_set_pos(perimeter, PERIMETER_INSET, PERIMETER_INSET);
+    lv_obj_set_size(perimeter, 360 - PERIMETER_INSET * 2,
+                    360 - PERIMETER_INSET * 2);
+    lv_obj_clear_flag(perimeter, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(perimeter, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(perimeter, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_color(perimeter, lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
+    lv_obj_set_style_border_width(perimeter, 2, 0);
+    lv_obj_set_style_pad_all(perimeter, 0, 0);
+    return perimeter;
+}
+
+static void update_artwork(now_playing_view_t *view, uint32_t seed)
+{
+    static const uint32_t field_colors[] = {
+        0x315451, 0x334F60, 0x514965, 0x3A5A5B
+    };
+    static const uint32_t orbit_colors[] = {
+        0x24413F, 0x263D4A, 0x403B50, 0x2D4748
+    };
+    static const uint32_t core_colors[] = {
+        SORANE_COLOR_ACCENT, 0x9CCED5, 0xB7C8E0, 0xA7D9D2
+    };
+
+    size_t palette = seed % (sizeof(field_colors) / sizeof(field_colors[0]));
+    int field_width = 40 + (int)(seed % 9u);
+    int orbit_size = 60 + (int)((seed >> 4) % 7u);
+    int orbit_x = 77;
+    int orbit_y = (COVER_HEIGHT - orbit_size) / 2;
+    int core_size = 24 + (int)((seed >> 12) % 9u);
+    int core_x = orbit_x + (orbit_size - core_size) / 2;
+    int core_y = orbit_y + (orbit_size - core_size) / 2;
+    int center_size = 8;
+    int center_x = core_x + (core_size - center_size) / 2;
+    int center_y = core_y + (core_size - center_size) / 2;
+
+    if(view->cover_field != NULL) {
+        lv_obj_set_size(view->cover_field, field_width, COVER_HEIGHT);
+        lv_obj_set_style_bg_color(view->cover_field,
+                                  lv_color_hex(field_colors[palette]), 0);
+    }
+    if(view->cover_orbit != NULL) {
+        lv_obj_set_pos(view->cover_orbit, orbit_x, orbit_y);
+        lv_obj_set_size(view->cover_orbit, orbit_size, orbit_size);
+        lv_obj_set_style_bg_color(view->cover_orbit,
+                                  lv_color_hex(orbit_colors[palette]), 0);
+    }
+    if(view->cover_ring != NULL) {
+        lv_obj_set_pos(view->cover_ring, orbit_x, orbit_y);
+        lv_obj_set_size(view->cover_ring, orbit_size, orbit_size);
+        lv_obj_set_style_border_color(view->cover_ring,
+                                      lv_color_hex(core_colors[palette]), 0);
+    }
+    if(view->cover_core != NULL) {
+        lv_obj_set_pos(view->cover_core, core_x, core_y);
+        lv_obj_set_size(view->cover_core, core_size, core_size);
+        lv_obj_set_style_bg_color(view->cover_core,
+                                  lv_color_hex(core_colors[palette]), 0);
+    }
+    if(view->cover_core_center != NULL) {
+        lv_obj_set_pos(view->cover_core_center, center_x, center_y);
+        lv_obj_set_size(view->cover_core_center, center_size, center_size);
+    }
+}
+
+static void set_visible(lv_obj_t *object, bool visible)
+{
+    if(object == NULL) return;
+    if(visible) lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void set_playback_style(now_playing_view_t *view, bool playing)
+{
+    if(view->play_button == NULL) return;
+    lv_obj_set_style_bg_color(view->play_button,
+                              lv_color_hex(playing ? SORANE_COLOR_ACCENT_DK
+                                                   : SORANE_COLOR_SURFACE), 0);
+    lv_obj_set_style_border_color(view->play_button,
+                                  lv_color_hex(SORANE_COLOR_ACCENT), 0);
+    lv_obj_set_style_border_width(view->play_button, 2, 0);
+    sorane_theme_icon_button_set_icon(view->play_button,
+                                      playing ? SORANE_ICON_PAUSE : SORANE_ICON_PLAY);
+    sorane_theme_set_label(view->play_caption, playing ? "PAUSE" : "PLAY",
+                           &lv_font_montserrat_14);
+}
+
+static bool set_context(now_playing_view_t *view, const sorane_demo_track_t *track)
+{
+    if(view->context == NULL) return false;
+    const char *artist = track != NULL && track->artist != NULL ? track->artist : "";
+    const char *album = track != NULL && track->album != NULL ? track->album : "";
+    bool has_artist = artist[0] != '\0';
+    bool has_album = album[0] != '\0';
+    char context_text[192];
+
+    if(has_artist && has_album) {
+        (void)snprintf(context_text, sizeof(context_text), "%s / %s",
+                       artist, album);
+    }
+    else if(has_artist) {
+        (void)snprintf(context_text, sizeof(context_text), "%s", artist);
+    }
+    else if(has_album) {
+        (void)snprintf(context_text, sizeof(context_text), "%s", album);
+    }
+    else {
+        context_text[0] = '\0';
+    }
+
+    sorane_theme_set_label(view->context, context_text, &lv_font_montserrat_16);
+    set_visible(view->context, context_text[0] != '\0');
+    return context_text[0] != '\0';
+}
+
+static void refresh_view(now_playing_view_t *view)
+{
+    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
+    const sorane_demo_track_t *track = NULL;
+    if(view->state != NULL && track_count > 0u) {
+        size_t index = view->state->current_track_index % track_count;
+        track = sorane_demo_track_at(index);
+    }
+
+    if(track != NULL) {
+        const char *title = track->title != NULL && track->title[0] != '\0'
+            ? track->title : "Untitled track";
+        sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
+        set_visible(view->title, true);
+        bool has_context = set_context(view, track);
+        if(view->title != NULL) {
+            lv_obj_set_pos(view->title, TITLE_X,
+                           has_context ? TITLE_Y : TITLE_Y_WITHOUT_CONTEXT);
+        }
+        update_artwork(view, track->artwork_seed);
+    }
+    else {
+        const char *title = track_count == 0u ? "Library is empty" : "No track selected";
+        const char *context = track_count == 0u
+            ? "No demo tracks available" : "Open Library to choose a track";
+        sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
+        sorane_theme_set_label(view->context, context, &lv_font_montserrat_14);
+        if(view->title != NULL) lv_obj_set_pos(view->title, TITLE_X, TITLE_Y);
+        set_visible(view->title, true);
+        set_visible(view->context, true);
+        update_artwork(view, 0u);
+    }
+
+    bool controls_available = view->state != NULL && track != NULL;
+    set_visible(view->previous_button, controls_available);
+    set_visible(view->play_button, controls_available);
+    set_visible(view->next_button, controls_available);
+    set_visible(view->previous_caption, controls_available);
+    set_visible(view->play_caption, controls_available);
+    set_visible(view->next_caption, controls_available);
+    if(view->play_button != NULL) {
+        set_playback_style(view, view->state != NULL && view->state->playing);
+    }
+}
+
+static void on_previous(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view == NULL || view->state == NULL) return;
+    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
+    if(track_count == 0u) return;
+    size_t index = view->state->current_track_index % track_count;
+    view->state->current_track_index = (index + track_count - 1u) % track_count;
+    refresh_view(view);
+}
+
+static void on_play_pause(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view == NULL || view->state == NULL ||
+       sorane_demo_count(SORANE_DEMO_TRACKS) == 0u) return;
+    view->state->playing = !view->state->playing;
+    refresh_view(view);
+}
+
+static void on_next(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view == NULL || view->state == NULL) return;
+    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
+    if(track_count == 0u) return;
+    size_t index = view->state->current_track_index % track_count;
+    view->state->current_track_index = (index + 1u) % track_count;
+    refresh_view(view);
+}
+
+static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
+{
+    sorane_theme_apply_page(page);
+    now_playing_view_t *view = lv_malloc(sizeof(*view));
+    if(view == NULL) return;
+    (void)memset(view, 0, sizeof(*view));
+    view->page = page;
+    view->state = context == NULL ? NULL : context->state;
+    view->next = views;
+    views = view;
+
+    lv_obj_t *lifetime_anchor = lv_obj_create(page);
+    if(lifetime_anchor == NULL) {
+        unlink_view(view);
+        lv_free(view);
+        return;
+    }
+    lv_obj_set_size(lifetime_anchor, 1, 1);
+    lv_obj_set_pos(lifetime_anchor, 0, 0);
+    lv_obj_set_style_bg_opa(lifetime_anchor, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(lifetime_anchor, 0, 0);
+    lv_obj_add_flag(lifetime_anchor, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(lifetime_anchor, on_view_delete, LV_EVENT_DELETE, view);
+
+    view->perimeter = make_perimeter(page);
+    view->cover = make_shape(page, COVER_X, COVER_Y, COVER_WIDTH, COVER_HEIGHT,
+                             SORANE_COLOR_SURFACE, 12);
+    if(view->cover != NULL) {
+        lv_obj_set_style_clip_corner(view->cover, true, 0);
+        lv_obj_set_style_border_color(view->cover,
+                                      lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
+        lv_obj_set_style_border_width(view->cover, 1, 0);
+        view->cover_field = make_shape(view->cover, 0, 0, 44, COVER_HEIGHT,
+                                       0x315451, 0);
+        (void)make_shape(view->cover, 14, 15, 27, 3,
+                         SORANE_COLOR_ACCENT, 2);
+        (void)make_shape(view->cover, 14, 23, 20, 2,
+                         SORANE_COLOR_MUTED, 1);
+        (void)make_shape(view->cover, 14, 57, 31, 4,
+                         SORANE_COLOR_ACCENT, 2);
+        (void)make_shape(view->cover, 53, 9, 1, 58,
+                         SORANE_COLOR_SURFACE_2, 1);
+        view->cover_orbit = make_shape(view->cover, 77, 8, 60, 60,
+                                       0x24413F, LV_RADIUS_CIRCLE);
+        view->cover_ring = lv_obj_create(view->cover);
+        if(view->cover_ring != NULL) {
+            lv_obj_set_pos(view->cover_ring, 77, 8);
+            lv_obj_set_size(view->cover_ring, 60, 60);
+            lv_obj_clear_flag(view->cover_ring,
+                              LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_style_radius(view->cover_ring, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_opa(view->cover_ring, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_color(view->cover_ring,
+                                          lv_color_hex(SORANE_COLOR_ACCENT), 0);
+            lv_obj_set_style_border_width(view->cover_ring, 2, 0);
+            lv_obj_set_style_pad_all(view->cover_ring, 0, 0);
+        }
+        view->cover_core = make_shape(view->cover, 95, 26, 24, 24,
+                                      SORANE_COLOR_ACCENT, LV_RADIUS_CIRCLE);
+        view->cover_core_center = make_shape(view->cover, 103, 34, 8, 8,
+                                             SORANE_COLOR_ACCENT_DK,
+                                             LV_RADIUS_CIRCLE);
+    }
+
+    view->title = sorane_theme_label(page, "No track selected",
+                                     TITLE_X, TITLE_Y, TITLE_WIDTH, TITLE_HEIGHT,
+                                     &lv_font_montserrat_20,
+                                     SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
+    view->context = sorane_theme_label(page, "", CONTEXT_X, CONTEXT_Y,
+                                       CONTEXT_WIDTH, CONTEXT_HEIGHT,
+                                       &lv_font_montserrat_16,
+                                       SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    view->previous_button = sorane_theme_icon_button(page, SORANE_ICON_PREVIOUS,
+                                                      PREVIOUS_X, SIDE_CONTROL_Y,
+                                                      SIDE_CONTROL_SIZE, SIDE_CONTROL_SIZE,
+                                                      false, on_previous, view);
+    view->play_button = sorane_theme_icon_button(page, SORANE_ICON_PLAY,
+                                                  PLAY_X, PLAY_Y, PLAY_SIZE, PLAY_SIZE,
+                                                  false, on_play_pause, view);
+    view->next_button = sorane_theme_icon_button(page, SORANE_ICON_NEXT,
+                                                  NEXT_X, SIDE_CONTROL_Y,
+                                                  SIDE_CONTROL_SIZE, SIDE_CONTROL_SIZE,
+                                                  false, on_next, view);
+
+    view->previous_caption = sorane_theme_label(page, "PREV", 104, CAPTION_Y,
+                                                 40, CAPTION_HEIGHT,
+                                                 &lv_font_montserrat_14,
+                                                 SORANE_COLOR_MUTED,
+                                                 LV_TEXT_ALIGN_CENTER);
+    view->play_caption = sorane_theme_label(page, "PLAY", 152, CAPTION_Y,
+                                             56, CAPTION_HEIGHT,
+                                             &lv_font_montserrat_14,
+                                             SORANE_COLOR_TEXT,
+                                             LV_TEXT_ALIGN_CENTER);
+    view->next_caption = sorane_theme_label(page, "NEXT", 216, CAPTION_Y,
+                                             40, CAPTION_HEIGHT,
+                                             &lv_font_montserrat_14,
+                                             SORANE_COLOR_MUTED,
+                                             LV_TEXT_ALIGN_CENTER);
+    refresh_view(view);
+}
+
+void sorane_now_playing_create(lv_obj_t *page, const sorane_ui_context_t *context)
+{
+    if(page == NULL) return;
+    now_playing_view_t *view = find_view(page);
+    if(view == NULL) {
+        create_view(page, context);
+        return;
+    }
+    view->state = context == NULL ? NULL : context->state;
+    refresh_view(view);
+}
+
+void sorane_now_playing_refresh(lv_obj_t *page, const sorane_ui_context_t *context)
+{
+    if(page == NULL) return;
+    now_playing_view_t *view = find_view(page);
+    if(view == NULL) {
+        create_view(page, context);
+        return;
+    }
+    view->state = context == NULL ? NULL : context->state;
+    refresh_view(view);
+}
