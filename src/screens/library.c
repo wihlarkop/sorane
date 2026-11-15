@@ -625,6 +625,10 @@ static void cancel_input(library_view_t *target, bool suppress_click)
     if(suppress_click && target->press_row != NULL) {
         target->ignore_next_click = target->press_row;
     }
+    else if(!suppress_click && target->press_row != NULL &&
+            target->ignore_next_click == target->press_row) {
+        target->ignore_next_click = NULL;
+    }
     if(target->list != NULL) {
         lv_obj_set_scroll_dir(target->list, LV_DIR_VER);
     }
@@ -731,6 +735,40 @@ static void on_row_input(lv_event_t *event)
     lv_event_code_t code = lv_event_get_code(event);
     lv_obj_t *row = lv_event_get_target(event);
 
+    if(code == LV_EVENT_PRESS_LOST) {
+        if(target->ignore_next_click == row) target->ignore_next_click = NULL;
+        if(target->press_row == row) cancel_input(target, false);
+        return;
+    }
+
+    if(code == LV_EVENT_RELEASED) {
+        lv_indev_t *indev = lv_event_get_indev(event);
+        bool click_will_follow = indev != NULL && lv_indev_get_scroll_obj(indev) == NULL;
+        if(!click_will_follow && target->ignore_next_click == row) {
+            target->ignore_next_click = NULL;
+        }
+        if(!target->press_active || target->press_row != row) return;
+
+        if(target->scrub_active) {
+            /* Scrubbing keeps the list from scrolling, so LVGL sends CLICKED next. */
+            finish_scrub(target);
+        }
+        else {
+            if(target->hold_timer != NULL) {
+                lv_timer_delete(target->hold_timer);
+                target->hold_timer = NULL;
+            }
+            if(target->hold_cancelled && click_will_follow) {
+                target->ignore_next_click = target->press_row;
+            }
+            target->press_active = false;
+            target->hold_cancelled = false;
+            target->press_row = NULL;
+            target->press_indev = NULL;
+        }
+        return;
+    }
+
     if(code == LV_EVENT_PRESSED) {
         lv_indev_t *indev = lv_event_get_indev(event);
         if(indev == NULL || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return;
@@ -781,27 +819,6 @@ static void on_row_input(lv_event_t *event)
         return;
     }
 
-    if(code == LV_EVENT_RELEASED) {
-        if(target->scrub_active) {
-            finish_scrub(target);
-        }
-        else {
-            if(target->hold_timer != NULL) {
-                lv_timer_delete(target->hold_timer);
-                target->hold_timer = NULL;
-            }
-            if(target->hold_cancelled) target->ignore_next_click = target->press_row;
-            target->press_active = false;
-            target->hold_cancelled = false;
-            target->press_row = NULL;
-            target->press_indev = NULL;
-        }
-        return;
-    }
-
-    if(code == LV_EVENT_PRESS_LOST) {
-        cancel_input(target, true);
-    }
 }
 
 static void on_category(lv_event_t *event)
