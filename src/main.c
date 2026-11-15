@@ -5,6 +5,8 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "lvgl.h"
+#include "player.h"
+#include "player_mock.h"
 #include "ui.h"
 
 int main(int argc, char **argv)
@@ -23,9 +25,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "Failed to initialize SDL display\n");
         return 1;
     }
-    lv_sdl_window_set_title(display, "Sorane - S1 host UI (demo fixture only)");
+    lv_sdl_window_set_title(display, "Sorane - S2 host UI (demo fixture only)");
     lv_sdl_mouse_create();
-    sorane_ui_init();
+
+    sorane_player_t player = { 0 };
+    if(!sorane_mock_player_init(&player)) {
+        fprintf(stderr, "Failed to initialize demo player\n");
+        lv_deinit();
+        return 1;
+    }
+    sorane_ui_init(&player);
 
     if(smoke) {
         for(int i = 0; i < 5; ++i) {
@@ -33,6 +42,7 @@ int main(int argc, char **argv)
             SDL_Delay(10);
         }
         lv_deinit();
+        sorane_player_deinit(&player);
         return 0;
     }
 
@@ -44,5 +54,6 @@ int main(int argc, char **argv)
 
     /* SDL_QUIT already deinitializes LVGL inside LVGL's SDL driver. */
     if(SDL_WasInit(0) != 0) lv_deinit();
+    sorane_player_deinit(&player);
     return 0;
 }

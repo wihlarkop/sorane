@@ -13,7 +13,7 @@ enum {
     LIBRARY_ROW_X = 5,
     LIBRARY_ROW_WIDTH = 224,
     LIBRARY_ROW_HEIGHT = 48,
-    MAX_ITEMS = 16,
+    MAX_ITEMS = 64,
     ALPHABET_BUCKETS = 28,
     MAX_NAV_DEPTH = 2,
     HOLD_MS = 450,
@@ -142,7 +142,10 @@ static void append_item(library_view_t *target, const char *id,
                         const char *title, const char *subtitle,
                         char bucket, library_item_kind_t kind)
 {
-    if(target->item_count >= MAX_ITEMS) return;
+    if(target->item_count >= MAX_ITEMS || id == NULL || id[0] == '\0') return;
+    if(bucket != '\0' && bucket != '#' && (bucket < 'A' || bucket > 'Z')) {
+        bucket = bucket_for_title(title);
+    }
     library_item_t *item = &target->items[target->item_count++];
     item->id = id;
     item->title = title;
@@ -162,8 +165,11 @@ static void populate_items(library_view_t *target)
             library_item_kind_t kind = target->category == SORANE_DEMO_ALBUMS
                 ? ITEM_ALBUM : target->category == SORANE_DEMO_ARTISTS
                     ? ITEM_ARTIST : ITEM_TRACK;
-            append_item(target, row->id, row->title, row->subtitle,
-                        row->bucket, kind);
+            char bucket = row->bucket;
+            if(bucket != '\0' && bucket != '#' && (bucket < 'A' || bucket > 'Z')) {
+                bucket = bucket_for_title(row->title);
+            }
+            append_item(target, row->id, row->title, row->subtitle, bucket, kind);
         }
         return;
     }
@@ -294,6 +300,7 @@ static void render_list(library_view_t *target, int restore_scroll)
         if(label != NULL) {
             sorane_theme_set_label(label, title, &lv_font_montserrat_16);
             lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+            lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
             lv_obj_set_width(label, LIBRARY_ROW_WIDTH - 18);
             lv_obj_set_height(label, 22);
             lv_obj_align(label, LV_ALIGN_TOP_LEFT, 9, has_subtitle ? 1 : 13);
@@ -316,7 +323,10 @@ static void render_list(library_view_t *target, int restore_scroll)
                                                     &lv_font_montserrat_14,
                                                     SORANE_COLOR_MUTED,
                                                     LV_TEXT_ALIGN_LEFT);
-            if(subtitle != NULL) lv_obj_align(subtitle, LV_ALIGN_TOP_LEFT, 9, 26);
+            if(subtitle != NULL) {
+                lv_label_set_long_mode(subtitle, LV_LABEL_LONG_DOT);
+                lv_obj_align(subtitle, LV_ALIGN_TOP_LEFT, 9, 26);
+            }
         }
         lv_obj_add_event_cb(button, on_row_input, LV_EVENT_PRESSED, target);
         lv_obj_add_event_cb(button, on_row_input, LV_EVENT_PRESSING, target);
@@ -443,14 +453,9 @@ static void on_list_scroll_begin(lv_event_t *event)
 static void navigate_to_track(library_view_t *target, const char *track_id)
 {
     const sorane_demo_track_t *track = sorane_demo_track(track_id);
-    if(track == NULL || target->context.state == NULL) return;
-    for(size_t i = 0; i < sorane_demo_count(SORANE_DEMO_TRACKS); ++i) {
-        const sorane_demo_track_t *candidate = sorane_demo_track_at(i);
-        if(candidate != NULL && candidate == track) {
-            target->context.state->current_track_index = i;
-            break;
-        }
-    }
+    if(track == NULL || track->id == NULL || track->id[0] == '\0' ||
+       target->context.player == NULL ||
+       !sorane_player_select_track(target->context.player, track->id)) return;
     if(target->context.navigate != NULL) {
         target->context.navigate(target->context.user_data, SORANE_DEST_NOW_PLAYING);
     }

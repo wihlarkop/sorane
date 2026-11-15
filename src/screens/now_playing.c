@@ -3,39 +3,43 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "demo_library.h"
 #include "theme.h"
 
 enum {
     PERIMETER_INSET = 8,
     COVER_X = 104,
-    COVER_Y = 76,
+    COVER_Y = 64,
     COVER_WIDTH = 152,
     COVER_HEIGHT = 76,
     TITLE_X = 46,
-    TITLE_Y = 160,
-    TITLE_Y_WITHOUT_CONTEXT = 176,
+    TITLE_Y = 140,
     TITLE_WIDTH = 268,
     TITLE_HEIGHT = 26,
     CONTEXT_X = 46,
-    CONTEXT_Y = 194,
+    CONTEXT_Y = 166,
     CONTEXT_WIDTH = 268,
     CONTEXT_HEIGHT = 20,
-    PREVIOUS_X = 100,
-    SIDE_CONTROL_Y = 240,
+    META_Y = 186,
+    META_HEIGHT = 18,
+    SEEK_X = 64,
+    SEEK_Y = 204,
+    SEEK_WIDTH = 232,
+    SEEK_HEIGHT = 48,
+    PREVIOUS_X = 102,
+    SIDE_CONTROL_Y = 259,
     SIDE_CONTROL_SIZE = 48,
     PLAY_X = 152,
-    PLAY_Y = 236,
+    PLAY_Y = 262,
     PLAY_SIZE = 56,
-    NEXT_X = 212,
-    CAPTION_Y = 298,
-    CAPTION_HEIGHT = 18
+    NEXT_X = 210
 };
 
 typedef struct now_playing_view {
     struct now_playing_view *next;
     lv_obj_t *page;
-    sorane_ui_state_t *state;
+    sorane_player_t *player;
+    sorane_player_snapshot_t snapshot;
+    bool has_snapshot;
     lv_obj_t *perimeter;
     lv_obj_t *cover;
     lv_obj_t *cover_field;
@@ -45,12 +49,11 @@ typedef struct now_playing_view {
     lv_obj_t *cover_core_center;
     lv_obj_t *title;
     lv_obj_t *context;
+    lv_obj_t *meta;
+    lv_obj_t *seek;
     lv_obj_t *previous_button;
     lv_obj_t *play_button;
     lv_obj_t *next_button;
-    lv_obj_t *previous_caption;
-    lv_obj_t *play_caption;
-    lv_obj_t *next_caption;
 } now_playing_view_t;
 
 static now_playing_view_t *views;
@@ -127,7 +130,6 @@ static void update_artwork(now_playing_view_t *view, uint32_t seed)
     static const uint32_t core_colors[] = {
         SORANE_COLOR_ACCENT, 0x9CCED5, 0xB7C8E0, 0xA7D9D2
     };
-
     size_t palette = seed % (sizeof(field_colors) / sizeof(field_colors[0]));
     int field_width = 40 + (int)(seed % 9u);
     int orbit_size = 60 + (int)((seed >> 4) % 7u);
@@ -176,9 +178,18 @@ static void set_visible(lv_obj_t *object, bool visible)
     else lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void set_playback_style(now_playing_view_t *view, bool playing)
+static bool player_can_play(const now_playing_view_t *view)
+{
+    return view->player != NULL && view->player->ops != NULL &&
+           view->has_snapshot &&
+           (view->snapshot.playing ? view->player->ops->pause != NULL
+                                  : view->player->ops->play != NULL);
+}
+
+static void set_playback_style(now_playing_view_t *view)
 {
     if(view->play_button == NULL) return;
+    bool playing = view->has_snapshot && view->snapshot.playing;
     lv_obj_set_style_bg_color(view->play_button,
                               lv_color_hex(playing ? SORANE_COLOR_ACCENT_DK
                                                    : SORANE_COLOR_SURFACE), 0);
@@ -187,114 +198,151 @@ static void set_playback_style(now_playing_view_t *view, bool playing)
     lv_obj_set_style_border_width(view->play_button, 2, 0);
     sorane_theme_icon_button_set_icon(view->play_button,
                                       playing ? SORANE_ICON_PAUSE : SORANE_ICON_PLAY);
-    sorane_theme_set_label(view->play_caption, playing ? "PAUSE" : "PLAY",
-                           &lv_font_montserrat_14);
 }
 
-static bool set_context(now_playing_view_t *view, const sorane_demo_track_t *track)
+static void format_time(uint32_t milliseconds, char *out, size_t capacity)
 {
-    if(view->context == NULL) return false;
-    const char *artist = track != NULL && track->artist != NULL ? track->artist : "";
-    const char *album = track != NULL && track->album != NULL ? track->album : "";
-    bool has_artist = artist[0] != '\0';
-    bool has_album = album[0] != '\0';
-    char context_text[192];
-
-    if(has_artist && has_album) {
-        (void)snprintf(context_text, sizeof(context_text), "%s / %s",
-                       artist, album);
-    }
-    else if(has_artist) {
-        (void)snprintf(context_text, sizeof(context_text), "%s", artist);
-    }
-    else if(has_album) {
-        (void)snprintf(context_text, sizeof(context_text), "%s", album);
-    }
-    else {
-        context_text[0] = '\0';
-    }
-
-    sorane_theme_set_label(view->context, context_text, &lv_font_montserrat_16);
-    set_visible(view->context, context_text[0] != '\0');
-    return context_text[0] != '\0';
+    uint32_t seconds = milliseconds / 1000u;
+    (void)snprintf(out, capacity, "%u:%02u",
+                   (unsigned)(seconds / 60u), (unsigned)(seconds % 60u));
 }
 
 static void refresh_view(now_playing_view_t *view)
 {
-    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
-    const sorane_demo_track_t *track = NULL;
-    if(view->state != NULL && track_count > 0u) {
-        size_t index = view->state->current_track_index % track_count;
-        track = sorane_demo_track_at(index);
-    }
+    sorane_player_snapshot_t snapshot;
+    view->has_snapshot = sorane_player_snapshot(view->player, &snapshot);
+    if(view->has_snapshot) view->snapshot = snapshot;
+    bool has_track = view->has_snapshot &&
+        view->snapshot.current_track_id[0] != '\0';
 
-    if(track != NULL) {
-        const char *title = track->title != NULL && track->title[0] != '\0'
-            ? track->title : "Untitled track";
-        sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
-        set_visible(view->title, true);
-        bool has_context = set_context(view, track);
-        if(view->title != NULL) {
-            lv_obj_set_pos(view->title, TITLE_X,
-                           has_context ? TITLE_Y : TITLE_Y_WITHOUT_CONTEXT);
+    if(has_track) {
+        const char *title = view->snapshot.current_title[0] != '\0'
+            ? view->snapshot.current_title : "Untitled track";
+        const char *artist = view->snapshot.current_artist[0] != '\0'
+            ? view->snapshot.current_artist : "Unknown artist";
+        char context_text[SORANE_PLAYER_ARTIST_CAP + SORANE_PLAYER_ALBUM_CAP + 8];
+        if(view->snapshot.current_album[0] != '\0') {
+            (void)snprintf(context_text, sizeof(context_text), "%s / %s",
+                           artist, view->snapshot.current_album);
         }
-        update_artwork(view, track->artwork_seed);
+        else {
+            (void)snprintf(context_text, sizeof(context_text), "%s", artist);
+        }
+        sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
+        sorane_theme_set_label(view->context, context_text, &lv_font_montserrat_16);
+        set_visible(view->title, true);
+        set_visible(view->context, true);
+        update_artwork(view, view->snapshot.current_artwork_seed);
     }
     else {
-        const char *title = track_count == 0u ? "Library is empty" : "No track selected";
-        const char *context = track_count == 0u
-            ? "No demo tracks available" : "Open Library to choose a track";
+        const char *title = view->has_snapshot && view->snapshot.queue_count == 0u
+            ? "Queue is empty" : "No track selected";
+        const char *context = view->has_snapshot && view->snapshot.queue_count == 0u
+            ? "Choose a track from Library" : "Player state unavailable";
         sorane_theme_set_label(view->title, title, &lv_font_montserrat_20);
         sorane_theme_set_label(view->context, context, &lv_font_montserrat_14);
-        if(view->title != NULL) lv_obj_set_pos(view->title, TITLE_X, TITLE_Y);
         set_visible(view->title, true);
         set_visible(view->context, true);
         update_artwork(view, 0u);
     }
 
-    bool controls_available = view->state != NULL && track != NULL;
-    set_visible(view->previous_button, controls_available);
-    set_visible(view->play_button, controls_available);
-    set_visible(view->next_button, controls_available);
-    set_visible(view->previous_caption, controls_available);
-    set_visible(view->play_caption, controls_available);
-    set_visible(view->next_caption, controls_available);
-    if(view->play_button != NULL) {
-        set_playback_style(view, view->state != NULL && view->state->playing);
+    bool can_progress = view->has_snapshot &&
+        (view->snapshot.capabilities & SORANE_PLAYER_CAP_PROGRESS) != 0u &&
+        view->snapshot.duration_ms > 0u;
+    bool can_seek = can_progress &&
+        (view->snapshot.capabilities & SORANE_PLAYER_CAP_SEEK) != 0u &&
+        view->player != NULL && view->player->ops != NULL &&
+        view->player->ops->seek != NULL;
+    set_visible(view->seek, can_progress);
+    if(view->seek != NULL) {
+        if(can_seek) lv_obj_clear_state(view->seek, LV_STATE_DISABLED);
+        else lv_obj_add_state(view->seek, LV_STATE_DISABLED);
     }
+    set_visible(view->meta, can_progress ||
+                (view->has_snapshot &&
+                 (view->snapshot.capabilities & SORANE_PLAYER_CAP_VOLUME) != 0u));
+
+    if(can_progress) {
+        uint32_t position = view->snapshot.position_ms;
+        if(position > view->snapshot.duration_ms) position = view->snapshot.duration_ms;
+        int32_t slider_value = (int32_t)(((uint64_t)position * 1000u) /
+                                        view->snapshot.duration_ms);
+        lv_slider_set_value(view->seek, slider_value, LV_ANIM_OFF);
+        char elapsed[16];
+        char duration[16];
+        format_time(position, elapsed, sizeof(elapsed));
+        format_time(view->snapshot.duration_ms, duration, sizeof(duration));
+        if((view->snapshot.capabilities & SORANE_PLAYER_CAP_VOLUME) != 0u) {
+            char metadata[64];
+            (void)snprintf(metadata, sizeof(metadata), "%s   DEMO VOL %u%%   %s",
+                           elapsed, (unsigned)view->snapshot.volume_percent, duration);
+            sorane_theme_set_label(view->meta, metadata, &lv_font_montserrat_14);
+        }
+        else {
+            char metadata[40];
+            (void)snprintf(metadata, sizeof(metadata), "%s                         %s",
+                           elapsed, duration);
+            sorane_theme_set_label(view->meta, metadata, &lv_font_montserrat_14);
+        }
+    }
+    else if(view->has_snapshot &&
+            (view->snapshot.capabilities & SORANE_PLAYER_CAP_VOLUME) != 0u) {
+        char metadata[32];
+        (void)snprintf(metadata, sizeof(metadata), "DEMO VOLUME %u%%",
+                       (unsigned)view->snapshot.volume_percent);
+        sorane_theme_set_label(view->meta, metadata, &lv_font_montserrat_14);
+    }
+
+    bool has_previous = view->has_snapshot && view->player != NULL &&
+        view->player->ops != NULL && view->player->ops->previous != NULL;
+    bool has_next = view->has_snapshot && view->player != NULL &&
+        view->player->ops != NULL && view->player->ops->next != NULL;
+    set_visible(view->previous_button, has_previous);
+    set_visible(view->next_button, has_next);
+    set_visible(view->play_button, player_can_play(view));
+    set_playback_style(view);
 }
 
 static void on_previous(lv_event_t *event)
 {
     if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
     now_playing_view_t *view = lv_event_get_user_data(event);
-    if(view == NULL || view->state == NULL) return;
-    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
-    if(track_count == 0u) return;
-    size_t index = view->state->current_track_index % track_count;
-    view->state->current_track_index = (index + track_count - 1u) % track_count;
-    refresh_view(view);
+    if(view != NULL && view->player != NULL) {
+        (void)sorane_player_previous(view->player);
+        refresh_view(view);
+    }
 }
 
 static void on_play_pause(lv_event_t *event)
 {
     if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
     now_playing_view_t *view = lv_event_get_user_data(event);
-    if(view == NULL || view->state == NULL ||
-       sorane_demo_count(SORANE_DEMO_TRACKS) == 0u) return;
-    view->state->playing = !view->state->playing;
-    refresh_view(view);
+    if(view != NULL && view->player != NULL) {
+        (void)sorane_player_toggle(view->player);
+        refresh_view(view);
+    }
 }
 
 static void on_next(lv_event_t *event)
 {
     if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
     now_playing_view_t *view = lv_event_get_user_data(event);
-    if(view == NULL || view->state == NULL) return;
-    size_t track_count = sorane_demo_count(SORANE_DEMO_TRACKS);
-    if(track_count == 0u) return;
-    size_t index = view->state->current_track_index % track_count;
-    view->state->current_track_index = (index + 1u) % track_count;
+    if(view != NULL && view->player != NULL) {
+        (void)sorane_player_next(view->player);
+        refresh_view(view);
+    }
+}
+
+static void on_seek(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_VALUE_CHANGED) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view == NULL || !view->has_snapshot || view->player == NULL ||
+       view->snapshot.duration_ms == 0u) return;
+    int32_t value = lv_slider_get_value(view->seek);
+    uint32_t position = (uint32_t)(((uint64_t)value *
+                                    view->snapshot.duration_ms) / 1000u);
+    (void)sorane_player_seek(view->player, position);
     refresh_view(view);
 }
 
@@ -305,7 +353,7 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
     if(view == NULL) return;
     (void)memset(view, 0, sizeof(*view));
     view->page = page;
-    view->state = context == NULL ? NULL : context->state;
+    view->player = context == NULL ? NULL : context->player;
     view->next = views;
     views = view;
 
@@ -366,37 +414,57 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
                                      TITLE_X, TITLE_Y, TITLE_WIDTH, TITLE_HEIGHT,
                                      &lv_font_montserrat_20,
                                      SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
-    view->context = sorane_theme_label(page, "", CONTEXT_X, CONTEXT_Y,
-                                       CONTEXT_WIDTH, CONTEXT_HEIGHT,
-                                       &lv_font_montserrat_16,
+    view->context = sorane_theme_label(page, "",
+                                       CONTEXT_X, CONTEXT_Y, CONTEXT_WIDTH,
+                                       CONTEXT_HEIGHT, &lv_font_montserrat_16,
                                        SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    view->meta = sorane_theme_label(page, "",
+                                    46, META_Y, 268, META_HEIGHT,
+                                    &lv_font_montserrat_14,
+                                    SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    view->seek = lv_slider_create(page);
+    if(view->seek != NULL) {
+        lv_obj_set_pos(view->seek, SEEK_X, SEEK_Y);
+        lv_obj_set_size(view->seek, SEEK_WIDTH, SEEK_HEIGHT);
+        lv_slider_set_range(view->seek, 0, 1000);
+        lv_slider_set_value(view->seek, 0, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(view->seek,
+                                  lv_color_hex(SORANE_COLOR_SURFACE_2),
+                                  LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(view->seek, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_transform_height(view->seek, -20, LV_PART_MAIN);
+        lv_obj_set_style_pad_top(view->seek, 20, LV_PART_MAIN);
+        lv_obj_set_style_pad_bottom(view->seek, 20, LV_PART_MAIN);
+        lv_obj_set_style_radius(view->seek, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(view->seek,
+                                  lv_color_hex(SORANE_COLOR_ACCENT),
+                                  LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(view->seek, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_set_style_radius(view->seek, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(view->seek,
+                                  lv_color_hex(SORANE_COLOR_BACKGROUND), LV_PART_KNOB);
+        lv_obj_set_style_border_color(view->seek,
+                                      lv_color_hex(SORANE_COLOR_ACCENT), LV_PART_KNOB);
+        lv_obj_set_style_border_width(view->seek, 2, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(view->seek, 0, LV_PART_KNOB);
+        lv_obj_set_style_radius(view->seek, LV_RADIUS_CIRCLE, LV_PART_KNOB);
+        lv_obj_add_event_cb(view->seek, on_seek, LV_EVENT_VALUE_CHANGED, view);
+    }
+
     view->previous_button = sorane_theme_icon_button(page, SORANE_ICON_PREVIOUS,
                                                       PREVIOUS_X, SIDE_CONTROL_Y,
-                                                      SIDE_CONTROL_SIZE, SIDE_CONTROL_SIZE,
+                                                      SIDE_CONTROL_SIZE,
+                                                      SIDE_CONTROL_SIZE,
                                                       false, on_previous, view);
     view->play_button = sorane_theme_icon_button(page, SORANE_ICON_PLAY,
-                                                  PLAY_X, PLAY_Y, PLAY_SIZE, PLAY_SIZE,
-                                                  false, on_play_pause, view);
+                                                  PLAY_X, PLAY_Y, PLAY_SIZE,
+                                                  PLAY_SIZE, false,
+                                                  on_play_pause, view);
     view->next_button = sorane_theme_icon_button(page, SORANE_ICON_NEXT,
                                                   NEXT_X, SIDE_CONTROL_Y,
-                                                  SIDE_CONTROL_SIZE, SIDE_CONTROL_SIZE,
+                                                  SIDE_CONTROL_SIZE,
+                                                  SIDE_CONTROL_SIZE,
                                                   false, on_next, view);
-
-    view->previous_caption = sorane_theme_label(page, "PREV", 104, CAPTION_Y,
-                                                 40, CAPTION_HEIGHT,
-                                                 &lv_font_montserrat_14,
-                                                 SORANE_COLOR_MUTED,
-                                                 LV_TEXT_ALIGN_CENTER);
-    view->play_caption = sorane_theme_label(page, "PLAY", 152, CAPTION_Y,
-                                             56, CAPTION_HEIGHT,
-                                             &lv_font_montserrat_14,
-                                             SORANE_COLOR_TEXT,
-                                             LV_TEXT_ALIGN_CENTER);
-    view->next_caption = sorane_theme_label(page, "NEXT", 216, CAPTION_Y,
-                                             40, CAPTION_HEIGHT,
-                                             &lv_font_montserrat_14,
-                                             SORANE_COLOR_MUTED,
-                                             LV_TEXT_ALIGN_CENTER);
     refresh_view(view);
 }
 
@@ -408,7 +476,7 @@ void sorane_now_playing_create(lv_obj_t *page, const sorane_ui_context_t *contex
         create_view(page, context);
         return;
     }
-    view->state = context == NULL ? NULL : context->state;
+    view->player = context == NULL ? NULL : context->player;
     refresh_view(view);
 }
 
@@ -420,6 +488,6 @@ void sorane_now_playing_refresh(lv_obj_t *page, const sorane_ui_context_t *conte
         create_view(page, context);
         return;
     }
-    view->state = context == NULL ? NULL : context->state;
+    view->player = context == NULL ? NULL : context->player;
     refresh_view(view);
 }
