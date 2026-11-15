@@ -16,7 +16,7 @@ The owner rejected the current Windows S1 preview for an unfinished Now Playing 
 ## Shared visual and interaction contract
 
 - Canvas: 360×360, center `(180,180)`. Essential controls, labels, and focused outlines stay inside radius 156. The existing focused outline extends 3 px plus 2 px pad; allocate 5 px around each target.
-- Main text: 18–20 px for headings, 16 px for ordinary metadata and rows, 14 px only for the compact gesture hint and disabled explanatory copy. Use existing Montserrat Latin and SimSun CJK fallback. Do not depend on icon font glyphs.
+- Main text: 18–20 px for headings, 16 px for ordinary metadata and rows, 14 px only for the compact gesture hint and disabled explanatory copy. Use existing Montserrat for Latin text and SimSun as the Japanese glyph fallback. UI symbols use the verified LVGL bundled glyphs listed below.
 - Existing Quiet Signal colors only: background `#11171C`, surface `#202A30`, secondary surface `#2B373E`, text `#F2F5F4`, muted `#BEC9C8`, accent `#91D8C9`, accent-dark `#193B38`.
 - Icons use LVGL's already bundled `LV_SYMBOL_PREV`, `PLAY`, `PAUSE`, `NEXT`, `CLOSE`, and `LEFT` glyphs in Montserrat 24. Runtime glyph lookup verified every codepoint as present and non-placeholder. No new icon library or image asset is added. Hitboxes remain at least 48×48. Focus and selected state use shape/border as well as color.
 - Motion is limited to immediate state feedback. No spinning art, decorative pulse, or continuous marquee.
@@ -59,7 +59,7 @@ Active-card focus-expanded corners remain within radius 153 px. Queue is explana
 
 | Element | Root bounds | Detail bounds | Notes |
 | --- | --- | --- | --- |
-| Back arrow | `(90,56,48,48)` | `(90,56,48,48)` | Sits above the category tabs and aligns to the header; its rounded focus outline stays inside radius 156. |
+| Back arrow | `(90,56,48,48)` | `(90,56,48,48)` | Sits above the category tabs and aligns to the header. It leaves 8 px from the button box to the tabs and about 3 px after the rounded focus outline; both remain inside radius 156. |
 | Header | `(146,66,138,24)` | `(73,106,239,26)` | Root shows current category; detail shows `ALBUM DETAIL` or `ARTIST DETAIL`. |
 | Gesture hint | `(146,93,138,18)` | Hidden | Compact “Hold row, slide A-Z”; 14 px muted but readable. |
 | Category tabs | `(50,112,80,48)`, `(140,112,80,48)`, `(230,112,80,48)` | Hidden | Albums / Artists / Tracks; focus-expanded corners stay below 156 px. |
