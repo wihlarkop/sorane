@@ -1,6 +1,6 @@
 # SNOWSKY DISC feature inventory → Sorane (DRAFT)
 
-**Research date:** 2026-11-15 (Asia/Jakarta). **Status: OWNER REVIEW ONLY. No feature is approved for implementation by appearing here.** Canonical decision issue: [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). Research issue: [DISC-CAP-001 #13](https://github.com/wihlarkop/sorane/issues/13). Keep **S2 Draft PR #12** intact: do not add these items into its outstanding repair/review/Windows owner-acceptance scope. Existing deferred UI polish and artwork/lyrics/home concepts: [#11](https://github.com/wihlarkop/sorane/issues/11).
+**Research date:** 2026-11-15 (Asia/Jakarta). **Status: OWNER REVIEW ONLY. No feature is approved for implementation by appearing here.** Canonical decision issue: [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). Research issue: [DISC-CAP-001 #13](https://github.com/wihlarkop/sorane/issues/13). **Historical note (research snapshot):** S2 Draft PR #12 was still under review when this inventory was authored. S2 was subsequently reviewed, owner-accepted on Windows and merged. Keep this as a historical feature inventory, not an instruction to reopen S2. Existing deferred UI polish and artwork/lyrics/home concepts: [#11](https://github.com/wihlarkop/sorane/issues/11).
 
 ## Evidence and release identity
 
@@ -56,10 +56,10 @@ Primary first-party sources:
 
 ## Process / dependency and future approval
 
-1. **Finish current S2 Draft PR #12** repairs, exact-HEAD ChatGPT review and one owner Windows acceptance. No preview or git local cleanup needed for this research.
+1. **Completed prerequisite (2026-11-16 status correction):** S2 PR #12 was reviewed, Windows-accepted and merged; S3 host-foundation PRs #20/#21/#22 were also merged, with combined owner Windows QA PASS on `1b9aca4c904a8640cc161eb532b112554109fa98`. This note grants no target MIPS/stock IPC/QEMU compatibility.
 2. Owner selects features from this inventory. Keep **existing roadmap IDs** and existing #11 where they fit; do **not** create 20 duplicate issues.
-3. Host-only UI simulations may be separately scheduled into a **new named milestone** after S2. No automatic S3 feature scope changes.
+3. **Owner selected the next host-only Quiet Signal feature batch on 2026-11-16:** home carousel + artwork focus, local/demo LRC lyrics, and mock library Favorites/playlists/Album Artist. Execute under separate bounded issue contracts, a shared navigation/state design gate and one combined Windows host acceptance; no automatic S3 device scope changes.
 4. Verified stock IPC, licensing, recovery, QEMU and physical acceptance must unlock real device-facing features individually, with a versioned capability matrix. Never state stock feature = Sorane implementation.
 5. AGENTS.md stays authoritative for owner-selected parent model, Luna Low–High default, isolated writer worktrees and **one manual Windows preview per completed milestone**, not per feature.
 
-**Research has not downloaded firmware or exercised any hardware or private user files.** The links above support factual stock capabilities; future feasibility and Sorane implementation statuses are explicitly proposals.
+**Research has not downloaded firmware or exercised any hardware or private user files.** This document remains a dated stock-firmware research snapshot; further feature approval and current execution status live in ROADMAP-001 #2. The links above support factual stock capabilities; future feasibility and Sorane implementation statuses are explicitly proposals.
