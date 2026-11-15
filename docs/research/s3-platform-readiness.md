@@ -205,7 +205,17 @@ Do not merge or start another issue automatically.
 
 ## Research execution provenance
 
-Live GitHub verification found `main` still at `856d97918128e38d87f5365d876ce3cf0e109851`, issue #15 open, and existing [PR #14](https://github.com/wihlarkop/sorane/pull/14) still Draft/open on older base `c7e27fed2cbbd21bf2ee7c15b46028cc63b53906`; its only changed path is `docs/research/disc-v257-feature-inventory-20261115.md`, so it does not overlap this note. Requested worker model/effort followed Sorane's Luna policy; effective runtime identity and effort were **UNVERIFIED** by the available harness. The accountable parent read and integrated the findings. S3-A MIPS/toolchain, S3-B LVGL platform, S3-C IPC and S3-D lifecycle/resource/Lab status research used separate read-only worktrees at the baseline SHA. Workers did not edit repository files. No firmware access, build, test, QEMU, device probe or implementation occurred.
+Live GitHub verification found `main` still at `856d97918128e38d87f5365d876ce3cf0e109851`, issue #15 open, and existing [PR #14](https://github.com/wihlarkop/sorane/pull/14) still Draft/open on older base `c7e27fed2cbbd21bf2ee7c15b46028cc63b53906`; its only changed path is `docs/research/disc-v257-feature-inventory-20261115.md`, so it does not overlap this note. The parent is the sole writer/integrator on `research/s3-prep-001`; the four workers were read-only, all based on the exact S2 merge SHA. Requested worker model/effort followed Sorane's Luna policy; effective runtime identity and effort were **UNVERIFIED** by the available harness.
+
+| Track | Requested worker/effort | Isolated branch/worktree | Reserved paths and expected output |
+| --- | --- | --- | --- |
+| S3-A MIPS/toolchain | `s3a_mips_toolchain`, Luna High | `research/s3prep-a`, `build-win/s3prep-worktrees/s3-a` | Read-only repo/upstream research; findings on target ISA/ABI/toolchain evidence and unknowns. No source writes. |
+| S3-B LVGL platform | `s3b_lvgl_platform`, Luna Medium | `research/s3prep-b`, `build-win/s3prep-worktrees/s3-b` | Read-only host LVGL/SDL source and upstream API research; platform/event-loop boundary and unknowns. No source writes. |
+| S3-C stock IPC | `s3c_stock_ipc`, Luna High | `research/s3prep-c`, `build-win/s3prep-worktrees/s3-c` | Read-only S2 API and authorized Lab-status research; operation/capability readiness matrix. No source writes or stock runtime access. |
+| S3-D resources/Lab | `s3d_resource_lab_gates`, Luna Medium | `research/s3prep-d`, `build-win/s3prep-worktrees/s3-d` | Read-only S2 lifecycle/resource and live Lab gate audit; measured-budget unknowns and proposed criteria. No source writes or probes. |
+| Parent integration | Owner-selected model/effort; runtime identity not asserted | `research/s3-prep-001`, `build-win/s3prep-worktrees/integrator` | Sole write reservation: `docs/research/s3-platform-readiness.md`; integrate findings and prepare one Draft PR. |
+
+Workers did not edit repository files. No firmware access, build, test, QEMU, device probe or implementation occurred.
 
 ## Sources
 
