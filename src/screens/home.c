@@ -37,6 +37,7 @@ typedef struct {
     bool horizontal_drag;
     bool gesture_cancelled;
     bool suppress_click;
+    bool suppress_side_click;
     lv_point_t press_point;
 } home_view_t;
 
@@ -112,6 +113,7 @@ static void cancel_pointer_gesture(home_view_t *view)
     if(view == NULL || view->gesture_cancelled) return;
     view->gesture_cancelled = true;
     view->suppress_click = true;
+    view->suppress_side_click = true;
     lv_indev_t *input = lv_indev_get_act();
     if(input != NULL) lv_indev_wait_release(input);
 }
@@ -127,6 +129,7 @@ static void on_pointer_event(lv_event_t *event)
         view->horizontal_drag = false;
         view->gesture_cancelled = false;
         view->suppress_click = false;
+        view->suppress_side_click = false;
         read_pointer_point(&view->press_point);
         return;
     }
@@ -147,6 +150,7 @@ static void on_pointer_event(lv_event_t *event)
             } else if(abs_dx >= HOME_DRAG_THRESHOLD && abs_dx > abs_dy) {
                 view->horizontal_drag = true;
                 view->suppress_click = true;
+                view->suppress_side_click = true;
             }
         }
         return;
@@ -168,6 +172,7 @@ static void on_pointer_event(lv_event_t *event)
         view->horizontal_drag = false;
         view->gesture_cancelled = false;
         view->suppress_click = true;
+        view->suppress_side_click = true;
     }
 }
 
@@ -186,6 +191,10 @@ static void on_side_clicked(lv_event_t *event)
 {
     home_side_input_t *input = lv_event_get_user_data(event);
     if(input == NULL || input->view == NULL) return;
+    if(input->view->suppress_side_click) {
+        input->view->suppress_side_click = false;
+        return;
+    }
     move_selection(input->view, input->side);
 }
 
@@ -250,6 +259,7 @@ void sorane_home_create(lv_obj_t *page, const sorane_ui_context_t *context)
     home_view.horizontal_drag = false;
     home_view.gesture_cancelled = false;
     home_view.suppress_click = false;
+    home_view.suppress_side_click = false;
 
     sorane_theme_apply_page(page);
 
