@@ -17,13 +17,54 @@ typedef struct {
     lv_obj_t *list;
     sorane_demo_collection_kind_t kind;
     collection_screen_mode_t mode;
-    const char *detail_id;
+    char detail_id[SORANE_PLAYER_TRACK_ID_CAP];
     size_t row_count;
 } library_extras_view_t;
+typedef struct {
+    collection_screen_mode_t mode;
+    sorane_demo_collection_kind_t kind;
+    char detail_id[SORANE_PLAYER_TRACK_ID_CAP];
+} pending_transition_t;
 static library_extras_view_t view;
+static pending_transition_t pending_transition;
+static bool transition_scheduled;
 static const char *const tab_titles[] = {"Favorites", "Playlists", "Artists"};
 static void on_tab(lv_event_t *event);
 static void on_row(lv_event_t *event);
+
+static void apply_pending_transition(void *user_data)
+{
+    (void)user_data;
+    transition_scheduled = false;
+    view.mode = pending_transition.mode;
+    view.kind = pending_transition.kind;
+    memcpy(view.detail_id, pending_transition.detail_id,
+           sizeof(view.detail_id));
+    sorane_library_extras_refresh(view.page, &view.context);
+}
+
+static void schedule_transition(collection_screen_mode_t mode,
+                                sorane_demo_collection_kind_t kind,
+                                const char *detail_id)
+{
+    pending_transition.mode = mode;
+    pending_transition.kind = kind;
+    memset(pending_transition.detail_id, 0,
+           sizeof(pending_transition.detail_id));
+    if(detail_id != NULL) {
+        size_t length = strlen(detail_id);
+        if(length >= sizeof(pending_transition.detail_id))
+            length = sizeof(pending_transition.detail_id) - 1;
+        memcpy(pending_transition.detail_id, detail_id, length);
+    }
+    if(transition_scheduled) return;
+
+    /* LVGL runs async callbacks after the current input event dispatch. This
+     * keeps render_rows/lv_obj_clean from deleting the row being dispatched. */
+    transition_scheduled = true;
+    if(lv_async_call(apply_pending_transition, NULL) != LV_RESULT_OK)
+        transition_scheduled = false;
+}
 
 static void set_visible(lv_obj_t *object, bool visible)
 {
@@ -37,9 +78,7 @@ static void on_back(lv_event_t *event)
     library_extras_view_t *target = lv_event_get_user_data(event);
     if(target == NULL) return;
     if(target->mode == COLLECTIONS_TRACKS) {
-        target->mode = COLLECTIONS_ROOT;
-        target->detail_id = NULL;
-        sorane_library_extras_refresh(target->page, &target->context);
+        schedule_transition(COLLECTIONS_ROOT, target->kind, NULL);
     } else if(target->context.navigate != NULL) {
         target->context.navigate(target->context.user_data, SORANE_DEST_LIBRARY);
     }
@@ -130,15 +169,14 @@ static void on_tab(lv_event_t *event)
     if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
     library_extras_view_t *target = lv_event_get_user_data(event);
     if(target == NULL) return;
+    sorane_demo_collection_kind_t kind = target->kind;
     for(size_t i = 0; i < 3; ++i) {
         if(lv_event_get_target(event) == target->tabs[i]) {
-            target->kind = (sorane_demo_collection_kind_t)i;
+            kind = (sorane_demo_collection_kind_t)i;
             break;
         }
     }
-    target->mode = COLLECTIONS_ROOT;
-    target->detail_id = NULL;
-    sorane_library_extras_refresh(target->page, &target->context);
+    schedule_transition(COLLECTIONS_ROOT, kind, NULL);
 }
 static void on_row(lv_event_t *event)
 {
@@ -146,9 +184,7 @@ static void on_row(lv_event_t *event)
     const char *id = lv_event_get_user_data(event);
     if(id == NULL) return;
     if(view.mode == COLLECTIONS_ROOT) {
-        view.detail_id = id;
-        view.mode = COLLECTIONS_TRACKS;
-        sorane_library_extras_refresh(view.page, &view.context);
+        schedule_transition(COLLECTIONS_TRACKS, view.kind, id);
     } else if(view.context.player != NULL &&
               sorane_player_select_track(view.context.player, id) &&
               view.context.navigate != NULL) {
