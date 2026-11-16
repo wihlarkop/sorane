@@ -43,4 +43,31 @@ licenses do not override the licensing header on those individual source files.
 `src/player_stock_ipc_parser_test.c` covers total-length semantics, hex parsing,
 partial header/body input, unknown tags, undersized/oversized declarations,
 reset across a partial old frame, report-only fixture serialization, and bounded
-UTF-8/NUL handling. These fixtures never access queues, firmware, QEMU, or devices.
+UTF-8/NUL handling. Its always-active `CHECK` evaluates each expression in both
+Debug and Release builds, including builds that define `NDEBUG`.
+
+Run the standalone fixture project from the repository root. With Visual Studio
+and CMake available on Windows, configure/build/run both configurations:
+
+```powershell
+cmake -S tools/stock-ipc-fixture -B build/stock-ipc-fixture-msvc
+cmake --build build/stock-ipc-fixture --config Debug
+ctest --test-dir build/stock-ipc-fixture -C Debug --output-on-failure
+cmake --build build/stock-ipc-fixture --config Release
+ctest --test-dir build/stock-ipc-fixture -C Release --output-on-failure
+```
+
+On Linux with a native C compiler:
+
+```sh
+cmake -S tools/stock-ipc-fixture -B build/stock-ipc-fixture-linux-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/stock-ipc-fixture-linux-debug
+ctest --test-dir build/stock-ipc-fixture-linux-debug --output-on-failure
+cmake -S tools/stock-ipc-fixture -B build/stock-ipc-fixture-linux-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/stock-ipc-fixture-linux-release
+ctest --test-dir build/stock-ipc-fixture-linux-release --output-on-failure
+```
+
+These commands build only the parser and synthetic fixture. They do not open
+queues or exercise a live player, firmware, QEMU, or device; V2.57 remains
+**UNKNOWN / NOT RUN**.
