@@ -51,3 +51,14 @@ The verifier checks ELF header, attributes, PT_INTERP and DT_NEEDED. It fails
 closed when it cannot confirm a field. A successful check validates only the
 candidate ELF's reported properties; it cannot prove stock compatibility,
 runtime behavior, or physical device support.
+
+Run the deterministic parser and subprocess regression fixtures with:
+
+```powershell
+python tools/toolchain/device/test_verify_elf.py
+```
+
+These tests use synthetic captured `readelf` output and subprocess results.
+They validate rejection behavior only and are not target compiler or ELF
+evidence. The target compiler and ELF probe remain **NOT RUN** until a reviewed,
+matching toolchain is available.
