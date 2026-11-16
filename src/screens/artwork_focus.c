@@ -110,7 +110,7 @@ void sorane_artwork_focus_create(lv_obj_t *page, const sorane_ui_context_t *cont
     memset(&view, 0, sizeof(view)); view.page = page;
     if(context) view.context = *context;
     view.artwork = lv_obj_create(page);
-    lv_obj_set_size(view.artwork, 160, 160); lv_obj_set_pos(view.artwork, 100, 58);
+    lv_obj_set_size(view.artwork, 148, 148); lv_obj_set_pos(view.artwork, 106, 84);
     lv_obj_add_flag(view.artwork, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(view.artwork, input_event, LV_EVENT_PRESSED, &view);
     lv_obj_add_event_cb(view.artwork, input_event, LV_EVENT_RELEASED, &view);
@@ -125,12 +125,12 @@ void sorane_artwork_focus_create(lv_obj_t *page, const sorane_ui_context_t *cont
     lv_obj_add_event_cb(disc, input_event, LV_EVENT_PRESS_LOST, &view);
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0); lv_obj_set_style_bg_color(disc, lv_color_hex(SORANE_COLOR_ACCENT_DK),0);
     lv_obj_set_style_bg_opa(disc, LV_OPA_COVER,0); lv_obj_set_style_border_width(disc,0,0);
-    (void)sorane_theme_icon_button(page, SORANE_ICON_BACK, 48, 84, 48, 48, false, back_event, &view);
-    view.title=sorane_theme_label(page,"",48,234,264,28,&lv_font_montserrat_20,SORANE_COLOR_TEXT,LV_TEXT_ALIGN_CENTER);
-    view.artist=sorane_theme_label(page,"",48,262,264,20,&lv_font_montserrat_14,SORANE_COLOR_MUTED,LV_TEXT_ALIGN_CENTER);
-    view.progress=lv_bar_create(page); lv_obj_set_size(view.progress,208,6); lv_obj_set_pos(view.progress,76,290);
-    view.lyrics=sorane_theme_label(page,"",84,296,192,34,&lv_font_montserrat_16,SORANE_COLOR_TEXT,LV_TEXT_ALIGN_CENTER);
-    view.hint=sorane_theme_label(page,"Swipe up for lyrics",84,302,192,24,&lv_font_montserrat_14,SORANE_COLOR_MUTED,LV_TEXT_ALIGN_CENTER);
+    (void)sorane_theme_icon_button(page, SORANE_ICON_BACK, 156, 32, 48, 48, false, back_event, &view);
+    view.title=sorane_theme_label(page,"",56,236,248,26,&lv_font_montserrat_20,SORANE_COLOR_TEXT,LV_TEXT_ALIGN_CENTER);
+    view.artist=sorane_theme_label(page,"",72,262,216,20,&lv_font_montserrat_14,SORANE_COLOR_MUTED,LV_TEXT_ALIGN_CENTER);
+    view.progress=lv_bar_create(page); lv_obj_set_size(view.progress,200,6); lv_obj_set_pos(view.progress,80,286);
+    view.lyrics=sorane_theme_label(page,"",112,296,136,24,&lv_font_montserrat_16,SORANE_COLOR_TEXT,LV_TEXT_ALIGN_CENTER);
+    view.hint=sorane_theme_label(page,"Swipe up for lyrics",112,296,136,24,&lv_font_montserrat_14,SORANE_COLOR_MUTED,LV_TEXT_ALIGN_CENTER);
     update(&view);
 }
 
