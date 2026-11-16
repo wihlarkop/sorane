@@ -12,7 +12,7 @@ bool sorane_device_platform_open(
 {
     if(platform == NULL || config == NULL || platform->initialized ||
        !lv_is_initialized() || config->framebuffer_path == NULL ||
-       config->input_path == NULL) {
+       config->touch_input_path == NULL) {
         return false;
     }
 
@@ -24,7 +24,8 @@ bool sorane_device_platform_open(
     }
 
     if(!sorane_device_input_open(&platform->input,
-                                 config->input_path,
+                                 config->touch_input_path,
+                                 config->key_input_path,
                                  platform->framebuffer.display,
                                  config->axes,
                                  config->keys,

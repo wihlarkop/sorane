@@ -9,6 +9,7 @@
 #include "lvgl.h"
 
 enum { SORANE_DEVICE_INPUT_BATCH_EVENTS = 16 };
+enum { SORANE_DEVICE_INPUT_PATH_CAPACITY = 256 };
 
 typedef struct {
     int fd;
@@ -16,16 +17,26 @@ typedef struct {
     size_t pending_size;
     sorane_device_input_parser_t parser;
     sorane_device_input_state_t state;
+    char path[SORANE_DEVICE_INPUT_PATH_CAPACITY];
+    int last_error;
+    bool enabled;
+    bool connected;
+} sorane_device_input_stream_t;
+
+typedef struct {
+    sorane_device_input_stream_t touch;
+    sorane_device_input_stream_t keys;
+    sorane_device_input_state_t pointer_state;
     lv_indev_t *pointer;
     lv_indev_t *keypad;
     bool rotate_180;
-    bool owns_fd;
-    bool connected;
 } sorane_device_input_t;
 
-/* Opens only the explicit event path. No EVIOC* probe, grab, or injection. */
+/* Copies and opens only explicit paths. NULL key path disables hardware keys.
+ * No EVIOC* probe, grab, or injection is performed. */
 bool sorane_device_input_open(sorane_device_input_t *input,
-                              const char *path,
+                              const char *touch_path,
+                              const char *key_path,
                               lv_display_t *display,
                               sorane_device_axis_range_t axes,
                               const sorane_device_key_map_t *keys,

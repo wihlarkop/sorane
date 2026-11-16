@@ -57,6 +57,8 @@ static void release_after_drop(sorane_device_input_parser_t *parser)
     for(size_t i = 0; i < SORANE_DEVICE_MAX_SLOTS; ++i) {
         parser->slots[i].active = false;
         parser->slots[i].tracking_id = -1;
+        parser->slots[i].has_x = false;
+        parser->slots[i].has_y = false;
     }
 }
 
@@ -115,6 +117,11 @@ void sorane_device_input_parser_feed(sorane_device_input_parser_t *parser,
 
         sorane_device_touch_slot_t *slot = &parser->slots[parser->current_slot];
         if(code == SORANE_ABS_MT_TRACKING_ID) {
+            slot->has_x = false;
+            slot->has_y = false;
+            if(parser->current_slot == 0) {
+                parser->has_committed_position = false;
+            }
             if(value < 0) {
                 slot->active = false;
                 slot->tracking_id = -1;
