@@ -41,7 +41,8 @@ void sorane_platform_deinit(sorane_platform_t *platform);
  */
 typedef struct {
     const char *framebuffer_path;
-    const char *input_path;
+    const char *touch_input_path;
+    const char *key_input_path; /* Optional separate evdev node; NULL disables hardware keys. */
     sorane_device_axis_range_t axes;
     const sorane_device_key_map_t *keys;
     size_t key_count;
