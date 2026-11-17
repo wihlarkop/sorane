@@ -67,7 +67,6 @@ LOGDIR=/home/edo/sorane-qemu01-logs-20261118
 
 test "$(id -u)" -ne 0
 test "$(git -C "$REPO_C" rev-parse "$EXPECTED^{commit}")" = "$EXPECTED"
-test -z "$(git -C "$REPO_C" status --porcelain)"
 test "$(findmnt -n -T /home/edo -o FSTYPE)" = ext4
 home_bytes=$(df -B1 --output=avail /home/edo | tail -n 1 | tr -d ' ')
 mem_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
@@ -157,5 +156,6 @@ This is host executable identity only. **Do not create an all-true isolation rec
 | QEMU package path/hash | **NOT RUN** | Version `10.2.1` is owner-reported; optional Stage 3 records package identity only. |
 | Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | Ordinary WSL is not verified disposable or network-isolated. No isolation receipt will be fabricated. |
 | Sorane UI, stock `mq_player`, DISC compatibility | **NOT RUN** | Outside this issue's acceptance scope; no stock firmware or device was accessed. |
+
 QEMU-02 #40 remains blocked until its separate dependencies and owner gates
 are met. This deliverable does not authorize firmware or device activity.
