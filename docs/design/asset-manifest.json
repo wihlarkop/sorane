@@ -1,4 +1,4 @@
-﻿{
+{
     "schema":  "sorane-design-asset-manifest-v1",
     "description":  "SHA-256 inventory of editable SVG design assets. Preserved earlier explorations and approved v1 files are referenced without redesign.",
     "svgCount":  86,
@@ -262,7 +262,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "d2b5d9fbe682f8a3a2ce68a379b5b67db9e3da94f56168a6cf6701c33816e811"
+                       "sha256":  "191076c28ace3c517c7af345f7ea779a1eed4bac08bd13d8f30b9d9cff11a6d4"
                    },
                    {
                        "path":  "mockups/playback/now-playing--paused.svg",
@@ -271,7 +271,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "845469cbb266123de441a749d4b18aa36169ea5283a52f617a5100e9470ddf33"
+                       "sha256":  "ca2493bee56363cf379f6b8d3953282b5aea6f3d5393af81a0738fbb5425839b"
                    },
                    {
                        "path":  "mockups/playback/now-playing--playing.svg",
@@ -280,7 +280,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "0fb596b0eaffa26162b585813b047f703b2d956a249ec2ba3c7151e4184b9cd7"
+                       "sha256":  "669b9cd13edaf5e52861d8e56f9f37a508a28a1530007aef16741928d2cf5b67"
                    },
                    {
                        "path":  "mockups/playback/now-playing--seeking.svg",
@@ -289,7 +289,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "9ff0f81dbd231eef34bfdc8956013f6dfb01eaf20c0f21f8500a1328b1a68d68"
+                       "sha256":  "e919799705d0fc3cf5221e3f8627614fe7116dae551b35dd018b4ea9aa65949d"
                    },
                    {
                        "path":  "mockups/shared/gesture-first-components.svg",
@@ -298,7 +298,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "5e8607b00c8ff21c020fa34fb520280f34a2c27ab92450a29c87d17b2299e5e4"
+                       "sha256":  "d2b4cb155f44a05ce57e93be21f6f4640bc1272eeb929fb884787193952b0778"
                    },
                    {
                        "path":  "mockups/shared/gesture-first-icons.svg",
@@ -307,7 +307,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "283bde125d95dba82e080dabcd894b16559d37634e1e056012fc079b169f2072"
+                       "sha256":  "9f761aa20b51e6c448e85da1c03e857b96cc8284f4ae41a7c5567fa94de9dd28"
                    },
                    {
                        "path":  "mockups/shared/global-menu--close-return.svg",

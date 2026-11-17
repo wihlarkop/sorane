@@ -13,6 +13,8 @@ The five route rows are 112×48 px tap targets. Gesture-first navigation removes
 
 Shared states include `library--loading.svg`, `library--no-matches.svg`, and `queue--unavailable.svg`. They show static reduced-motion loading, an actionable Clear Filter state, and Retry while retaining current-track context. `collections/collection-detail--unavailable.svg` covers an unavailable collection read.
 
-`gesture-first-components.svg` is the current editable specimen sheet for selected navigation, a 48 px route row, Play/Pause, and seek. `gesture-first-icons.svg` limits reusable glyphs to Play, Pause, Album, and Favorite. The frozen v1 sheets remain in `../../v1/assets/`; this follow-up does not display their Back, Menu, or skip glyphs as current controls.
+`gesture-first-components.svg` is the current editable specimen sheet for the 48 px Previous/Next targets, 56 px Play/Pause target, and seek. `gesture-first-icons.svg` includes the Previous/Next triangle-plus-bar media glyphs beside Play, Pause, Album, and Favorite. The frozen v1 sheets remain in `../../v1/assets/`; Back and Menu glyphs are still excluded from current navigation.
+
+The gallery overlays accessible HTML hitboxes on the three Now Playing transport targets. Play/Pause toggles between the playing/Pause icon and paused/Play icon. Previous/Next taps are captured and announced, but actual track-content changes are **NOT VERIFIED** because the gallery has no player data model.
 
 The gallery offers live edge-swipe behavior for Menu and return. Structural checks and rendered menu/error samples passed as design previews; no owner or device acceptance is claimed.

@@ -23,14 +23,20 @@
       <div class="section-head"><div><h2 id="preview-title">Listening route</h2><p>Choose any state below, or move through the short path here.</p></div><a href="../interaction-motion.md">Interaction and motion contract</a></div>
       <div class="preview-layout">
         <div class="device-column">
-          <div class="device-frame"><img id="active-screen" src="../mockups/playback/home--now-playing.svg" width="360" height="360" tabindex="0" alt="Circular Sorane screen preview; swipe left or right to browse Home"></div>
+          <div class="device-frame">
+            <img id="active-screen" src="../mockups/playback/home--now-playing.svg" width="360" height="360" tabindex="0" alt="Circular Sorane screen preview; swipe left or right to browse Home">
+            <div id="transport-actions" class="transport-actions" hidden role="group" aria-label="Now Playing controls">
+              <button type="button" data-transport="previous" aria-label="Previous track" title="Previous track"></button>
+              <button type="button" data-transport="play-pause" aria-label="Pause playback" title="Pause or resume playback"></button>
+              <button type="button" data-transport="next" aria-label="Next track" title="Next track"></button>
+            </div>
+          </div>
           <p class="asset-caption"><span id="active-state">Home · Now Playing selected · 360 × 360</span><a id="open-svg" href="../mockups/playback/home--now-playing.svg" target="_blank" rel="noreferrer">Open SVG</a></p>
         </div>
         <div class="console">
           <p id="active-name" class="screen-name">Home</p>
           <p id="active-description" class="screen-description">Four named destinations orbit the current listening selection. Swipe horizontally to browse; tap the selected destination to open.</p>
-          <div class="console-nav" aria-label="Preview actions"><button type="button" id="play-toggle">Pause preview</button></div>
-          <p class="gesture-note">Drag inside the circle: Home and Library browse horizontally; swipe left from the right edge to return; swipe right from the left edge to open Global Menu. Artwork swipes up to Lyrics.</p>
+          <p class="gesture-note">On Now Playing, tap Previous, Play/Pause, or Next on the screen. Home and Library browse horizontally; leftward edge swipes return; rightward left-edge swipes open Global Menu. Artwork Focus swipes up to Lyrics.</p>
           <div id="menu-choices" class="menu-choices" hidden aria-label="Choose a destination from Global Menu">
             <span>Choose a destination</span>
             <button type="button" data-destination="home">Home</button><button type="button" data-destination="now-playing">Now Playing</button><button type="button" data-destination="library">Library</button><button type="button" data-destination="queue">Queue</button><button type="button" data-destination="collections">Collections</button>
@@ -41,7 +47,7 @@
             <div class="seek-times"><output id="seek-current">1:42</output><span>4:32</span></div>
           </div>
           <p id="route-status" class="route-status" aria-live="polite">Home → Now Playing → Artwork Focus → Lyrics</p>
-          <p class="preview-note">Screen files are static editable SVGs. This gallery demonstrates gestures and state changes only; it does not implement playback.</p>
+          <p class="preview-note">Screen files are static editable SVGs. The gallery contains gesture handlers, but pointer-up verification for gestures is NOT VERIFIED in this browser run. It demonstrates static state changes, not playback.</p>
         </div>
       </div>
     </section>
@@ -73,8 +79,8 @@
           <span><i style="--swatch:#F4EBDD"></i>Canvas <code>#F4EBDD</code></span><span><i style="--swatch:#E9DDC8"></i>Raised paper <code>#E9DDC8</code></span><span><i style="--swatch:#30241D"></i>Walnut <code>#30241D</code></span><span><i style="--swatch:#B56D2B"></i>Amber signal <code>#B56D2B</code></span><span><i style="--swatch:#171714"></i>Focus canvas <code>#171714</code></span><span><i style="--swatch:#E6B15F"></i>Focus accent <code>#E6B15F</code></span>
         </div><p>Accent color marks action or selection; dark amber text tokens carry small-label contrast.</p></div>
         <div class="foundation-block type-sample"><h3>Editorial hierarchy</h3><p class="sample-title">Still Between</p><p class="sample-body">Georgia / Yu Mincho / Noto Serif CJK JP</p><p class="sample-ui">Mira Sol · Soft Tides · 1:42 / 4:32</p><p>Essential labels stay at 12 px or larger. The 11 px folio/index is supplementary.</p></div>
-        <div class="foundation-block"><h3>Gesture-first components</h3><a href="../mockups/shared/gesture-first-components.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/gesture-first-components.svg" alt="Gesture-first component specimens without Back, Menu, or skip controls"></a><a href="../mockups/shared/gesture-first-components.svg" download>Editable component SVG</a><p>Frozen v1 specimens remain archived; this follow-up sheet reflects the controls used by the expanded screens.</p></div>
-        <div class="foundation-block"><h3>Minimal action and object icons</h3><a href="../mockups/shared/gesture-first-icons.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/gesture-first-icons.svg" alt="Minimal Play, Pause, Album, and Favorite glyphs"></a><a href="../mockups/shared/gesture-first-icons.svg" download>Editable icon SVG</a><p>Back, Menu, and previous or next glyphs are omitted; navigation uses gestures and named rows.</p></div>
+        <div class="foundation-block"><h3>Gesture-first playback components</h3><a href="../mockups/shared/gesture-first-components.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/gesture-first-components.svg" alt="Previous, Play or Pause, Next, and seek component specimens with 48 and 56 pixel targets"></a><a href="../mockups/shared/gesture-first-components.svg" download>Editable component SVG</a><p>Frozen v1 specimens remain archived; this follow-up sheet reflects the controls used by the expanded screens.</p></div>
+        <div class="foundation-block"><h3>Minimal action and object icons</h3><a href="../mockups/shared/gesture-first-icons.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/gesture-first-icons.svg" alt="Play, Pause, correct Previous and Next media skip glyphs, Album, and Favorite"></a><a href="../mockups/shared/gesture-first-icons.svg" download>Editable icon SVG</a><p>Back and Menu glyphs are omitted; navigation uses gestures and named rows.</p></div>
       </div>
     </section>
 

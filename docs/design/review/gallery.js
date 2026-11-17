@@ -5,10 +5,10 @@
       ['home--library.svg','Home · Library selected','Home','Library is selected before opening the route.'],
       ['home--queue.svg','Home · Queue selected','Home','Queue is selected before opening the route.'],
       ['home--collections.svg','Home · Collections selected','Home','Collections is selected before opening the route.'],
-      ['now-playing--playing.svg','Now Playing · playing','Now Playing','Current track with active transport and seek.'],
-      ['now-playing--paused.svg','Now Playing · paused','Now Playing','Paused transport keeps the same track context.'],
-      ['now-playing--seeking.svg','Now Playing · seeking','Now Playing','Active seek state; the browser seek demonstration below follows the pointer.'],
-      ['now-playing--long-title.svg','Now Playing · long title','Now Playing','Named title-wrap stress state; not an added canonical track.'],
+      ['now-playing--playing.svg','Now Playing · playing','Now Playing','Playing state exposes Previous, Pause, and Next; the artwork swipe is optional.'],
+      ['now-playing--paused.svg','Now Playing · paused','Now Playing','Paused state exposes Previous, Play, and Next.'],
+      ['now-playing--seeking.svg','Now Playing · seeking','Now Playing','Seek is active while playback remains in the playing state; the action icon is Pause.'],
+      ['now-playing--long-title.svg','Now Playing · long title','Now Playing','Two-line title stress state retains the complete transport row.'],
       ['artwork-focus--default.svg','Artwork Focus · default','Artwork Focus','Immersive dark treatment; swipe up for Lyrics, left from the right edge to return.'],
       ['artwork-focus--lyrics-hidden.svg','Artwork Focus · lyrics hidden','Artwork Focus','Lyrics stay hidden until an upward artwork swipe.'],
       ['artwork-focus--lyrics-visible.svg','Artwork Focus · lyrics visible','Artwork Focus','Visible lyric state with left-edge return by gesture.'],
@@ -58,6 +58,9 @@
   const svgLink = document.querySelector('#open-svg');
   const routeStatus = document.querySelector('#route-status');
   const menuChoices = document.querySelector('#menu-choices');
+  const transportActions = document.querySelector('#transport-actions');
+  const transportButtons = [...transportActions.querySelectorAll('[data-transport]')];
+  const playPauseButton = transportActions.querySelector('[data-transport="play-pause"]');
   const choiceButtons = [...document.querySelectorAll('[data-destination]')];
   let current = {file:base+'playback/home--now-playing.svg', title:'Home · Now Playing selected', name:'Home', detail:'Four named destinations orbit the current listening selection.', group:'Home', id:'home--now-playing.svg'};
   let menuOrigin = null;
@@ -105,8 +108,8 @@
     svgLink.href = item.file;
     document.querySelectorAll('.state-card').forEach(button => button.setAttribute('aria-current', String(button.dataset.file === item.file)));
     menuChoices.hidden = item.group !== 'Global Menu';
-    document.querySelector('#play-toggle').hidden = item.group !== 'Now Playing' || !item.id.startsWith('now-playing--');
-    document.querySelector('#play-toggle').textContent = item.id === 'now-playing--paused.svg' ? 'Resume preview' : 'Pause preview';
+    transportActions.hidden = item.group !== 'Now Playing' || !item.id.startsWith('now-playing--');
+    playPauseButton.setAttribute('aria-label', item.id === 'now-playing--paused.svg' ? 'Play playback' : 'Pause playback');
     routeStatus.textContent = fromMenu === 'return' ? `Global Menu → ${item.name} · origin and focus restored` : fromMenu === 'destination' ? `Global Menu → ${item.name} · destination selected` : `Previewing ${item.title}`;
     screen.onload = () => {screen.classList.remove('changing','changing-home');};
     window.setTimeout(()=>screen.classList.remove('changing','changing-home'),240);
@@ -162,13 +165,17 @@
     if (route) setPreview(defaultFile(route));
   }
 
-  document.querySelector('#play-toggle').addEventListener('click',event=>{
+  function togglePlayback(){
     if (!current.id.startsWith('now-playing--')) return;
     const paused=current.id==='now-playing--paused.svg';
     const item=groups[0].assets.find(a=>a[0]===(paused?'now-playing--playing.svg':'now-playing--paused.svg'));
-    event.currentTarget.textContent=paused?'Pause preview':'Resume preview';
     setPreview({file:assetUrl('playback-grid',item[0]),title:item[1],name:item[2],detail:item[3],group:item[2],id:item[0]});
-  });
+  }
+  transportButtons.forEach(button=>button.addEventListener('click',event=>{
+    event.stopPropagation();
+    if(button.dataset.transport==='play-pause') togglePlayback();
+    else routeStatus.textContent=`${button.dataset.transport==='previous'?'Previous':'Next'} track button tapped · track changes are NOT VERIFIED in this static fixture preview.`;
+  }));
   function showArtworkFocus(filename) {
     const item=groups[0].assets.find(a=>a[0]===filename);
     if (item) setPreview({file:assetUrl('playback-grid',item[0]),title:item[1],name:item[2],detail:item[3],group:item[2],id:item[0]});
@@ -231,7 +238,7 @@
       const leftEdge=startX<=24*scale;
       const rightEdge=startX>=width-24*scale;
       if (leftEdge && dx>0) openMenu();
-      else if (current.group==='Home') moveHome(dx<0?1:-1);
+      else if (current.group==='Home' && !leftEdge && !rightEdge) moveHome(dx<0?1:-1);
       else if (current.group==='Library' && !current.id.startsWith('library--scrub-') && !leftEdge && !rightEdge) moveLibrary(dx<0?1:-1);
       else if (rightEdge && dx<0) handleBackSwipe();
       return;
@@ -250,12 +257,16 @@
     else if(current.group==='Now Playing') showArtworkFocus('artwork-focus--default.svg');
   });
   window.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && current.group==='Global Menu') closeMenu();
-    else if ((event.key==='Escape' || event.key==='Backspace') && current.group!=='Home') handleBackSwipe();
-    else if (event.key==='ArrowLeft' && current.group==='Home') moveHome(1);
-    else if (event.key==='ArrowRight' && current.group==='Home') moveHome(-1);
-    else if (event.key==='ArrowLeft' && current.group==='Library') moveLibrary(1);
-    else if (event.key==='ArrowRight' && current.group==='Library') moveLibrary(-1);
-    else if (event.key==='Enter' && current.group==='Home') openHomeSelection();
+    if (event.key==='Escape' && current.group==='Global Menu') {event.preventDefault();closeMenu();}
+    else if ((event.key==='Escape' || event.key==='Backspace') && current.group!=='Home') {event.preventDefault();handleBackSwipe();}
+    else if (event.target===screen && event.key==='ArrowLeft' && current.group==='Home') moveHome(1);
+    else if (event.target===screen && event.key==='ArrowRight' && current.group==='Home') moveHome(-1);
+    else if (event.target===screen && event.key==='ArrowLeft' && current.group==='Library') moveLibrary(1);
+    else if (event.target===screen && event.key==='ArrowRight' && current.group==='Library') moveLibrary(-1);
+    else if (event.target===screen && event.key==='ArrowLeft' && current.group==='Now Playing') routeStatus.textContent='Previous track keyboard action · track changes are NOT VERIFIED in this static fixture preview.';
+    else if (event.target===screen && event.key==='ArrowRight' && current.group==='Now Playing') routeStatus.textContent='Next track keyboard action · track changes are NOT VERIFIED in this static fixture preview.';
+    else if (event.target===screen && event.key===' ' && current.group==='Now Playing') {event.preventDefault();togglePlayback();}
+    else if (event.target===screen && event.key.toLowerCase()==='m' && current.group!=='Global Menu') {event.preventDefault();openMenu();}
+    else if (event.target===screen && event.key==='Enter' && current.group==='Home') openHomeSelection();
   });
 })();
