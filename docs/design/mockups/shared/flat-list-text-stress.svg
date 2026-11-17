@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Flat list long Latin and CJK stress fixture</title>
+<desc id="desc">Three 48-pixel row samples reserve a trailing duration and truncate long Latin titles and CJK metadata without changing the canonical music fixture.</desc>
+<defs><clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#viewport)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D"/>
+<text x="180" y="54" text-anchor="middle" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="20" font-weight="bold">Text fit test</text>
+<text x="180" y="82" text-anchor="middle" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">STRESS ONLY · NOT CATALOG</text>
+<g data-row-hitbox="48">
+<rect x="72" y="105" width="216" height="48" fill="#FBF8F1" data-row-hitbox="48"/><text x="82" y="124" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="14" font-weight="bold">The Coastline Holds…</text><text x="82" y="142" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">LONG LATIN TITLE / CLAMP</text><text x="278" y="134" text-anchor="end" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">4:32</text>
+<path d="M82 153H278" stroke="#C8B69D" stroke-width="1"/>
+<rect x="72" y="153" width="216" height="48" fill="#FBF8F1" data-row-hitbox="48"/><text x="82" y="172" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="14" font-weight="bold">星屑の海へ続く長い道&#x2026;</text><text x="82" y="190" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">CJK TITLE / CLAMP TEST</text><text x="278" y="182" text-anchor="end" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">3:55</text>
+<path d="M82 201H278" stroke="#C8B69D" stroke-width="1"/>
+<rect x="72" y="201" width="216" height="48" fill="#FBF8F1" data-row-hitbox="48"/><text x="82" y="220" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="14" font-weight="bold">Windowlight</text><text x="82" y="238" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">静かな夜明けへ続く説明文&#x2026;</text><text x="278" y="230" text-anchor="end" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">3:48</text>
+</g>
+<text x="180" y="270" text-anchor="middle" fill="#7F4A20" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">Duration stays aligned</text>
+<text x="180" y="288" text-anchor="middle" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">Natural CJK · no tracking</text>
+</g></svg>

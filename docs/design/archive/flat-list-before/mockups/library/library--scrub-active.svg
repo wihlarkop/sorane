@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Library — A to Z scrub active</title><desc id="desc">The alphabet scrub has armed after a hold. The large P and moving strip show the current bucket before release commits it.</desc>
+<defs><clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#viewport)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+
+<text x="180" y="50" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="bold">Library</text><text x="180" y="68" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">A–Z SCRUB</text>
+<text x="180" y="106" text-anchor="middle" fill="#7F4A20" font-family="Arial,sans-serif" font-size="12" font-weight="bold" letter-spacing=".4">TRACKS · SWIPE TO CHANGE</text>
+<g opacity=".38"><rect x="84" y="132" width="192" height="52" rx="4" fill="#FBF8F1" stroke="#C8B69D"/><rect x="84" y="192" width="192" height="52" rx="4" fill="#E9DDC8" stroke="#C8B69D"/><rect x="84" y="250" width="192" height="52" rx="4" fill="#FBF8F1" stroke="#C8B69D"/></g>
+<rect x="72" y="142" width="216" height="112" rx="4" fill="#30241D" stroke="#E6B15F" stroke-width="2"/>
+<text x="180" y="202" text-anchor="middle" fill="#F1EDDF" font-family="Georgia,serif" font-size="56" font-weight="bold">P</text>
+<text x="180" y="222" text-anchor="middle" fill="#E6B15F" font-family="Arial,sans-serif" font-size="12" font-weight="bold">PAPER SATELLITES · 1 OF 3</text>
+<path d="M102 237H258" stroke="#766B5C" stroke-width="1"/><text x="180" y="249" text-anchor="middle" fill="#F1EDDF" font-family="Arial,sans-serif" font-size="12">M · N  [P]  Q · R</text>
+<text x="180" y="281" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">SLIDE · RELEASE TO JUMP</text>
+</g></svg>

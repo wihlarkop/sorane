@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Collection detail — Evening Notes unavailable</title>
+<desc id="desc">Playlist identity Evening Notes remains visible while collection contents are unavailable. No replacement data is shown. Current playback remains Still Between. Gesture intent: a left swipe beginning at the right edge returns to Collections so the same collection can be revisited; restore the collection route and prior offset after return, settle for 120 milliseconds. Gesture timing and route restoration are design intent, not runtime verified.</desc>
+<defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#screen)">
+<circle cx="180" cy="180" r="180" fill="#F4EBDD"/>
+<circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D"/>
+<text x="180" y="61" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12" letter-spacing="1.5">PLAYLIST</text>
+<text x="180" y="87" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="700">Evening Notes</text>
+<text x="180" y="105" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Unavailable · <tspan fill="#7F4A20" font-weight="700">Playing: </tspan>Still Between</text>
+
+<path d="M105 184H255" stroke="#C8B69D"/>
+<circle cx="180" cy="220" r="16" fill="none" stroke="#7D3D35" stroke-width="2"/>
+<path d="M180 211v11m0 6v1" stroke="#7D3D35" stroke-width="2" stroke-linecap="round"/>
+<text x="180" y="260" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="18" font-weight="700">Unable to load</text>
+<text x="180" y="282" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Evening Notes · Try again later</text>
+<text x="180" y="306" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Swipe from right edge to return</text>
+</g></svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Library loading</title><desc id="desc">Static reduced-motion loading state with three readable folio skeleton rows; a leftward edge swipe returns.</desc>
+<defs><clipPath id="view"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#view)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+<text x="180" y="73" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="bold">Library</text>
+<g fill="#E9DDC8" stroke="#C8B69D"><rect x="80" y="102" width="200" height="48" rx="4"/><rect x="80" y="160" width="200" height="48" rx="4"/><rect x="80" y="218" width="200" height="48" rx="4"/></g><g fill="#C8B69D"><rect x="94" y="112" width="30" height="28" rx="2"/><rect x="134" y="112" width="94" height="8" rx="2"/><rect x="134" y="128" width="65" height="6" rx="2"/><rect x="94" y="170" width="30" height="28" rx="2"/><rect x="134" y="170" width="105" height="8" rx="2"/><rect x="134" y="186" width="72" height="6" rx="2"/><rect x="94" y="228" width="30" height="28" rx="2"/><rect x="134" y="228" width="88" height="8" rx="2"/><rect x="134" y="244" width="60" height="6" rx="2"/></g>
+<text x="180" y="294" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="13">Loading your library</text><path d="M164 309h32" stroke="#B56D2B" stroke-width="2" stroke-linecap="round"/>
+</g></svg>

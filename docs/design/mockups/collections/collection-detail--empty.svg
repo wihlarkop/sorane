@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Collection detail — After the Rain</title>
+<desc id="desc">Illustrative empty playlist After the Rain, with identity preserved and no tracks. Current playback remains Still Between. Play Playlist remains present as the collection action but has no items to start. Gesture intent: a left swipe beginning at the right edge returns to Collections; restore the collection route and prior offset after return, settle for 120 milliseconds. Gesture timing and route restoration are design intent, not runtime verified.</desc>
+<defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#screen)">
+<circle cx="180" cy="180" r="180" fill="#F4EBDD"/>
+<circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D"/>
+<text x="180" y="61" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12" letter-spacing="1.5">PLAYLIST</text>
+<text x="180" y="87" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="700">After the Rain</text>
+<text x="180" y="105" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">0 tracks · <tspan fill="#7F4A20" font-weight="700">Playing: </tspan>Still Between</text>
+
+<rect x="90" y="112" width="180" height="48" rx="24" fill="#E9DDC8" aria-disabled="true" data-row-hitbox="48"/>
+<path d="M116 126v20l16-10Z" fill="#6D6356"/>
+<text x="194" y="142" text-anchor="middle" fill="#6D6356" font-family="Arial,sans-serif" font-size="12" font-weight="700">PLAY PLAYLIST</text>
+<path d="M104 204H256" stroke="#C8B69D"/>
+<text x="180" y="232" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="18" font-weight="700">No tracks yet</text>
+<text x="180" y="254" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">This playlist is empty.</text>
+<text x="180" y="306" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Swipe from right edge to return</text>
+</g></svg>

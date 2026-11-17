@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sorane — DE Hybrid Design Kit 01</title>
+  <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+  <header class="masthead">
+    <p class="wordmark">SORANE <span>/</span> DESIGN KIT 01</p>
+    <div class="masthead-row">
+      <div><h1>DE Hybrid</h1><p class="deck">Editorial type meets the warmth of a dedicated listening instrument.</p></div>
+      <p class="approval"><b>Visual baseline approved</b><span>Full screen set · owner review pending</span></p>
+    </div>
+    <nav class="route-nav" aria-label="Screen groups">
+      <a href="#preview">Preview</a><a href="#playback">Playback</a><a href="#library">Library</a><a href="#collections">Queue & Collections</a><a href="#foundations">Foundations</a><a href="flat-list.html">Flat List Study</a><a href="../kit/flat-list-contract.md">Flat List Contract</a>
+    </nav>
+  </header>
+  <main>
+    <section id="preview" class="preview-section" aria-labelledby="preview-title">
+      <div class="section-head"><div><h2 id="preview-title">Listening route</h2><p>Browse the Home icon carousel, open a destination, and inspect representative states.</p></div><a href="../interaction-motion.md">Interaction and motion contract</a></div>
+      <div class="preview-layout">
+        <div class="device-column">
+          <div class="device-frame">
+            <img id="active-screen" src="../mockups/playback/home--now-playing.svg" width="360" height="360" tabindex="0" alt="Circular Sorane screen preview; swipe left or right to browse Home">
+            <div id="transport-actions" class="transport-actions" hidden role="group" aria-label="Now Playing controls">
+              <button type="button" data-transport="previous" aria-label="Previous track" title="Previous track"></button>
+              <button type="button" data-transport="play-pause" aria-label="Pause playback" title="Pause or resume playback"></button>
+              <button type="button" data-transport="next" aria-label="Next track" title="Next track"></button>
+            </div>
+          </div>
+          <p class="asset-caption"><span id="active-state">Home · Now Playing selected · 360 × 360</span><a id="open-svg" href="../mockups/playback/home--now-playing.svg" target="_blank" rel="noreferrer">Open SVG</a></p>
+        </div>
+        <div class="console">
+          <p id="active-name" class="screen-name">Home</p>
+          <p id="active-description" class="screen-description">Four original destination icons orbit a warm editorial dial.</p>
+          <p class="gesture-note">Home is the launcher: swipe horizontally through Now Playing, Library, Queue, and Collections, then tap the centered destination. On Now Playing, tap Previous, Play/Pause, or Next. A leftward swipe from the right edge returns where a parent exists; the left-edge gesture is unassigned. Artwork Focus swipes up to Lyrics.</p>
+          <div class="seek-demo">
+            <label for="seek-motion">Seek motion preview <span>120 ms settle · reduced motion supported</span></label>
+            <input id="seek-motion" type="range" min="0" max="272" value="102" aria-label="Scrub the visual seek preview">
+            <div class="seek-times"><output id="seek-current">1:42</output><span>4:32</span></div>
+          </div>
+          <p id="route-status" class="route-status" aria-live="polite">Home → Now Playing → Artwork Focus → Lyrics</p>
+          <p class="preview-note">Now Playing Options remain contextual and are separate from Home navigation; their action inventory is not specified here. Screen files are static editable SVGs. The gallery contains gesture handlers, but pointer-up verification for gestures is NOT VERIFIED. It demonstrates design states, not playback.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="playback" class="study-section" aria-labelledby="playback-title">
+      <div class="section-head"><div><h2 id="playback-title">Playback & Lyrics</h2><p>Home, transport, artwork, and synchronized lyric states.</p></div></div>
+      <div class="state-grid" id="playback-grid"></div>
+    </section>
+
+    <section id="library" class="study-section" aria-labelledby="library-title">
+      <div class="section-head"><div><h2 id="library-title">Library & details</h2><p>Swipe horizontally across Library content to change Albums, Artists, or Tracks; nested detail views return with a right-edge leftward swipe.</p></div></div>
+      <div class="state-grid" id="library-grid"></div>
+    </section>
+
+    <section id="collections" class="study-section" aria-labelledby="collections-title">
+      <div class="section-head"><div><h2 id="collections-title">Queue & Collections</h2><p>Scroll position, category, and empty states are shown as view variants.</p></div></div>
+      <div class="state-grid" id="collections-grid"></div>
+    </section>
+
+    <details class="review-note historical-reference">
+      <summary>Historical reference: retired Global Menu overlay mockups</summary>
+      <p>The former five-destination overlay is retained as editable history and is not part of the current navigation proposal. Its removal does not establish a replacement for the left-edge gesture. Quick Settings behavior is not established by the DISC carousel reference.</p>
+      <ul><li><a href="../mockups/shared/global-menu--home-origin.svg">Home origin</a></li><li><a href="../mockups/shared/global-menu--now-playing-origin.svg">Now Playing origin</a></li><li><a href="../mockups/shared/global-menu--library-origin.svg">Library origin</a></li><li><a href="../mockups/shared/global-menu--queue-origin.svg">Queue origin</a></li><li><a href="../mockups/shared/global-menu--collections-origin.svg">Collections origin</a></li><li><a href="../mockups/shared/global-menu--close-return.svg">Closed return state</a></li></ul>
+    </details>
+
+    <section id="foundations" class="foundation-section" aria-labelledby="foundation-title">
+      <div class="section-head"><div><h2 id="foundation-title">Foundations</h2><p>The approved v1 package remains unchanged; the shared flat-list row contract is now in effect.</p></div><a href="../v1/system.md">Read v1 system documentation</a></div>
+      <div class="foundation-grid">
+        <div class="foundation-block"><h3>Warm light and ink-dark surfaces</h3><div class="swatches">
+          <span><i style="--swatch:#F4EBDD"></i>Canvas <code>#F4EBDD</code></span><span><i style="--swatch:#E9DDC8"></i>Raised paper <code>#E9DDC8</code></span><span><i style="--swatch:#30241D"></i>Walnut <code>#30241D</code></span><span><i style="--swatch:#B56D2B"></i>Amber signal <code>#B56D2B</code></span><span><i style="--swatch:#171714"></i>Focus canvas <code>#171714</code></span><span><i style="--swatch:#E6B15F"></i>Focus accent <code>#E6B15F</code></span>
+        </div><p>Accent color marks action or selection; dark amber text tokens carry small-label contrast.</p></div>
+        <div class="foundation-block type-sample"><h3>Editorial hierarchy</h3><p class="sample-title">Still Between</p><p class="sample-body">Georgia / Yu Mincho / Noto Serif CJK JP</p><p class="sample-ui">Mira Sol · Soft Tides · 1:42 / 4:32</p><p>Essential labels stay at 12 px or larger. The 11 px folio/index is supplementary.</p></div>
+        <div class="foundation-block"><h3>Flat list rows and playback components</h3><a href="../mockups/list-comparison/flat-list-row.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/list-comparison/flat-list-row.svg" alt="Flat list row states: default, selected, playing, disabled, and focus treatment"></a><a href="../mockups/list-comparison/flat-list-row.svg" download>Editable flat-list row specimen</a><p>Rows use full 48 px targets, inset rules, explicit states, and the approved DE Hybrid type and palette. Playback component specimens remain linked below.</p><a href="../mockups/shared/gesture-first-components.svg" target="_blank" rel="noreferrer">Previous · Play/Pause · Next and seek specimens</a></div>
+        <div class="foundation-block"><h3>Long Latin and CJK row fit</h3><a href="../mockups/shared/flat-list-text-stress.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/flat-list-text-stress.svg" alt="Latin and CJK text clamp examples with aligned duration columns"></a><a href="../mockups/shared/flat-list-text-stress.svg" download>Editable text-fit specimen</a><p>Clearly labeled stress strings are separate from canonical music data.</p></div>
+        <div class="foundation-block"><h3>Minimal action and object icons</h3><a href="../mockups/shared/gesture-first-icons.svg" target="_blank" rel="noreferrer"><img class="reference-sheet" src="../mockups/shared/gesture-first-icons.svg" alt="Play, Pause, correct Previous and Next media skip glyphs, Album, and Favorite"></a><a href="../mockups/shared/gesture-first-icons.svg" download>Editable icon SVG</a><p>Back and Menu glyphs are omitted; navigation uses gestures and named rows.</p></div>
+      </div>
+    </section>
+
+    <section class="review-note">
+      <h2>Route inventory & handoff</h2>
+      <p><a href="../route-inventory.md">The route inventory</a> distinguishes independent pages, nested views, the Lyrics presentation state, and the retired Global Menu proposal from state variants. The merged `main` dispatcher at the base SHA differs from the still-Draft HUX route wiring in PR #44.</p>
+      <p><a href="../content-fixture.md">Shared fictional content and original lyric fixture</a> are explicit. The active lyric sample is labeled as design-only, not released-track text.</p>
+      <p><a href="../lvgl-feasibility.md">LVGL feasibility notes</a> list plausible primitives and unresolved font, CJK, artwork, safe-outline, memory, and rendering questions. No production behavior is claimed.</p>
+      <p><a href="../asset-provenance.md">Asset provenance</a> · <a href="../archive/README.md">Earlier explorations</a> · <a href="../v1/figma-handoff.md">Figma handoff status</a></p>
+    </section>
+  </main>
+  <footer><span>DE Hybrid / Editorial Dial</span><span>Design-only · independent review pending</span></footer>
+  <script src="gallery.js"></script>
+</body>
+</html>
