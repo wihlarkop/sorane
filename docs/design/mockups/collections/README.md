@@ -19,7 +19,7 @@ Queue and collection memberships follow the shared fictional fixture. `After the
 
 ## Geometry and review
 
-- Queue and collection rows follow the same continuous flat-list grammar, with widths adapted to the safe-circle geometry.
+- Queue and collection rows keep a consistent text rail and trailing duration/count column. Where the circle limits vertical capacity, show fewer complete rows and indicate scrolling instead of tapering successive rows.
 - The populated Play Playlist action remains a 48×48 target. Swipe return replaces visible Back buttons and icons.
 - Structural SVG parsing, native viewport/circle checks, and text-size checks passed for these states. Target-sized rectangle and circular extents were checked against the radius-156 safe circle; local cover-art symbol coordinates are exempt because they are transformed into their visible row positions.
 - Threadlines rendered visual inspection covered representative queue and collection states; this is not full-set, owner, LVGL, or device visual acceptance.

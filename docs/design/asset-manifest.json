@@ -10,7 +10,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "6f6b8fef4a3350fe672a79feaa2bca76b1ae5184446bb35d6c095e3eeef886f6"
+                       "sha256":  "317021a4d62ab881b59ed9fa85f5ffd3017a5eb96d7236335afbeccc3bf5a957"
                    },
                    {
                        "path":  "mockups/collections/collection-detail--populated.svg",
@@ -19,7 +19,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "c9254cfd69cda5dad6311f5e65eaa7d06651bd30a3bb5dbee1a3601d62fd4be0"
+                       "sha256":  "c725c623ea2308587291fb718d12368d4098f2cfc1c7f1984e3f8e9c55a74416"
                    },
                    {
                        "path":  "mockups/collections/collection-detail--unavailable.svg",
@@ -28,7 +28,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "d58d2a2de61e0557c3c6b5b532ced74704e5885c67f8af6c9bf8469e524956d4"
+                       "sha256":  "ffd82fe2f3f290e5c293c66b3fc6e4847754aec9a2b3105a14739ea63f4bf229"
                    },
                    {
                        "path":  "mockups/collections/collections--album-artists.svg",
@@ -55,7 +55,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "3d76ed81087b028e3a2337ef23da7d7813b3a0c493ccd59fffc5cd0b081476cc"
+                       "sha256":  "dae30f666610b2f1ec6d584be480a82b6112925f1dfbcad937d64c7decc45027"
                    },
                    {
                        "path":  "mockups/collections/collections--root.svg",
@@ -73,7 +73,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "1f49a7b417d7ba96eed376690f3cef2e4097dd9dd5d73585c735fd30f9d65c1f"
+                       "sha256":  "e186b5044a8009381b58805d2dfc4aa9d1d34d1b693abc0d073ac5505eabcae7"
                    },
                    {
                        "path":  "mockups/collections/queue--populated.svg",
@@ -82,7 +82,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "a80fdc9040b082bf04551d10869d7a5a876c7df019565a50b7a6c3f8bff1e5f7"
+                       "sha256":  "718080bfa5324047b7b093a47751d682cac526d4d715c205a414b004479d7dd7"
                    },
                    {
                        "path":  "mockups/collections/queue--scrolled.svg",
@@ -91,7 +91,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "4a52b91e2b40b8f565dcea966b47d2b5cd13da562d53c2534e7ac1295ff7ea50"
+                       "sha256":  "14d640b75e1aae2cd3dc940f93c6cf3b5f4ad96520ef43502015ba4901107a40"
                    },
                    {
                        "path":  "mockups/library/album-detail--selected.svg",
@@ -100,7 +100,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "85afe514a61456bc290542737d97646af9901ef5cce2dcfdec36e6d99b87c6e4"
+                       "sha256":  "634f43b8b9400e31340f3bd3bb7c8b440651b9052cc2caf030873ff58acbcc23"
                    },
                    {
                        "path":  "mockups/library/artist-detail--default.svg",
@@ -109,7 +109,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "6a99cad64853633eb8819649c00340ca2f2dd37ded7ff8a7374628bc6379c155"
+                       "sha256":  "30cb70cf912e1469010e61cf1d000e056e943bf4e44ef81eafd47eb402a2c3f0"
                    },
                    {
                        "path":  "mockups/library/library--albums.svg",
@@ -118,7 +118,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "679904d9e1a9e5850eece78100ae213a52bdf6c8ddde7fed365e40cddb4b94a7"
+                       "sha256":  "1d1b5ce53dd914651318355c3771cf028877bc09d4255698aeb5ccc9da9f5024"
                    },
                    {
                        "path":  "mockups/library/library--artists.svg",
@@ -127,7 +127,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "e67e819b5e0defbe969b0ee98d9a6cfd43f7423f0e2b69f1d9241f859b022a9b"
+                       "sha256":  "d0f5627792fcc217c72f5e010d431fda02ef1200a5066948a21b15b599562601"
                    },
                    {
                        "path":  "mockups/library/library--scrub-active.svg",
@@ -136,7 +136,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "e001d214598ff25cec661c13c0259e19dc02ae8cc79a3c6d8c97cab1e4a67b6a"
+                       "sha256":  "9f67cce43aa3fec84e1630abf781d459559d6c0736789f3f6a278f4dd87c9f8e"
                    },
                    {
                        "path":  "mockups/library/library--scrub-cancelled.svg",
@@ -145,7 +145,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "11fb298161cf8ce03bac118e7fb21661b63321aaf75ec6cebdef047d25874a00"
+                       "sha256":  "2f7d3faf82e58fafbf430e9842317133937b6e0fec47eeda41f3f2fc073a2434"
                    },
                    {
                        "path":  "mockups/library/library--scrub-released.svg",
@@ -154,7 +154,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "b6fad071096d3e48c4f87b035e94b6a003c5e569695d780d9f92168f311bf4f3"
+                       "sha256":  "a428a2f65d7362b740b0e81a55fefa2feee352b07ef319ddc1c6bd6e5a2d539a"
                    },
                    {
                        "path":  "mockups/library/library--tracks.svg",
@@ -163,7 +163,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "9e2269bbd1182acd0c777fe3b788c4150aab0d3db887be30d1f515aab9abbbe9"
+                       "sha256":  "0c0484a53629fa3755019d08c1183f4fde78f5e0649727993292415b0833efa3"
                    },
                    {
                        "path":  "mockups/playback/artwork-focus--default.svg",
@@ -235,7 +235,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "29c91ed1853961055e980ab45f0725e05cc9f9c56afec95d974c75859c5a036f"
+                       "sha256":  "2ecd7e425e30ba3197cce03fe87ca5a8ba48bdd2c45d3b95d92b5e971a0ea89a"
                    },
                    {
                        "path":  "mockups/playback/lyrics--empty.svg",
@@ -325,7 +325,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "b459268bf667f04672539650ea240539b5d54d5f479b9f8cf8c93a7857a223c9"
+                       "sha256":  "fd4e7bd7e879a9ddec4fae9ccdc96ee2d94f40ea54f7f975a5c8914fd6e4c05e"
                    },
                    {
                        "path":  "mockups/shared/global-menu--home-origin.svg",
@@ -343,7 +343,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "75b2b0369e54f6036fa47480f237cc3f25d048ef895c2ca2c9c8da8114739693"
+                       "sha256":  "1b0cc5d68f5221a8ed1850e9599f9f6f58a66e300e6b332d34f6c2c1d75168b0"
                    },
                    {
                        "path":  "mockups/shared/global-menu--now-playing-origin.svg",
@@ -388,7 +388,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "c6a2f7d649e4056ade568ec042a41f046496662058b289410056df05f02f4251"
+                       "sha256":  "edf120af3770d3a1d4f507bc640da9f9db7cca35ad57e03027d8fb9173b6f083"
                    },
                    {
                        "path":  "mockups/system-a/artwork-focus.svg",
@@ -1027,7 +1027,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "18b60409adf08bececc25dd116fbbda2fe6991c785b451aed43040dfcc1c1dd4"
+                       "sha256":  "a894d3bda63cdb91498b24d6b1e9096264e8cc42e0e23d058ca60d4f1230e779"
                    }
                ]
 }

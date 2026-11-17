@@ -31,7 +31,7 @@ Do not combine state fills with per-row borders to recreate cards. State meaning
 - Long Latin and CJK titles may wrap to two lines only where the row has room; otherwise use a visible ellipsis. Never compress glyphs, add arbitrary CJK letter spacing, or let title text collide with metadata, duration, thumbnails, the scrub rail, or circular safe wedges.
 - Keep metadata secondary in size and contrast, not faint. Add a compact album thumbnail only where it helps recognize an album or its detail.
 - On detail pages, retain the album/artist identity block above the flat track rows.
-- Queue distinguishes the current track from upcoming rows with the same Playing grammar; do not add reorder/remove actions.
+- Queue distinguishes the current track from upcoming rows with the same Playing grammar; do not add reorder/remove actions. Keep the same row rail and duration column throughout a scroll slice. Show fewer complete rows and identify vertical scrolling rather than narrowing rows toward the circle edge.
 - Loading, no-match, empty and unavailable states share the same warm surface and typography. Their recovery action remains in its existing route contract.
 
 ## Scrolling and gesture ownership

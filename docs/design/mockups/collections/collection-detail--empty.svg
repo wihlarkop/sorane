@@ -15,5 +15,5 @@
 <path d="M104 204H256" stroke="#C8B69D"/>
 <text x="180" y="232" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="18" font-weight="700">No tracks yet</text>
 <text x="180" y="254" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">This playlist is empty.</text>
-<text x="180" y="314" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Swipe from right edge to return</text>
+<text x="180" y="306" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Swipe from right edge to return</text>
 </g></svg>

@@ -12,7 +12,6 @@
   <g clip-path="url(#viewport)">
     <rect width="360" height="360" fill="#F4EBDD" />
     <circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D" stroke-width="1" />
-    <text x="180" y="44" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="1.6">LIBRARY  /  ARTIST DETAIL</text>
     <text x="180" y="70" text-anchor="middle" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="22" font-weight="700">Keo Tan</text>
     <text x="180" y="88" text-anchor="middle" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">1 album  ·  2 tracks</text>
     <!-- Album identity remains a separate compact context row above the track list. -->
