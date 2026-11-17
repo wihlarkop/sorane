@@ -1,6 +1,6 @@
 ﻿# Flat list study
 
-This is a bounded design comparison for five screens, prepared for owner review. The approved DE Hybrid v1 screens remain the **before** side and are not edited by this study. The proposed SVGs are follow-up alternatives only; they do not update the approved baseline or authorize expansion to the other 36 existing states.
+This five-screen comparison remains the historical approval record for DE Hybrid + Flat List. The owner has approved that direction for propagation to the relevant list-oriented surfaces. Active Library, Queue, Collections, detail, and shared list-state routes use flat-list SVGs; the former card-style source screens are preserved under [`../../archive/flat-list-before/mockups/`](../../archive/flat-list-before/mockups/). The approved DE Hybrid v1 foundation and unaffected playback/navigation screens remain unchanged. This is a design-only package and does not authorize production implementation.
 
 ## Research and provenance
 
@@ -37,4 +37,4 @@ All five **after** SVGs are native 360×360 circles with a 156 px safe-area guid
 
 ## Review
 
-Open [`../../review/flat-list.html`](../../review/flat-list.html) for a native-size before/after comparison. Switch among Albums, Artists, Tracks, Queue, and Album Detail; open each editable SVG separately from its source link. The comparison page does not change the original 41-state gallery behavior.
+Open [`../../review/flat-list.html`](../../review/flat-list.html) for the native-size before/after comparison. Its before side now links to the archived card-style assets; the after side shows the approved flat-row comparison SVGs. Switch among Albums, Artists, Tracks, Queue, and Album Detail, then open any editable SVG from its source link. The complete state inventory in [`../../review/index.html`](../../review/index.html) points to the propagated active list designs.

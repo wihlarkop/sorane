@@ -12,10 +12,11 @@ The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1
 - [Asset provenance](asset-provenance.md)
 - [SHA-256 asset manifest](asset-manifest.json) (editable SVG inventory)
 - [Consolidated review gallery](review/index.html) (added with the complete screen package)
-- [Flat list UX comparison](review/flat-list.html) (five screens only; follow-up proposal for owner review)
+- [Approved flat-list component contract](kit/flat-list-contract.md)
+- [Flat list UX comparison](review/flat-list.html) (five preserved before/after examples)
 - `mockups/playback/`, `mockups/library/`, `mockups/collections/`, and `mockups/shared/` contain the expanded editable screen/state SVGs.
 - `mockups/shared/gesture-first-components.svg` and `gesture-first-icons.svg` show the current minimal controls and glyphs; the legacy v1 sheets remain preserved.
-- `mockups/list-comparison/` contains the five native-resolution alternatives, the reusable row specimen, and diskOS research provenance. The original five baseline SVGs remain unchanged.
+- `mockups/list-comparison/` contains the five native-resolution comparison screens, reusable row specimen, and diskOS research provenance. The original five before-side sources are retained in `archive/flat-list-before/`.
 
 ## Preserved explorations
 
@@ -23,4 +24,4 @@ The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1
 
 ## Scope and review state
 
-Design artifact only. The current merged `main` dispatcher is the route authority; HUX PR #44 remains a separate Draft and is not modified here. Mockups do not claim implementation or Windows visual acceptance. The approved v1 visual direction remains locked; the complete screen set, gestures, and LVGL handoff remain for independent review and owner approval. No merge, issue closure, or production implementation is part of this package.
+Design artifact only. The current merged `main` dispatcher is the route authority; HUX PR #44 remains a separate Draft and is not modified here. Mockups do not claim implementation or LVGL/device acceptance. DE Hybrid + Flat List is the approved design direction; this expanded design package remains for independent exact-HEAD review and one consolidated owner visual acceptance. No merge, issue closure, or production implementation is part of this package.

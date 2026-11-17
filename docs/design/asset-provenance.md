@@ -9,3 +9,6 @@
 - No licensing grant is implied for a future third-party font or production artwork choice. Recheck provenance if those assets are added later.
 
 The [asset manifest](asset-manifest.json) records every SVG path, editable status, viewport and SHA-256 digest. Its `status` distinguishes the frozen approved v1 package, this screen expansion and preserved exploratory references.
+## Flat-list rollout and historical sources
+
+DE Hybrid + Flat List was approved for design-only propagation across list-oriented screens. The five-screen study in `mockups/list-comparison/` preserves its original before/after record. Twenty-one former card-style list/state SVGs were copied without modification to `archive/flat-list-before/mockups/`; those copies keep the original comparison sources and are catalogued in `asset-manifest.json`. Active route files use the shared row contract in `kit/flat-list-contract.md`. No diskOS implementation, screenshot, artwork, logo, or branded treatment was included.

@@ -10,3 +10,7 @@ These are preserved as references, not active visual alternatives. They were cop
 | Owner-approved DE Hybrid v1 foundations, token JSON, components, icon set and five screens | [`../v1/README.md`](../v1/README.md) |
 
 DE Hybrid v1 is the approved baseline. The other explorations remain available for provenance and design-history review; none is automatically selected for implementation.
+
+## Flat-list rollout baseline
+
+The original card-style Library, Queue, Collections, nested-detail, and shared list-state SVGs are retained under [`flat-list-before/mockups/`](flat-list-before/mockups/). These 21 files are the before-side source for the approved five-screen comparison and remain available for exact historical review. Active routes use the approved DE Hybrid flat-list variants. No production screen was changed.

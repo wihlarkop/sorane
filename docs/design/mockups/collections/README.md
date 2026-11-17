@@ -1,6 +1,6 @@
 # Queue and Collections SVG studies
 
-All files are editable, native 360×360 SVGs with a true circular viewport and DE Hybrid v1 visual tokens. Visible controls meet the 48×48 px minimum and pair state with shape/text.
+All files are editable, native 360×360 SVGs with a true circular viewport, frozen DE Hybrid v1 tokens, and the shared flat-row contract in `docs/design/kit/flat-list-contract.md`. Full row hitboxes are at least 48 px and state is paired with shape/text. Card-style predecessors remain in `docs/design/archive/flat-list-before/mockups/collections/`.
 
 | File | Route/state represented |
 | --- | --- |
@@ -19,7 +19,7 @@ Queue and collection memberships follow the shared fictional fixture. `After the
 
 ## Geometry and review
 
-- Queue rows taper to follow the safe-circle geometry. Collection rows preserve 48 px heights and narrow progressively near the lower edge.
+- Queue and collection rows follow the same continuous flat-list grammar, with widths adapted to the safe-circle geometry.
 - The populated Play Playlist action remains a 48×48 target. Swipe return replaces visible Back buttons and icons.
 - Structural SVG parsing, native viewport/circle checks, and text-size checks passed for these states. Target-sized rectangle and circular extents were checked against the radius-156 safe circle; local cover-art symbol coordinates are exempt because they are transformed into their visible row positions.
 - Threadlines rendered visual inspection covered representative queue and collection states; this is not full-set, owner, LVGL, or device visual acceptance.

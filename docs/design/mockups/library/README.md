@@ -1,12 +1,12 @@
 # Library mockups
 
-Editable 360×360 SVG studies using the frozen DE Hybrid v1 tokens and `docs/design/content-fixture.md` dataset.
+Editable 360×360 SVGs using the frozen DE Hybrid v1 tokens, the approved Flat List Row contract in `docs/design/kit/flat-list-contract.md`, and the `docs/design/content-fixture.md` dataset. Rows are continuous rather than individually carded. Card-style predecessors are archived in `docs/design/archive/flat-list-before/mockups/library/`.
 
 | Asset | Route/state |
 | --- | --- |
-| `library--albums.svg` | Library root, Albums selected; three album folios |
-| `library--artists.svg` | Library root, Artists selected; artist index |
-| `library--tracks.svg` | Library root, Tracks selected; visible track rows and six-track count |
+| `library--albums.svg` | Library root, Albums selected; shared flat album rows |
+| `library--artists.svg` | Library root, Artists selected; shared artist rows |
+| `library--tracks.svg` | Library root, Tracks selected; flat track rows and six-track count |
 | `library--scrub-active.svg` | A–Z long-press has armed; horizontal slide currently at P |
 | `library--scrub-cancelled.svg` | Press cancelled before commit; existing Library selection retained |
 | `library--scrub-released.svg` | Scrub released at P; Paper Satellites remains selected in the list |
