@@ -174,13 +174,17 @@ requirement. GNU ld's documented policy makes the absent `.note.GNU-stack`
 default target-specific; this evidence does not identify which linked input
 caused the original permission, so the cause remains **NOT ISOLATED**.
 
-A minimal probe-only hardening is now prepared in
-`tools/qemu/abi-probe/build_probe.sh`: link with
-`-Wl,-z,noexecstack`, then require exactly one `GNU_STACK` program-header
-entry whose permission field is exactly `RW`. This is intentionally distinct
-from `verify_elf.py`'s ABI profile checks. The hardening has **not yet been
-run against a newly built ELF**. It does not change or overwrite the original
-owner artifact; use a separate output filename as shown below. GNU ld documents
+A minimal probe-only hardening in `tools/qemu/abi-probe/build_probe.sh`
+links with `-Wl,-z,noexecstack`, then requires exactly one `GNU_STACK`
+program-header entry whose permission field is exactly `RW`. This remains
+separate from `verify_elf.py`'s ABI profile checks. The owner reports a
+separately built hardened ELF passed the ABI verifier and the strict
+program-header check: ELF SHA-256
+`8caa8ba468e9e5dda842af1653a5770366e8d66252a243cd6039e1c43b28e26a`,
+receipt SHA-256
+`6cbca966778cb69cf687e217817f94176d4ae70d6d85cb07aff4a8342cca4edc`,
+one `GNU_STACK RW`, and no `PT_INTERP` or `PT_DYNAMIC`. The original
+`RWE` artifact and its hash remain unchanged. GNU ld documents
 `-z noexecstack` as marking that an executable stack is not required; see
 [GNU ld 2.44 options](https://sourceware.org/binutils/docs-2.44/ld/Options.html).
 
@@ -293,7 +297,7 @@ This is host executable identity only. **Do not create an all-true isolation rec
 | Pinned source/toolchain recipe | **PASS (recipe only)** | Exact musl-cross-make commit and upstream archive checksum pins. |
 | WSL capacity and source preflight | **PASS (owner-reported)** | Owner reports Stage 0 passed; preflight values are recorded above. |
 | Cross-compiler build and provenance hashes | **PASS (owner-reported)** | Pinned GCC 11.2.0 target `mipsel-linux-musl`, build exit 0, compiler/readelf SHA-256 captured by owner. Exact hash values were not included in this handoff. Host GCC was not substituted. |
-| Real MIPS ELF and `readelf` | **PASS (owner-reported output; Codex did not inspect the artifact)** | Owner reports ELF hash and ABI fields above, with no `PT_INTERP` or `PT_DYNAMIC`; `PT_GNU_STACK` is RWE. |
+| Original MIPS ELF and `readelf` | **PASS for ABI / RWE noted separately (owner-reported)** | Original ELF hash and ABI fields above; no `PT_INTERP` or `PT_DYNAMIC`; original `PT_GNU_STACK RWE` artifact is preserved for comparison. |
 | `verify_elf.py` regression fixtures | **PASS (Windows CPython 3.11)** | 18 parser fixtures pass, including matching dual declarations, contradiction, duplicate fields, unsupported values, and CPR1 mismatch. These do not replace checking the real ELF. |
 | `verify_elf.py` against real ELF | **PASS (owner-reported real run)** | At HEAD `3f8127003af5627f58b20853cfe64a003f9742c5`, exit 0 against the existing ELF; hashes and output recorded above. |
 | Original ELF executable-stack policy | **PASS for separate hardened artifact (owner-reported)** | Original RWE ELF remains unchanged; separate hardened ELF reports GNU_STACK RW and has the owner-reported hash documented in the Stage 4 design note. |
