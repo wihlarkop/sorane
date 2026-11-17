@@ -73,6 +73,7 @@ if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$EXPECTED^{commit}" 2>/dev/null;
   exit 2
 fi
 test "$(git --git-dir="$REPO_GIT_DIR" rev-parse "$EXPECTED^{commit}")" = "$EXPECTED"
+git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$EXPECTED" "refs/remotes/origin/$BRANCH"
 test "$(findmnt -n -T /home/edo -o FSTYPE)" = ext4
 home_bytes=$(df -B1 --output=avail /home/edo | tail -n 1 | tr -d ' ')
 mem_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
@@ -193,9 +194,9 @@ VERIFIER_COMMIT=963a18ecf283913635febb79ccc7453069e2d8be
 ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
 READELF=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output/bin/mipsel-linux-musl-readelf
 
-if ! git --git-dir="$REPO_GIT_DIR" fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+git --git-dir="$REPO_GIT_DIR" fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$VERIFIER_COMMIT^{commit}" 2>/dev/null; then
-  echo "Verifier commit is absent from the Windows Git object store; fetch the PR branch with Windows Git, then rerun." >&2
+  echo "Verifier commit is absent from the Windows Git object store; fetch the PR branch and stop." >&2
   exit 2
 fi
 git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$VERIFIER_COMMIT" "refs/remotes/origin/$BRANCH"
@@ -257,7 +258,7 @@ set +e
 bash tools/qemu/abi-probe/build_probe.sh "$HARDENED" 2>&1 | tee "$LOGDIR/hardened-elf.log"
 build_rc=${PIPESTATUS[0]}
 set -e
-printf 'hardened_probe_exit=%s\\n' "$build_rc" | tee -a "$LOGDIR/hardened-elf.log"
+printf 'hardened_probe_exit=%s\n' "$build_rc" | tee -a "$LOGDIR/hardened-elf.log"
 test "$build_rc" -eq 0
 "$READELF" -l "$HARDENED" | tee "$LOGDIR/hardened-elf-program-headers.txt"
 sha256sum "$ORIGINAL" "$HARDENED" "$HARDENED.receipt.txt" "$READELF"
