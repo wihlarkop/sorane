@@ -1,0 +1,22 @@
+# Sorane Design — DESIGN-KIT-01
+
+The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1 package is the frozen visual source of truth; the menu studies below extend its screen and interaction coverage without changing those files.
+
+## Current package
+
+- [Approved foundations, tokens, components and five starting screens](v1/README.md)
+- [Source route inventory and screen/state mapping](route-inventory.md)
+- [Shared fictional content and design-only fixture extensions](content-fixture.md)
+- [Motion, gestures and interaction contract](interaction-motion.md) (added with the complete screen package)
+- [LVGL feasibility notes](lvgl-feasibility.md) (design handoff only)
+- [Asset provenance](asset-provenance.md)
+- [Consolidated review gallery](review/index.html) (added with the complete screen package)
+- `mockups/playback/`, `mockups/library/`, `mockups/collections/`, and `mockups/shared/` contain the expanded editable screen/state SVGs.
+
+## Preserved explorations
+
+[Archive index](archive/README.md) points to the unchanged A–F exploration, D2/E2/DE refinement package, and approved v1 sources. The earlier package files remain at their original relative paths so their own galleries and internal links continue to work.
+
+## Scope and review state
+
+Design artifact only. The current merged `main` dispatcher is the route authority; HUX PR #44 remains a separate Draft and is not modified here. Mockups do not claim implementation or Windows visual acceptance. The approved v1 visual direction remains locked; the complete screen set, gestures, and LVGL handoff remain for independent review and owner approval. No merge, issue closure, or production implementation is part of this package.

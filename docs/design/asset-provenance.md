@@ -1,0 +1,8 @@
+# Design asset provenance
+
+- All added menu, component, illustration, and screen visuals are original editable SVG/vector work authored for Sorane DESIGN-KIT-01. The abstract cover motif is built from vector paths and shapes; it is not a traced photograph or an external artwork asset.
+- The approved v1 token, icon, component, and five mockup files were copied byte-for-byte from the existing isolated exploration worktree. Their SHA-256 equality was checked before committing this foundation; they are not regenerated here.
+- A–F, D2, E2, and earlier DE Hybrid source folders were copied unchanged and remain linked from the archive index.
+- The synced lyric lines are original fictional text authored for a labeled design fixture; they are not attributed to a released song or the Sorane implementation.
+- No third-party fonts, raster art, streaming-service assets, firmware, private music, or device images are bundled. System font stacks remain specified in the approved v1 foundation.
+- No licensing grant is implied for a future third-party font or production artwork choice. Recheck provenance if those assets are added later.
