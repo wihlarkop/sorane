@@ -1,0 +1,5 @@
+﻿# Figma handoff
+
+The intended design review workspace is the existing [Sorane — Quiet Signal Design Kit](https://www.figma.com/design/cWD8gst79PYxVb80ec5bDt/Sorane-%E2%80%94-Quiet-Signal-Design-Kit?node-id=0-1&t=OQyNXbO1nGySvhrq-1). A Figma file session was created, but the authenticated Figma MCP refused the file read with a Starter-plan call-limit message before any page or node could be inspected or changed. **Figma artifact: NOT CREATED / NOT UPDATED.**
+
+The local package therefore preserves a portable editable handoff: semantic token documents, screen SVGs with native vector/text elements, and a static HTML gallery. To transfer later, create a distinct exploration page in the existing file, keep the current Quiet Signal page intact, and import each SVG as an editable vector group where Figma supports it. Rebuild shared buttons, rows, artwork frames, and focus states as native reusable components; add color and spacing variables from each `system-*.md`. Keep screen labels, data, and circular masks editable. Do not treat the SVGs or this note as evidence that Figma has been updated.

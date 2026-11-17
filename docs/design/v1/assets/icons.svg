@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Sorane v1 Editable Icon Set</title><desc id="desc">Thirteen reusable, two-pixel line icons shown in a true 360 pixel circular specimen sheet.</desc>
+<defs>
+<clipPath id="circle"><circle cx="180" cy="180" r="180"/></clipPath>
+<symbol id="back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7M8 12h11"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="previous" viewBox="0 0 24 24"><path d="M5 4v16M19 5 8 12l11 7Z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M19 4v16M5 5l11 7-11 7Z"/></symbol>
+<symbol id="library" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="queue" viewBox="0 0 24 24"><path d="M4 6h12M4 11h12M4 16h8M17 15l4 2.5-4 2.5z"/></symbol>
+<symbol id="collections" viewBox="0 0 24 24"><path d="M5 5h13v15H5zM8 3h13v15M8 9h7M8 13h7"/></symbol>
+<symbol id="lyrics" viewBox="0 0 24 24"><path d="M4 5h16v12H11l-5 4v-4H4zM8 9h8M8 13h5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M20 8c0 5-8 11-8 11S4 13 4 8a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs>
+<g clip-path="url(#circle)" fill="#F4EBDD"><circle cx="180" cy="180" r="180"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/></g>
+<g fill="none" stroke="#30241D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" text-anchor="middle" font-family="Arial,sans-serif" font-size="11">
+<g transform="translate(88 52)"><use href="#back" xlink:href="#back" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">BACK</text></g>
+<g transform="translate(139 52)"><use href="#menu" xlink:href="#menu" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">MENU</text></g>
+<g transform="translate(189 52)"><use href="#previous" xlink:href="#previous" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">PREV</text></g>
+<g transform="translate(240 52)"><use href="#play" xlink:href="#play" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">PLAY</text></g>
+<g transform="translate(88 112)"><use href="#pause" xlink:href="#pause" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">PAUSE</text></g>
+<g transform="translate(139 112)"><use href="#next" xlink:href="#next" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">NEXT</text></g>
+<g transform="translate(189 112)"><use href="#library" xlink:href="#library" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">LIBRARY</text></g>
+<g transform="translate(240 112)"><use href="#queue" xlink:href="#queue" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">QUEUE</text></g>
+<g transform="translate(88 172)"><use href="#collections" xlink:href="#collections" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">COLLECTIONS</text></g>
+<g transform="translate(139 172)"><use href="#lyrics" xlink:href="#lyrics" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">LYRICS</text></g>
+<g transform="translate(189 172)"><use href="#heart" xlink:href="#heart" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">FAVORITE</text></g>
+<g transform="translate(240 172)"><use href="#more" xlink:href="#more" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">MORE</text></g>
+<g transform="translate(164 232)"><use href="#close" xlink:href="#close" width="32" height="32"/><text x="16" y="50" fill="#30241D" stroke="none">CLOSE</text></g>
+</g></svg>

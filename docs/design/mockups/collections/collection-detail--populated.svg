@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Collection detail — Evening Notes</title>
+<desc id="desc">Populated playlist with Glasshouse, Blue Hour, and Paper Satellites. Blue Hour is selected; current playback remains Still Between and is shown separately from playlist membership. Play Playlist is available. Three visible flat rows share one fixed text rail and durations align at the trailing edge. A leftward swipe starting at the right edge returns to Collections; restore the collection route and prior offset after return, settling for 120 milliseconds. The former left-edge menu gesture is unassigned and no Quick Settings gesture is specified. Gesture timing and route restoration are design intent, not runtime verified.</desc>
+<defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#screen)">
+<circle cx="180" cy="180" r="180" fill="#F4EBDD"/>
+<circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D" stroke-width="1"/>
+<text x="180" y="53" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12" letter-spacing="1.5">PLAYLIST</text>
+<text x="180" y="78" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="700">Evening Notes</text>
+<text x="180" y="98" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">3 tracks · 12:45 · <tspan fill="#7F4A20" font-weight="700">Playing: </tspan>Still Between</text>
+
+<rect x="90" y="104" width="180" height="48" rx="24" fill="#B56D2B" data-row-hitbox="48"/>
+<path d="M116 118v20l16-10Z" fill="#F4EBDD"/>
+<text x="194" y="134" text-anchor="middle" fill="#30241D" font-family="Arial,sans-serif" font-size="12" font-weight="700">PLAY PLAYLIST</text>
+<!-- Flat 48 px rows; selected uses raised paper; focus has two high-contrast rings. -->
+<rect x="92" y="154" width="176" height="48" fill="#FBF8F1" data-row-hitbox="48"/>
+<text x="104" y="176" fill="#30241D" font-family="Arial,sans-serif" font-size="14" font-weight="700">Glasshouse</text>
+<text x="104" y="194" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Keo Tan</text>
+<text x="256" y="194" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">3:48</text>
+<path d="M96 202H264" stroke="#C8B69D"/>
+<rect x="92" y="202" width="176" height="48" fill="#E9DDC8" data-row-hitbox="48"/>
+<rect x="92" y="216" width="2" height="20" fill="#B56D2B"/>
+<text x="104" y="224" fill="#30241D" font-family="Arial,sans-serif" font-size="14" font-weight="700">Blue Hour</text>
+<text x="104" y="242" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Mira Sol</text>
+<text x="256" y="242" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">3:55</text>
+<path d="M96 250H264" stroke="#C8B69D"/>
+<rect x="92" y="250" width="176" height="48" fill="#FBF8F1" data-row-hitbox="48"/>
+<text x="104" y="272" fill="#30241D" font-family="Arial,sans-serif" font-size="14" font-weight="700">Paper Satellites</text>
+<text x="104" y="290" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Juniper Vale</text>
+<text x="256" y="290" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">5:02</text>
+</g></svg>

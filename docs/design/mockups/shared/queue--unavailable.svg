@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Queue unavailable</title>
+<desc id="desc">Queue data is unavailable. Still Between remains identified as the current track. Retry is a full 112 by 48 pixel target. A leftward swipe from the right edge returns to Now Playing. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified. Proposed design behavior, not runtime verified.</desc>
+<defs><clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#viewport)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+<text x="180" y="55" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="700">Queue</text>
+<g stroke="#C8B69D" stroke-width="1"><path d="M88 91H272"/><path d="M88 147H272"/></g>
+<circle cx="108" cy="119" r="15" fill="#E79474"/><path d="M94 121q14-8 28 0v13H94z" fill="#315C58"/>
+<text x="136" y="111" fill="#5A4636" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12">NOW PLAYING</text><text x="136" y="132" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="700">Still Between</text>
+<text x="180" y="187" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="16" font-weight="700">Queue unavailable</text>
+<text x="180" y="209" text-anchor="middle" fill="#5A4636" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12">Player state could not be read.</text>
+<g stroke="#C8B69D" stroke-width="1"><path d="M88 231H272"/><path d="M88 287H272"/></g>
+<rect x="124" y="247" width="112" height="48" rx="4" fill="#30241D" data-row-hitbox="48"/><text x="180" y="276" text-anchor="middle" fill="#F1EDDF" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="13" font-weight="700">RETRY</text>
+</g></svg>

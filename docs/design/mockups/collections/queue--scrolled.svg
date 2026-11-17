@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Queue &#8212; scrolled</title>
+<desc id="desc">Still Between remains visibly current while the upcoming list is scrolled to items 3 through 5 of the same five-track queue: Paper Satellites, Foam Lines and Northbound. The three visible rows use one fixed text rail. A leftward swipe starting at the right edge returns to the prior route. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified. Scroll settles in 120 milliseconds and restores the prior index and offset as design proposals.</desc>
+<defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#screen)">
+  <circle cx="180" cy="180" r="180" fill="#F4EBDD"/>
+  <circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+  <text x="180" y="72" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="bold">Queue</text>
+
+  <circle cx="111" cy="113" r="15" fill="#E79474"/>
+  <path d="M94 115Q104 109 114 115T130 114v18H94Z" fill="#4A8079"/>
+  <circle cx="136" cy="95" r="3" fill="#B56D2B"/>
+  <text x="144" y="99" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".5">NOW PLAYING</text>
+  <text x="144" y="119" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
+  <text x="256" y="136" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+  <path d="M96 144H264" stroke="#C8B69D" stroke-width="1"/>
+
+  <text x="180" y="155" text-anchor="middle" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".3">UP NEXT &#183; 3&#8211;5 OF 5 &#183; SCROLL</text>
+  <g font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif">
+    <rect x="92" y="164" width="176" height="48" fill="#F4EBDD" data-row-hitbox="48"/>
+    <path d="M96 212H264" stroke="#C8B69D"/>
+    <text x="104" y="184" fill="#30241D" font-size="15" font-weight="bold">Paper Satellites</text>
+    <text x="104" y="202" fill="#5A4636" font-size="12">Juniper Vale</text>
+    <text x="256" y="202" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">5:02</text>
+
+    <rect x="92" y="212" width="176" height="48" fill="#F4EBDD" data-row-hitbox="48"/>
+    <path d="M96 260H264" stroke="#C8B69D"/>
+    <text x="104" y="232" fill="#30241D" font-size="15" font-weight="bold">Foam Lines</text>
+    <text x="104" y="250" fill="#5A4636" font-size="12">Juniper Vale</text>
+    <text x="256" y="250" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">4:08</text>
+
+    <rect x="92" y="260" width="176" height="48" fill="#F4EBDD" data-row-hitbox="48"/>
+    <text x="104" y="280" fill="#30241D" font-size="15" font-weight="bold">Northbound</text>
+    <text x="104" y="298" fill="#5A4636" font-size="12">Keo Tan</text>
+    <text x="256" y="298" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">4:16</text>
+  </g>
+  <rect x="279" y="174" width="2" height="116" rx="1" fill="#C8B69D"/>
+  <rect x="278" y="224" width="4" height="46" rx="2" fill="#7F4A20"/>
+</g></svg>

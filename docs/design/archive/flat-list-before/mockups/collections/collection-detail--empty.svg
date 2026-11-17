@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="t d">
+<title id="t">Collection detail — empty playlist</title><desc id="d">Illustrative empty state for After the Rain. The text says no tracks have been added and returns to Playlists with a leftward edge swipe.</desc>
+<defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+<g clip-path="url(#screen)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+<text x="180" y="77" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="bold">After the Rain</text><text x="180" y="105" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Playlist · 0 tracks</text>
+<circle cx="180" cy="180" r="37" fill="#E9DDC8" stroke="#C8B69D"/><path d="M163 167h34v28h-34zM168 162h34v28" fill="none" stroke="#5A4636" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M180 173v15M172.5 180.5h15" stroke="#B56D2B" stroke-width="2" stroke-linecap="round"/>
+<text x="180" y="238" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="19" font-weight="bold">No tracks yet</text><text x="180" y="259" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">This illustrative playlist is empty.</text>
+<text x="180" y="299" text-anchor="middle" fill="#7F4A20" font-family="Arial,sans-serif" font-size="12" font-weight="bold" letter-spacing=".2">SWIPE LEFT TO RETURN</text>
+</g></svg>
