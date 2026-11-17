@@ -1,11 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
-<title id="title">Artist detail — Keo Tan</title><desc id="desc">Keo Tan artist detail with the Windowlight album and its Glasshouse and Northbound tracks. A leftward edge swipe returns to Library with Artists selected.</desc>
-<defs><clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath><clipPath id="art"><rect x="150" y="82" width="60" height="60" rx="2"/></clipPath></defs>
-<g clip-path="url(#viewport)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+<title id="title">Artist detail — Keo Tan</title>
+<desc id="desc">Keo Tan has one album, Windowlight, and two tracks. Glasshouse is selected; track rows are continuous and flat. A leftward swipe from the right edge returns to Artists and restores its prior scroll position; that gesture and restoration are design proposals, not runtime-verified.</desc>
+<defs>
+  <clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath>
+  <clipPath id="art"><rect x="88" y="93" width="40" height="40" rx="2"/></clipPath>
+</defs>
+<g clip-path="url(#viewport)">
+  <rect width="360" height="360" fill="#F4EBDD"/>
+  <circle cx="180" cy="180" r="156" fill="none" stroke="#C8B69D" stroke-width="1"/>
+  <text x="180" y="44" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.6">LIBRARY  /  ARTIST DETAIL</text>
+  <text x="180" y="70" text-anchor="middle" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="22" font-weight="700">Keo Tan</text>
+  <text x="180" y="88" text-anchor="middle" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">1 album  ·  2 tracks</text>
 
-<text x="202" y="55" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="18" font-weight="bold">Keo Tan</text><text x="210" y="74" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">1 ALBUM · 2 TRACKS</text>
-<rect x="146" y="78" width="68" height="68" rx="3" fill="#E9DDC8" stroke="#C8B69D"/><g clip-path="url(#art)"><rect x="150" y="82" width="60" height="60" fill="#E79474"/><circle cx="197" cy="96" r="17" fill="#F2E6CE"/><circle cx="197" cy="96" r="10" fill="#E79474"/><path d="M140 116Q160 108 180 117T220 115V149H140Z" fill="#4A8079"/><path d="M140 131Q160 126 180 133T220 131V150H140Z" fill="#315C58"/></g>
-<text x="180" y="164" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="16" font-weight="bold">Windowlight</text><text x="180" y="181" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">ALBUM · 2 TRACKS</text>
-<g><rect x="84" y="194" width="192" height="48" rx="4" fill="#FBF8F1" stroke="#C8B69D"/><text x="98" y="213" fill="#30241D" font-family="Georgia,serif" font-size="14" font-weight="bold">Glasshouse</text><text x="98" y="231" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Windowlight</text><text x="264" y="222" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">3:48</text>
-<rect x="84" y="250" width="192" height="48" rx="4" fill="#FBF8F1" stroke="#C8B69D"/><text x="98" y="269" fill="#30241D" font-family="Georgia,serif" font-size="14" font-weight="bold">Northbound</text><text x="98" y="287" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Windowlight</text><text x="264" y="278" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">4:16</text></g>
-</g></svg>
+  <!-- Album identity remains a separate compact context row above the track list. -->
+  <rect x="85" y="90" width="46" height="46" rx="3" fill="#E9DDC8" stroke="#C8B69D"/>
+  <g clip-path="url(#art)">
+    <rect x="88" y="93" width="40" height="40" fill="#E79474"/>
+    <circle cx="116" cy="103" r="12" fill="#F2E6CE"/><circle cx="116" cy="103" r="7" fill="#E79474"/>
+    <path d="M82 115Q95 109 108 116T134 115V136H82Z" fill="#4A8079"/>
+    <path d="M82 123Q95 119 108 124T134 123V136H82Z" fill="#315C58"/>
+  </g>
+  <text x="145" y="111" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="16" font-weight="700">Windowlight</text>
+  <text x="145" y="130" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">ALBUM  ·  2 tracks</text>
+  <path d="M82 143H278" stroke="#C8B69D" stroke-width="1"/>
+
+  <text x="94" y="158" fill="#5A4636" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing=".5">TRACKS</text>
+  <!-- Complete 48 px row hitboxes fit inside the r=156 safe circle. -->
+  <rect x="82" y="163" width="196" height="48" fill="#E9DDC8" data-hitbox="artist-track-0"/>
+  <path d="M82 163v48" stroke="#B56D2B" stroke-width="3"/>
+  <rect x="78" y="159" width="204" height="56" rx="4" fill="none" stroke="#B56D2B" stroke-width="2" data-focus-outline="contained"/>
+  <text x="96" y="184" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="16" font-weight="700">Glasshouse</text>
+  <text x="96" y="202" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">Windowlight</text>
+  <text x="264" y="193" text-anchor="end" fill="#5A4636" font-family="Consolas,Menlo,monospace" font-size="12">3:48</text>
+  <path d="M94 211H266" stroke="#C8B69D" stroke-width=".8"/>
+
+  <rect x="82" y="211" width="196" height="48" fill="transparent" data-hitbox="artist-track-1"/>
+  <text x="96" y="232" fill="#30241D" font-family="Georgia,'Yu Mincho','Noto Serif CJK JP',serif" font-size="16" font-weight="700">Northbound</text>
+  <text x="96" y="250" fill="#5A4636" font-family="Arial,'Yu Gothic','Noto Sans CJK JP',sans-serif" font-size="12">Windowlight</text>
+  <text x="264" y="241" text-anchor="end" fill="#5A4636" font-family="Consolas,Menlo,monospace" font-size="12">4:16</text>
+  <path d="M94 259H266" stroke="#C8B69D" stroke-width=".8"/>
+
+  <text x="180" y="284" text-anchor="middle" fill="#6D6356" font-family="Arial,sans-serif" font-size="12">Swipe left from right edge to return</text>
+</g>
+</svg>
