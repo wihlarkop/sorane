@@ -1,6 +1,6 @@
 # QEMU-01: firmware-free MIPS ELF probe
 
-**Status:** owner-reported Stage 0 and Stage 1 **PASS**. Stage 2's repaired real-ELF verifier rerun **PASS** on the existing ELF; the original ELF's executable stack remains a separate hardening finding. The parser repair's 18 focused regression tests pass on Windows CPython 3.11. QEMU execution remains **BLOCKED / NOT RUN**. There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result is only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
+**Status:** owner-reported Stage 0, Stage 1, Stage 2 real-ELF ABI verification, separate non-executable-stack hardening, and Stage 3 QEMU binary identity are **PASS**. Stage 4 QEMU target execution remains **BLOCKED / NOT RUN** pending source review, host capability results, independently accepted isolation evidence, and a separate owner GO. See [Stage 4 isolation design and STOP/GO gates](01-isolation-design.md). There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result would be only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
 
 ## Pinned candidate source recipe
 
@@ -296,9 +296,9 @@ This is host executable identity only. **Do not create an all-true isolation rec
 | Real MIPS ELF and `readelf` | **PASS (owner-reported output; Codex did not inspect the artifact)** | Owner reports ELF hash and ABI fields above, with no `PT_INTERP` or `PT_DYNAMIC`; `PT_GNU_STACK` is RWE. |
 | `verify_elf.py` regression fixtures | **PASS (Windows CPython 3.11)** | 18 parser fixtures pass, including matching dual declarations, contradiction, duplicate fields, unsupported values, and CPR1 mismatch. These do not replace checking the real ELF. |
 | `verify_elf.py` against real ELF | **PASS (owner-reported real run)** | At HEAD `3f8127003af5627f58b20853cfe64a003f9742c5`, exit 0 against the existing ELF; hashes and output recorded above. |
-| Original ELF executable-stack policy | **FAIL (owner-reported RWE)** | Original ELF remains unchanged. A separate probe-only noexecstack link flag and strict GNU_STACK RW check are prepared in the updated script; hardened ELF verification is pending owner run. |
-| QEMU package path/hash | **NOT RUN** | Version `10.2.1` is owner-reported; optional Stage 3 records package identity only. |
-| Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | Ordinary WSL is not verified disposable or network-isolated. No isolation receipt will be fabricated; QEMU was not run. |
+| Original ELF executable-stack policy | **PASS for separate hardened artifact (owner-reported)** | Original RWE ELF remains unchanged; separate hardened ELF reports GNU_STACK RW and has the owner-reported hash documented in the Stage 4 design note. |
+| QEMU package path/hash | **PASS (owner-reported)** | WSL QEMU 10.2.1 package and binary SHA-256 are recorded in the Stage 4 design note. |
+| Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | No disposable VM or independent host/guest isolation evidence exists. Ordinary WSL is not an approved execution environment. |
 | Sorane UI, stock `mq_player`, DISC compatibility | **NOT RUN** | Outside this issue's acceptance scope; no stock firmware or device was accessed. |
 
 QEMU-02 #40 remains blocked until its separate dependencies and owner gates
