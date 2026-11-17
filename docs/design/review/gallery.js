@@ -67,6 +67,7 @@
   let returnFocus = null;
   let libraryOrigin = null;
   let collectionsOrigin = null;
+  let artworkOrigin = null;
   let suppressClickUntil = 0;
 
   function assetUrl(groupId, file) {
@@ -95,6 +96,7 @@
     return match ? {file:assetUrl(match.group.id,match.a[0]), title:match.a[1], name:match.a[2], detail:match.a[3], group:match.a[2], id:match.a[0]} : current;
   }
   function setPreview(item, {motion='route', fromMenu=false}={}) {
+    if (item.group !== 'Artwork Focus' && item.group !== 'Lyrics') artworkOrigin = null;
     current = item;
     if (motion === 'home') screen.classList.add('changing-home');
     else screen.classList.add('changing');
@@ -128,6 +130,10 @@
       button.addEventListener('click',()=>{
         const isClosedReturn=file==='global-menu--close-return.svg';
         const item={file:button.dataset.file,title,name:isClosedReturn?'Now Playing':name,detail,group:isClosedReturn?'Now Playing':name,id:file};
+        if (item.group === 'Artwork Focus' || item.group === 'Lyrics') {
+          if (current.group === 'Now Playing') artworkOrigin = {...current};
+          else if (current.group !== 'Artwork Focus' && current.group !== 'Lyrics') artworkOrigin = null;
+        } else artworkOrigin = null;
         if (name==='Album detail' || name==='Artist detail') libraryOrigin=current.group==='Library'&&current.id.startsWith('library--')?current:defaultFile('library');
         if (name==='Collection detail') collectionsOrigin=current.group==='Collections'&&current.id.startsWith('collections--')?current:defaultFile('collections');
         if (name==='Global Menu' && file!=='global-menu--close-return.svg') {
@@ -180,11 +186,24 @@
     const item=groups[0].assets.find(a=>a[0]===filename);
     if (item) setPreview({file:assetUrl('playback-grid',item[0]),title:item[1],name:item[2],detail:item[3],group:item[2],id:item[0]});
   }
+  function openArtworkFocus() {
+    if (current.group !== 'Now Playing') return;
+    artworkOrigin = {...current};
+    showArtworkFocus('artwork-focus--default.svg');
+  }
   function handleBackSwipe() {
     if (current.group==='Global Menu') return closeMenu();
     let item;
     if (current.group==='Lyrics') item=groups[0].assets.find(a=>a[0]==='artwork-focus--lyrics-visible.svg');
-    else if (current.group==='Artwork Focus') item=groups[0].assets.find(a=>a[0]==='now-playing--playing.svg');
+    else if (current.group==='Artwork Focus') {
+      if (artworkOrigin) {
+        const origin=artworkOrigin;
+        artworkOrigin=null;
+        setPreview(origin);
+        return;
+      }
+      item=groups[0].assets.find(a=>a[0]==='now-playing--playing.svg');
+    }
     else if (current.group==='Album detail' || current.group==='Artist detail') {
       const origin=libraryOrigin||defaultFile('library');
       libraryOrigin=null;
@@ -251,10 +270,21 @@
       return;
     }
   });
-  screen.addEventListener('click',()=>{
+  function isArtworkTap(event) {
+    if (event.detail === 0) return false;
+    const rect=screen.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const x=(event.clientX-rect.left)*360/rect.width;
+    const y=(event.clientY-rect.top)*360/rect.height;
+    const bounds=current.id==='now-playing--long-title.svg'
+      ? {left:144,top:60,right:216,bottom:132}
+      : {left:140,top:65,right:220,bottom:144};
+    return x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom;
+  }
+  screen.addEventListener('click',event=>{
     if(Date.now()<suppressClickUntil)return;
     if(current.group==='Home') openHomeSelection();
-    else if(current.group==='Now Playing') showArtworkFocus('artwork-focus--default.svg');
+    else if(current.group==='Now Playing' && isArtworkTap(event)) openArtworkFocus();
   });
   window.addEventListener('keydown',event=>{
     if (event.key==='Escape' && current.group==='Global Menu') {event.preventDefault();closeMenu();}
