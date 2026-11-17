@@ -37,6 +37,7 @@ enum {
 typedef struct now_playing_view {
     struct now_playing_view *next;
     lv_obj_t *page;
+    sorane_ui_context_t ui_context;
     sorane_player_t *player;
     sorane_player_snapshot_t snapshot;
     bool has_snapshot;
@@ -85,6 +86,16 @@ static void on_view_delete(lv_event_t *event)
     if(view == NULL) return;
     unlink_view(view);
     lv_free(view);
+}
+
+static void on_artwork_clicked(lv_event_t *event)
+{
+    if(lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    now_playing_view_t *view = lv_event_get_user_data(event);
+    if(view != NULL && view->ui_context.navigate != NULL) {
+        view->ui_context.navigate(view->ui_context.user_data,
+                               SORANE_DEST_ARTWORK_FOCUS);
+    }
 }
 
 static lv_obj_t *make_shape(lv_obj_t *parent, int x, int y, int width, int height,
@@ -353,6 +364,7 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
     if(view == NULL) return;
     (void)memset(view, 0, sizeof(*view));
     view->page = page;
+    if(context != NULL) view->ui_context = *context;
     view->player = context == NULL ? NULL : context->player;
     view->next = views;
     views = view;
@@ -374,6 +386,8 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
     view->cover = make_shape(page, COVER_X, COVER_Y, COVER_WIDTH, COVER_HEIGHT,
                              SORANE_COLOR_SURFACE, 12);
     if(view->cover != NULL) {
+        lv_obj_add_flag(view->cover, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(view->cover, on_artwork_clicked, LV_EVENT_CLICKED, view);
         lv_obj_set_style_clip_corner(view->cover, true, 0);
         lv_obj_set_style_border_color(view->cover,
                                       lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
@@ -477,6 +491,7 @@ void sorane_now_playing_create(lv_obj_t *page, const sorane_ui_context_t *contex
         return;
     }
     view->player = context == NULL ? NULL : context->player;
+    if(context != NULL) view->ui_context = *context;
     refresh_view(view);
 }
 
@@ -489,5 +504,6 @@ void sorane_now_playing_refresh(lv_obj_t *page, const sorane_ui_context_t *conte
         return;
     }
     view->player = context == NULL ? NULL : context->player;
+    if(context != NULL) view->ui_context = *context;
     refresh_view(view);
 }

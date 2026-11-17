@@ -11,10 +11,10 @@
 
 typedef struct {
     lv_obj_t *canvas;
-    lv_obj_t *pages[3];
+    lv_obj_t *pages[SORANE_DEST_COLLECTIONS + 1];
     lv_obj_t *menu_overlay;
-    lv_obj_t *menu_buttons[3];
-    lv_group_t *groups[4];
+    lv_obj_t *menu_buttons[5];
+    lv_group_t *groups[SORANE_DEST_COLLECTIONS + 2];
     lv_indev_t *keyboard;
     lv_timer_t *playback_timer;
     sorane_ui_context_t context;
@@ -26,10 +26,31 @@ typedef struct {
 
 static sorane_ui_app_t app;
 static const sorane_destination_t menu_destinations[] = {
+    SORANE_DEST_HOME,
     SORANE_DEST_NOW_PLAYING,
     SORANE_DEST_LIBRARY,
-    SORANE_DEST_QUEUE
+    SORANE_DEST_QUEUE,
+    SORANE_DEST_COLLECTIONS
 };
+
+enum { MENU_GROUP = SORANE_DEST_COLLECTIONS + 1 };
+
+static const sorane_destination_t page_destinations[] = {
+    SORANE_DEST_NOW_PLAYING,
+    SORANE_DEST_LIBRARY,
+    SORANE_DEST_QUEUE,
+    SORANE_DEST_HOME,
+    SORANE_DEST_ARTWORK_FOCUS,
+    SORANE_DEST_COLLECTIONS
+};
+
+static bool is_page_destination(sorane_destination_t destination)
+{
+    for(size_t i = 0; i < sizeof(page_destinations) / sizeof(page_destinations[0]); ++i) {
+        if(page_destinations[i] == destination) return true;
+    }
+    return false;
+}
 
 static lv_indev_t *find_keypad_input(void)
 {
@@ -53,6 +74,17 @@ static void refresh_active_page(void)
     case SORANE_DEST_QUEUE:
         sorane_queue_refresh(app.pages[SORANE_DEST_QUEUE], &app.context);
         break;
+    case SORANE_DEST_HOME:
+        sorane_home_refresh(app.pages[SORANE_DEST_HOME], &app.context);
+        break;
+    case SORANE_DEST_ARTWORK_FOCUS:
+        sorane_artwork_focus_refresh(app.pages[SORANE_DEST_ARTWORK_FOCUS],
+                                     &app.context);
+        break;
+    case SORANE_DEST_COLLECTIONS:
+        sorane_library_extras_refresh(app.pages[SORANE_DEST_COLLECTIONS],
+                                      &app.context);
+        break;
     default:
         break;
     }
@@ -60,17 +92,20 @@ static void refresh_active_page(void)
 
 static void set_active_destination(sorane_destination_t destination)
 {
-    if(destination != SORANE_DEST_NOW_PLAYING &&
-       destination != SORANE_DEST_LIBRARY &&
-       destination != SORANE_DEST_QUEUE) {
-        destination = SORANE_DEST_NOW_PLAYING;
+    if(!is_page_destination(destination)) {
+        destination = SORANE_DEST_HOME;
     }
     app.active_destination = destination;
     lv_obj_add_flag(app.menu_overlay, LV_OBJ_FLAG_HIDDEN);
 
-    for(size_t i = 0; i < 3; ++i) {
-        if(i == (size_t)destination) lv_obj_clear_flag(app.pages[i], LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(app.pages[i], LV_OBJ_FLAG_HIDDEN);
+    for(size_t i = 0; i < sizeof(page_destinations) / sizeof(page_destinations[0]); ++i) {
+        sorane_destination_t page_destination = page_destinations[i];
+        if(page_destination == destination) {
+            lv_obj_clear_flag(app.pages[page_destination], LV_OBJ_FLAG_HIDDEN);
+        }
+        else {
+            lv_obj_add_flag(app.pages[page_destination], LV_OBJ_FLAG_HIDDEN);
+        }
     }
 
     lv_group_set_default(app.groups[(size_t)destination]);
@@ -86,8 +121,8 @@ static void navigate(void *user_data, sorane_destination_t destination)
             app.menu_origin_destination = app.active_destination;
         }
         lv_obj_clear_flag(app.menu_overlay, LV_OBJ_FLAG_HIDDEN);
-        lv_group_set_default(app.groups[3]);
-        if(app.keyboard != NULL) lv_indev_set_group(app.keyboard, app.groups[3]);
+        lv_group_set_default(app.groups[MENU_GROUP]);
+        if(app.keyboard != NULL) lv_indev_set_group(app.keyboard, app.groups[MENU_GROUP]);
         if(app.menu_buttons[0] != NULL) lv_group_focus_obj(app.menu_buttons[0]);
         return;
     }
@@ -123,11 +158,10 @@ static void on_escape(lv_event_t *event)
     if(!lv_obj_has_flag(app.menu_overlay, LV_OBJ_FLAG_HIDDEN)) {
         set_active_destination(app.menu_origin_destination);
     }
-    else if(app.active_destination == SORANE_DEST_LIBRARY) {
-        /* Library owns Escape to cancel scrub, close detail, then leave. */
-        return;
+    else if(app.active_destination == SORANE_DEST_NOW_PLAYING) {
+        set_active_destination(SORANE_DEST_HOME);
     }
-    else if(app.active_destination == SORANE_DEST_QUEUE) {
+    else if(app.active_destination == SORANE_DEST_ARTWORK_FOCUS) {
         set_active_destination(SORANE_DEST_NOW_PLAYING);
     }
 }
@@ -138,7 +172,6 @@ static lv_obj_t *create_page(lv_group_t *group)
     lv_obj_t *page = lv_obj_create(app.canvas);
     sorane_theme_apply_page(page);
     lv_obj_add_flag(page, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_event_cb(page, on_escape, LV_EVENT_KEY, NULL);
     return page;
 }
 
@@ -167,11 +200,15 @@ static void on_playback_tick(lv_timer_t *timer)
             sorane_queue_refresh(app.pages[SORANE_DEST_QUEUE], &app.context);
         }
     }
+    if(app.active_destination == SORANE_DEST_ARTWORK_FOCUS) {
+        sorane_artwork_focus_refresh(app.pages[SORANE_DEST_ARTWORK_FOCUS],
+                                     &app.context);
+    }
 }
 
 static void make_menu(void)
 {
-    lv_group_set_default(app.groups[3]);
+    lv_group_set_default(app.groups[MENU_GROUP]);
     app.menu_overlay = lv_obj_create(app.canvas);
     lv_obj_set_size(app.menu_overlay, 360, 360);
     lv_obj_set_pos(app.menu_overlay, 0, 0);
@@ -186,20 +223,22 @@ static void make_menu(void)
     lv_obj_set_style_pad_all(app.menu_overlay, 0, 0);
     lv_obj_add_flag(app.menu_overlay, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(app.menu_overlay, on_escape, LV_EVENT_KEY, NULL);
-    sorane_theme_label(app.menu_overlay, "MENU", 88, 96, 184, 26,
+    sorane_theme_label(app.menu_overlay, "MENU", 120, 92, 120, 26,
                        &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
 
-    const char *labels[] = { "Now Playing", "Library", "Queue" };
-    const int positions[] = { 126, 182, 238 };
-    for(size_t i = 0; i < 3; ++i) {
+    const char *labels[] = { "Home", "Now Playing", "Library", "Queue", "Collections" };
+    const int positions_x[] = { 74, 186 };
+    for(size_t i = 0; i < 5; ++i) {
         app.menu_buttons[i] = sorane_theme_button(app.menu_overlay, labels[i],
-                                                   88, positions[i], 184, 48,
+                                                   positions_x[i % 2],
+                                                   124 + (int)(i / 2) * 56,
+                                                   100, 48,
                                                    false, on_menu_route,
                                                    (void *)&menu_destinations[i]);
     }
 
     (void)sorane_theme_icon_button(app.menu_overlay, SORANE_ICON_CLOSE,
-                                   156, 36, 48, 48, false,
+                                   156, 32, 48, 48, false,
                                    on_menu_close, NULL);
     lv_obj_add_flag(app.menu_overlay, LV_OBJ_FLAG_HIDDEN);
 }
@@ -223,7 +262,7 @@ void sorane_ui_init(sorane_player_t *player)
     lv_obj_set_style_border_width(app.canvas, 0, 0);
     lv_obj_set_style_pad_all(app.canvas, 0, 0);
 
-    for(size_t i = 0; i < 4; ++i) app.groups[i] = lv_group_create();
+    for(size_t i = 0; i <= MENU_GROUP; ++i) app.groups[i] = lv_group_create();
 
     app.context.player = player;
     app.context.navigate = navigate;
@@ -231,8 +270,11 @@ void sorane_ui_init(sorane_player_t *player)
 
     app.pages[SORANE_DEST_NOW_PLAYING] = create_page(app.groups[SORANE_DEST_NOW_PLAYING]);
     sorane_now_playing_create(app.pages[SORANE_DEST_NOW_PLAYING], &app.context);
+    lv_obj_add_event_cb(app.pages[SORANE_DEST_NOW_PLAYING], on_escape,
+                        LV_EVENT_KEY, NULL);
     sorane_theme_button(app.pages[SORANE_DEST_NOW_PLAYING], "MENU",
                         148, 34, 64, 48, false, on_menu, &app.context);
+    lv_obj_add_flag(app.pages[SORANE_DEST_NOW_PLAYING], LV_OBJ_FLAG_HIDDEN);
 
     app.pages[SORANE_DEST_LIBRARY] = create_page(app.groups[SORANE_DEST_LIBRARY]);
     sorane_library_create(app.pages[SORANE_DEST_LIBRARY], &app.context);
@@ -242,13 +284,28 @@ void sorane_ui_init(sorane_player_t *player)
     sorane_queue_create(app.pages[SORANE_DEST_QUEUE], &app.context);
     lv_obj_add_flag(app.pages[SORANE_DEST_QUEUE], LV_OBJ_FLAG_HIDDEN);
 
+    app.pages[SORANE_DEST_HOME] = create_page(app.groups[SORANE_DEST_HOME]);
+    sorane_home_create(app.pages[SORANE_DEST_HOME], &app.context);
+    lv_obj_add_flag(app.pages[SORANE_DEST_HOME], LV_OBJ_FLAG_HIDDEN);
+
+    app.pages[SORANE_DEST_ARTWORK_FOCUS] = create_page(app.groups[SORANE_DEST_ARTWORK_FOCUS]);
+    sorane_artwork_focus_create(app.pages[SORANE_DEST_ARTWORK_FOCUS], &app.context);
+    lv_obj_add_event_cb(app.pages[SORANE_DEST_ARTWORK_FOCUS], on_escape,
+                        LV_EVENT_KEY, NULL);
+    lv_obj_add_flag(app.pages[SORANE_DEST_ARTWORK_FOCUS], LV_OBJ_FLAG_HIDDEN);
+
+    app.pages[SORANE_DEST_COLLECTIONS] = create_page(app.groups[SORANE_DEST_COLLECTIONS]);
+    sorane_library_extras_create(app.pages[SORANE_DEST_COLLECTIONS], &app.context);
+    lv_obj_add_flag(app.pages[SORANE_DEST_COLLECTIONS], LV_OBJ_FLAG_HIDDEN);
+
     make_menu();
 
-    app.active_destination = SORANE_DEST_NOW_PLAYING;
-    app.menu_origin_destination = SORANE_DEST_NOW_PLAYING;
-    lv_group_set_default(app.groups[SORANE_DEST_NOW_PLAYING]);
+    app.active_destination = SORANE_DEST_HOME;
+    app.menu_origin_destination = SORANE_DEST_HOME;
+    lv_obj_clear_flag(app.pages[SORANE_DEST_HOME], LV_OBJ_FLAG_HIDDEN);
+    lv_group_set_default(app.groups[SORANE_DEST_HOME]);
     app.keyboard = find_keypad_input();
-    if(app.keyboard != NULL) lv_indev_set_group(app.keyboard, app.groups[SORANE_DEST_NOW_PLAYING]);
+    if(app.keyboard != NULL) lv_indev_set_group(app.keyboard, app.groups[SORANE_DEST_HOME]);
 
     sorane_player_snapshot_t snapshot;
     if(sorane_player_snapshot(player, &snapshot)) {
