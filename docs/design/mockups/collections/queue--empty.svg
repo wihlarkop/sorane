@@ -1,10 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="t d">
-<title id="t">Queue — empty</title><desc id="d">Still Between remains current; a quiet no-next-tracks state replaces the list while A leftward edge swipe returns to Now Playing.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
+<title id="title">Queue — empty</title>
+<desc id="desc">Still Between by Mira Sol remains the current track; no tracks are up next. The existing left-edge swipe returns to the prior route.</desc>
 <defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
-<g clip-path="url(#screen)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
-<text x="219" y="77" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="22" font-weight="bold">Queue</text>
-<rect x="88" y="88" width="184" height="48" rx="4" fill="#30241D"/><circle cx="116" cy="112" r="15" fill="#E79474"/><path d="M99 114Q109 108 119 114T135 113v18H99Z" fill="#4A8079"/><path d="M150 106h6v12h-6M160 106h6v12h-6" fill="#E6B15F"/><text x="176" y="108" fill="#C8B69D" font-family="Arial,sans-serif" font-size="12" letter-spacing="1">NOW PLAYING</text><text x="176" y="126" fill="#F1EDDF" font-family="Georgia,serif" font-size="15" font-weight="bold">Still Between</text>
-<circle cx="180" cy="204" r="34" fill="#E9DDC8" stroke="#C8B69D"/><path d="M164 194h32M164 204h22M164 214h15" fill="none" stroke="#7F4A20" stroke-width="2" stroke-linecap="round"/><circle cx="204" cy="214" r="10" fill="#FBF8F1" stroke="#B56D2B"/><path d="M204 208v12M198 214h12" stroke="#7F4A20" stroke-width="2" stroke-linecap="round"/>
-<text x="180" y="258" text-anchor="middle" fill="#30241D" font-family="Georgia,serif" font-size="19" font-weight="bold">No tracks up next</text><text x="180" y="280" text-anchor="middle" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Your current track will finish on its own.</text>
-<text x="180" y="309" text-anchor="middle" fill="#7F4A20" font-family="Arial,sans-serif" font-size="12" font-weight="bold" letter-spacing="1">QUEUE IS EMPTY</text>
+<g clip-path="url(#screen)">
+  <circle cx="180" cy="180" r="180" fill="#F4EBDD"/>
+  <circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
+  <text x="180" y="72" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="bold">Queue</text>
+
+  <rect x="88" y="84" width="184" height="56" rx="4" fill="#30241D"/>
+  <circle cx="111" cy="113" r="15" fill="#E79474"/>
+  <path d="M94 115Q104 109 114 115T130 114v18H94Z" fill="#4A8079"/>
+  <circle cx="139" cy="103" r="3" fill="#E6B15F"/>
+  <text x="149" y="107" fill="#E6B15F" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".6">PLAYING</text>
+  <text x="149" y="123" fill="#F1EDDF" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
+  <text x="149" y="137" fill="#C8B69D" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+
+  <circle cx="180" cy="207" r="34" fill="#E9DDC8" stroke="#C8B69D"/>
+  <path d="M164 195h32M164 205h24M164 215h15" fill="none" stroke="#7F4A20" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="204" cy="216" r="10" fill="#FBF8F1" stroke="#B56D2B"/>
+  <path d="M204 210v12M198 216h12" stroke="#7F4A20" stroke-width="2" stroke-linecap="round"/>
+  <text x="180" y="263" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="19" font-weight="bold">No tracks up next</text>
+  <text x="180" y="285" text-anchor="middle" fill="#5A4636" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12">Your current track will finish on its own.</text>
+  <text x="180" y="310" text-anchor="middle" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".8">QUEUE IS EMPTY</text>
 </g></svg>
