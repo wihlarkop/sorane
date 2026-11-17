@@ -10,5 +10,5 @@
 <text x="180" y="187" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="16" font-weight="700">Queue unavailable</text>
 <text x="180" y="209" text-anchor="middle" fill="#5A4636" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12">Player state could not be read.</text>
 <g stroke="#C8B69D" stroke-width="1"><path d="M88 231H272"/><path d="M88 287H272"/></g>
-<rect x="124" y="247" width="112" height="48" rx="4" fill="#30241D"/><text x="180" y="276" text-anchor="middle" fill="#F1EDDF" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="13" font-weight="700">RETRY</text>
+<rect x="124" y="247" width="112" height="48" rx="4" fill="#30241D" data-row-hitbox="48"/><text x="180" y="276" text-anchor="middle" fill="#F1EDDF" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="13" font-weight="700">RETRY</text>
 </g></svg>
