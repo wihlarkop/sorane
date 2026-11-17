@@ -6,3 +6,5 @@
 - The synced lyric lines are original fictional text authored for a labeled design fixture; they are not attributed to a released song or the Sorane implementation.
 - No third-party fonts, raster art, streaming-service assets, firmware, private music, or device images are bundled. System font stacks remain specified in the approved v1 foundation.
 - No licensing grant is implied for a future third-party font or production artwork choice. Recheck provenance if those assets are added later.
+
+The [asset manifest](asset-manifest.json) records every SVG path, editable status, viewport and SHA-256 digest. Its `status` distinguishes the frozen approved v1 package, this screen expansion and preserved exploratory references.

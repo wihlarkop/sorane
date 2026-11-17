@@ -12,22 +12,22 @@ HUX-04 PR #44 is open and Draft. Its menu/page integration is not merged and is 
 
 | Route or surface | Kind | Designed coverage | Source anchor |
 | --- | --- | --- | --- |
-| Home | Page | Four destinations; each of four selected states; center/side carousel; tap, swipe, and focus | `src/screens/home.c`; Home is wired by Draft #44 |
-| Now Playing | Page | Playing, paused, active seek, long-title/metadata stress, artwork-to-focus action | `src/screens/now_playing.c` |
-| Artwork Focus | Page | Default artwork, Back, upward reveal, lyric-visible focus and downward hide | `src/screens/artwork_focus.c`; wired by Draft #44 |
+| Home | Page | Four destinations; each of four selected states; centered route card; horizontal browse and tap/Enter open | `src/screens/home.c`; Home is wired by Draft #44 |
+| Now Playing | Page | Playing, paused, active seek, long-title/metadata stress, artwork-to-focus tap, horizontal art-swipe track change | `src/screens/now_playing.c` |
+| Artwork Focus | Page | Default artwork, right-edge left-swipe return, upward reveal, lyric-visible focus and downward hide | `src/screens/artwork_focus.c`; wired by Draft #44 |
 | Lyrics | Presentation state in Artwork Focus | Synchronized original design fixture, known-empty, and absent/unavailable | `SORANE_DEST_LYRICS` comment in `src/ui_shared.h`; `src/demo_lyrics.c` |
-| Library | Page with tabs | Albums, Artists, Tracks, alphabet hold-and-slide scrub active/cancelled/released | `src/screens/library.c` |
-| Album detail | Nested Library view | Album metadata, track list, selected/playing row, Back | `LIBRARY_ALBUM_DETAIL` in `src/screens/library.c` |
-| Artist detail | Nested Library view | Artist metadata, albums/tracks, selected row, Back | `LIBRARY_ARTIST_DETAIL` in `src/screens/library.c` |
+| Library | Page with swipe modes | Albums, Artists, Tracks; horizontal mode swipe; alphabet hold-and-slide scrub active/cancelled/released | `src/screens/library.c` |
+| Album detail | Nested Library view | Album metadata, track list, selected/playing row, right-edge left-swipe return | `LIBRARY_ALBUM_DETAIL` in `src/screens/library.c` |
+| Artist detail | Nested Library view | Artist metadata, albums/tracks, selected row, right-edge left-swipe return | `LIBRARY_ARTIST_DETAIL` in `src/screens/library.c` |
 | Queue | Page | Current track, populated next list, scrolled list, empty queue, unavailable state | `src/screens/queue.c` |
 | Collections | Page/root view with categories | Favorites, Playlists, Album Artists; focus and selected category | `src/screens/library_extras.c`, `src/demo_collections.c`; wired by Draft #44 |
-| Collection detail | Nested collection view | Populated tracks, selected/playing row, empty collection, Back | `COLLECTIONS_TRACKS` in `src/screens/library_extras.c` |
-| Global Menu | Overlay, not a page | Open from each origin class, focused item, close, and return to origin | `SORANE_DEST_MENU` in `src/ui_shared.h`; overlay implementation in Draft #44 |
-| Loading / no-data / error | Shared component states | Library loading, no matches, unavailable collection/queue, retry or Back | Design-only component variants; no new route |
+| Collection detail | Nested collection view | Populated tracks, selected/playing row, empty collection, right-edge left-swipe return | `COLLECTIONS_TRACKS` in `src/screens/library_extras.c` |
+| Global Menu | Overlay, not a page | Rightward left-edge open; named destinations; leftward right-edge dismiss to exact origin | `SORANE_DEST_MENU` in `src/ui_shared.h`; overlay implementation in Draft #44 |
+| Loading / no-data / error | Shared component states | Library loading, no matches, unavailable collection/queue, Retry or edge-swipe return | Design-only component variants; no new route |
 
 ## Count
 
-The set has **9 independently navigable pages** (Home, Now Playing, Artwork Focus, Library, Album detail, Artist detail, Queue, Collections, Collection detail). Lyrics is a state within Artwork Focus. Global Menu is an overlay. Tabs, scrubbing, playback, populated/empty/error/loading states are variants, not additional routes.
+The set has **9 independently navigable pages** (Home, Now Playing, Artwork Focus, Library, Album detail, Artist detail, Queue, Collections, Collection detail). Lyrics is a state within Artwork Focus. Global Menu is an overlay. Library modes, scrubbing, playback, populated/empty/error/loading states are variants, not additional routes. This expanded set uses gestures instead of visible Back/navigation-arrow controls.
 
 ## Content authority
 

@@ -1,6 +1,6 @@
 # Playback mockups
 
-All files are editable 360×360 SVG screen exports. Each uses the approved DE Hybrid v1 light/dark palette, typography, vector cover motif, 48 px control targets, and a visible radius-156 safe-area guide. The SVG title/description identify the state; transport symbols follow the v1 previous/next direction.
+All files are editable 360×360 SVG screen states built on the approved DE Hybrid v1 palette and typography. They use a true circular viewport and radius-156 safe guide. The latest owner direction makes navigation gesture-first: no visible Back, Home-arrow, Lyrics-action, or previous/next transport buttons remain in this expanded set.
 
 | File | State and interaction |
 | --- | --- |
@@ -8,23 +8,23 @@ All files are editable 360×360 SVG screen exports. Each uses the approved DE Hy
 | `home--library.svg` | Home carousel, Library selected |
 | `home--queue.svg` | Home carousel, Queue selected |
 | `home--collections.svg` | Home carousel, Collections selected |
-| `now-playing--playing.svg` | Playing state, progress, previous/pause/next |
-| `now-playing--paused.svg` | Paused state; play replaces pause |
+| `now-playing--playing.svg` | Playing state, central Play/Pause, seek and artwork track swipe |
+| `now-playing--paused.svg` | Paused state; central glyph changes to Play |
 | `now-playing--seeking.svg` | Enlarged visible 192×48 seek hit zone and active thumb |
 | `now-playing--long-title.svg` | Two-line title wrap test; stress label is not part of the shared catalog |
-| `artwork-focus--default.svg` | Dark art focus with separate Back and Lyrics targets |
-| `artwork-focus--lyrics-hidden.svg` | Downward-return state with explicit hidden cue |
-| `artwork-focus--lyrics-visible.svg` | Upward reveal with the active original fixture line over art |
-| `lyrics--active.svg` | Synchronized active line, fixture disclaimer visible |
-| `lyrics--empty.svg` | Known-empty lyric state and Back action |
-| `lyrics--unavailable.svg` | Absent/unavailable lyric data and Back action |
+| `artwork-focus--default.svg` | Dark immersive artwork; swipe up for Lyrics |
+| `artwork-focus--lyrics-hidden.svg` | Lyrics hidden state after downward gesture |
+| `artwork-focus--lyrics-visible.svg` | Upward reveal with active original fixture line over art |
+| `lyrics--active.svg` | Synchronized active line with original-fixture disclaimer |
+| `lyrics--empty.svg` | Known-empty lyric state |
+| `lyrics--unavailable.svg` | Absent/unavailable lyric data |
 
 ## Interaction notes
 
-- Home horizontal swipes change the selected center destination; a tap opens it. The neighbor labels are previews, not separate small hit targets. Left/right focus navigation changes selection and Enter opens it. Vertical-dominant movement cancels.
-- On Now Playing, artwork opens Artwork Focus. Playback controls remain discrete 48×48 (side) and 56×56 (primary) targets. The seeking state shows the full seek hit region; drag follows the pointer, release commits the position, and cancellation returns to the prior playhead.
-- In Artwork Focus, Back is outside the art swipe area. An upward image swipe reveals the current lyric line; a downward image swipe hides it. The separately labeled Lyrics button opens the full Lyrics presentation. Back from Focus returns to Now Playing.
-- Lyrics Back returns to Artwork Focus. Active, known-empty, and absent/unavailable states remain distinct. Original fixture text always carries the “not released track lyrics” disclaimer.
-- The illustrations show state, not a timed production animation. Timing/easing and reduced-motion behavior are specified in the shared motion handoff.
+- Home left/right swipes change the selected destination; tap/Enter opens it. Edge gestures are reserved for Global Menu and route return.
+- Now Playing keeps only the central Play/Pause action and seek. A cover tap opens Artwork Focus; horizontal art swipes change tracks. Seek follows the pointer 1:1 and release commits the position.
+- Artwork Focus up-swipe reveals the current lyric line; down-swipe hides it. A leftward swipe from the right display edge returns to Now Playing. Lyrics uses a leftward edge return to Artwork Focus while its body scrolls vertically.
+- Lyrics active, known-empty, and absent/unavailable states remain distinct. The original fictional fixture always carries “not released track lyrics.”
+- Gesture, motion, edge thresholds, keyboard mapping, and reduced-motion behavior are detailed in [the interaction contract](../../interaction-motion.md).
 
 These are design-only vectors. Their inclusion does not imply that HUX PR #44 is merged or that any screen has passed native LVGL/device acceptance.

@@ -1,6 +1,6 @@
 # Sorane Design — DESIGN-KIT-01
 
-The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1 package is the frozen visual source of truth; the menu studies below extend its screen and interaction coverage without changing those files.
+The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1 package is the frozen visual source of truth; the gesture-first screen set extends navigation and interaction coverage without changing those files.
 
 ## Current package
 
@@ -10,6 +10,7 @@ The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1
 - [Motion, gestures and interaction contract](interaction-motion.md) (added with the complete screen package)
 - [LVGL feasibility notes](lvgl-feasibility.md) (design handoff only)
 - [Asset provenance](asset-provenance.md)
+- [SHA-256 asset manifest](asset-manifest.json) (editable SVG inventory)
 - [Consolidated review gallery](review/index.html) (added with the complete screen package)
 - `mockups/playback/`, `mockups/library/`, `mockups/collections/`, and `mockups/shared/` contain the expanded editable screen/state SVGs.
 

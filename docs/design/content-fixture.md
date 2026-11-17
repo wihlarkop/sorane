@@ -13,7 +13,14 @@ Current track: **Still Between** — Mira Sol — *Soft Tides*, position **1:42 
 | Paper Satellites | Juniper Vale | Paper Satellites | 5:02 |
 | Foam Lines | Juniper Vale | Paper Satellites | 4:08 |
 
-Keep artist, album, duration, title, collection membership, and queue references consistent between every SVG/state. Collection labels are Favorites, Playlists, and Album Artists. Collection detail names are Evening Notes and After the Rain. The queue begins with Still Between as current and uses Glasshouse, Blue Hour, Paper Satellites, Foam Lines, and Northbound as the next tracks; its scrolled and empty states are view states of this same queue.
+Keep artist, album, duration, title, collection membership, and queue references consistent between every SVG/state. Collection labels are Favorites, Playlists, and Album Artists. Collection detail names are Evening Notes and After the Rain. Use these consistent illustrative memberships:
+
+- Favorites: Still Between, Blue Hour, Foam Lines.
+- Evening Notes: Glasshouse, Blue Hour, Paper Satellites.
+- After the Rain: empty illustrative playlist, clearly labeled as a designed empty state.
+- Album Artists: Mira Sol, Keo Tan, Juniper Vale. Their details use each artist’s albums and the matching tracks from the six-track catalog.
+
+The queue begins with Still Between as current and uses Glasshouse, Blue Hour, Paper Satellites, Foam Lines, and Northbound as the next tracks; its scrolled and empty states are view states of this same queue.
 
 ## Long metadata stress fixture
 

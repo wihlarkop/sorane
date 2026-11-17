@@ -13,4 +13,4 @@ Editable 360×360 SVG studies using the frozen DE Hybrid v1 tokens and `docs/des
 | `album-detail--selected.svg` | Soft Tides album detail; Still Between is the current/selected track |
 | `artist-detail--default.svg` | Keo Tan artist detail; Windowlight and its tracks |
 
-Tabs and detail views are Library states, not independent root routes. A–Z scrubbing is an overlay interaction; the cancelled state does not alter selection, and release commits the resolved bucket.
+Albums, Artists and Tracks are Library modes reached with horizontal swipes across list content, outside the A–Z rail. Detail views are nested Library states. A–Z scrubbing is a hold-and-slide interaction; cancel restores the prior mode, and release commits the resolved bucket. A right-edge leftward swipe returns from detail without a visible Back button.
