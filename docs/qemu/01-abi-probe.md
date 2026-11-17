@@ -1,6 +1,6 @@
 # QEMU-01: firmware-free MIPS ELF probe
 
-**Status for this worktree:** source recipe prepared; the owner-reported WSL capacity is provisionally sufficient for the bounded toolchain build. Compiler provenance and actual ELF remain **NOT RUN**; isolated QEMU execution remains **BLOCKED / NOT RUN**. There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result is only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
+**Status for this worktree:** owner reports Stage 0 preflight and Stage 1 pinned cross-toolchain build **PASS**. Stage 2 produced a real ELF, but its first verifier run **FAILed** because the parser treated matching FP ABI fields from two readelf sections as ambiguous. The parser repair's 18 focused regression tests pass on Windows CPython 3.11; owner rerun against the existing ELF is pending. QEMU execution remains **BLOCKED / NOT RUN**. There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result is only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
 
 ## Pinned candidate source recipe
 
@@ -131,6 +131,62 @@ sha256sum "$ELF" "$ELF.receipt.txt"
 
 **Expected evidence:** compiler version/target and flags; ELF, compiler, and readelf hashes; real `readelf -h -A -l -d` output; `verify_elf.py` result; receipt; and exact exit code. A successful Stage 2 verifies only that this real binary matches the configured candidate profile.
 
+### Existing owner-reported Stage 2 artifact and verifier rerun
+
+The owner reports the existing ELF SHA-256 as
+`6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612`.
+Reported `readelf -h -A` evidence is ELF32, little-endian, MIPS R3000,
+MIPS32r2, o32, NaN2008, GPR 32, CPR1 64, and hard-float (32-bit CPU,
+64-bit FPU). Both `Tag_GNU_MIPS_ABI_FP` and `FP ABI` report that same profile.
+The original verifier rejected the duplicate labels as ambiguous even though
+they are separate output representations. The repair accepts matching values
+from both representations, while rejecting duplicate lines within either
+representation, unsupported values, and conflicting CPR1/FP evidence.
+
+The owner also reports that `readelf -l` shows neither `PT_INTERP` nor
+`PT_DYNAMIC`, but shows `PT_GNU_STACK` with `RWE`. The no-interpreter and no-
+dynamic-segment observations are owner-reported; absence of the dynamic section
+alone is not used as evidence about `PT_INTERP`.
+
+The executable-stack bit is not needed by this probe: `elf_probe.c` contains
+only a trivial `main`, with no stack-generated code such as trampolines. The
+current final link command does not explicitly request a non-executable stack.
+GNU ld documents that an input `.note.GNU-stack` section influences this
+property and that the default when it is absent is target-specific. The exact
+input-object cause has not been independently isolated here, so the RWE result
+should be treated as a linker/toolchain default or input-note issue to verify,
+not attributed to a specific GCC component. A candidate hardening option for a
+future **probe-only** rebuild is `-Wl,-z,noexecstack`; GNU ld defines this as
+marking the output as not requiring an executable stack. It should be applied
+only after confirming the probe and linked objects do not require executable
+stack code, then checked with `readelf -l` for `GNU_STACK` permissions `RW`
+without `E`. This option is **not added to the current probe flags in this
+parser repair**, and no compiler, ELF, or full toolchain rebuild was performed
+by Codex. See [GNU ld 2.44 options](https://sourceware.org/binutils/docs-2.44/ld/Options.html).
+
+To rerun only the repaired verifier against the existing ELF, fetch the current
+PR branch, substitute its verified HEAD SHA for `EXPECTED_REPAIR`, and use:
+
+```bash
+REPO_C=/mnt/c/Users/Edo/Project/sorane/build-win/hux-qemu-20261117/qemu39
+BRANCH=codex/qemu-01-39-20261117
+EXPECTED_REPAIR=PASTE_VERIFIED_PR_HEAD_SHA_HERE
+ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
+READELF=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output/bin/mipsel-linux-musl-readelf
+
+git -C "$REPO_C" fetch origin "$BRANCH"
+test "$(git -C "$REPO_C" rev-parse FETCH_HEAD)" = "$EXPECTED_REPAIR"
+git -C "$REPO_C" show "$EXPECTED_REPAIR:tools/toolchain/device/verify_elf.py" \
+  > /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
+sha256sum "$ELF" "$READELF" \
+  /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
+python3 /home/edo/sorane-qemu01-logs-20261118/verify_elf.py "$ELF" --readelf "$READELF"
+printf 'verifier_exit=%s\n' "$?"
+```
+
+This does not invoke the compiler or QEMU. Preserve the exact command output,
+verifier exit code, and artifact hashes as owner-run evidence.
+
 ### Stage 3 — QEMU package identity only; no guest execution
 
 The owner-reported `qemu-mipsel` version is `10.2.1`. If desired, record its resolved path, package provenance, and binary SHA-256 without launching the ELF:
@@ -145,16 +201,19 @@ sha256sum "$qemu"
 
 This is host executable identity only. **Do not create an all-true isolation receipt and do not run `run_isolated_qemu.py` in ordinary WSL.** QEMU execution requires separate, independently verified evidence for a disposable nonprivileged environment, effective network denial/non-escape, no devices or private data, and the runner's enforced resource limits. The isolation JSON fields are assertions, not proof. Until those gates are independently established, target execution is **BLOCKED / NOT RUN**.
 
-## Evidence status after WSL preflight
+## Evidence status after owner-reported WSL Stage 2
 
 | Gate | Status | Basis |
 | --- | --- | --- |
-| Pinned source/toolchain recipe | **PASS (recipe only)** | Exact musl-cross-make commit and upstream archive checksum pins; no binary toolchain claimed yet. |
-| WSL capacity preflight | **PASS (owner-reported; provisional)** | 12 CPUs, 7.0 GiB available RAM, 2.0 GiB swap, 954 GiB reported Linux free space, and 31.95 GiB Windows `C:` free as reported on 2026-11-18. Must rerun the gates immediately before Stage 1. |
-| Cross-compiler build and provenance hashes | **NOT RUN** | Awaiting manual Stage 1. Host GCC is not used as a substitute. |
-| Real MIPS ELF and `readelf` / `verify_elf.py` | **NOT RUN** | Awaiting manual Stage 2 with the built cross-compiler. |
+| Pinned source/toolchain recipe | **PASS (recipe only)** | Exact musl-cross-make commit and upstream archive checksum pins. |
+| WSL capacity and source preflight | **PASS (owner-reported)** | Owner reports Stage 0 passed; preflight values are recorded above. |
+| Cross-compiler build and provenance hashes | **PASS (owner-reported)** | Pinned GCC 11.2.0 target `mipsel-linux-musl`, build exit 0, compiler/readelf SHA-256 captured by owner. Exact hash values were not included in this handoff. Host GCC was not substituted. |
+| Real MIPS ELF and `readelf` | **PASS (owner-reported output; Codex did not inspect the artifact)** | Owner reports ELF hash and ABI fields above, with no `PT_INTERP` or `PT_DYNAMIC`; `PT_GNU_STACK` is RWE. |
+| `verify_elf.py` regression fixtures | **PASS (Windows CPython 3.11)** | 18 parser fixtures pass, including matching dual declarations, contradiction, duplicate fields, unsupported values, and CPR1 mismatch. These do not replace checking the real ELF. |
+| `verify_elf.py` against real ELF | **FAIL (owner-reported initial run)** | Existing parser considered the matching `Tag_GNU_MIPS_ABI_FP` and `FP ABI` lines ambiguous. Repair is implemented; owner rerun against the same ELF is pending. |
+| Executable-stack policy | **FAIL (owner-reported RWE)** | Probe does not need an executable stack. `-Wl,-z,noexecstack` is documented as a probe-only follow-up candidate; it has not been applied or verified. |
 | QEMU package path/hash | **NOT RUN** | Version `10.2.1` is owner-reported; optional Stage 3 records package identity only. |
-| Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | Ordinary WSL is not verified disposable or network-isolated. No isolation receipt will be fabricated. |
+| Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | Ordinary WSL is not verified disposable or network-isolated. No isolation receipt will be fabricated; QEMU was not run. |
 | Sorane UI, stock `mq_player`, DISC compatibility | **NOT RUN** | Outside this issue's acceptance scope; no stock firmware or device was accessed. |
 
 QEMU-02 #40 remains blocked until its separate dependencies and owner gates

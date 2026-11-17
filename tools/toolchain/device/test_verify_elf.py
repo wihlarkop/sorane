@@ -67,6 +67,32 @@ class VerifyElfFixtureTests(unittest.TestCase):
         attrs = "GPR size: 32\nTag_GNU_MIPS_ABI_FP: Hard float (32-bit CPU, 64-bit FPU)\n"
         self.assertEqual([], evidence(attrs=attrs))
 
+    def test_accepts_consistent_dual_fp_abi_representations(self) -> None:
+        attrs = ATTRIBUTES + "Tag_GNU_MIPS_ABI_FP: Hard float (32-bit CPU, 64-bit FPU)\n"
+        self.assertEqual([], evidence(attrs=attrs))
+
+    def test_rejects_contradictory_dual_fp_abi_representations(self) -> None:
+        attrs = ATTRIBUTES + "Tag_GNU_MIPS_ABI_FP: Soft float\n"
+        self.assertTrue(evidence(attrs=attrs))
+
+    def test_rejects_duplicate_field_within_either_fp_abi_representation(self) -> None:
+        tag = "GPR size: 32\nTag_GNU_MIPS_ABI_FP: Hard float (32-bit CPU, 64-bit FPU)\nTag_GNU_MIPS_ABI_FP: Hard float (32-bit CPU, 64-bit FPU)\n"
+        fp = ATTRIBUTES + "FP ABI: Hard float (32-bit CPU, 64-bit FPU)\n"
+        self.assertTrue(evidence(attrs=tag))
+        self.assertTrue(evidence(attrs=fp))
+
+    def test_rejects_unsupported_fp_abi_values_even_with_cpr1_64(self) -> None:
+        attrs = ATTRIBUTES.replace(
+            "FP ABI: Hard float (32-bit CPU, 64-bit FPU)",
+            "FP ABI: Hard float (64-bit CPU, 64-bit FPU)",
+        )
+        self.assertTrue(evidence(attrs=attrs))
+
+    def test_rejects_dual_fp_abi_when_cpr1_is_inconsistent(self) -> None:
+        attrs = ATTRIBUTES.replace("CPR1 size: 64", "CPR1 size: 32")
+        attrs += "Tag_GNU_MIPS_ABI_FP: Hard float (32-bit CPU, 64-bit FPU)\n"
+        self.assertTrue(evidence(attrs=attrs))
+
     def test_rejects_missing_explicit_o32(self) -> None:
         self.assertTrue(evidence(header=HEADER.replace("o32, ", "")))
 

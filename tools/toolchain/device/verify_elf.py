@@ -82,28 +82,32 @@ def verify_outputs(header: str, attrs: str, program: str, dynamic: str) -> list[
         failures.append("ambiguous readelf -A CPR1 size")
     cpr1_size = int(cpr1_values[0]) if len(cpr1_values) == 1 else None
 
-    fp_abi_values = re.findall(
-        r"^\s*(?:Tag_GNU_MIPS_ABI_FP|FP ABI)\s*:\s*(.*?)\s*$",
-        attrs, re.IGNORECASE | re.MULTILINE,
+    fp_abi_pattern = re.compile(
+        r"Hard float \(32-bit CPU, 64-bit FPU\)", re.IGNORECASE
     )
-    if len(fp_abi_values) > 1:
-        failures.append("ambiguous readelf -A FP ABI")
-    fp_abi_64 = (
-        len(fp_abi_values) == 1
-        and re.search(r"\b64-bit\s+FPU\b", fp_abi_values[0], re.IGNORECASE) is not None
-    )
-    fp_abi_32 = (
-        len(fp_abi_values) == 1
-        and re.search(r"\b32-bit\s+FPU\b", fp_abi_values[0], re.IGNORECASE) is not None
-    )
+    fp_abi_present = False
+    fp_abi_valid = True
+    for representation in ("Tag_GNU_MIPS_ABI_FP", "FP ABI"):
+        values = re.findall(
+            rf"^\s*{re.escape(representation)}\s*:\s*(.*?)\s*$",
+            attrs, re.IGNORECASE | re.MULTILINE,
+        )
+        if len(values) > 1:
+            failures.append(f"ambiguous readelf -A {representation}")
+            fp_abi_valid = False
+        elif values:
+            fp_abi_present = True
+            if fp_abi_pattern.fullmatch(values[0].strip()) is None:
+                failures.append(
+                    f"not independently confirmed: unsupported or inconsistent {representation} value"
+                )
+                fp_abi_valid = False
+    if fp_abi_present and not fp_abi_valid:
+        failures.append("not independently confirmed: required FP ABI profile")
     if cpr1_size is not None and cpr1_size != 64:
         failures.append("not independently confirmed: 64-bit CPR1 size")
-    if fp_abi_values and not fp_abi_64:
-        failures.append("not independently confirmed: FP ABI reports a 64-bit FPU")
-    if cpr1_size is None and not fp_abi_64:
+    if cpr1_size is None and not fp_abi_present:
         failures.append("not independently confirmed: FP64 attribute evidence")
-    if cpr1_size == 64 and fp_abi_32:
-        failures.append("contradictory readelf -A FP64 and FP ABI evidence")
 
     if re.search(r"^\s*INTERP(?:\s|$)", program, re.IGNORECASE | re.MULTILINE):
         failures.append("unexpected PT_INTERP (dynamic loader)")
