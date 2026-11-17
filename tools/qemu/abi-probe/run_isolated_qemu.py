@@ -88,7 +88,9 @@ def main() -> int:
         parser.error(f"ELF SHA-256 mismatch: expected {expected_elf}, got {elf_hash_before}")
 
     try:
-        isolation = json.loads(isolation_path.read_text(encoding="utf-8"))
+        isolation_bytes = isolation_path.read_bytes()
+        isolation_hash_before = hashlib.sha256(isolation_bytes).hexdigest()
+        isolation = json.loads(isolation_bytes)
     except (OSError, json.JSONDecodeError) as exc:
         parser.error(f"cannot read reviewed evidence index: {exc}")
     if not isinstance(isolation, dict):
@@ -100,7 +102,7 @@ def main() -> int:
     if limits != EXPECTED_LIMITS:
         parser.error(f"evidence index limits must exactly be {EXPECTED_LIMITS}")
 
-    output = args.output.resolve()
+    output = Path(os.path.abspath(args.output))
     if output in {elf, qemu, isolation_path}:
         parser.error("output path must differ from every input")
     if not output.parent.is_dir():
@@ -159,7 +161,12 @@ def main() -> int:
 
     qemu_hash_after = sha256(qemu)
     elf_hash_after = sha256(elf)
-    identities_unchanged = qemu_hash_after == qemu_hash_before and elf_hash_after == elf_hash_before
+    isolation_hash_after = sha256(isolation_path)
+    identities_unchanged = (
+        qemu_hash_after == qemu_hash_before
+        and elf_hash_after == elf_hash_before
+        and isolation_hash_after == isolation_hash_before
+    )
     passed = not timed_out and exit_code == 0 and identities_unchanged
     payload = {
         "schema_version": 2,
@@ -174,7 +181,8 @@ def main() -> int:
         "elf_sha256_before": elf_hash_before,
         "elf_sha256_after": elf_hash_after,
         "input_identities_unchanged": identities_unchanged,
-        "isolation_evidence_index_sha256": sha256(isolation_path),
+        "isolation_evidence_index_sha256_before": isolation_hash_before,
+        "isolation_evidence_index_sha256_after": isolation_hash_after,
         "isolation_evidence_index": isolation,
         "limits_enforced": {**EXPECTED_LIMITS, "core_dumps": 0},
         "timed_out": timed_out,
