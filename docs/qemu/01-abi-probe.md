@@ -278,7 +278,7 @@ option or emits other permissions, record failure and stop. Do not run
 
 ### Stage 3 — QEMU package identity only; no guest execution
 
-The owner-reported `qemu-mipsel` version is `10.2.1`. If desired, record its resolved path, package provenance, and binary SHA-256 without launching the ELF:
+Owner-reported Stage 3 identity inspection completed without launching the ELF: `/usr/bin/qemu-mipsel`, version `10.2.1` (Debian package `1:10.2.1+ds-1ubuntu3.3`), provided by `qemu-user`, binary SHA-256 `7d30ccb62bb20c49fc405636df39362c41f748c0fc053675a8866ffabab13432`. This identifies the WSL binary only. The future disposable guest must record and pin its own binary identity; see [Stage 4 isolation design](01-isolation-design.md). The following commands reproduce package identity inspection only:
 
 ```bash
 qemu=$(readlink -f "$(command -v qemu-mipsel)")
@@ -288,9 +288,9 @@ dpkg-query -W -f='${Package} ${Version}\n' qemu-user qemu-user-binfmt 2>/dev/nul
 sha256sum "$qemu"
 ```
 
-This is host executable identity only. **Do not create an all-true isolation receipt and do not run `run_isolated_qemu.py` in ordinary WSL.** QEMU execution requires separate, independently verified evidence for a disposable nonprivileged environment, effective network denial/non-escape, no devices or private data, and the runner's enforced resource limits. The isolation JSON fields are assertions, not proof. Until those gates are independently established, target execution is **BLOCKED / NOT RUN**.
+This is host executable identity only. **Do not create an all-true isolation receipt and do not run `run_isolated_qemu.py` in ordinary WSL.** See the [Stage 4 isolation design and STOP/GO checklist](01-isolation-design.md) for evidence gates. The JSON fields remain assertions, not proof; target execution is **BLOCKED / NOT RUN** until independent review and a separate owner GO.
 
-## Evidence status after owner-reported WSL Stage 2
+## Evidence status after owner-reported WSL Stages 0–3
 
 | Gate | Status | Basis |
 | --- | --- | --- |
