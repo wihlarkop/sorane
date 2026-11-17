@@ -1,6 +1,6 @@
 # QEMU-01: firmware-free MIPS ELF probe
 
-**Status for this worktree:** owner reports Stage 0 preflight and Stage 1 pinned cross-toolchain build **PASS**. Stage 2 produced a real ELF, but its first verifier run **FAILed** because the parser treated matching FP ABI fields from two readelf sections as ambiguous. The parser repair's 18 focused regression tests pass on Windows CPython 3.11; owner rerun against the existing ELF is pending. QEMU execution remains **BLOCKED / NOT RUN**. There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result is only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
+**Status:** owner-reported Stage 0 and Stage 1 **PASS**. Stage 2's repaired real-ELF verifier rerun **PASS** on the existing ELF; the original ELF's executable stack remains a separate hardening finding. The parser repair's 18 focused regression tests pass on Windows CPython 3.11. QEMU execution remains **BLOCKED / NOT RUN**. There is no DISC firmware, sysroot, device, or proprietary artifact involved. A future successful QEMU result is only a Linux syscall translation smoke, not a stock kernel/player, UI, audio, or device compatibility result.
 
 ## Pinned candidate source recipe
 
@@ -58,7 +58,7 @@ Then run inside Ubuntu-26.04. Paths are deliberately unique to this exact source
 
 ```bash
 set -euo pipefail
-REPO_C=/mnt/c/Users/Edo/Project/sorane/build-win/hux-qemu-20261117/qemu39
+REPO_GIT_DIR=/mnt/c/Users/Edo/Project/sorane/.git
 EXPECTED=56d7f3bd7afe5a11eef26577ff478405f381cb65
 SOURCE=/home/edo/sorane-qemu01-source-56d7f3b
 WORK=/home/edo/sorane-qemu01-build-20261118
@@ -66,7 +66,11 @@ SORANE_TEMP_DIR=/home/edo/sorane-qemu01-tmp-20261118
 LOGDIR=/home/edo/sorane-qemu01-logs-20261118
 
 test "$(id -u)" -ne 0
-test "$(git -C "$REPO_C" rev-parse "$EXPECTED^{commit}")" = "$EXPECTED"
+if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$EXPECTED^{commit}" 2>/dev/null; then
+  echo "Expected commit is absent from the Windows Git object store; fetch it with Windows Git, then rerun this check." >&2
+  exit 2
+fi
+test "$(git --git-dir="$REPO_GIT_DIR" rev-parse "$EXPECTED^{commit}")" = "$EXPECTED"
 test "$(findmnt -n -T /home/edo -o FSTYPE)" = ext4
 home_bytes=$(df -B1 --output=avail /home/edo | tail -n 1 | tr -d ' ')
 mem_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
@@ -79,7 +83,7 @@ test ! -e "$LOGDIR"
 printf 'uid=%s\nfilesystem=%s\nhome_available_bytes=%s\nmem_available_kib=%s\n' \
   "$(id -u)" "$(findmnt -n -T /home/edo -o FSTYPE)" "$home_bytes" "$mem_kib"
 mkdir -p "$SOURCE" "$SORANE_TEMP_DIR" "$LOGDIR"
-git -C "$REPO_C" archive --format=tar "$EXPECTED" | tar -xf - -C "$SOURCE"
+git --git-dir="$REPO_GIT_DIR" archive --format=tar "$EXPECTED" | tar -xf - -C "$SOURCE"
 cd "$SOURCE"
 git --version
 sha256sum tools/qemu/abi-probe/build-toolchain.sh \
@@ -101,7 +105,7 @@ export SORANE_QEMU_WORKDIR=/home/edo/sorane-qemu01-build-20261118
 export SORANE_TEMP_DIR=/home/edo/sorane-qemu01-tmp-20261118
 export TMPDIR="$SORANE_TEMP_DIR"
 set +e
-tools/qemu/abi-probe/build-toolchain.sh 2>&1 | tee /home/edo/sorane-qemu01-logs-20261118/toolchain-build.log
+bash tools/qemu/abi-probe/build-toolchain.sh 2>&1 | tee /home/edo/sorane-qemu01-logs-20261118/toolchain-build.log
 build_rc=${PIPESTATUS[0]}
 set -e
 printf 'toolchain_build_exit=%s\n' "$build_rc" | tee -a /home/edo/sorane-qemu01-logs-20261118/toolchain-build.log
@@ -121,7 +125,7 @@ export SORANE_MIPS_TOOLCHAIN_ROOT=/home/edo/sorane-qemu01-build-20261118/musl-cr
 ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
 test ! -e "$ELF"
 set +e
-tools/qemu/abi-probe/build_probe.sh "$ELF" 2>&1 | tee /home/edo/sorane-qemu01-logs-20261118/elf-readelf.log
+bash tools/qemu/abi-probe/build_probe.sh "$ELF" 2>&1 | tee /home/edo/sorane-qemu01-logs-20261118/elf-readelf.log
 elf_rc=${PIPESTATUS[0]}
 set -e
 printf 'elf_readelf_exit=%s\n' "$elf_rc" | tee -a /home/edo/sorane-qemu01-logs-20261118/elf-readelf.log
@@ -138,45 +142,61 @@ The owner reports the existing ELF SHA-256 as
 Reported `readelf -h -A` evidence is ELF32, little-endian, MIPS R3000,
 MIPS32r2, o32, NaN2008, GPR 32, CPR1 64, and hard-float (32-bit CPU,
 64-bit FPU). Both `Tag_GNU_MIPS_ABI_FP` and `FP ABI` report that same profile.
-The original verifier rejected the duplicate labels as ambiguous even though
-they are separate output representations. The repair accepts matching values
-from both representations, while rejecting duplicate lines within either
-representation, unsupported values, and conflicting CPR1/FP evidence.
+The repaired verifier was rerun by the owner against that same artifact at PR
+HEAD `3f8127003af5627f58b20853cfe64a003f9742c5` and **PASSed** with exit 0:
+
+```text
+PASS: candidate ELF matches configured static MIPS profile checks
+This does not establish DISC firmware compatibility or runtime support.
+verifier_exit=0
+```
+
+Owner-reported hashes for that run: ELF
+`6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612`,
+cross-readelf
+`bb2bd37c1b4294cba812eeba453d6c9f7d4f0cbf22730d0c617ad0c633700c0d`, and
+repaired verifier
+`dd982d14a07baf068c4e006b9e25700d3de0de43edec9846ea30d3150669d284`.
+This is owner-reported real execution evidence, not independently reproduced
+by Codex.
 
 The owner also reports that `readelf -l` shows neither `PT_INTERP` nor
 `PT_DYNAMIC`, but shows `PT_GNU_STACK` with `RWE`. The no-interpreter and no-
 dynamic-segment observations are owner-reported; absence of the dynamic section
 alone is not used as evidence about `PT_INTERP`.
 
-The executable-stack bit is not needed by this probe: `elf_probe.c` contains
-only a trivial `main`, with no stack-generated code such as trampolines. The
-current final link command does not explicitly request a non-executable stack.
-GNU ld documents that an input `.note.GNU-stack` section influences this
-property and that the default when it is absent is target-specific. The exact
-input-object cause has not been independently isolated here, so the RWE result
-should be treated as a linker/toolchain default or input-note issue to verify,
-not attributed to a specific GCC component. A candidate hardening option for a
-future **probe-only** rebuild is `-Wl,-z,noexecstack`; GNU ld defines this as
-marking the output as not requiring an executable stack. It should be applied
-only after confirming the probe and linked objects do not require executable
-stack code, then checked with `readelf -l` for `GNU_STACK` permissions `RW`
-without `E`. This option is **not added to the current probe flags in this
-parser repair**, and no compiler, ELF, or full toolchain rebuild was performed
-by Codex. See [GNU ld 2.44 options](https://sourceware.org/binutils/docs-2.44/ld/Options.html).
+The owner-reported original ELF has a `PT_GNU_STACK` program header with
+`RWE`. The probe source is a trivial `main` and has no known executable-stack
+requirement. GNU ld's documented policy makes the absent `.note.GNU-stack`
+default target-specific; this evidence does not identify which linked input
+caused the original permission, so the cause remains **NOT ISOLATED**.
+
+A minimal probe-only hardening is now prepared in
+`tools/qemu/abi-probe/build_probe.sh`: link with
+`-Wl,-z,noexecstack`, then require exactly one `GNU_STACK` program-header
+entry whose permission field is exactly `RW`. This is intentionally distinct
+from `verify_elf.py`'s ABI profile checks. The hardening has **not yet been
+run against a newly built ELF**. It does not change or overwrite the original
+owner artifact; use a separate output filename as shown below. GNU ld documents
+`-z noexecstack` as marking that an executable stack is not required; see
+[GNU ld 2.44 options](https://sourceware.org/binutils/docs-2.44/ld/Options.html).
 
 To rerun only the repaired verifier against the existing ELF, fetch the PR
 branch and confirm it contains the verifier repair commit, then use:
 
 ```bash
-REPO_C=/mnt/c/Users/Edo/Project/sorane/build-win/hux-qemu-20261117/qemu39
+REPO_GIT_DIR=/mnt/c/Users/Edo/Project/sorane/.git
 BRANCH=codex/qemu-01-39-20261117
 VERIFIER_COMMIT=963a18ecf283913635febb79ccc7453069e2d8be
 ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
 READELF=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output/bin/mipsel-linux-musl-readelf
 
-git -C "$REPO_C" fetch origin "$BRANCH"
-git -C "$REPO_C" merge-base --is-ancestor "$VERIFIER_COMMIT" FETCH_HEAD
-git -C "$REPO_C" show "$VERIFIER_COMMIT:tools/toolchain/device/verify_elf.py" \
+if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$VERIFIER_COMMIT^{commit}" 2>/dev/null; then
+  echo "Verifier commit is absent from the Windows Git object store; fetch the PR branch with Windows Git, then rerun." >&2
+  exit 2
+fi
+git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$VERIFIER_COMMIT" "$BRANCH"
+git --git-dir="$REPO_GIT_DIR" show "$VERIFIER_COMMIT:tools/toolchain/device/verify_elf.py" \
   > /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
 test "$(sha256sum "$ELF" | cut -d' ' -f1)" = \
   6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612
@@ -192,6 +212,60 @@ printf 'verifier_exit=%s\n' "$verifier_rc"
 
 This does not invoke the compiler or QEMU. Preserve the exact command output,
 verifier exit code, and artifact hashes as owner-run evidence.
+
+### Separate probe-only executable-stack hardening check
+
+The owner-reported ABI verifier PASS above does not test executable-stack
+permissions. The original ELF remains unchanged and its original hash remains
+`6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612`.
+
+After the PR branch update has been fetched into the Windows Git object store,
+archive the updated tracked source into a **new** Linux directory (do not
+overwrite the earlier source snapshot). Then build a separately named hardened
+ELF with the already-built cross-compiler. This does not rebuild the toolchain
+or execute the ELF. Ensure the chosen paths do not already exist; do not delete
+or reuse prior artifacts.
+
+```bash
+set -euo pipefail
+REPO_GIT_DIR=/mnt/c/Users/Edo/Project/sorane/.git
+BRANCH=codex/qemu-01-39-20261117
+EXPECTED_HEAD=654abd24d1d37b65d939003e23d3e2f0619e4523
+SOURCE=/home/edo/sorane-qemu01-source-hardening-654abd2
+TOOLCHAIN=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output
+LOGDIR=/home/edo/sorane-qemu01-logs-20261118
+ORIGINAL=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
+HARDENED=/home/edo/sorane-qemu01-build-20261118/elf_probe.noexecstack.mipsel
+READELF="$TOOLCHAIN/bin/mipsel-linux-musl-readelf"
+
+test ! -e "$SOURCE"
+test ! -e "$HARDENED"
+test -f "$ORIGINAL"
+test "$(sha256sum "$ORIGINAL" | cut -d' ' -f1)" = \
+  6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612
+git --git-dir="$REPO_GIT_DIR" cat-file -e "$EXPECTED_HEAD^{commit}"
+git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$EXPECTED_HEAD" "$BRANCH"
+mkdir -p "$SOURCE"
+git --git-dir="$REPO_GIT_DIR" archive --format=tar "$EXPECTED_HEAD" | tar -xf - -C "$SOURCE"
+cd "$SOURCE"
+export SORANE_MIPS_TOOLCHAIN_ROOT="$TOOLCHAIN"
+set +e
+bash tools/qemu/abi-probe/build_probe.sh "$HARDENED" 2>&1 | tee "$LOGDIR/hardened-elf.log"
+build_rc=${PIPESTATUS[0]}
+set -e
+printf 'hardened_probe_exit=%s\\n' "$build_rc" | tee -a "$LOGDIR/hardened-elf.log"
+test "$build_rc" -eq 0
+"$READELF" -l "$HARDENED" | tee "$LOGDIR/hardened-elf-program-headers.txt"
+sha256sum "$ORIGINAL" "$HARDENED" "$HARDENED.receipt.txt" "$READELF"
+test "$(sha256sum "$ORIGINAL" | cut -d' ' -f1)" = \
+  6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612
+```
+
+**Expected separate evidence:** build script exit 0; ABI verifier PASS for the new
+ELF; a single `GNU_STACK` entry with `RW` and no `E`; new hardened ELF and
+receipt hashes; and the original ELF hash unchanged. If the linker rejects the
+option or emits other permissions, record failure and stop. Do not run
+`qemu-mipsel`; this check is compile/link/readelf only.
 
 ### Stage 3 — QEMU package identity only; no guest execution
 
@@ -216,8 +290,8 @@ This is host executable identity only. **Do not create an all-true isolation rec
 | Cross-compiler build and provenance hashes | **PASS (owner-reported)** | Pinned GCC 11.2.0 target `mipsel-linux-musl`, build exit 0, compiler/readelf SHA-256 captured by owner. Exact hash values were not included in this handoff. Host GCC was not substituted. |
 | Real MIPS ELF and `readelf` | **PASS (owner-reported output; Codex did not inspect the artifact)** | Owner reports ELF hash and ABI fields above, with no `PT_INTERP` or `PT_DYNAMIC`; `PT_GNU_STACK` is RWE. |
 | `verify_elf.py` regression fixtures | **PASS (Windows CPython 3.11)** | 18 parser fixtures pass, including matching dual declarations, contradiction, duplicate fields, unsupported values, and CPR1 mismatch. These do not replace checking the real ELF. |
-| `verify_elf.py` against real ELF | **FAIL (owner-reported initial run)** | Existing parser considered the matching `Tag_GNU_MIPS_ABI_FP` and `FP ABI` lines ambiguous. Repair is implemented; owner rerun against the same ELF is pending. |
-| Executable-stack policy | **FAIL (owner-reported RWE)** | Probe does not need an executable stack. `-Wl,-z,noexecstack` is documented as a probe-only follow-up candidate; it has not been applied or verified. |
+| `verify_elf.py` against real ELF | **PASS (owner-reported real run)** | At HEAD `3f8127003af5627f58b20853cfe64a003f9742c5`, exit 0 against the existing ELF; hashes and output recorded above. |
+| Original ELF executable-stack policy | **FAIL (owner-reported RWE)** | Original ELF remains unchanged. A separate probe-only noexecstack link flag and strict GNU_STACK RW check are prepared in the updated script; hardened ELF verification is pending owner run. |
 | QEMU package path/hash | **NOT RUN** | Version `10.2.1` is owner-reported; optional Stage 3 records package identity only. |
 | Isolated `qemu-mipsel` execution | **BLOCKED / NOT RUN** | Ordinary WSL is not verified disposable or network-isolated. No isolation receipt will be fabricated; QEMU was not run. |
 | Sorane UI, stock `mq_player`, DISC compatibility | **NOT RUN** | Outside this issue's acceptance scope; no stock firmware or device was accessed. |
