@@ -18,9 +18,16 @@ readonly ELF="${1:-$SCRIPT_DIR/elf_probe.mipsel}"
 test -x "$CC" || { echo "Missing compiler: $CC" >&2; exit 2; }
 test -x "$READELF" || { echo "Missing readelf: $READELF" >&2; exit 2; }
 
-flags=(-march=mips32r2 -mabi=32 -mhard-float -mfp64 -mnan=2008 -static -fno-pie -no-pie -Os)
+# This probe has no executable-stack requirement. Keep this linker hardening
+# separate from the configured ABI checks performed by verify_elf.py.
+flags=(-march=mips32r2 -mabi=32 -mhard-float -mfp64 -mnan=2008 -static -fno-pie -no-pie -Os -Wl,-z,noexecstack)
 "$CC" "${flags[@]}" "$SCRIPT_DIR/elf_probe.c" -o "$ELF"
 python3 "$REPO_ROOT/tools/toolchain/device/verify_elf.py" "$ELF" --readelf "$READELF"
+stack_flags=$("$READELF" -l "$ELF" | awk '$1 == "GNU_STACK" { print $(NF - 1); count++ } END { if (count != 1) exit 1 }')
+if [[ "$stack_flags" != "RW" ]]; then
+  echo "FAIL: expected exactly one non-executable GNU_STACK segment with RW permissions; got: $stack_flags" >&2
+  exit 1
+fi
 {
   echo "compiler: $CC"
   "$CC" --version | head -n 1
