@@ -21,12 +21,12 @@
     <text x="100" y="178" fill="#30241D" font-family="Georgia,serif" font-size="14" font-weight="bold">Northbound</text>
     <text x="100" y="195" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Keo Tan · Windowlight</text>
     <text x="255" y="187" text-anchor="end" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">4:16</text>
-    <path d="M96 192H264" stroke="#C8B69D" />
+    <path d="M96 207H264" stroke="#C8B69D" />
     <rect x="95" y="210" width="170" height="48" fill="#F4EBDD" data-row-hitbox="48"/>
     <text x="100" y="230" fill="#30241D" font-family="Georgia,serif" font-size="14" font-weight="bold">Paper Satellites</text>
     <text x="100" y="247" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Juniper Vale / Paper…</text>
     <text x="255" y="239" text-anchor="end" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">5:02</text>
-    <path d="M96 244H264" stroke="#C8B69D" />
+    <path d="M96 259H264" stroke="#C8B69D" />
     <rect x="95" y="262" width="170" height="48" fill="#E9DDC8" data-row-hitbox="48"/>
     <path d="M95 270V302" stroke="#B56D2B" stroke-width="3" />
     <text x="103" y="282" fill="#30241D" font-family="Georgia,serif" font-size="14" font-weight="bold">Still Between</text>
