@@ -59,6 +59,7 @@ Then run inside Ubuntu-26.04. Paths are deliberately unique to this exact source
 ```bash
 set -euo pipefail
 REPO_GIT_DIR=/mnt/c/Users/Edo/Project/sorane/.git
+BRANCH=codex/qemu-01-39-20261117
 EXPECTED=56d7f3bd7afe5a11eef26577ff478405f381cb65
 SOURCE=/home/edo/sorane-qemu01-source-56d7f3b
 WORK=/home/edo/sorane-qemu01-build-20261118
@@ -66,6 +67,7 @@ SORANE_TEMP_DIR=/home/edo/sorane-qemu01-tmp-20261118
 LOGDIR=/home/edo/sorane-qemu01-logs-20261118
 
 test "$(id -u)" -ne 0
+git --git-dir="$REPO_GIT_DIR" fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$EXPECTED^{commit}" 2>/dev/null; then
   echo "Expected commit is absent from the Windows Git object store; fetch it with Windows Git, then rerun this check." >&2
   exit 2
@@ -191,11 +193,12 @@ VERIFIER_COMMIT=963a18ecf283913635febb79ccc7453069e2d8be
 ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
 READELF=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output/bin/mipsel-linux-musl-readelf
 
+if ! git --git-dir="$REPO_GIT_DIR" fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 if ! git --git-dir="$REPO_GIT_DIR" cat-file -e "$VERIFIER_COMMIT^{commit}" 2>/dev/null; then
   echo "Verifier commit is absent from the Windows Git object store; fetch the PR branch with Windows Git, then rerun." >&2
   exit 2
 fi
-git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$VERIFIER_COMMIT" "$BRANCH"
+git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$VERIFIER_COMMIT" "refs/remotes/origin/$BRANCH"
 git --git-dir="$REPO_GIT_DIR" show "$VERIFIER_COMMIT:tools/toolchain/device/verify_elf.py" \
   > /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
 test "$(sha256sum "$ELF" | cut -d' ' -f1)" = \
@@ -243,8 +246,9 @@ test ! -e "$HARDENED"
 test -f "$ORIGINAL"
 test "$(sha256sum "$ORIGINAL" | cut -d' ' -f1)" = \
   6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612
+git --git-dir="$REPO_GIT_DIR" fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 git --git-dir="$REPO_GIT_DIR" cat-file -e "$EXPECTED_HEAD^{commit}"
-git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$EXPECTED_HEAD" "$BRANCH"
+git --git-dir="$REPO_GIT_DIR" merge-base --is-ancestor "$EXPECTED_HEAD" "refs/remotes/origin/$BRANCH"
 mkdir -p "$SOURCE"
 git --git-dir="$REPO_GIT_DIR" archive --format=tar "$EXPECTED_HEAD" | tar -xf - -C "$SOURCE"
 cd "$SOURCE"
