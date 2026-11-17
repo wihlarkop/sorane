@@ -64,6 +64,45 @@ static void test_formats_and_offsets(void)
     }
 }
 
+static void test_standard_metadata(void)
+{
+    static const char headers[] =
+        "[ti:Girl is Ghost]\n[ar:Scandal]\n[al:ECHO]\n[by:Sorane]\n"
+        "[00:01.00]first lyric";
+    static const char mixed[] =
+        "[ti:Title]\n[00:01.00]before offset\n"
+        "[ar:Artist][offset:+250]\n[al:Album][00:02.00]after offset";
+    static const char malformed_time[] =
+        "[ti:Title]\n[00:01.00]valid line\n[00:60.00]invalid line";
+    static const char unknown_metadata[] =
+        "[xx:Unsupported]\n[00:01.00]line";
+    static const char unsigned_offset[] = "[offset:500]\n[00:01.00]line";
+    sorane_lrc_document *doc = NULL;
+
+    CHECK(sorane_lrc_parse(headers, sizeof(headers) - 1u, &doc) == SORANE_LRC_VALID);
+    CHECK(sorane_lrc_entry_count(doc) == 1u);
+    check_line(doc, 1000u, "first lyric", 1000u);
+    sorane_lrc_free(doc);
+
+    doc = NULL;
+    CHECK(sorane_lrc_parse(mixed, sizeof(mixed) - 1u, &doc) == SORANE_LRC_VALID);
+    CHECK(sorane_lrc_entry_count(doc) == 2u);
+    check_line(doc, 1250u, "before offset", 1250u);
+    check_line(doc, 2250u, "after offset", 2250u);
+    sorane_lrc_free(doc);
+
+    doc = NULL;
+    CHECK(sorane_lrc_parse(malformed_time, sizeof(malformed_time) - 1u, &doc) ==
+          SORANE_LRC_INVALID);
+    CHECK(doc == NULL);
+    CHECK(sorane_lrc_parse(unknown_metadata, sizeof(unknown_metadata) - 1u, &doc) ==
+          SORANE_LRC_INVALID);
+    CHECK(doc == NULL);
+    CHECK(sorane_lrc_parse(unsigned_offset, sizeof(unsigned_offset) - 1u, &doc) ==
+          SORANE_LRC_INVALID);
+    CHECK(doc == NULL);
+}
+
 static void test_states_and_malformed(void)
 {
     sorane_lrc_document *doc = NULL;
@@ -150,6 +189,7 @@ static void test_order_lookup_and_limits(void)
 int main(void)
 {
     test_formats_and_offsets();
+    test_standard_metadata();
     test_states_and_malformed();
     test_order_lookup_and_limits();
     if (failures != 0) return 1;

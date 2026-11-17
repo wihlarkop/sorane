@@ -104,6 +104,15 @@ static int parse_offset(const unsigned char *s, size_t start, size_t end,
     return 1;
 }
 
+static int standard_metadata(const unsigned char *s, size_t start, size_t end)
+{
+    if (end - start < 5u || s[start] != '[' || s[end - 1u] != ']') return 0;
+    return (s[start + 1u] == 't' && s[start + 2u] == 'i' && s[start + 3u] == ':') ||
+           (s[start + 1u] == 'a' && s[start + 2u] == 'r' && s[start + 3u] == ':') ||
+           (s[start + 1u] == 'a' && s[start + 2u] == 'l' && s[start + 3u] == ':') ||
+           (s[start + 1u] == 'b' && s[start + 2u] == 'y' && s[start + 3u] == ':');
+}
+
 static int compare_entry(const void *a, const void *b)
 {
     const lrc_entry *left = (const lrc_entry *)a;
@@ -134,6 +143,12 @@ static int scan_line(const unsigned char *s, size_t start, size_t end,
                 continue;
             }
         }
+        if (standard_metadata(s, p, close + 1u)) {
+            metadata = 1;
+            p = close + 1u;
+            text_start = p;
+            continue;
+        }
         {
             uint64_t time;
             if (parse_timestamp(s, p + 1u, close, &time)) {
@@ -158,6 +173,7 @@ static int scan_line(const unsigned char *s, size_t start, size_t end,
             while (close < end && s[close] != ']') ++close;
             if (close >= end) break;
             if (parse_offset(s, p, close + 1u, &ignored_offset) == 0 &&
+                !standard_metadata(s, p, close + 1u) &&
                 parse_timestamp(s, p + 1u, close, &time)) {
                 lrc_entry *entry = &entries[*count + write_index];
                 entry->time_ms = time;
