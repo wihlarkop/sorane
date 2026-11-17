@@ -5,6 +5,7 @@ The current approved visual baseline is **DE Hybrid / Editorial Dial v1**. Its f
 ## Review the current package
 
 - [Open the consolidated DE Hybrid review gallery](review/index.html)
+- [Open the focused flat list before/after study](review/flat-list.html)
 - [Read the screen and state inventory](route-inventory.md)
 - [Read the gesture and motion contract](interaction-motion.md)
 - [Browse the editable SVG mockups](mockups/)
@@ -12,6 +13,8 @@ The current approved visual baseline is **DE Hybrid / Editorial Dial v1**. Its f
 - [Check the Figma handoff status](figma-handoff.md)
 
 For an offline Windows review, open `review/index.html` directly in a browser. The gallery runs locally and has no backend or production application integration.
+
+The flat list study is a separate follow-up proposal in `mockups/list-comparison/`. It does not change the 41-state DE Hybrid gallery or approved v1 baseline.
 
 ## Earlier explorations
 

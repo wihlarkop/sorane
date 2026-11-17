@@ -1,7 +1,7 @@
-{
+﻿{
     "schema":  "sorane-design-asset-manifest-v1",
     "description":  "SHA-256 inventory of editable SVG design assets. Preserved earlier explorations and approved v1 files are referenced without redesign.",
-    "svgCount":  86,
+    "svgCount":  92,
     "assets":  [
                    {
                        "path":  "mockups/collections/collection-detail--empty.svg",
@@ -776,6 +776,60 @@
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
                        "sha256":  "38e5d8c1f41c46d132cdfd6eb29bc558ad9f1d7f9a9309c05681757d1118828b"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/album-detail--soft-tides.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "a003f61d15ef79a005f4bece6c4a7a8f26040cdb90045764e1c155e3afcadf0d"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/flat-list-row.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "8c724a6f36a752943e4b9825b41e998cdd157a6cc328733218a7cf7dc84e37d4"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/library--albums.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "08b9402894c7d33e2c1c0119483bc022fa2d8f08ddfa64434a55a9dd64866c97"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/library--artists.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "2684367ca7ed5413a0eabf610364ef8b5593af1912b35387f33159717b8f66d8"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/library--tracks.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "d1a4ab2571770ea476b540569b99a19260a69f2866824667636174a8945549d7"
+                   },
+                   {
+                       "path":  "mockups/list-comparison/queue--populated.svg",
+                       "status":  "list-comparison-proposal",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "8ef30c5b086f4c54109e36f5b4204efc76a5929b96f919d966fe92a6d4fde1a7"
                    }
                ]
 }
