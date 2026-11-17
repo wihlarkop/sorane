@@ -50,7 +50,7 @@ Run the standalone fixture project from the repository root. With Visual Studio
 and CMake available on Windows, configure/build/run both configurations:
 
 ```powershell
-cmake -S tools/stock-ipc-fixture -B build/stock-ipc-fixture-msvc
+cmake -S tools/stock-ipc-fixture -B build/stock-ipc-fixture
 cmake --build build/stock-ipc-fixture --config Debug
 ctest --test-dir build/stock-ipc-fixture -C Debug --output-on-failure
 cmake --build build/stock-ipc-fixture --config Release
