@@ -19,7 +19,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "7620bd04a504af5d40a7ebd993ed8d5d00147fc17ebbee04b4d1aff6109292e6"
+                       "sha256":  "8cee4f0af1d1064cee76056bde14730071a84fd8bc5ba657510f16506140693f"
                    },
                    {
                        "path":  "mockups/collections/collection-detail--unavailable.svg",
@@ -64,7 +64,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "7e2008a94b39a7306a0f76002bcb737e8563be96887abb665b3dff8ffe308550"
+                       "sha256":  "c44bdc9bea5c8aa2e47f633d7c3ca57afda6ab6667439950d5bd8d47d4a81103"
                    },
                    {
                        "path":  "mockups/collections/queue--empty.svg",
@@ -73,7 +73,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "bd21a8eb5aefe77c0fdc183894607782cc59ad2bc45e80d35232822c70087d6d"
+                       "sha256":  "ebbeed0491af732c375343130edaef9803a6048b2e2ca0012d104aa9340d2fec"
                    },
                    {
                        "path":  "mockups/collections/queue--populated.svg",
@@ -82,7 +82,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "c8821218e5723582ae6816d0abca04f85423c9210b81aca98a9dee296d6cb367"
+                       "sha256":  "e55b18ec724899b46eea601d8a3d372867330ca814473545a42dc33e4a267def"
                    },
                    {
                        "path":  "mockups/collections/queue--scrolled.svg",
@@ -91,7 +91,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "bdfed4dd1eaefa449572902720c2d26acbbed8285a267691afb304c1cf4b5b77"
+                       "sha256":  "ee51606ef790448554cdecfb3a1926547c8436f4c332a7a4212f6feded83179a"
                    },
                    {
                        "path":  "mockups/library/album-detail--selected.svg",

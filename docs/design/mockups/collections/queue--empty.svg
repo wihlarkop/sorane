@@ -7,13 +7,13 @@
   <circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
   <text x="180" y="72" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="bold">Queue</text>
 
-  <rect x="88" y="84" width="184" height="56" rx="4" fill="#30241D"/>
   <circle cx="111" cy="113" r="15" fill="#E79474"/>
   <path d="M94 115Q104 109 114 115T130 114v18H94Z" fill="#4A8079"/>
-  <circle cx="139" cy="103" r="3" fill="#E6B15F"/>
-  <text x="149" y="107" fill="#E6B15F" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".6">PLAYING</text>
-  <text x="149" y="123" fill="#F1EDDF" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
-  <text x="149" y="137" fill="#C8B69D" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+  <circle cx="136" cy="95" r="3" fill="#B56D2B"/>
+  <text x="144" y="99" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".5">NOW PLAYING</text>
+  <text x="144" y="119" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
+  <text x="256" y="136" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+  <path d="M96 144H264" stroke="#C8B69D" stroke-width="1"/>
 
   <circle cx="180" cy="207" r="34" fill="#E9DDC8" stroke="#C8B69D"/>
   <path d="M164 195h32M164 205h24M164 215h15" fill="none" stroke="#7F4A20" stroke-width="2" stroke-linecap="round"/>

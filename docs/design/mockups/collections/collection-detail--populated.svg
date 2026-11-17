@@ -19,8 +19,7 @@
 <text x="256" y="194" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">3:48</text>
 <path d="M96 202H264" stroke="#C8B69D"/>
 <rect x="92" y="202" width="176" height="48" fill="#E9DDC8" data-row-hitbox="48"/>
-<rect x="94" y="204" width="172" height="44" rx="2" fill="none" stroke="#824518" stroke-width="2"/>
-<rect x="98" y="208" width="164" height="36" rx="1" fill="none" stroke="#F4EBDD" stroke-width="2"/>
+<rect x="92" y="216" width="2" height="20" fill="#B56D2B"/>
 <text x="104" y="224" fill="#30241D" font-family="Arial,sans-serif" font-size="14" font-weight="700">Blue Hour</text>
 <text x="104" y="242" fill="#5A4636" font-family="Arial,sans-serif" font-size="12">Mira Sol</text>
 <text x="256" y="242" text-anchor="end" fill="#5A4636" font-family="Consolas,monospace" font-size="12">3:55</text>

@@ -233,9 +233,19 @@
       : {left:140,top:65,right:220,bottom:144};
     return x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom;
   }
+  function isHomeCenterIconTap(event) {
+    if (event.detail === 0) return false;
+    const rect=screen.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const x=(event.clientX-rect.left)*360/rect.width;
+    const y=(event.clientY-rect.top)*360/rect.height;
+    const dx=x-180;
+    const dy=y-151;
+    return dx*dx+dy*dy<=43*43;
+  }
   screen.addEventListener('click',event=>{
     if(Date.now()<suppressClickUntil)return;
-    if(current.group==='Home') openHomeSelection();
+    if(current.group==='Home' && isHomeCenterIconTap(event)) openHomeSelection();
     else if(current.group==='Now Playing' && isArtworkTap(event)) openArtworkFocus();
   });
   window.addEventListener('keydown',event=>{

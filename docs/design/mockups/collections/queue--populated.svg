@@ -10,17 +10,17 @@
   <circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
   <text x="180" y="72" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="bold">Queue</text>
 
-  <rect x="88" y="84" width="184" height="56" rx="4" fill="#30241D"/>
   <circle cx="111" cy="113" r="15" fill="#E79474"/>
   <g clip-path="url(#cover)"><path d="M94 115Q104 109 114 115T130 114v18H94Z" fill="#4A8079"/><circle cx="118" cy="105" r="6" fill="#F2E6CE"/></g>
-  <circle cx="139" cy="103" r="3" fill="#E6B15F"/>
-  <text x="149" y="107" fill="#E6B15F" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".6">PLAYING</text>
-  <text x="149" y="123" fill="#F1EDDF" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
-  <text x="149" y="137" fill="#C8B69D" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+  <circle cx="136" cy="95" r="3" fill="#B56D2B"/>
+  <text x="144" y="99" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".5">NOW PLAYING</text>
+  <text x="144" y="119" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="15" font-weight="bold">Still Between</text>
+  <text x="256" y="136" text-anchor="end" fill="#5A4636" font-family="Consolas, Menlo, monospace" font-size="12">1:42 / 4:32</text>
+  <path d="M96 144H264" stroke="#C8B69D" stroke-width="1"/>
 
   <text x="180" y="155" text-anchor="middle" fill="#7F4A20" font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif" font-size="12" font-weight="bold" letter-spacing=".5">UP NEXT &#183; 1&#8211;3 OF 5 &#183; SCROLL</text>
   <g font-family="Arial, Yu Gothic, Noto Sans CJK JP, sans-serif">
-    <rect x="92" y="164" width="176" height="48" fill="#E9DDC8" data-row-hitbox="48"/>
+    <rect x="92" y="164" width="176" height="48" fill="#F4EBDD" data-row-hitbox="48"/>
     <path d="M96 212H264" stroke="#C8B69D" stroke-width="1"/>
     <text x="104" y="184" fill="#30241D" font-size="15" font-weight="bold">Glasshouse</text>
     <text x="104" y="202" fill="#5A4636" font-size="12">Keo Tan &#183; Windowlight</text>
