@@ -144,7 +144,10 @@ def main() -> int:
                 exit_code = process.wait(timeout=EXPECTED_LIMITS["wall_seconds"])
                 timed_out = False
             except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 exit_code = process.wait()
                 timed_out = True
         except OSError as exc:
