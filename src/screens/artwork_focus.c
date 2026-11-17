@@ -111,6 +111,9 @@ void sorane_artwork_focus_create(lv_obj_t *page, const sorane_ui_context_t *cont
     if(context) view.context = *context;
     view.artwork = lv_obj_create(page);
     lv_obj_set_size(view.artwork, 148, 148); lv_obj_set_pos(view.artwork, 106, 84);
+    /* Artwork drags control lyrics; never let the default scrollable flag
+     * capture the pointer gesture before RELEASED reaches input_event(). */
+    lv_obj_clear_flag(view.artwork, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(view.artwork, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(view.artwork, input_event, LV_EVENT_PRESSED, &view);
     lv_obj_add_event_cb(view.artwork, input_event, LV_EVENT_RELEASED, &view);
@@ -119,6 +122,7 @@ void sorane_artwork_focus_create(lv_obj_t *page, const sorane_ui_context_t *cont
     lv_obj_set_style_bg_opa(view.artwork, LV_OPA_COVER, 0); lv_obj_set_style_border_color(view.artwork, lv_color_hex(SORANE_COLOR_ACCENT), 0);
     lv_obj_set_style_border_width(view.artwork, 1, 0);
     lv_obj_t *disc = lv_obj_create(view.artwork); lv_obj_set_size(disc, 96, 96); lv_obj_center(disc);
+    lv_obj_clear_flag(disc, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(disc, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(disc, input_event, LV_EVENT_PRESSED, &view);
     lv_obj_add_event_cb(disc, input_event, LV_EVENT_RELEASED, &view);
