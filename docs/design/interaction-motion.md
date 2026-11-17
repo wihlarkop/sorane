@@ -1,6 +1,6 @@
 # Gesture-first interaction and motion
 
-This screen-set follow-up keeps the approved v1 tokens and replaces visible Back, carousel-arrow, Library-tab, Lyrics-action, and previous/next transport controls with direct gestures. The frozen v1 files remain unchanged. The center Play/Pause action, seek control, content rows, and Global Menu destination rows remain tap targets because they perform distinct actions.
+This screen-set follow-up keeps the approved v1 tokens and replaces visible Back, carousel-arrow, Library-tab, Lyrics-action, and previous/next transport controls with direct gestures. The frozen v1 files remain unchanged. The current gallery uses separate gesture-first component and icon sheets; it does not present the older Back/Menu/skip glyph atlas as current navigation. The center Play/Pause action, seek control, content rows, and Global Menu destination rows remain tap targets because they perform distinct actions.
 
 ## Navigation gestures
 

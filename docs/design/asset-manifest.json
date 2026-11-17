@@ -1,7 +1,7 @@
 ﻿{
     "schema":  "sorane-design-asset-manifest-v1",
     "description":  "SHA-256 inventory of editable SVG design assets. Preserved earlier explorations and approved v1 files are referenced without redesign.",
-    "svgCount":  84,
+    "svgCount":  86,
     "assets":  [
                    {
                        "path":  "mockups/collections/collection-detail--empty.svg",
@@ -290,6 +290,24 @@
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
                        "sha256":  "9ff0f81dbd231eef34bfdc8956013f6dfb01eaf20c0f21f8500a1328b1a68d68"
+                   },
+                   {
+                       "path":  "mockups/shared/gesture-first-components.svg",
+                       "status":  "screen-expansion",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "5e8607b00c8ff21c020fa34fb520280f34a2c27ab92450a29c87d17b2299e5e4"
+                   },
+                   {
+                       "path":  "mockups/shared/gesture-first-icons.svg",
+                       "status":  "screen-expansion",
+                       "editable":  true,
+                       "width":  "360",
+                       "height":  "360",
+                       "viewBox":  "0 0 360 360",
+                       "sha256":  "283bde125d95dba82e080dabcd894b16559d37634e1e056012fc079b169f2072"
                    },
                    {
                        "path":  "mockups/shared/global-menu--close-return.svg",

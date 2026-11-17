@@ -13,6 +13,7 @@ The approved baseline is **DE Hybrid / Editorial Dial Design System v1**. The v1
 - [SHA-256 asset manifest](asset-manifest.json) (editable SVG inventory)
 - [Consolidated review gallery](review/index.html) (added with the complete screen package)
 - `mockups/playback/`, `mockups/library/`, `mockups/collections/`, and `mockups/shared/` contain the expanded editable screen/state SVGs.
+- `mockups/shared/gesture-first-components.svg` and `gesture-first-icons.svg` show the current minimal controls and glyphs; the legacy v1 sheets remain preserved.
 
 ## Preserved explorations
 
