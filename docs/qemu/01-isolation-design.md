@@ -107,7 +107,7 @@ Expected: nonzero uid; loopback only; no IPv4/IPv6 default or usable route; no D
 
 tools/qemu/abi-probe/run_isolated_qemu.py is a bounded process launcher, not a VM manager or isolation verifier. The original version accepted caller booleans, hashed QEMU/ELF only after execution, overwrote existing output, and killed only the direct child on timeout.
 
-This PR's source-only repair now requires caller-pinned QEMU/ELF SHA-256 before even qemu --version; records expected and before/after hashes and fails on identity changes; requires successful qemu --version before guest launch; refuses receipt overwrite and writes with exclusive/no-follow flags plus fsync; prints a receipt digest for external recording; and starts QEMU in its own process group to kill it on timeout. Existing non-root and exact resource limits remain.
+This PR's source-only repair now requires caller-pinned QEMU/ELF SHA-256 before even qemu --version; records expected and before/after hashes for QEMU, ELF, and the evidence-index bytes and fails on identity changes; requires successful qemu --version before guest launch; refuses receipt overwrite, avoids following an output symlink, and writes with exclusive/no-follow flags plus fsync; prints a receipt digest for external recording; and starts QEMU in its own process group to kill it on timeout. Existing non-root and exact resource limits remain.
 
 The evidence-index booleans remain assertions. A receipt hash only detects later modification if the digest is retained separately in a trusted review record. It does not authenticate its creator or prove VM settings.
 
