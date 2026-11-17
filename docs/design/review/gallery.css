@@ -5,5 +5,11 @@
 @media(max-width:390px){.state-grid{grid-template-columns:1fr 1fr}.state-card{padding-top:10px}.console-nav button,.console-actions button{font-size:13px}.asset-caption{font-size:12px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 .gesture-note{max-width:48ch;margin:-5px 0 18px;font-size:12px;line-height:1.5;color:var(--muted)}
-.native-mark{display:none}.device-frame img.changing-home{opacity:.45;transform:translateX(-4px)}
+.native-mark{display:none}
+.device-frame img.slide-from-right{animation:carousel-in-right 220ms cubic-bezier(.2,.7,.25,1) both}
+.device-frame img.slide-from-left{animation:carousel-in-left 220ms cubic-bezier(.2,.7,.25,1) both}
+@keyframes carousel-in-right{from{opacity:.55;transform:translateX(28px)}to{opacity:1;transform:translateX(0)}}
+@keyframes carousel-in-left{from{opacity:.55;transform:translateX(-28px)}to{opacity:1;transform:translateX(0)}}
+.historical-reference{margin-top:20px;color:var(--muted)}.historical-reference summary{cursor:pointer;color:var(--amber-text);font-weight:700}.historical-reference ul{display:flex;gap:18px;flex-wrap:wrap;padding-left:20px}.historical-reference[open]{padding:18px 0 6px}
+@media(prefers-reduced-motion:reduce){.device-frame img.slide-from-right,.device-frame img.slide-from-left{animation-duration:.01ms!important}}
 .transport-actions{position:absolute;inset:0;pointer-events:none}.transport-actions[hidden]{display:none}.transport-actions button{position:absolute;padding:0;border:0;border-radius:50%;background:transparent;pointer-events:auto;touch-action:manipulation}.transport-actions button:active{background:#30241D26}.transport-actions button:focus-visible{outline:3px solid var(--amber-text);outline-offset:2px}.transport-actions [data-transport="previous"]{left:26.6667%;top:73.0556%;width:48px;height:48px}.transport-actions [data-transport="play-pause"]{left:calc(50% - 28px);top:calc(79.7222% - 28px);width:56px;height:56px}.transport-actions [data-transport="next"]{left:60%;top:73.0556%;width:48px;height:48px}

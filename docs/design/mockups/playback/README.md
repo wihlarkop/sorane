@@ -21,7 +21,7 @@ All files are editable 360×360 SVG screen states using the approved DE Hybrid v
 
 ## Interaction notes
 
-- Home left/right swipes are specified to change the selected destination only when starting outside both 24 px edge bands; tap/Enter opens it. The left edge is reserved for Global Menu and the right edge for return. Browser pointer-up verification for gestures is **NOT VERIFIED** in this run.
+- Home is the four-destination icon-first carousel. One large icon and its readable label are centered, with smaller adjacent destination previews; swipe left/right outside both 24 px edge bands to slide between Now Playing, Library, Queue, and Collections. Tap/Enter opens the centered destination. The retired Global Menu's former left-edge gesture is unassigned. The Home gesture visual is a proposal; browser pointer-up verification is **NOT VERIFIED**.
 - Now Playing has direct Previous, Play/Pause, and Next targets sized 48/56/48 px. The Previous and Next glyphs use triangle-plus-bar media symbols. Playing shows Pause; paused shows Play. A cover tap opens Artwork Focus. Optional horizontal artwork track swipes are **NOT VERIFIED** in the browser preview; buttons remain the direct path.
 - Artwork Focus up-swipe opens Lyrics; down-swipe returns to the hidden-Lyrics Focus state. A leftward swipe from the right display edge returns to Now Playing. Lyrics uses the same leftward edge return to Focus. Gesture transitions are **NOT VERIFIED** in this browser run; lyric-body vertical scrolling is also **NOT VERIFIED** in the gallery.
 - Lyrics active, known-empty, and absent/unavailable states remain distinct. The original fictional fixture always carries “not released track lyrics.”

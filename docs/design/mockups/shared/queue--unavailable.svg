@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
 <title id="title">Queue unavailable</title>
-<desc id="desc">Queue data is unavailable. Still Between remains identified as the current track. Retry is a full 112 by 48 pixel target. A leftward swipe from the right edge returns to Now Playing; a rightward swipe from the left edge opens Global Menu. Proposed design behavior, not runtime verified.</desc>
+<desc id="desc">Queue data is unavailable. Still Between remains identified as the current track. Retry is a full 112 by 48 pixel target. A leftward swipe from the right edge returns to Now Playing. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified. Proposed design behavior, not runtime verified.</desc>
 <defs><clipPath id="viewport"><circle cx="180" cy="180" r="180"/></clipPath></defs>
 <g clip-path="url(#viewport)"><circle cx="180" cy="180" r="180" fill="#F4EBDD"/><circle cx="180" cy="180" r="151" fill="none" stroke="#C8B69D"/>
 <text x="180" y="55" text-anchor="middle" fill="#30241D" font-family="Georgia, Yu Mincho, Noto Serif CJK JP, serif" font-size="22" font-weight="700">Queue</text>

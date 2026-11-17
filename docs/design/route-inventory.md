@@ -8,11 +8,13 @@ Inventory checked against `src/ui_shared.h`, `src/ui.c`, `src/screens.h`, the me
 
 HUX-04 PR #44 is open and Draft. Its menu/page integration is not merged and is not edited by this design PR. The complete design set therefore documents the approved future route map while marking the exact merged-vs-Draft boundary for the implementation handoff.
 
-## Independent pages, nested views, overlays, and variants
+The DISC reference informs only the Home icon-carousel visual pattern. It does not establish Back or Quick Settings behavior. The former Global Menu overlay is retained in editable SVG history but is not part of the approved navigation proposal; its former left-edge gesture remains unassigned.
+
+## Independent pages, nested views, and variants
 
 | Route or surface | Kind | Designed coverage | Source anchor |
 | --- | --- | --- | --- |
-| Home | Page | Four destinations; each of four selected states; centered route card; horizontal browse and tap/Enter open | `src/screens/home.c`; Home is wired by Draft #44 |
+| Home | Page | Icon-first horizontal carousel with one centered destination icon, adjacent previews, a readable label, and tap/Enter to open Now Playing, Library, Queue, or Collections | `src/screens/home.c`; current carousel is a design proposal, not implemented |
 | Now Playing | Page | Playing, paused, active seek, long-title/metadata stress, artwork-to-focus tap, horizontal art-swipe track change | `src/screens/now_playing.c` |
 | Artwork Focus | Page | Default artwork, right-edge left-swipe return, upward reveal, lyric-visible focus and downward hide | `src/screens/artwork_focus.c`; wired by Draft #44 |
 | Lyrics | Presentation state in Artwork Focus | Synchronized original design fixture, known-empty, and absent/unavailable | `SORANE_DEST_LYRICS` comment in `src/ui_shared.h`; `src/demo_lyrics.c` |
@@ -22,12 +24,11 @@ HUX-04 PR #44 is open and Draft. Its menu/page integration is not merged and is 
 | Queue | Page | Current track, populated next list, scrolled list, empty queue, unavailable state | `src/screens/queue.c` |
 | Collections | Page/root view with categories | Favorites, Playlists, Album Artists; focus and selected category | `src/screens/library_extras.c`, `src/demo_collections.c`; wired by Draft #44 |
 | Collection detail | Nested collection view | Populated tracks, selected/playing row, empty collection, right-edge left-swipe return | `COLLECTIONS_TRACKS` in `src/screens/library_extras.c` |
-| Global Menu | Overlay, not a page | Rightward left-edge open; named destinations; leftward right-edge dismiss to exact origin | `SORANE_DEST_MENU` in `src/ui_shared.h`; overlay implementation in Draft #44 |
 | Loading / no-data / error | Shared component states | Library loading, no matches, unavailable collection/queue, Retry or edge-swipe return | Design-only component variants; no new route |
 
 ## Count
 
-The set has **9 independently navigable pages** (Home, Now Playing, Artwork Focus, Library, Album detail, Artist detail, Queue, Collections, Collection detail). Lyrics is a state within Artwork Focus. Global Menu is an overlay. Library modes, scrubbing, playback, populated/empty/error/loading states are variants, not additional routes. This expanded set uses gestures instead of visible Back/navigation-arrow controls.
+The approved design proposal has **9 independently navigable pages** (Home, Now Playing, Artwork Focus, Library, Album detail, Artist detail, Queue, Collections, Collection detail). Lyrics is a state within Artwork Focus. Library modes, scrubbing, playback, populated/empty/error/loading states are variants, not additional routes. Home is the primary launcher for Now Playing, Library, Queue, and Collections using an icon-first circular carousel. The former Global Menu overlay and its mockups are retained as historical references only; they are not in the approved proposed navigation. This does not claim the overlay was removed from any production branch. The former left-edge menu gesture is unassigned and is not repurposed as Quick Settings. The DISC reference establishes the carousel visual pattern only; Back and Quick Settings behavior have not been inferred from it.
 
 ## Content authority
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
 <title id="title">Queue &#8212; scrolled</title>
-<desc id="desc">Still Between remains visibly current while the upcoming list is scrolled to items 3 through 5 of the same five-track queue: Paper Satellites, Foam Lines and Northbound. The three visible rows use one fixed text rail. A leftward swipe starting at the right edge returns to the prior route; a rightward swipe starting at the left edge opens Global Menu. Scroll settles in 120 milliseconds and restores the prior index and offset as design proposals.</desc>
+<desc id="desc">Still Between remains visibly current while the upcoming list is scrolled to items 3 through 5 of the same five-track queue: Paper Satellites, Foam Lines and Northbound. The three visible rows use one fixed text rail. A leftward swipe starting at the right edge returns to the prior route. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified. Scroll settles in 120 milliseconds and restores the prior index and offset as design proposals.</desc>
 <defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
 <g clip-path="url(#screen)">
   <circle cx="180" cy="180" r="180" fill="#F4EBDD"/>

@@ -15,7 +15,7 @@ The current approved visual baseline is **DE Hybrid / Editorial Dial v1**. Its f
 
 For an offline Windows review, open `review/index.html` directly in a browser. The gallery runs locally and has no backend or production application integration.
 
-DE Hybrid + Flat List is the approved design direction. The five-screen comparison remains in `review/flat-list.html`; active Library, Queue, Collections, nested-detail, and shared list-state screens in the 41-state gallery use the shared flat-row contract. Original card-style source mockups remain archived in `archive/flat-list-before/mockups/`. The frozen v1 foundation and unaffected Home, Now Playing, Artwork Focus, Lyrics, and Global Menu screens remain unchanged.
+DE Hybrid + Flat List is the approved design direction. The five-screen comparison remains in `review/flat-list.html`; active Library, Queue, Collections, nested-detail, and shared list-state screens in the 41-state gallery use the shared flat-row contract. Original card-style source mockups remain archived in `archive/flat-list-before/mockups/`. The frozen v1 foundation remains unchanged. Home now has an owner-approved icon-carousel proposal; earlier Global Menu vectors remain available as historical references, outside the active navigation design.
 
 ## Earlier explorations
 

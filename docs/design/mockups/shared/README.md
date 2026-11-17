@@ -1,6 +1,6 @@
 # Shared route and state mockups
 
-The Global Menu overlays each origin route in editable SVG form:
+The six former Global Menu SVGs remain as editable historical references:
 
 - `global-menu--home-origin.svg`
 - `global-menu--now-playing-origin.svg`
@@ -9,7 +9,7 @@ The Global Menu overlays each origin route in editable SVG form:
 - `global-menu--collections-origin.svg`
 - `global-menu--close-return.svg` (the restored Now Playing state)
 
-The five route rows are 112×48 px tap targets. Gesture-first navigation removes the visible Close/Back controls: a leftward swipe from the right display edge dismisses the overlay and restores the exact origin. No Menu icon is shown; a rightward swipe from the left display edge opens it.
+These files document a retired proposal and are not shown as current navigation in the review gallery. The approved Home icon carousel is the primary launcher. The former left-edge menu gesture is unassigned; it has not been replaced with a Quick Settings gesture. The DISC reference establishes the visual carousel pattern only, and Back remains its separately documented right-edge leftward gesture where a parent route exists.
 
 Shared states include `library--loading.svg`, `library--no-matches.svg`, and `queue--unavailable.svg`. They show reduced-motion loading, a Clear Filter state, and Retry while retaining current-track context. Their list surfaces follow the shared flat-row spacing and typography. Former card-style sources are archived under `docs/design/archive/flat-list-before/mockups/shared/`.
 
@@ -19,4 +19,4 @@ Shared states include `library--loading.svg`, `library--no-matches.svg`, and `qu
 
 The gallery overlays accessible HTML hitboxes on the three Now Playing transport targets. Play/Pause toggles between the playing/Pause icon and paused/Play icon. Previous/Next taps are captured and announced, but actual track-content changes are **NOT VERIFIED** because the gallery has no player data model.
 
-The gallery offers live edge-swipe behavior for Menu and return. Structural checks and rendered menu/error samples passed as design previews; no owner or device acceptance is claimed.
+The gallery does not offer a Global Menu preview path. Return remains described separately as a right-edge leftward swipe; gesture behavior is **NOT VERIFIED** in the browser preview. Structural checks and rendered error samples are design-preview evidence only; no owner or device acceptance is claimed.

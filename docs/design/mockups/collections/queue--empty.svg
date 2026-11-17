@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
 <title id="title">Queue — empty</title>
-<desc id="desc">Still Between by Mira Sol remains the current track; no tracks are up next. A leftward swipe starting at the right edge returns to the prior route; a rightward swipe starting at the left edge opens Global Menu.</desc>
+<desc id="desc">Still Between by Mira Sol remains the current track; no tracks are up next. A leftward swipe starting at the right edge returns to the prior route. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified.</desc>
 <defs><clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath></defs>
 <g clip-path="url(#screen)">
   <circle cx="180" cy="180" r="180" fill="#F4EBDD"/>

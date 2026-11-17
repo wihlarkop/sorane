@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title desc">
 <title id="title">Queue &#8212; populated</title>
-<desc id="desc">Still Between by Mira Sol is playing. Glasshouse, Blue Hour and Paper Satellites lead the five-track upcoming queue. The three visible upcoming rows scroll vertically on one fixed text rail. A leftward swipe starting at the right edge returns to the prior route; a rightward swipe starting at the left edge opens Global Menu.</desc>
+<desc id="desc">Still Between by Mira Sol is playing. Glasshouse, Blue Hour and Paper Satellites lead the five-track upcoming queue. The three visible upcoming rows scroll vertically on one fixed text rail. A leftward swipe starting at the right edge returns to the prior route. The former left-edge menu gesture is unassigned; no Quick Settings gesture is specified.</desc>
 <defs>
   <clipPath id="screen"><circle cx="180" cy="180" r="180"/></clipPath>
   <clipPath id="cover"><circle cx="111" cy="113" r="15"/></clipPath>

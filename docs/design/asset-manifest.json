@@ -19,7 +19,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "c725c623ea2308587291fb718d12368d4098f2cfc1c7f1984e3f8e9c55a74416"
+                       "sha256":  "7620bd04a504af5d40a7ebd993ed8d5d00147fc17ebbee04b4d1aff6109292e6"
                    },
                    {
                        "path":  "mockups/collections/collection-detail--unavailable.svg",
@@ -73,7 +73,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "e186b5044a8009381b58805d2dfc4aa9d1d34d1b693abc0d073ac5505eabcae7"
+                       "sha256":  "bd21a8eb5aefe77c0fdc183894607782cc59ad2bc45e80d35232822c70087d6d"
                    },
                    {
                        "path":  "mockups/collections/queue--populated.svg",
@@ -82,7 +82,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "718080bfa5324047b7b093a47751d682cac526d4d715c205a414b004479d7dd7"
+                       "sha256":  "c8821218e5723582ae6816d0abca04f85423c9210b81aca98a9dee296d6cb367"
                    },
                    {
                        "path":  "mockups/collections/queue--scrolled.svg",
@@ -91,7 +91,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "14d640b75e1aae2cd3dc940f93c6cf3b5f4ad96520ef43502015ba4901107a40"
+                       "sha256":  "bdfed4dd1eaefa449572902720c2d26acbbed8285a267691afb304c1cf4b5b77"
                    },
                    {
                        "path":  "mockups/library/album-detail--selected.svg",
@@ -199,7 +199,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "648dbd720ab06b9c51c8f53225e68afae3aaee51c4e123cb1feda5c2e1d53dbc"
+                       "sha256":  "6756b8ef155ba4ed80daa456f2cbe4b324476c4802f3c0ce0be127b99920706d"
                    },
                    {
                        "path":  "mockups/playback/home--library.svg",
@@ -208,7 +208,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "0110a1f4e7e9ce93c719c5b09b5faf1c3e227d659f54910cb31e16f10f2642e4"
+                       "sha256":  "03351e131342bf761a3c284150b6100726072691c5e9fb4b2f3ac4f84e88972f"
                    },
                    {
                        "path":  "mockups/playback/home--now-playing.svg",
@@ -217,7 +217,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "5668f61ca279827afad3b7cddcb06fbbd636963a5612438db9a64f6c456f87fd"
+                       "sha256":  "825537a61d455a5b12d0ce545d452a72e293107430b03d4daadd8d231f10ae06"
                    },
                    {
                        "path":  "mockups/playback/home--queue.svg",
@@ -226,7 +226,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "fe5001c6d5cbef53b98c7700126d4431b138e6b3940133a13d53a6b5aac13b1a"
+                       "sha256":  "47d29ec2a3c0a4af3c1a9187ec268a1d06ffdc1eda72e3a820270b59ca5cd302"
                    },
                    {
                        "path":  "mockups/playback/lyrics--active.svg",
@@ -388,7 +388,7 @@
                        "width":  "360",
                        "height":  "360",
                        "viewBox":  "0 0 360 360",
-                       "sha256":  "edf120af3770d3a1d4f507bc640da9f9db7cca35ad57e03027d8fb9173b6f083"
+                       "sha256":  "aedc3235df4737a91f40eb586972b5e8f5742ab92cd0516daafb8334a7d8fdac"
                    },
                    {
                        "path":  "mockups/system-a/artwork-focus.svg",
