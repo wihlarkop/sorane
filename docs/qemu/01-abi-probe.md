@@ -164,19 +164,19 @@ without `E`. This option is **not added to the current probe flags in this
 parser repair**, and no compiler, ELF, or full toolchain rebuild was performed
 by Codex. See [GNU ld 2.44 options](https://sourceware.org/binutils/docs-2.44/ld/Options.html).
 
-To rerun only the repaired verifier against the existing ELF, fetch the current
-PR branch, substitute its verified HEAD SHA for `EXPECTED_REPAIR`, and use:
+To rerun only the repaired verifier against the existing ELF, fetch the PR
+branch and confirm it contains the verifier repair commit, then use:
 
 ```bash
 REPO_C=/mnt/c/Users/Edo/Project/sorane/build-win/hux-qemu-20261117/qemu39
 BRANCH=codex/qemu-01-39-20261117
-EXPECTED_REPAIR=PASTE_VERIFIED_PR_HEAD_SHA_HERE
+VERIFIER_COMMIT=963a18ecf283913635febb79ccc7453069e2d8be
 ELF=/home/edo/sorane-qemu01-build-20261118/elf_probe.mipsel
 READELF=/home/edo/sorane-qemu01-build-20261118/musl-cross-make/output/bin/mipsel-linux-musl-readelf
 
 git -C "$REPO_C" fetch origin "$BRANCH"
-test "$(git -C "$REPO_C" rev-parse FETCH_HEAD)" = "$EXPECTED_REPAIR"
-git -C "$REPO_C" show "$EXPECTED_REPAIR:tools/toolchain/device/verify_elf.py" \
+git -C "$REPO_C" merge-base --is-ancestor "$VERIFIER_COMMIT" FETCH_HEAD
+git -C "$REPO_C" show "$VERIFIER_COMMIT:tools/toolchain/device/verify_elf.py" \
   > /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
 sha256sum "$ELF" "$READELF" \
   /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
