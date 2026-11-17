@@ -8,12 +8,15 @@ $source = Join-Path $repoRoot 'src/library/search.c'
 $fixture = Join-Path $PSScriptRoot 'search_fixtures.c'
 $temporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) (
     'sorane-search-fixtures-' + [Guid]::NewGuid().ToString('N'))
-$null = New-Item -ItemType Directory -Force -Path $temporaryDirectory
 $output = Join-Path $temporaryDirectory 'sorane-search-fixtures.exe'
 $compiler = $null
 $compilerName = $null
+$ownsTemporaryDirectory = $false
 
 try {
+$null = New-Item -ItemType Directory -Path $temporaryDirectory -ErrorAction Stop
+$ownsTemporaryDirectory = $true
+
 if ($env:CC) {
     $resolved = Get-Command $env:CC -ErrorAction Stop
     $compiler = $resolved.Source
@@ -59,7 +62,19 @@ if ($LASTEXITCODE -ne 0) {
     throw "C fixture run failed with exit code $LASTEXITCODE."
 }
 } finally {
-    if (Test-Path -LiteralPath $temporaryDirectory -PathType Container) {
-        Remove-Item -LiteralPath $temporaryDirectory -Recurse -Force
+    if ($ownsTemporaryDirectory -and
+        (Test-Path -LiteralPath $temporaryDirectory -PathType Container)) {
+        $createdDirectory = [System.IO.Path]::GetFullPath($temporaryDirectory)
+        $temporaryRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd(
+            [char[]]@([System.IO.Path]::DirectorySeparatorChar,
+                      [System.IO.Path]::AltDirectorySeparatorChar))
+        $createdParent = [System.IO.Path]::GetDirectoryName($createdDirectory).TrimEnd(
+            [char[]]@([System.IO.Path]::DirectorySeparatorChar,
+                      [System.IO.Path]::AltDirectorySeparatorChar))
+        $createdName = [System.IO.Path]::GetFileName($createdDirectory)
+        if ($createdParent.Equals($temporaryRoot, [System.StringComparison]::OrdinalIgnoreCase) -and
+            $createdName.StartsWith('sorane-search-fixtures-', [System.StringComparison]::Ordinal)) {
+            Remove-Item -LiteralPath $createdDirectory -Recurse -Force
+        }
     }
 }
