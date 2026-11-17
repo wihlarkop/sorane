@@ -178,10 +178,16 @@ git -C "$REPO_C" fetch origin "$BRANCH"
 git -C "$REPO_C" merge-base --is-ancestor "$VERIFIER_COMMIT" FETCH_HEAD
 git -C "$REPO_C" show "$VERIFIER_COMMIT:tools/toolchain/device/verify_elf.py" \
   > /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
+test "$(sha256sum "$ELF" | cut -d' ' -f1)" = \
+  6070c751eedab76fe4e8dc34fd6cde2f5bc8b8e278298796cb9b926d7bf36612
+test -x "$READELF"
 sha256sum "$ELF" "$READELF" \
   /home/edo/sorane-qemu01-logs-20261118/verify_elf.py
+set +e
 python3 /home/edo/sorane-qemu01-logs-20261118/verify_elf.py "$ELF" --readelf "$READELF"
-printf 'verifier_exit=%s\n' "$?"
+verifier_rc=$?
+set -e
+printf 'verifier_exit=%s\n' "$verifier_rc"
 ```
 
 This does not invoke the compiler or QEMU. Preserve the exact command output,
