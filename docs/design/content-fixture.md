@@ -26,6 +26,8 @@ The queue begins with Still Between as current and uses Glasshouse, Blue Hour, P
 
 The optional Now Playing long-metadata state uses the label **“The Coastline Holds Its Breath Through Morning”** as a deliberately extended *design stress string* on a clearly marked `TITLE WRAP TEST` variant. It is not added to the six-track shared catalog and is not represented as a seventh canonical track.
 
+The shared flat-list text specimen also uses **“星屑の海へ続く長い道”** and **“静かな夜明けへ続く説明文”** only to check CJK fallback widths and truncation with the duration column reserved. These are text-fit stress strings, not tracks, artist names, album names, or collection data.
+
 ## Lyrics fixtures
 
 The synced Lyrics mockup uses the current Still Between listening position with this original fictional design fixture:
