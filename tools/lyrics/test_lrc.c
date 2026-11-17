@@ -38,6 +38,30 @@ static void test_formats_and_offsets(void)
     check_line(doc, 3750u, "café", 3750u);
     check_line(doc, 4250u, "tail", 4250u);
     sorane_lrc_free(doc);
+
+    {
+        static const char before[] = "[offset:+100]\n[00:01.00]line";
+        static const char after[] = "[00:01.00]line\n[offset:+250]";
+        static const char negative_after[] = "[00:01.00]line\n[offset:-250]";
+        static const char underflow_after[] = "[00:00.00]line\n[offset:-1]";
+        doc = NULL;
+        CHECK(sorane_lrc_parse(before, sizeof(before) - 1u, &doc) == SORANE_LRC_VALID);
+        check_line(doc, 1100u, "line", 1100u);
+        sorane_lrc_free(doc);
+        doc = NULL;
+        CHECK(sorane_lrc_parse(after, sizeof(after) - 1u, &doc) == SORANE_LRC_VALID);
+        check_line(doc, 1250u, "line", 1250u);
+        sorane_lrc_free(doc);
+        doc = NULL;
+        CHECK(sorane_lrc_parse(negative_after, sizeof(negative_after) - 1u, &doc) ==
+              SORANE_LRC_VALID);
+        check_line(doc, 750u, "line", 750u);
+        sorane_lrc_free(doc);
+        doc = NULL;
+        CHECK(sorane_lrc_parse(underflow_after, sizeof(underflow_after) - 1u, &doc) ==
+              SORANE_LRC_INVALID);
+        CHECK(doc == NULL);
+    }
 }
 
 static void test_states_and_malformed(void)

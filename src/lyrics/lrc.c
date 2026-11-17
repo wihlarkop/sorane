@@ -178,7 +178,7 @@ sorane_lrc_status sorane_lrc_parse(const void *utf8, size_t length,
 {
     const unsigned char *input = (const unsigned char *)utf8;
     size_t start = 0, pos, count = 0, order = 0, allocation, line_count;
-    int64_t offset = 0;
+    int64_t offset = 0, global_offset;
     int malformed = 0;
     sorane_lrc_document *doc;
     unsigned char *text;
@@ -203,6 +203,8 @@ sorane_lrc_status sorane_lrc_parse(const void *utf8, size_t length,
         if (pos < length) ++pos;
     }
     if (count == 0u || malformed) return SORANE_LRC_INVALID;
+    /* The first scan resolves and validates the document-wide directive. */
+    global_offset = offset;
     if (count > (SIZE_MAX - sizeof(*doc) - length - 1u) / sizeof(lrc_entry))
         return SORANE_LRC_INVALID;
     allocation = sizeof(*doc) + count * sizeof(lrc_entry) + length + 1u;
@@ -218,6 +220,7 @@ sorane_lrc_status sorane_lrc_parse(const void *utf8, size_t length,
     count = 0u;
     order = 0u;
     malformed = 0;
+    offset = 0;
     while (pos < length) {
         size_t line_start = pos;
         while (pos < length && input[pos] != '\n') ++pos;
@@ -228,13 +231,13 @@ sorane_lrc_status sorane_lrc_parse(const void *utf8, size_t length,
     }
     for (pos = 0; pos < count; ++pos) {
         uint64_t value = doc->entries[pos].time_ms;
-        if (offset < 0) {
-            uint64_t magnitude = (uint64_t)(-(offset + 1)) + 1u;
+        if (global_offset < 0) {
+            uint64_t magnitude = (uint64_t)(-(global_offset + 1)) + 1u;
             if (value < magnitude) { free(doc); return SORANE_LRC_INVALID; }
             value -= magnitude;
         } else {
-            if (value > UINT64_MAX - (uint64_t)offset) { free(doc); return SORANE_LRC_INVALID; }
-            value += (uint64_t)offset;
+            if (value > UINT64_MAX - (uint64_t)global_offset) { free(doc); return SORANE_LRC_INVALID; }
+            value += (uint64_t)global_offset;
         }
         doc->entries[pos].time_ms = value;
     }

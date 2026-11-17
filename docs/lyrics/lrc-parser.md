@@ -7,7 +7,7 @@
 - Input is limited to 65,536 bytes, 4,096 physical lines, and 4,096 timestamp entries.
 - A successful parse allocates one block containing the document, sorted entries, and an owned copy of the input. `sorane_lrc_free` releases it.
 - `NULL` input or output document pointer returns `SORANE_LRC_UNAVAILABLE`; a non-NULL zero-byte buffer (or BOM alone) returns `SORANE_LRC_EMPTY`; accepted timed lyrics return `SORANE_LRC_VALID`; oversized, invalid UTF-8, malformed timestamp, overflow, negative adjusted timestamp, or allocation failure returns `SORANE_LRC_INVALID`.
-- Supported timestamps are `[mm:ss.xx]` and `[mm:ss.xxx]`. Consecutive timestamps share the text after the timestamp/metadata prefix. `[offset:+N]` and `[offset:-N]` adjust all timestamps by signed milliseconds, regardless of where the offset line appears.
+- Supported timestamps are `[mm:ss.xx]` and `[mm:ss.xxx]`. Consecutive timestamps share the text after the timestamp/metadata prefix. `[offset:+N]` and `[offset:-N]` adjust all timestamps by signed milliseconds, regardless of where the offset line appears; if repeated, the last valid directive applies globally.
 - LF, CRLF, and an optional initial UTF-8 BOM are supported. Lyric bytes are copied without transcoding. Invalid UTF-8 is rejected.
 - Entries are sorted by adjusted time, preserving source order for equal times. Lookup is binary search; the latest entry at or before the requested time is active. Before the first timestamp, lookup returns `NULL`.
 
