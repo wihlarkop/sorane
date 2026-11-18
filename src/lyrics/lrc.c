@@ -275,26 +275,40 @@ size_t sorane_lrc_entry_count(const sorane_lrc_document *document)
     return document == NULL ? 0u : document->count;
 }
 
-const char *sorane_lrc_active_line(const sorane_lrc_document *document,
-                                  uint64_t elapsed_ms, size_t *line_length,
-                                  uint64_t *timestamp_ms)
+static sorane_lrc_line line_at(const sorane_lrc_document *document, size_t index)
 {
+    const lrc_entry *entry = &document->entries[index];
+    const char *text = (const char *)document;
+    sorane_lrc_line line = {
+        text + entry->text_offset, entry->text_length, entry->time_ms
+    };
+    return line;
+}
+
+sorane_lrc_window sorane_lrc_window_at(const sorane_lrc_document *document,
+                                      uint64_t elapsed_ms)
+{
+    sorane_lrc_window window = {0};
     size_t low = 0u, high;
-    const lrc_entry *entry;
-    const unsigned char *text;
-    if (line_length != NULL) *line_length = 0u;
-    if (timestamp_ms != NULL) *timestamp_ms = 0u;
-    if (document == NULL || document->count == 0u) return NULL;
+    if (document == NULL) return window;
     high = document->count;
     while (low < high) {
         size_t mid = low + (high - low) / 2u;
         if (document->entries[mid].time_ms <= elapsed_ms) low = mid + 1u;
         else high = mid;
     }
-    if (low == 0u) return NULL;
-    entry = &document->entries[low - 1u];
-    text = (const unsigned char *)document + document->text_offset;
-    if (line_length != NULL) *line_length = entry->text_length;
-    if (timestamp_ms != NULL) *timestamp_ms = entry->time_ms;
-    return (const char *)(text + entry->text_offset - document->text_offset);
+    if (low > 1u) window.previous = line_at(document, low - 2u);
+    if (low > 0u) window.active = line_at(document, low - 1u);
+    if (low < document->count) window.next = line_at(document, low);
+    return window;
+}
+
+const char *sorane_lrc_active_line(const sorane_lrc_document *document,
+                                  uint64_t elapsed_ms, size_t *line_length,
+                                  uint64_t *timestamp_ms)
+{
+    sorane_lrc_line line = sorane_lrc_window_at(document, elapsed_ms).active;
+    if (line_length != NULL) *line_length = line.length;
+    if (timestamp_ms != NULL) *timestamp_ms = line.timestamp_ms;
+    return line.text;
 }

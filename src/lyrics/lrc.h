@@ -25,6 +25,23 @@ void sorane_lrc_free(sorane_lrc_document *document);
 sorane_lrc_status sorane_lrc_document_status(const sorane_lrc_document *document);
 size_t sorane_lrc_entry_count(const sorane_lrc_document *document);
 
+typedef struct sorane_lrc_line {
+    const char *text;
+    size_t length;
+    uint64_t timestamp_ms;
+} sorane_lrc_line;
+
+/* Slices borrow the document and are not NUL-terminated. Missing neighbors
+ * are zeroed. Before the first timestamp, only next is present. */
+typedef struct sorane_lrc_window {
+    sorane_lrc_line previous;
+    sorane_lrc_line active;
+    sorane_lrc_line next;
+} sorane_lrc_window;
+
+sorane_lrc_window sorane_lrc_window_at(const sorane_lrc_document *document,
+                                      uint64_t elapsed_ms);
+
 /* Returns the line active at elapsed_ms, or NULL before the first entry.
  * Entries are half-open intervals: the latest timestamp <= elapsed_ms wins.
  */
