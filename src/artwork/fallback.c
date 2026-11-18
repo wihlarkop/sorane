@@ -67,13 +67,10 @@ static void put(uint8_t *row, size_t x, uint32_t color) {
     row[x * 3u + 2u] = channel(color, 0u);
 }
 
-sorane_artwork_result_t sorane_artwork_fallback_render(
+static sorane_artwork_result_t render(
     uint8_t *pixels, size_t capacity_bytes, size_t stride_bytes,
     uint16_t width, uint16_t height, const char *stable_id,
-    size_t stable_id_length) {
-    static const uint32_t palette[4] = {
-        UINT32_C(0x111820), UINT32_C(0x263741), UINT32_C(0x68c8bd), UINT32_C(0xe6c77a)
-    };
+    size_t stable_id_length, const uint32_t palette[4]) {
     size_t row_bytes;
     size_t needed;
     int32_t cx;
@@ -174,6 +171,28 @@ sorane_artwork_result_t sorane_artwork_fallback_render(
         }
     }
     return SORANE_ARTWORK_OK;
+}
+
+sorane_artwork_result_t sorane_artwork_fallback_render(
+    uint8_t *pixels, size_t capacity_bytes, size_t stride_bytes,
+    uint16_t width, uint16_t height, const char *stable_id,
+    size_t stable_id_length) {
+    static const uint32_t palette[4] = {
+        UINT32_C(0x111820), UINT32_C(0x263741), UINT32_C(0x68c8bd), UINT32_C(0xe6c77a)
+    };
+    return render(pixels, capacity_bytes, stride_bytes, width, height,
+                  stable_id, stable_id_length, palette);
+}
+
+sorane_artwork_result_t sorane_artwork_fallback_render_warm(
+    uint8_t *pixels, size_t capacity_bytes, size_t stride_bytes,
+    uint16_t width, uint16_t height, const char *stable_id,
+    size_t stable_id_length) {
+    static const uint32_t palette[4] = {
+        UINT32_C(0x302D26), UINT32_C(0x754D3D), UINT32_C(0xE6B15F), UINT32_C(0xC8B69D)
+    };
+    return render(pixels, capacity_bytes, stride_bytes, width, height,
+                  stable_id, stable_id_length, palette);
 }
 
 uint32_t sorane_artwork_fallback_digest(const uint8_t *pixels, size_t size) {

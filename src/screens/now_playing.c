@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "artwork/fallback_image.h"
 #include "theme.h"
 
 enum {
@@ -47,6 +48,7 @@ typedef struct now_playing_view {
     bool has_snapshot;
     lv_obj_t *perimeter;
     lv_obj_t *cover;
+    lv_obj_t *cover_image;
     lv_obj_t *cover_field;
     lv_obj_t *cover_orbit;
     lv_obj_t *cover_ring;
@@ -256,7 +258,10 @@ static void refresh_view(now_playing_view_t *view)
         sorane_theme_set_label(view->context, context_text, &lv_font_montserrat_16);
         set_visible(view->title, true);
         set_visible(view->context, true);
-        update_artwork(view, view->snapshot.current_artwork_seed);
+        if(!sorane_artwork_image_update(view->cover_image,
+                                        view->snapshot.current_track_id)) {
+            update_artwork(view, view->snapshot.current_artwork_seed);
+        }
     }
     else {
         const char *title = view->has_snapshot && view->snapshot.queue_count == 0u
@@ -267,6 +272,8 @@ static void refresh_view(now_playing_view_t *view)
         sorane_theme_set_label(view->context, context, &lv_font_montserrat_14);
         set_visible(view->title, true);
         set_visible(view->context, true);
+        if(view->cover_image != NULL)
+            lv_obj_add_flag(view->cover_image, LV_OBJ_FLAG_HIDDEN);
         update_artwork(view, 0u);
     }
 
@@ -441,6 +448,8 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
         view->cover_core_center = make_shape(view->cover, 103, 43, 8, 8,
                                              SORANE_COLOR_ACCENT_DK,
                                              LV_RADIUS_CIRCLE);
+        view->cover_image = sorane_artwork_image_create(
+            view->cover, COVER_WIDTH, COVER_HEIGHT);
     }
 
     view->title = sorane_theme_label(page, "No track selected",
