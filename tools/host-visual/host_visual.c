@@ -403,6 +403,10 @@ static void check_search(sorane_player_t *player)
     key(SDLK_DOWN);
     key(SDLK_RETURN);
     expect_track(player, "track_blue_distance_live");
+    tap(180, 91);
+    CHECK(label(lv_screen_active(), "Swipe up on artwork for lyrics") != NULL);
+    swipe(344, 180, -70, 0);
+    CHECK(label(lv_screen_active(), "NOW PLAYING") != NULL);
     swipe(344, 180, -70, 0);
     CHECK(label(lv_screen_active(), "5 matches") != NULL);
     CHECK(strcmp(lv_textarea_get_text(query), "Blue Distance") == 0);

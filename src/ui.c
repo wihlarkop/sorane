@@ -149,7 +149,10 @@ static void set_active_destination(sorane_destination_t destination)
 static void navigate(void *user_data, sorane_destination_t destination)
 {
     (void)user_data;
-    if(destination != SORANE_DEST_MENU && destination != SORANE_DEST_LYRICS &&
+    /* Artwork Focus returns to Now Playing. Preserve Now Playing's own
+     * origin so a round trip through artwork can still return to Search. */
+    if(destination != SORANE_DEST_ARTWORK_FOCUS &&
+       destination != SORANE_DEST_MENU && destination != SORANE_DEST_LYRICS &&
        destination != app.active_destination && is_page_destination(destination)) {
         app.previous_destination = app.active_destination;
     }
