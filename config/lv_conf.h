@@ -17,7 +17,6 @@
 #define LV_FONT_MONTSERRAT_18 1
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_24 1
-#define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_MONTSERRAT_32 1
 #define LV_FONT_SIMSUN_16_CJK 1 /* Common CJK fallback for sample metadata. */
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
