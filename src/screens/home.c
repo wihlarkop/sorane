@@ -67,11 +67,10 @@ static lv_obj_t *add_icon_part(home_icon_t *icon, bool filled)
 }
 
 static void set_part_box(home_icon_t *icon, uint8_t index,
-                         uint8_t x, uint8_t y, uint8_t width, uint8_t height,
-                         bool circle)
+                         lv_coord_t size, uint8_t x, uint8_t y,
+                         uint8_t width, uint8_t height, bool circle)
 {
     if(icon == NULL || index >= icon->part_count || icon->parts[index] == NULL) return;
-    lv_coord_t size = lv_obj_get_width(icon->frame);
     lv_coord_t px = (lv_coord_t)(size * x / 100);
     lv_coord_t py = (lv_coord_t)(size * y / 100);
     lv_coord_t pw = (lv_coord_t)(size * width / 100);
@@ -91,86 +90,49 @@ static void build_icon_parts(home_icon_t *icon)
     for(uint8_t i = 0; i < HOME_ICON_PART_COUNT; ++i) {
         (void)add_icon_part(icon, false);
     }
-    switch(icon->destination_index) {
-    case 0: /* Record rings and a paired-note mark. */
-        set_part_box(icon, 0, 18, 18, 64, 64, true);
-        set_part_box(icon, 1, 31, 31, 38, 38, true);
-        set_part_box(icon, 2, 57, 27, 5, 38, false);
-        set_part_box(icon, 3, 45, 56, 16, 13, true);
-        set_part_box(icon, 4, 68, 22, 5, 37, false);
-        set_part_box(icon, 5, 56, 51, 16, 13, true);
-        icon->filled[2] = true;
-        icon->filled[3] = true;
-        icon->filled[4] = true;
-        icon->filled[5] = true;
-        break;
-    case 1: /* Album folder with a cover and two metadata rails. */
-        set_part_box(icon, 0, 20, 37, 60, 42, false);
-        set_part_box(icon, 1, 23, 27, 30, 17, false);
-        set_part_box(icon, 2, 29, 46, 20, 25, false);
-        set_part_box(icon, 3, 56, 49, 17, 5, false);
-        set_part_box(icon, 4, 56, 60, 14, 5, false);
-        set_part_box(icon, 5, 34, 51, 10, 13, true);
-        icon->filled[5] = true;
-        break;
-    case 2: /* Three queue positions with compact track-length rails. */
-        set_part_box(icon, 0, 22, 28, 11, 11, true);
-        set_part_box(icon, 1, 22, 45, 11, 11, true);
-        set_part_box(icon, 2, 22, 62, 11, 11, true);
-        set_part_box(icon, 3, 42, 31, 38, 5, false);
-        set_part_box(icon, 4, 42, 48, 32, 5, false);
-        set_part_box(icon, 5, 42, 65, 35, 5, false);
-        for(uint8_t i = 0; i < HOME_ICON_PART_COUNT; ++i) icon->filled[i] = true;
-        break;
-    default: /* Two layered sleeves with an album-center detail. */
-        set_part_box(icon, 0, 20, 22, 48, 56, false);
-        set_part_box(icon, 1, 33, 34, 48, 56, false);
-        set_part_box(icon, 2, 47, 46, 20, 20, true);
-        set_part_box(icon, 3, 53, 52, 8, 8, true);
-        set_part_box(icon, 4, 39, 73, 31, 4, false);
-        set_part_box(icon, 5, 39, 81, 24, 4, false);
-        icon->filled[3] = true;
-        icon->filled[4] = true;
-        icon->filled[5] = true;
-        break;
+    static const uint8_t fill_masks[HOME_DESTINATION_COUNT] = {
+        0x3c, 0x20, 0x3f, 0x38
+    };
+    for(uint8_t i = 0; i < icon->part_count; ++i) {
+        icon->filled[i] = (fill_masks[icon->destination_index] & (1u << i)) != 0;
     }
 }
 
-static void layout_icon_parts(home_icon_t *icon)
+static void layout_icon_parts(home_icon_t *icon, lv_coord_t size)
 {
     if(icon == NULL || icon->frame == NULL) return;
     switch(icon->destination_index) {
     case 0:
-        set_part_box(icon, 0, 18, 18, 64, 64, true);
-        set_part_box(icon, 1, 31, 31, 38, 38, true);
-        set_part_box(icon, 2, 57, 27, 5, 38, false);
-        set_part_box(icon, 3, 45, 56, 16, 13, true);
-        set_part_box(icon, 4, 68, 22, 5, 37, false);
-        set_part_box(icon, 5, 56, 51, 16, 13, true);
+        set_part_box(icon, 0, size, 18, 18, 64, 64, true);
+        set_part_box(icon, 1, size, 31, 31, 38, 38, true);
+        set_part_box(icon, 2, size, 57, 27, 5, 38, false);
+        set_part_box(icon, 3, size, 45, 56, 16, 13, true);
+        set_part_box(icon, 4, size, 68, 22, 5, 37, false);
+        set_part_box(icon, 5, size, 56, 51, 16, 13, true);
         break;
     case 1:
-        set_part_box(icon, 0, 20, 37, 60, 42, false);
-        set_part_box(icon, 1, 23, 27, 30, 17, false);
-        set_part_box(icon, 2, 29, 46, 20, 25, false);
-        set_part_box(icon, 3, 56, 49, 17, 5, false);
-        set_part_box(icon, 4, 56, 60, 14, 5, false);
-        set_part_box(icon, 5, 34, 51, 10, 13, true);
+        set_part_box(icon, 0, size, 20, 37, 60, 42, false);
+        set_part_box(icon, 1, size, 23, 27, 30, 17, false);
+        set_part_box(icon, 2, size, 29, 46, 20, 25, false);
+        set_part_box(icon, 3, size, 56, 49, 17, 5, false);
+        set_part_box(icon, 4, size, 56, 60, 14, 5, false);
+        set_part_box(icon, 5, size, 34, 51, 10, 13, true);
         break;
     case 2:
-        set_part_box(icon, 0, 22, 28, 11, 11, true);
-        set_part_box(icon, 1, 22, 45, 11, 11, true);
-        set_part_box(icon, 2, 22, 62, 11, 11, true);
-        set_part_box(icon, 3, 42, 31, 38, 5, false);
-        set_part_box(icon, 4, 42, 48, 32, 5, false);
-        set_part_box(icon, 5, 42, 65, 35, 5, false);
+        set_part_box(icon, 0, size, 22, 28, 11, 11, true);
+        set_part_box(icon, 1, size, 22, 45, 11, 11, true);
+        set_part_box(icon, 2, size, 22, 62, 11, 11, true);
+        set_part_box(icon, 3, size, 42, 31, 38, 5, false);
+        set_part_box(icon, 4, size, 42, 48, 32, 5, false);
+        set_part_box(icon, 5, size, 42, 65, 35, 5, false);
         break;
     default:
-        set_part_box(icon, 0, 20, 22, 48, 56, false);
-        set_part_box(icon, 1, 33, 34, 48, 56, false);
-        set_part_box(icon, 2, 47, 46, 20, 20, true);
-        set_part_box(icon, 3, 53, 52, 8, 8, true);
-        set_part_box(icon, 4, 39, 73, 31, 4, false);
-        set_part_box(icon, 5, 39, 81, 24, 4, false);
+        set_part_box(icon, 0, size, 20, 22, 48, 56, false);
+        set_part_box(icon, 1, size, 33, 34, 48, 56, false);
+        set_part_box(icon, 2, size, 47, 46, 20, 20, true);
+        set_part_box(icon, 3, size, 53, 52, 8, 8, true);
+        set_part_box(icon, 4, size, 39, 73, 31, 4, false);
+        set_part_box(icon, 5, size, 39, 81, 24, 4, false);
         break;
     }
 }
@@ -183,6 +145,7 @@ static bool within_safe_area(const lv_point_t *point)
     return (dx * dx) + (dy * dy) <= HOME_SAFE_RADIUS * HOME_SAFE_RADIUS;
 }
 
+#if !defined(SORANE_REDUCED_MOTION)
 static void icon_x_exec(void *var, int32_t value)
 {
     lv_obj_set_x((lv_obj_t *)var, (lv_coord_t)value);
@@ -198,13 +161,16 @@ static void icon_size_exec(void *var, int32_t value)
     home_icon_t *icon = var;
     if(icon == NULL || icon->frame == NULL) return;
     lv_obj_set_size(icon->frame, (lv_coord_t)value, (lv_coord_t)value);
-    layout_icon_parts(icon);
+    layout_icon_parts(icon, (lv_coord_t)value);
 }
 
+#else
 static void icon_opa_exec(void *var, int32_t value)
 {
     lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)value, 0);
 }
+
+#endif
 
 static void animate_value(void *var, lv_anim_exec_xcb_t exec_cb,
                           int32_t start, int32_t end, uint32_t duration)
@@ -278,25 +244,32 @@ static void style_icon(home_icon_t *icon, bool selected)
     }
 }
 
-static void update_positions(bool animate)
+/* The selected index determines all visible roles. The fourth icon exits
+ * on the side the carousel is moving to. */
+static int8_t role_for_destination(uint8_t index, int direction)
 {
-    for(size_t i = 0; i < HOME_DESTINATION_COUNT; ++i) {
-        home_icon_t *icon = &home_view.icons[i];
-        lv_coord_t size = role_size(icon->role);
-        lv_coord_t x = role_x(icon->role, size);
-        lv_coord_t y = role_y(icon->role, size);
-        lv_coord_t current_size = lv_obj_get_width(icon->frame);
+    int relative = (index + HOME_DESTINATION_COUNT - home_view.selected) %
+                   HOME_DESTINATION_COUNT;
+    if(relative == HOME_DESTINATION_COUNT - 1) return -1;
+    if(relative == 2 && direction > 0) return -2;
+    return (int8_t)relative;
+}
 
-        lv_anim_delete(icon->frame, icon_x_exec);
-        lv_anim_delete(icon->frame, icon_y_exec);
-        lv_anim_delete(icon, icon_size_exec);
+static void update_positions(int direction)
+{
+    for(uint8_t i = 0; i < HOME_DESTINATION_COUNT; ++i) {
+        home_icon_t *icon = &home_view.icons[i];
+        int8_t role = role_for_destination(i, direction);
+        lv_coord_t size = role_size(role);
+        lv_coord_t x = role_x(role, size);
+        lv_coord_t y = role_y(role, size);
 
 #if defined(SORANE_REDUCED_MOTION)
-        (void)animate;
+        lv_anim_delete(icon->frame, icon_opa_exec);
         lv_obj_set_pos(icon->frame, x, y);
         lv_obj_set_size(icon->frame, size, size);
-        layout_icon_parts(icon);
-        if(icon->role == 0) {
+        layout_icon_parts(icon, size);
+        if(direction != 0 && role == 0) {
             lv_obj_set_style_opa(icon->frame, LV_OPA_50, 0);
             animate_value(icon->frame, icon_opa_exec, LV_OPA_50,
                           LV_OPA_COVER, 90);
@@ -304,22 +277,34 @@ static void update_positions(bool animate)
             lv_obj_set_style_opa(icon->frame, LV_OPA_COVER, 0);
         }
 #else
-        if(!animate) {
+        lv_anim_delete(icon->frame, icon_x_exec);
+        lv_anim_delete(icon->frame, icon_y_exec);
+        lv_anim_delete(icon, icon_size_exec);
+        if(direction == 0) {
             lv_obj_set_pos(icon->frame, x, y);
-            lv_obj_set_size(icon->frame, size, size);
-            layout_icon_parts(icon);
+            icon_size_exec(icon, size);
         } else {
-            animate_value(icon->frame, icon_x_exec,
-                          lv_obj_get_x(icon->frame), x, 220);
-            animate_value(icon->frame, icon_y_exec,
-                          lv_obj_get_y(icon->frame), y, 220);
+            /* Use the latest animation values even before LVGL lays them out. */
+            lv_coord_t current_size = lv_obj_get_style_width(icon->frame, 0);
+            lv_coord_t current_x = lv_obj_get_x_aligned(icon->frame);
+            lv_coord_t current_y = lv_obj_get_y_aligned(icon->frame);
+            /* Start the wrapped icon at the entering edge so it does not
+             * cross the entire carousel from its previous exit edge. */
+            if((icon->role == -2 && role == 1) ||
+               (icon->role == 2 && role == -1)) {
+                current_x = role_x(role > 0 ? 2 : -2, current_size);
+            }
+            animate_value(icon->frame, icon_x_exec, current_x, x, 220);
+            animate_value(icon->frame, icon_y_exec, current_y, y, 220);
             animate_value(icon, icon_size_exec, current_size, size, 220);
         }
 #endif
-        style_icon(icon, icon->role == 0);
-        if(icon->role == 0) {
+        icon->role = role;
+        style_icon(icon, role == 0);
+        if(role == 0) {
             lv_obj_add_flag(icon->frame, LV_OBJ_FLAG_CLICKABLE |
                                          LV_OBJ_FLAG_CLICK_FOCUSABLE);
+            lv_obj_move_to_index(icon->frame, -1);
         } else {
             lv_obj_clear_flag(icon->frame, LV_OBJ_FLAG_CLICKABLE |
                                           LV_OBJ_FLAG_CLICK_FOCUSABLE);
@@ -368,19 +353,7 @@ static void move_selection(int direction)
 
     home_view.selected = (uint8_t)((home_view.selected + HOME_DESTINATION_COUNT +
                                     direction) % HOME_DESTINATION_COUNT);
-    for(size_t i = 0; i < HOME_DESTINATION_COUNT; ++i) {
-        int8_t role = home_view.icons[i].role;
-        if(direction > 0) {
-            role--;
-            if(role == -2) role = 2;
-        } else {
-            role++;
-            if(role == 2) role = -2;
-        }
-        home_view.icons[i].role = role;
-    }
-
-    update_positions(true);
+    update_positions(direction);
     render_selection();
 }
 
@@ -501,7 +474,6 @@ static home_icon_t *create_icon(lv_obj_t *page, uint8_t destination_index)
     lv_obj_set_style_pad_all(icon->frame, 0, 0);
 
     build_icon_parts(icon);
-    layout_icon_parts(icon);
 
     lv_obj_add_event_cb(icon->frame, on_pointer_event, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(icon->frame, on_pointer_event, LV_EVENT_PRESSING, NULL);
@@ -538,18 +510,8 @@ void sorane_home_create(lv_obj_t *page, const sorane_ui_context_t *context)
                              &lv_font_montserrat_12, SORANE_COLOR_ACCENT_DK,
                              LV_TEXT_ALIGN_CENTER);
 
-    /* Initial roles: previous, selected, next, and the entering off-screen item. */
-    home_view.icons[0].role = 0;
-    home_view.icons[1].role = 1;
-    home_view.icons[2].role = 2;
-    home_view.icons[3].role = -1;
     for(uint8_t i = 0; i < HOME_DESTINATION_COUNT; ++i) {
-        home_icon_t *icon = create_icon(page, i);
-        lv_coord_t size = role_size(icon->role);
-        lv_obj_set_size(icon->frame, size, size);
-        lv_obj_set_pos(icon->frame, role_x(icon->role, size),
-                       role_y(icon->role, size));
-        style_icon(icon, icon->role == 0);
+        (void)create_icon(page, i);
     }
 
     home_view.title = sorane_theme_label(
@@ -569,7 +531,7 @@ void sorane_home_create(lv_obj_t *page, const sorane_ui_context_t *context)
         page, "", 88, 288, 184, 16, &lv_font_montserrat_12,
         SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
 
-    update_positions(false);
+    update_positions(0);
     render_selection();
 }
 
