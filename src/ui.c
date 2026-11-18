@@ -3,6 +3,7 @@
 #include "screens.h"
 #include "theme.h"
 #include "ui_shared.h"
+#include "platform/search_input.h"
 
 #include "lvgl.h"
 
@@ -25,6 +26,20 @@ typedef struct {
 } sorane_ui_app_t;
 
 static sorane_ui_app_t app;
+
+static bool search_visible(void)
+{
+    return app.active_destination == SORANE_DEST_LIBRARY &&
+           sorane_library_search_visible();
+}
+
+static const sorane_host_search_input_t search_input = {
+    .visible = search_visible,
+    .editing = sorane_library_search_query_focused,
+    .commit = sorane_library_search_commit_text,
+    .composition = sorane_library_search_set_composing,
+    .wheel = sorane_library_search_wheel
+};
 
 static const sorane_destination_t page_destinations[] = {
     SORANE_DEST_NOW_PLAYING,
@@ -134,7 +149,10 @@ static void set_active_destination(sorane_destination_t destination)
 static void navigate(void *user_data, sorane_destination_t destination)
 {
     (void)user_data;
-    if(destination != SORANE_DEST_MENU && destination != SORANE_DEST_LYRICS &&
+    /* Artwork Focus returns to Now Playing. Preserve Now Playing's own
+     * origin so a round trip through artwork can still return to Search. */
+    if(destination != SORANE_DEST_ARTWORK_FOCUS &&
+       destination != SORANE_DEST_MENU && destination != SORANE_DEST_LYRICS &&
        destination != app.active_destination && is_page_destination(destination)) {
         app.previous_destination = app.active_destination;
     }
@@ -239,6 +257,7 @@ static void on_playback_tick(lv_timer_t *timer)
 
 void sorane_ui_init(sorane_player_t *player)
 {
+    sorane_host_bind_search_input(&search_input);
     memset(&app, 0, sizeof(app));
     lv_obj_t *screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, lv_color_hex(SORANE_COLOR_BACKGROUND), 0);

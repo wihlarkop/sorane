@@ -44,7 +44,7 @@ static const lv_font_t *cjk_font_with_latin_fallback(void)
     return &font;
 }
 
-static const lv_font_t *font_for_text(const char *text, const lv_font_t *latin_font)
+const lv_font_t *sorane_theme_font_for_text(const char *text, const lv_font_t *latin_font)
 {
     return has_non_ascii(text) ? cjk_font_with_latin_fallback() : latin_font;
 }
@@ -78,7 +78,7 @@ void sorane_theme_set_label(lv_obj_t *label, const char *text,
 {
     if(label == NULL) return;
     lv_label_set_text(label, text != NULL ? text : "");
-    lv_obj_set_style_text_font(label, font_for_text(text, latin_font), 0);
+    lv_obj_set_style_text_font(label, sorane_theme_font_for_text(text, latin_font), 0);
 }
 
 lv_obj_t *sorane_theme_label(lv_obj_t *parent, const char *text,
@@ -129,7 +129,7 @@ lv_obj_t *sorane_theme_button(lv_obj_t *parent, const char *text,
     lv_obj_set_style_outline_width(button, 2, LV_STATE_FOCUSED);
     lv_obj_set_style_outline_pad(button, 1, LV_STATE_FOCUSED);
     lv_obj_set_style_text_color(button, lv_color_hex(SORANE_COLOR_TEXT), 0);
-    lv_obj_set_style_text_font(button, font_for_text(text, &lv_font_montserrat_16), 0);
+    lv_obj_set_style_text_font(button, sorane_theme_font_for_text(text, &lv_font_montserrat_16), 0);
     lv_obj_set_style_pad_all(button, 4, 0);
 
     lv_obj_t *label = lv_label_create(button);
@@ -186,10 +186,11 @@ static uint32_t row_color(sorane_theme_variant_t variant, bool selected,
     return selected ? SORANE_COLOR_SURFACE : SORANE_COLOR_BACKGROUND;
 }
 
-lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
+static lv_obj_t *flat_row(lv_obj_t *parent, int x, int y, int width,
                                 int height, const char *title,
                                 const char *metadata, const char *trailing,
                                 sorane_row_state_t state, bool dark,
+                                bool trailing_on_title,
                                 lv_event_cb_t callback, void *user_data)
 {
     if(parent == NULL || width < SORANE_MIN_HIT_SIZE ||
@@ -250,7 +251,8 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
     const int right_inset = 8;
     const int column_gap = 6;
     const bool has_metadata = metadata != NULL && metadata[0] != '\0';
-    const int trailing_width = trailing != NULL && trailing[0] != '\0' ? 42 : 0;
+    const int trailing_width = trailing != NULL && trailing[0] != '\0'
+        ? (trailing_on_title ? 52 : 42) : 0;
     const int trailing_x = width - right_inset - trailing_width;
     const int text_width = trailing_x - text_x - (trailing_width ? column_gap : 0);
     const int center_y = (height - label_height) / 2;
@@ -259,12 +261,14 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
         text_width, label_height, &lv_font_montserrat_16, text_color,
         LV_TEXT_ALIGN_LEFT);
     if(has_metadata) {
+        int metadata_width = trailing_on_title ? width - text_x - right_inset : text_width;
         (void)sorane_theme_label(row, metadata, text_x, title_y + label_height + 1,
-            text_width, label_height, &lv_font_montserrat_12, muted_color,
+            metadata_width, label_height, &lv_font_montserrat_12, muted_color,
             LV_TEXT_ALIGN_LEFT);
     }
     if(trailing_width != 0) {
-        (void)sorane_theme_label(row, trailing, trailing_x, center_y + 2,
+        int trailing_y = trailing_on_title && has_metadata ? title_y + 1 : center_y + 2;
+        (void)sorane_theme_label(row, trailing, trailing_x, trailing_y,
             trailing_width, label_height, &lv_font_montserrat_12,
             muted_color, LV_TEXT_ALIGN_RIGHT);
     }
@@ -282,6 +286,32 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
         lv_obj_add_event_cb(row, callback, LV_EVENT_CLICKED, user_data);
     lv_group_t *group = lv_group_get_default();
     if(group != NULL) lv_group_add_obj(group, row);
+    return row;
+}
+
+lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
+                                int height, const char *title,
+                                const char *metadata, const char *trailing,
+                                sorane_row_state_t state, bool dark,
+                                lv_event_cb_t callback, void *user_data)
+{
+    return flat_row(parent, x, y, width, height, title, metadata, trailing,
+                    state, dark, false, callback, user_data);
+}
+
+lv_obj_t *sorane_theme_catalog_row(lv_obj_t *parent, int y, const char *title,
+                                   const char *metadata, const char *trailing,
+                                   lv_event_cb_t callback, void *user_data)
+{
+    lv_obj_t *row = flat_row(parent, 0, y, 212, 48, title, metadata, trailing,
+                            SORANE_ROW_DEFAULT, false, true, callback, user_data);
+    if(row != NULL) {
+        lv_obj_set_style_bg_color(row, lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
+        lv_obj_set_style_outline_pad(row, -2, LV_STATE_FOCUSED);
+        lv_obj_set_style_outline_pad(row, -2, LV_STATE_FOCUS_KEY);
+        lv_obj_set_style_outline_color(row, lv_color_hex(SORANE_COLOR_ACCENT_DK),
+                                       LV_STATE_FOCUS_KEY);
+    }
     return row;
 }
 

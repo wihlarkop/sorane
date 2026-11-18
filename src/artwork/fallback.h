@@ -34,6 +34,12 @@ sorane_artwork_result_t sorane_artwork_fallback_render(
     uint16_t width, uint16_t height, const char *stable_id,
     size_t stable_id_length);
 
+/* Same motif and buffer contract, using the DE Hybrid cover palette. */
+sorane_artwork_result_t sorane_artwork_fallback_render_warm(
+    uint8_t *pixels, size_t capacity_bytes, size_t stride_bytes,
+    uint16_t width, uint16_t height, const char *stable_id,
+    size_t stable_id_length);
+
 /* Stable FNV-1a digest for fixtures and caller-side cache keys. */
 uint32_t sorane_artwork_fallback_digest(const uint8_t *pixels, size_t size);
 

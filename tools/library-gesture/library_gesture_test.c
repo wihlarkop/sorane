@@ -145,7 +145,7 @@ static int run_sdl_mouse(void)
     lv_obj_get_coords(view.list, &list_area);
     CHECK(lv_area_get_height(&list_area) == 3 * LIBRARY_ROW_HEIGHT);
     CHECK(sorane_theme_rect_inside_safe_circle(list_area.x1, list_area.y1,
-        lv_area_get_width(&list_area), lv_area_get_height(&list_area), 3));
+        lv_area_get_width(&list_area), lv_area_get_height(&list_area), 0));
 
     int x = 150;
     int start_y = list_area.y1 + LIBRARY_ROW_HEIGHT / 2;

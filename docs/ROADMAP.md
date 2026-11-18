@@ -2,6 +2,10 @@
 
 **Status: DRAFT / PARTIAL OWNER DECISIONS.** Prepared 2026-11-15. The owner has selected **A — Quiet Signal** for Sorane v0.1 and requires **one cohesive independent-subagent batch and one Windows manual acceptance pass PER completed host milestone (S1, then S2)**, not per feature and not once after both milestones together. Exact v0.1 feature scope, gesture defaults, interface, QA and issue execution remain subject to review; this direction choice does not authorize source implementation. The canonical approval/dispatch issue is [ROADMAP-001 #2](https://github.com/wihlarkop/sorane/issues/2). [AGENTS.md](../AGENTS.md) defines the issue-first PR/agent rules.
 
+## Approved host preview integration
+
+[HOST-EXT-01 #52](https://github.com/wihlarkop/sorane/issues/52) integrates the standalone lyrics, catalog search, and artwork fallback modules with the DE Hybrid host preview. HUX-04 and Design Kit are merged and HUX-04 passed the owner's eight Windows acceptance checks. The Library Search UI follows the [owner-approved 360 × 360 design](design/search/README.md) and is in Draft PR #53 for independent source review. See the [host integration handoff](operations/parallel-execution.md#host-extension-handoff) for scope and acceptance evidence.
+
 ## Product position and acceptance tiers
 
 **Sorane = an original, lightweight, round-screen SNOWSKY DISC music-player UI** that ultimately can use the stock `mq_player`, plus optional host-specific services. It is not a complete device OS, a stock audio-engine rewrite, or a replacement for [SNOWSKY DISC Lab](https://github.com/wihlarkop/snowsky-disc-lab).

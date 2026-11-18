@@ -4,11 +4,12 @@
 #include <string.h>
 
 #include "demo_library.h"
+#include "library/demo_search.h"
 
 enum {
-    LIBRARY_LIST_X = 70,
-    LIBRARY_LIST_Y = 124,
-    LIBRARY_LIST_WIDTH = 220,
+    LIBRARY_LIST_X = 74,
+    LIBRARY_LIST_Y = 150,
+    LIBRARY_LIST_WIDTH = 212,
     LIBRARY_LIST_HEIGHT = 144,
     LIBRARY_DETAIL_LIST_X = 70,
     LIBRARY_DETAIL_LIST_WIDTH = 220,
@@ -17,7 +18,9 @@ enum {
     ALPHABET_BUCKETS = 28,
     MAX_NAV_DEPTH = 2,
     HOLD_MS = 450,
-    HOLD_SLOP = 10
+    HOLD_SLOP = 10,
+    SEARCH_ROW_HEIGHT = 48,
+    SEARCH_LIST_HEIGHT = 3 * SEARCH_ROW_HEIGHT
 };
 
 typedef enum {
@@ -51,6 +54,7 @@ typedef struct {
     lv_obj_t *page;
     sorane_ui_context_t context;
     lv_obj_t *title;
+    lv_obj_t *category_label;
     lv_obj_t *hint;
     lv_obj_t *detail_title;
     lv_obj_t *detail_context;
@@ -59,6 +63,20 @@ typedef struct {
     lv_obj_t *scrub_row;
     lv_obj_t *az_letter;
     lv_obj_t *list;
+    lv_obj_t *search_ring;
+    lv_obj_t *search_launcher;
+    lv_obj_t *search_panel;
+    lv_obj_t *search_query;
+    lv_obj_t *search_list;
+    lv_obj_t *search_message;
+    lv_obj_t *search_help;
+    lv_obj_t *search_count;
+    lv_obj_t *search_rows[SORANE_LIBRARY_SEARCH_MAX_RESULTS];
+    lv_obj_t *search_focus;
+    sorane_demo_search_catalog_t search_catalog;
+    sorane_library_search_result_t search_results;
+    bool searching;
+    bool search_composing;
     lv_timer_t *feedback_timer;
     sorane_demo_kind_t category;
     library_mode_t mode;
@@ -106,6 +124,8 @@ static void on_row_clicked(lv_event_t *event);
 static void on_az_input(lv_event_t *event);
 static void cancel_scrub(library_view_t *target);
 static void arm_scrub(lv_timer_t *timer);
+static void show_search(library_view_t *target);
+static void close_search(library_view_t *target);
 
 static void apply_pending_detail(void *user_data)
 {
@@ -280,6 +300,7 @@ static void render_list(library_view_t *target, int restore_scroll)
     int list_x = root ? LIBRARY_LIST_X : LIBRARY_DETAIL_LIST_X;
     int list_width = root ? LIBRARY_LIST_WIDTH : LIBRARY_DETAIL_LIST_WIDTH;
     lv_obj_set_x(target->list, list_x);
+    lv_obj_set_y(target->list, root ? LIBRARY_LIST_Y : 124);
     lv_obj_set_width(target->list, list_width);
     memset(target->row_buttons, 0, sizeof(target->row_buttons));
     memset(target->selection_marks, 0, sizeof(target->selection_marks));
@@ -290,20 +311,32 @@ static void render_list(library_view_t *target, int restore_scroll)
         const char *title = item->title != NULL && item->title[0] != '\0'
             ? item->title : "Untitled";
         const bool selected = i == current_selection(target);
-        char duration[8] = "";
+        char value[24] = "";
         const char *trailing = NULL;
+        const char *metadata = item->subtitle;
         if(item->kind == ITEM_TRACK) {
             const sorane_demo_track_t *track = sorane_demo_track(item->id);
             if(track != NULL) {
                 unsigned total_seconds = track->duration_ms / 1000u;
-                (void)snprintf(duration, sizeof(duration), "%u:%02u",
+                (void)snprintf(value, sizeof(value), "%u:%02u",
                                total_seconds / 60u, total_seconds % 60u);
-                trailing = duration;
+                trailing = value;
             }
         }
-        lv_obj_t *button = sorane_theme_flat_row(target->list,
+        if(root && item->kind == ITEM_ALBUM) {
+            const sorane_demo_album_t *album = sorane_demo_album(item->id);
+            if(album != NULL) metadata = album->artist;
+            size_t tracks = sorane_demo_album_track_count(item->id);
+            (void)snprintf(value, sizeof(value), "%zu %s", tracks,
+                           tracks == 1u ? "track" : "tracks");
+            trailing = value;
+        }
+        lv_obj_t *button = root
+            ? sorane_theme_catalog_row(target->list, y, title, metadata,
+                                       trailing, on_row_clicked, target)
+            : sorane_theme_flat_row(target->list,
             0, y, list_width, LIBRARY_ROW_HEIGHT,
-            title, item->subtitle, trailing, SORANE_ROW_DEFAULT, false,
+            title, metadata, trailing, SORANE_ROW_DEFAULT, false,
             on_row_clicked, target);
         if(button == NULL) continue;
         target->row_buttons[i] = button;
@@ -343,16 +376,27 @@ static void render_list(library_view_t *target, int restore_scroll)
 static void update_title(library_view_t *target)
 {
     if(target->mode == LIBRARY_ROOT) {
-        sorane_theme_set_label(target->title, category_labels[target->category],
+        sorane_theme_set_label(target->title, "Library",
                                &lv_font_montserrat_20);
-        lv_obj_set_pos(target->title, 80, 68);
+        lv_obj_set_pos(target->title, 80, 52);
         lv_obj_set_size(target->title, 200, 28);
+        sorane_theme_set_label(target->category_label, category_labels[target->category],
+                               &lv_font_montserrat_14);
         lv_obj_clear_flag(target->title, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(target->category_label, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(target->hint, LV_OBJ_FLAG_HIDDEN);
+        if(target->search_launcher != NULL)
+            lv_obj_clear_flag(target->search_launcher, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(target->search_ring, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(target->detail_title, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(target->detail_context, LV_OBJ_FLAG_HIDDEN);
         return;
     }
+
+    if(target->search_launcher != NULL)
+        lv_obj_add_flag(target->search_launcher, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->search_ring, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->category_label, LV_OBJ_FLAG_HIDDEN);
 
     const char *detail_name = "Untitled";
     char context_text[128];
@@ -401,8 +445,16 @@ static void set_mode(library_view_t *target, library_mode_t mode, const char *de
 {
     target->mode = mode;
     target->detail_id = detail_id;
+    if(target->search_panel != NULL) {
+        lv_obj_add_flag(target->search_panel, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(target->list, LV_OBJ_FLAG_HIDDEN);
+    }
     update_title(target);
     render_list(target, mode == LIBRARY_ROOT ? target->root_scroll_y : target->detail_scroll_y);
+    if(mode == LIBRARY_ROOT && target->searching) {
+        show_search(target);
+        return;
+    }
     if(mode == LIBRARY_ROOT) {
         size_t selected = current_selection(target);
         if(selected < target->item_count && target->row_buttons[selected] != NULL) {
@@ -430,6 +482,290 @@ static void navigate_to_track(library_view_t *target, const char *track_id)
     if(target->context.navigate != NULL) {
         target->context.navigate(target->context.user_data, SORANE_DEST_NOW_PLAYING);
     }
+}
+
+static void on_search_result(lv_event_t *event)
+{
+    library_view_t *target = lv_event_get_user_data(event);
+    lv_obj_t *row = lv_event_get_current_target(event);
+    size_t index = 0;
+    while(index < target->search_results.count && target->search_rows[index] != row)
+        ++index;
+    if(index == target->search_results.count) return;
+
+    if(lv_event_get_code(event) == LV_EVENT_KEY) {
+        uint32_t key = lv_event_get_key(event);
+        if(key == LV_KEY_UP && index > 0) --index;
+        else if(key == LV_KEY_DOWN && index + 1 < target->search_results.count) ++index;
+        else return;
+        if(target->search_rows[index] != NULL) {
+            lv_group_focus_obj(target->search_rows[index]);
+            lv_obj_scroll_to_view(target->search_rows[index], LV_ANIM_OFF);
+        }
+        lv_event_stop_bubbling(event);
+        return;
+    }
+
+    target->search_focus = row;
+    const sorane_library_search_item_t *result = target->search_results.items[index];
+    if(result->kind == SORANE_LIBRARY_SEARCH_TRACK) {
+        navigate_to_track(target, result->id);
+    }
+    else {
+        remember_current(target);
+        target->detail_selected = 0;
+        target->detail_scroll_y = 0;
+        library_mode_t mode = result->kind == SORANE_LIBRARY_SEARCH_ALBUM
+            ? LIBRARY_ALBUM_DETAIL : LIBRARY_ARTIST_DETAIL;
+        defer_detail(target, mode, result->id);
+    }
+}
+
+static void update_search(library_view_t *target)
+{
+    const char *query = lv_textarea_get_text(target->search_query);
+    sorane_library_search_status_t status = sorane_library_search(
+        target->search_catalog.items, target->search_catalog.count,
+        query, strlen(query), SORANE_LIBRARY_SEARCH_MAX_RESULTS, &target->search_results);
+    lv_obj_clean(target->search_list);
+    memset(target->search_rows, 0, sizeof(target->search_rows));
+    target->search_focus = target->search_query;
+    bool show_results = status == SORANE_LIBRARY_SEARCH_OK &&
+                        target->search_results.count != 0;
+    if(!show_results) {
+        sorane_theme_set_label(target->search_message,
+            status == SORANE_LIBRARY_SEARCH_OK ? "No matches" : "Search unavailable",
+            &lv_font_montserrat_20);
+        lv_obj_clear_flag(target->search_message, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(target->search_help, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(target->search_list, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(target->search_count, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+
+    lv_obj_add_flag(target->search_message, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->search_help, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->search_list, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->search_count, LV_OBJ_FLAG_HIDDEN);
+    for(size_t i = 0; i < target->search_results.count; ++i) {
+        const sorane_library_search_item_t *result = target->search_results.items[i];
+        char metadata[2 * SORANE_LIBRARY_SEARCH_MAX_TEXT_BYTES + 4];
+        char duration[16] = "";
+        const char *artist = result->artist != NULL ? result->artist : "";
+        const char *album = result->album != NULL ? result->album : "";
+        (void)snprintf(metadata, sizeof(metadata), "%s%s%s", artist,
+                       *artist && *album ? " / " : "", album);
+        if(result->kind == SORANE_LIBRARY_SEARCH_TRACK) {
+            const sorane_demo_track_t *track = sorane_demo_track(result->id);
+            if(track != NULL) {
+                unsigned seconds = track->duration_ms / 1000u;
+                (void)snprintf(duration, sizeof(duration), "%u:%02u",
+                               seconds / 60u, seconds % 60u);
+            }
+        }
+        else if(result->kind == SORANE_LIBRARY_SEARCH_ARTIST) {
+            (void)snprintf(metadata, sizeof(metadata), "%zu albums / %zu tracks",
+                           sorane_demo_artist_album_count(result->id),
+                           sorane_demo_artist_track_count(result->id));
+        }
+        lv_obj_t *row = sorane_theme_catalog_row(target->search_list,
+            (int)i * SEARCH_ROW_HEIGHT, result->name, metadata, duration,
+            on_search_result, target);
+        if(row != NULL) {
+            lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+            lv_obj_add_event_cb(row, on_search_result, LV_EVENT_KEY, target);
+        }
+        target->search_rows[i] = row;
+    }
+    lv_obj_scroll_to_y(target->search_list, 0, LV_ANIM_OFF);
+    char count[24];
+    (void)snprintf(count, sizeof(count), "%zu%s %s", target->search_results.count,
+                   target->search_results.truncated ? "+" : "",
+                   target->search_results.count == 1u ? "match" : "matches");
+    sorane_theme_set_label(target->search_count, count, &lv_font_montserrat_12);
+}
+
+static void show_search(library_view_t *target)
+{
+    lv_obj_add_flag(target->title, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->category_label, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->list, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(target->search_launcher, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->search_panel, LV_OBJ_FLAG_HIDDEN);
+    int scroll = lv_obj_get_scroll_y(target->search_list);
+    lv_group_focus_obj(target->search_focus != NULL ? target->search_focus
+                                                    : target->search_query);
+    lv_obj_scroll_to_y(target->search_list, scroll, LV_ANIM_OFF);
+}
+
+static void close_search(library_view_t *target)
+{
+    target->searching = false;
+    target->search_composing = false;
+    lv_obj_add_flag(target->search_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(target->list, LV_OBJ_FLAG_HIDDEN);
+    update_title(target);
+    lv_group_focus_obj(target->search_launcher);
+}
+
+static void on_search_launcher(lv_event_t *event)
+{
+    library_view_t *target = lv_event_get_user_data(event);
+    cancel_scrub(target);
+    lv_textarea_set_text(target->search_query, "");
+    target->searching = true;
+    target->search_focus = target->search_query;
+    show_search(target);
+    update_search(target);
+}
+
+static void on_search_query(lv_event_t *event)
+{
+    library_view_t *target = lv_event_get_user_data(event);
+    if(lv_event_get_code(event) == LV_EVENT_DEFOCUSED) {
+        target->search_composing = false;
+        return;
+    }
+    const char *query = lv_textarea_get_text(target->search_query);
+    lv_obj_set_style_text_font(target->search_query,
+        sorane_theme_font_for_text(query, &lv_font_montserrat_14), 0);
+    if(target->searching) update_search(target);
+}
+
+/* Match Unicode scalar values without normalizing them. Disallow controls in
+ * the single-line query. A text commit is accepted or rejected as a unit. */
+static bool valid_query_insert(const char *text, size_t remaining)
+{
+    const unsigned char *p = (const unsigned char *)text;
+    while(*p != 0) {
+        unsigned lead = *p++;
+        unsigned tail = 0;
+        unsigned low = 0x80, high = 0xbf;
+        if(lead < 0x20 || lead == 0x7f) return false;
+        if(lead >= 0xc2 && lead <= 0xdf) tail = 1;
+        else if(lead >= 0xe0 && lead <= 0xef) {
+            tail = 2;
+            if(lead == 0xe0) low = 0xa0;
+            if(lead == 0xed) high = 0x9f;
+        }
+        else if(lead >= 0xf0 && lead <= 0xf4) {
+            tail = 3;
+            if(lead == 0xf0) low = 0x90;
+            if(lead == 0xf4) high = 0x8f;
+        }
+        else if(lead >= 0x80) return false;
+        if(remaining <= tail) return false;
+        remaining -= tail + 1;
+        for(unsigned i = 0; i < tail; ++i) {
+            if(*p < low || *p > high) return false;
+            ++p;
+            low = 0x80;
+            high = 0xbf;
+        }
+    }
+    return true;
+}
+
+static void on_query_insert(lv_event_t *event)
+{
+    lv_obj_t *field = lv_event_get_current_target(event);
+    const char *input = lv_event_get_param(event);
+    if(input == NULL || (input[0] == LV_KEY_DEL && input[1] == '\0')) return;
+    size_t used = strlen(lv_textarea_get_text(field));
+    if(!valid_query_insert(input, SORANE_LIBRARY_SEARCH_MAX_QUERY_BYTES - used))
+        lv_textarea_set_insert_replace(field, "");
+}
+
+static void draw_magnifier_handle(lv_event_t *event)
+{
+    lv_obj_t *handle = lv_event_get_current_target(event);
+    lv_area_t area;
+    lv_obj_get_coords(handle, &area);
+    lv_draw_rect_dsc_t dot;
+    lv_draw_rect_dsc_init(&dot);
+    dot.bg_color = lv_color_hex(SORANE_COLOR_ACCENT_DK);
+    dot.radius = 1;
+    for(int offset = 0; offset < 6; ++offset) {
+        lv_area_t pixel = {area.x1 + offset, area.y1 + offset,
+                           area.x1 + offset + 2, area.y1 + offset + 2};
+        lv_draw_rect(lv_event_get_layer(event), &dot, &pixel);
+    }
+}
+
+static void make_magnifier(lv_obj_t *parent, int x, int y)
+{
+    lv_obj_t *lens = lv_obj_create(parent);
+    lv_obj_remove_style_all(lens);
+    lv_obj_set_pos(lens, x + 2, y + 2);
+    lv_obj_set_size(lens, 12, 12);
+    lv_obj_clear_flag(lens, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(lens, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(lens, 2, 0);
+    lv_obj_set_style_border_color(lens, lv_color_hex(SORANE_COLOR_ACCENT_DK), 0);
+    lv_obj_t *handle = lv_obj_create(parent);
+    lv_obj_remove_style_all(handle);
+    lv_obj_set_pos(handle, x + 11, y + 11);
+    lv_obj_set_size(handle, 8, 8);
+    lv_obj_clear_flag(handle, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(handle, draw_magnifier_handle, LV_EVENT_DRAW_MAIN, NULL);
+}
+
+static void create_search(library_view_t *target)
+{
+    target->search_panel = lv_obj_create(target->page);
+    lv_obj_remove_style_all(target->search_panel);
+    lv_obj_set_pos(target->search_panel, 0, 0);
+    lv_obj_set_size(target->search_panel, 360, 360);
+    lv_obj_clear_flag(target->search_panel, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(target->search_panel, LV_OBJ_FLAG_EVENT_BUBBLE | LV_OBJ_FLAG_HIDDEN);
+    (void)sorane_theme_label(target->search_panel, "Search", 108, 52, 144, 28,
+        &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
+    target->search_query = lv_textarea_create(target->search_panel);
+    lv_textarea_set_one_line(target->search_query, true);
+    lv_obj_set_pos(target->search_query, 78, 89);
+    lv_obj_set_size(target->search_query, 204, 48);
+    lv_obj_set_style_pad_left(target->search_query, 38, 0);
+    lv_obj_set_style_pad_right(target->search_query, 12, 0);
+    lv_obj_set_style_pad_top(target->search_query, 14, 0);
+    lv_obj_set_style_pad_bottom(target->search_query, 0, 0);
+    lv_obj_set_style_radius(target->search_query, 24, 0);
+    lv_obj_set_style_bg_color(target->search_query, lv_color_hex(SORANE_COLOR_SURFACE_2), 0);
+    lv_obj_set_style_border_color(target->search_query, lv_color_hex(SORANE_COLOR_ACCENT_DK), 0);
+    lv_obj_set_style_border_width(target->search_query, 1, 0);
+    lv_obj_set_style_border_width(target->search_query, 2, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_width(target->search_query, 0, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_width(target->search_query, 0, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_width(target->search_query, 0,
+                                   LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_text_color(target->search_query, lv_color_hex(SORANE_COLOR_TEXT), 0);
+    lv_obj_set_style_text_color(target->search_query, lv_color_hex(SORANE_COLOR_MUTED),
+                                LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_add_flag(target->search_query, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_textarea_set_text_selection(target->search_query, true);
+    lv_textarea_set_placeholder_text(target->search_query, "Title, artist or album");
+    lv_obj_add_event_cb(target->search_query, on_query_insert, LV_EVENT_INSERT, NULL);
+    lv_obj_add_event_cb(target->search_query, on_search_query, LV_EVENT_VALUE_CHANGED, target);
+    lv_obj_add_event_cb(target->search_query, on_search_query, LV_EVENT_DEFOCUSED, target);
+    make_magnifier(target->search_panel, 90, 103);
+
+    target->search_list = lv_obj_create(target->search_panel);
+    lv_obj_remove_style_all(target->search_list);
+    lv_obj_set_pos(target->search_list, 74, 150);
+    lv_obj_set_size(target->search_list, 212, SEARCH_LIST_HEIGHT);
+    lv_obj_set_scroll_dir(target->search_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(target->search_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(target->search_list, LV_OBJ_FLAG_SCROLL_ELASTIC |
+                                          LV_OBJ_FLAG_SCROLL_CHAIN);
+    lv_obj_add_flag(target->search_list, LV_OBJ_FLAG_EVENT_BUBBLE);
+    target->search_count = sorane_theme_label(target->search_panel, "", 116, 302, 128, 17,
+        &lv_font_montserrat_12, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    target->search_message = sorane_theme_label(target->search_panel, "No matches",
+        78, 173, 204, 29, &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
+    target->search_help = sorane_theme_label(target->search_panel,
+        "Try another title, artist or album.", 63, 207, 234, 20,
+        &lv_font_montserrat_12, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
+    (void)sorane_demo_search_catalog_init(&target->search_catalog);
 }
 
 static void on_row_clicked(lv_event_t *event)
@@ -486,6 +822,10 @@ static void go_back(library_view_t *target)
         set_mode(target, entry.mode, entry.detail_id);
         return;
     }
+    if(target->searching) {
+        close_search(target);
+        return;
+    }
     if(target->context.navigate != NULL) {
         target->context.navigate(target->context.user_data, SORANE_DEST_HOME);
     }
@@ -503,6 +843,14 @@ static void on_escape(lv_event_t *event)
     if(key != LV_KEY_ESC && key != LV_KEY_BACKSPACE) return;
     library_view_t *target = lv_event_get_user_data(event);
     if(target == NULL) return;
+    if(target->searching && target->mode == LIBRARY_ROOT) {
+        if(key == LV_KEY_ESC) {
+            if(target->search_composing) target->search_composing = false;
+            else close_search(target);
+        }
+        lv_event_stop_bubbling(event);
+        return;
+    }
     if(target->press_active || target->scrub_active) {
         cancel_scrub(target);
         return;
@@ -515,7 +863,7 @@ static void on_library_key(lv_event_t *event)
 {
     if(lv_event_get_code(event) != LV_EVENT_KEY) return;
     library_view_t *target = lv_event_get_user_data(event);
-    if(target == NULL || target->mode != LIBRARY_ROOT) return;
+    if(target == NULL || target->mode != LIBRARY_ROOT || target->searching) return;
     uint32_t key = lv_event_get_key(event);
     if(key != LV_KEY_LEFT && key != LV_KEY_RIGHT) return;
     int next = (int)target->category + (key == LV_KEY_RIGHT ? 1 : 2);
@@ -831,6 +1179,14 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     if(context != NULL) target->context = *context;
     target->category = SORANE_DEMO_ALBUMS;
     target->mode = LIBRARY_ROOT;
+    target->search_ring = lv_obj_create(page);
+    lv_obj_remove_style_all(target->search_ring);
+    lv_obj_set_pos(target->search_ring, 29, 29);
+    lv_obj_set_size(target->search_ring, 302, 302);
+    lv_obj_clear_flag(target->search_ring, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(target->search_ring, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_color(target->search_ring, lv_color_hex(SORANE_COLOR_RULE), 0);
+    lv_obj_set_style_border_width(target->search_ring, 1, 0);
     lv_obj_add_event_cb(page, on_escape, LV_EVENT_KEY, target);
 
     lv_obj_add_event_cb(page, on_library_key, LV_EVENT_KEY, target);
@@ -840,8 +1196,10 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     target->title = sorane_theme_label(page, "Albums", 80, 68, 200, 28,
                                        &lv_font_montserrat_20,
                                        SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
-    target->hint = sorane_theme_label(page, library_hint, 60, 101, 240, 20,
-                                      &lv_font_montserrat_14,
+    target->category_label = sorane_theme_label(page, "Albums", 92, 100, 122, 22,
+        &lv_font_montserrat_14, SORANE_COLOR_ACCENT_DK, LV_TEXT_ALIGN_CENTER);
+    target->hint = sorane_theme_label(page, library_hint, 110, 300, 140, 18,
+                                      &lv_font_montserrat_12,
                                       SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     target->detail_title = sorane_theme_label(page, "", 80, 71, 200, 28,
                                               &lv_font_montserrat_20,
@@ -892,6 +1250,21 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     target->az_hint = sorane_theme_label(target->az_popup, "", 8, 49, 214, 20,
         &lv_font_montserrat_14, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
     lv_obj_add_flag(target->az_popup, LV_OBJ_FLAG_HIDDEN);
+    target->search_launcher = sorane_theme_button(page, "Search Library", 218, 86, 64, 48,
+                                                  false, on_search_launcher, target);
+    lv_obj_add_flag(lv_obj_get_child(target->search_launcher, 0), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_pad_all(target->search_launcher, 0, 0);
+    lv_obj_set_style_shadow_width(target->search_launcher, 0, 0);
+    make_magnifier(target->search_launcher, 22, 14);
+    lv_obj_set_style_radius(target->search_launcher, 24, 0);
+    lv_obj_set_style_bg_color(target->search_launcher, lv_color_hex(SORANE_COLOR_SURFACE), 0);
+    lv_obj_set_style_border_color(target->search_launcher, lv_color_hex(SORANE_COLOR_ACCENT_DK), 0);
+    lv_obj_set_style_border_width(target->search_launcher, 1, 0);
+    lv_obj_set_style_outline_pad(target->search_launcher, -2, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_pad(target->search_launcher, -2, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_color(target->search_launcher, lv_color_hex(SORANE_COLOR_ACCENT_DK),
+                                   LV_STATE_FOCUS_KEY);
+    create_search(target);
     update_title(target);
     render_list(target, 0);
 }
@@ -906,7 +1279,48 @@ void sorane_library_refresh(lv_obj_t *page, const sorane_ui_context_t *context)
 {
     if(page == NULL || view.page != page) return;
     if(context != NULL) view.context = *context;
+    if(view.mode == LIBRARY_ROOT && view.searching) {
+        show_search(&view);
+        return;
+    }
     update_title(&view);
     render_list(&view, view.mode == LIBRARY_ROOT
                        ? view.root_scroll_y : view.detail_scroll_y);
+}
+
+bool sorane_library_search_visible(void)
+{
+    return view.searching && view.mode == LIBRARY_ROOT;
+}
+
+bool sorane_library_search_query_focused(void)
+{
+    return sorane_library_search_visible() &&
+           lv_obj_has_state(view.search_query, LV_STATE_FOCUSED);
+}
+
+void sorane_library_search_commit_text(const char *text)
+{
+    if(text == NULL || !sorane_library_search_query_focused()) return;
+    view.search_composing = false;
+    size_t used = strlen(lv_textarea_get_text(view.search_query));
+    if(valid_query_insert(text, SORANE_LIBRARY_SEARCH_MAX_QUERY_BYTES - used))
+        lv_textarea_add_text(view.search_query, text);
+}
+
+void sorane_library_search_set_composing(bool composing)
+{
+    view.search_composing = composing && sorane_library_search_query_focused();
+}
+
+void sorane_library_search_wheel(int x, int y, int steps)
+{
+    if(!sorane_library_search_visible() ||
+       lv_obj_has_flag(view.search_list, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_area_t area;
+    lv_obj_get_coords(view.search_list, &area);
+    if(x < area.x1 || x > area.x2 || y < area.y1 || y > area.y2) return;
+    if(steps < -3) steps = -3;
+    if(steps > 3) steps = 3;
+    lv_obj_scroll_by_bounded(view.search_list, 0, steps * SEARCH_ROW_HEIGHT, LV_ANIM_OFF);
 }

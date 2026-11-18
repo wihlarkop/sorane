@@ -56,6 +56,8 @@ void sorane_theme_apply_page_variant(lv_obj_t *page,
                                      sorane_theme_variant_t variant);
 void sorane_theme_set_label(lv_obj_t *label, const char *text,
                             const lv_font_t *latin_font);
+const lv_font_t *sorane_theme_font_for_text(const char *text,
+                                           const lv_font_t *latin_font);
 lv_obj_t *sorane_theme_label(lv_obj_t *parent, const char *text,
                              int x, int y, int width, int height,
                              const lv_font_t *font, uint32_t color,
@@ -78,6 +80,11 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
                                 const char *metadata, const char *trailing,
                                 sorane_row_state_t state, bool dark,
                                 lv_event_cb_t callback, void *user_data);
+/* The catalog variant places the trailing value beside the title so that
+ * artist and album metadata have a full rail of their own. */
+lv_obj_t *sorane_theme_catalog_row(lv_obj_t *parent, int y, const char *title,
+                                   const char *metadata, const char *trailing,
+                                   lv_event_cb_t callback, void *user_data);
 bool sorane_theme_rect_inside_safe_circle(int x, int y, int width, int height,
                                           int exterior_margin);
 
