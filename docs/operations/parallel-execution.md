@@ -77,3 +77,37 @@ These are **examples, not standing authorizations**; `src/screens/` and `src/pla
 One owner-scoped **design-only** issue may ask Codex to produce **2–3 original UI concepts**, interaction diagrams, circle-safe layout geometry, navigation map and a decision table for the proposed MVP. Design agents may perform independent read-only research/concept options; one writer integrates a concise design document and/or permitted mock/reference visuals. They **must not** change `src/ui.c`, create executable features, invent UI package compatibility or declare owner design approval.
 
 After owner selects a direction and accepts the roadmap, convert chosen features into small implementation issues with true DAG and file reservations. Then Codex implements the authorized independent READY set.
+
+## Host extension handoff
+
+[HOST-EXT-01 #52](https://github.com/wihlarkop/sorane/issues/52) uses base `0eaaae499a673f3806cd932f6ba680632e1c6741`. That base contains the HUX-04 merge after the owner's Windows 8/8 acceptance and the merged DE Hybrid kit at `b2a1ba900c0be8bf5e685b11a42fd63123f6d528`.
+
+| Worktree under `build-win/host-ext` | Branch | Worker commit | Ownership |
+| --- | --- | --- | --- |
+| `lyrics` | `codex/host-ext-lyrics` | `54fa2f166d2f9d8934552110de30655357e72ee3` | LRC, demo fixtures and Artwork Focus/Lyrics |
+| `search` | `codex/host-ext-search` | `5c53c5587db13db092f79a46415663687831f773` | Catalog projection, fixtures and Search proposal |
+| `artwork` | `codex/host-ext-artwork` | `cbd13cd5c4eb56596d4ea2ad1857a098ba474709` | Artwork renderer, LVGL cache and Now Playing |
+| `integration` | `codex/host-ext-52` | See the draft PR | Build, SDL fixture, docs and serialized Artwork Focus image wiring |
+
+Three child agents ran concurrently with the parent. They inherited the session model and effort. The runtime did not report their effective identities. The integrator wired the Artwork Focus image after the Lyrics worker released that screen.
+
+- **Lyrics** uses original in-memory LRC for Last Train, Slowly with cues at 2.0, 6.0 and 12.5 seconds. Blue Distance has no lines, Paper Satellites has a deliberately malformed fixture and A Map of Glass retains the demo fallback. The view owns at most one parsed document and copies lines into bounded buffers before display. The parser caps input at 64 KiB and 4,096 timestamps.
+- **Artwork** uses one cache per view, keyed by stable track ID and fixed dimensions. Now Playing and Artwork Focus retain 38,880 and 58,800 pixel bytes respectively, plus metadata and alignment. Track changes regenerate the cover on the UI thread. Missing IDs get a generic motif. Resource failures keep the decorative artwork. CPU time and heap high-water marks were not profiled.
+- **Search** projects 26 items into a 64-item caller-owned catalog without heap allocation. Visible Search awaits owner approval of the [360 x 360 design and interaction contract](../design/search/README.md).
+
+### Host verification
+
+Windows MSVC Release build, SDL dummy smoke and CTest (10/10) passed. The native Windows SDL fixture passed using scripted events through the Windows SDL backend and saved 33 frames at 360 x 360. The fixture covers the Home carousel, right-edge Back, hold A-Z, Queue, Collections, opening Artwork Focus, vertical swipes, keyboard Up/Down, lyric timing, pause/seek and fallback states. Frame inspection caught a metadata overlap in Lyrics, which was fixed by placing the metadata above the synchronized lines. The Search proposal was rendered separately. See the draft PR for the exact-HEAD hosted checks. No device verification was part of this batch.
+
+### Consolidated Windows acceptance
+
+After independent review of the exact draft HEAD, run from that checkout in PowerShell.
+
+```powershell
+cmake -S . -B build-win -G "Visual Studio 17 2022" -A x64
+cmake --build build-win --config Release --parallel 2
+ctest --test-dir build-win -C Release --output-on-failure
+& .\build-win\Release\sorane-preview.exe
+```
+
+Check warm artwork in Now Playing and Artwork Focus across track changes. In Library Tracks, choose Last Train, Slowly, seek to a known timestamp and swipe up on the artwork. Check timestamp changes while playing, pausing, seeking and reopening Lyrics. Try Blue Distance (Mira Sol), Paper Satellites and A Map of Glass for the empty, invalid and existing demo treatments. Check keyboard Up/Down, right-edge Back, Home wrap, Library hold A-Z, Queue, Collections and exit. Review the Search SVG at the same checkpoint. Owner manual acceptance for #52 is **NOT RUN**.

@@ -1,8 +1,10 @@
 #include "screens.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "artwork/fallback_image.h"
 #include "demo_lyrics.h"
 #include "lyrics/demo_lrc.h"
 #include "theme.h"
@@ -11,7 +13,8 @@ enum {
     ART_SIZE = 140,
     ART_X = 110,
     ART_Y = 50,
-    LYRICS_TRANSITION_MS = 180
+    LYRICS_TRANSITION_MS = 180,
+    LYRICS_SWIPE_DISTANCE = 50
 };
 
 typedef struct {
@@ -23,6 +26,7 @@ typedef struct {
     lv_obj_t *artwork_ring;
     lv_obj_t *artwork_core;
     lv_obj_t *artwork_center;
+    lv_obj_t *fallback_image;
     lv_obj_t *lyrics_surface;
     lv_obj_t *track_title;
     lv_obj_t *artist;
@@ -36,6 +40,8 @@ typedef struct {
     lv_obj_t *time;
     lv_obj_t *hint;
     bool lyrics_visible;
+    bool swipe_pending;
+    lv_point_t swipe_start;
     char track_id[SORANE_PLAYER_TRACK_ID_CAP];
     sorane_lrc_status lrc_status;
     sorane_lrc_document *lrc;
@@ -68,7 +74,8 @@ static void make_artwork(lv_obj_t *parent)
     if(view.artwork == NULL) return;
     lv_obj_set_pos(view.artwork, ART_X, ART_Y);
     lv_obj_set_size(view.artwork, ART_SIZE, ART_SIZE);
-    lv_obj_clear_flag(view.artwork, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(view.artwork, LV_OBJ_FLAG_SCROLLABLE |
+                                    LV_OBJ_FLAG_SCROLL_CHAIN);
     lv_obj_add_flag(view.artwork, LV_OBJ_FLAG_CLICKABLE |
                                   LV_OBJ_FLAG_CLICK_FOCUSABLE |
                                   LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -105,6 +112,8 @@ static void make_artwork(lv_obj_t *parent)
                                    LV_RADIUS_CIRCLE, SORANE_COLOR_ACCENT);
     view.artwork_center = make_shape(view.artwork, 0, 0, 10, 10,
                                      LV_RADIUS_CIRCLE, 0xF2E6CE);
+    view.fallback_image = sorane_artwork_image_create(view.artwork, ART_SIZE,
+                                                      ART_SIZE);
 }
 
 static void update_artwork(focus_view_t *v, uint32_t seed)
@@ -292,6 +301,8 @@ static void set_mode(focus_view_t *v, bool lyrics_visible, bool animate)
 {
     if(v == NULL || v->lyrics_visible == lyrics_visible) return;
     v->lyrics_visible = lyrics_visible;
+    lv_obj_set_y(v->track_title, lyrics_visible ? 100 : 208);
+    lv_obj_set_y(v->artist, lyrics_visible ? 125 : 235);
 
     if(lyrics_visible) {
         lv_obj_add_flag(v->artwork, LV_OBJ_FLAG_HIDDEN);
@@ -345,6 +356,8 @@ static void update(focus_view_t *v)
     sorane_player_snapshot_t snapshot;
     if(v->context.player == NULL ||
        !sorane_player_snapshot(v->context.player, &snapshot)) {
+        if(v->fallback_image != NULL)
+            lv_obj_add_flag(v->fallback_image, LV_OBJ_FLAG_HIDDEN);
         sorane_theme_set_label(v->track_title, "No track selected",
                                &lv_font_montserrat_18);
         sorane_theme_set_label(v->artist, "Demo player unavailable",
@@ -373,7 +386,8 @@ static void update(focus_view_t *v)
                                ? snapshot.current_artist
                                : "Unknown artist",
                            &lv_font_montserrat_14);
-    update_artwork(v, snapshot.current_artwork_seed);
+    if(!sorane_artwork_image_update(v->fallback_image, snapshot.current_track_id))
+        update_artwork(v, snapshot.current_artwork_seed);
     lv_bar_set_range(v->progress, 0,
                      snapshot.duration_ms > 0
                          ? (int32_t)snapshot.duration_ms
@@ -403,30 +417,45 @@ static void artwork_event(lv_event_t *event)
     if(v == NULL) return;
 
     lv_event_code_t code = lv_event_get_code(event);
-    if(code == LV_EVENT_GESTURE) {
-        lv_indev_t *indev = lv_indev_active();
-        if(indev == NULL) return;
-
-        lv_dir_t direction = lv_indev_get_gesture_dir(indev);
-        if(direction == LV_DIR_TOP || direction == LV_DIR_BOTTOM) {
-            /* A vertical artwork gesture is owned here, never by shell route
-             * arbitration. Artwork is inset from the right-edge return lane. */
-            lv_event_stop_bubbling(event);
-            set_mode(v, direction == LV_DIR_TOP, true);
-            update(v);
-        }
-    }
-    else if(code == LV_EVENT_KEY) {
+    if(code == LV_EVENT_KEY) {
         uint32_t key = lv_event_get_key(event);
-        if(key == LV_KEY_UP) {
-            set_mode(v, true, true);
-            update(v);
-        }
-        else if(key == LV_KEY_DOWN) {
-            set_mode(v, false, true);
-            update(v);
-        }
+        if(key != LV_KEY_UP && key != LV_KEY_DOWN) return;
+        v->swipe_pending = false;
+        set_mode(v, key == LV_KEY_UP, true);
+        update(v);
+        return;
     }
+
+    lv_indev_t *indev = lv_indev_active();
+    if(indev == NULL || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return;
+    if(code == LV_EVENT_PRESSED) {
+        lv_indev_get_point(indev, &v->swipe_start);
+        v->swipe_pending = true;
+        return;
+    }
+    bool commit = code == LV_EVENT_RELEASED && v->swipe_pending;
+    v->swipe_pending = false;
+    if(!commit) return;
+
+    /* Compare the endpoints so a slow or briefly interrupted drag still
+     * works. The press target is inset from the separate right-edge lane. */
+    lv_point_t end;
+    lv_indev_get_point(indev, &end);
+    int dx = end.x - v->swipe_start.x;
+    int dy = end.y - v->swipe_start.y;
+    if(abs(dy) < LYRICS_SWIPE_DISTANCE || abs(dy) <= abs(dx)) return;
+    set_mode(v, dy < 0, true);
+    update(v);
+}
+
+static void bind_lyrics_navigation(lv_obj_t *target)
+{
+    lv_obj_add_event_cb(target, artwork_event, LV_EVENT_PRESSED, &view);
+    lv_obj_add_event_cb(target, artwork_event, LV_EVENT_RELEASED, &view);
+    lv_obj_add_event_cb(target, artwork_event, LV_EVENT_PRESS_LOST, &view);
+    lv_obj_add_event_cb(target, artwork_event, LV_EVENT_KEY, &view);
+    lv_group_t *group = lv_group_get_default();
+    if(group != NULL) lv_group_add_obj(group, target);
 }
 
 void sorane_artwork_focus_create(lv_obj_t *page,
@@ -442,12 +471,7 @@ void sorane_artwork_focus_create(lv_obj_t *page,
     /* Focus is the intentionally dark, immersive route in the approved kit. */
     sorane_theme_apply_page_variant(page, SORANE_THEME_DARK);
     make_artwork(page);
-    if(view.artwork != NULL) {
-        lv_obj_add_event_cb(view.artwork, artwork_event, LV_EVENT_GESTURE, &view);
-        lv_obj_add_event_cb(view.artwork, artwork_event, LV_EVENT_KEY, &view);
-        lv_group_t *group = lv_group_get_default();
-        if(group != NULL) lv_group_add_obj(group, view.artwork);
-    }
+    if(view.artwork != NULL) bind_lyrics_navigation(view.artwork);
 
     view.track_title = sorane_theme_label(
         page, "", 72, 208, 216, 24, &lv_font_montserrat_18,
@@ -467,19 +491,19 @@ void sorane_artwork_focus_create(lv_obj_t *page,
         page, "LYRICS", 96, 76, 168, 18, &lv_font_montserrat_14,
         SORANE_COLOR_DARK_ACCENT, LV_TEXT_ALIGN_CENTER);
     view.lyric_previous = sorane_theme_label(
-        page, "", 92, 151, 176, 28, &lv_font_montserrat_14,
+        page, "", 72, 151, 216, 28, &lv_font_montserrat_14,
         SORANE_COLOR_DARK_MUTED, LV_TEXT_ALIGN_CENTER);
     view.lyric_active = sorane_theme_label(
-        page, "", 72, 186, 216, 30, &lv_font_montserrat_16,
+        page, "", 60, 186, 240, 30, &lv_font_montserrat_16,
         SORANE_COLOR_DARK_ACCENT, LV_TEXT_ALIGN_CENTER);
     view.lyric_next = sorane_theme_label(
-        page, "", 92, 223, 176, 28, &lv_font_montserrat_14,
+        page, "", 72, 223, 216, 28, &lv_font_montserrat_14,
         SORANE_COLOR_DARK_MUTED, LV_TEXT_ALIGN_CENTER);
     view.lyrics_unavailable = sorane_theme_label(
         page, "", 72, 188, 216, 26, &lv_font_montserrat_18,
         SORANE_COLOR_DARK_TEXT, LV_TEXT_ALIGN_CENTER);
     view.lyrics_detail = sorane_theme_label(
-        page, "", 88, 221, 184, 30, &lv_font_montserrat_12,
+        page, "", 72, 221, 216, 30, &lv_font_montserrat_12,
         SORANE_COLOR_DARK_MUTED, LV_TEXT_ALIGN_CENTER);
 
     view.progress = lv_bar_create(page);
@@ -507,7 +531,8 @@ void sorane_artwork_focus_create(lv_obj_t *page,
     if(view.lyrics_surface != NULL) {
         lv_obj_set_pos(view.lyrics_surface, 74, 78);
         lv_obj_set_size(view.lyrics_surface, 212, 180);
-        lv_obj_clear_flag(view.lyrics_surface, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(view.lyrics_surface, LV_OBJ_FLAG_SCROLLABLE |
+                                               LV_OBJ_FLAG_SCROLL_CHAIN);
         lv_obj_add_flag(view.lyrics_surface, LV_OBJ_FLAG_CLICKABLE |
                                             LV_OBJ_FLAG_CLICK_FOCUSABLE |
                                             LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -521,13 +546,8 @@ void sorane_artwork_focus_create(lv_obj_t *page,
                                        LV_STATE_FOCUSED);
         lv_obj_set_style_outline_pad(view.lyrics_surface, 1,
                                      LV_STATE_FOCUSED);
-        lv_obj_add_event_cb(view.lyrics_surface, artwork_event,
-                            LV_EVENT_GESTURE, &view);
-        lv_obj_add_event_cb(view.lyrics_surface, artwork_event,
-                            LV_EVENT_KEY, &view);
+        bind_lyrics_navigation(view.lyrics_surface);
         lv_obj_add_flag(view.lyrics_surface, LV_OBJ_FLAG_HIDDEN);
-        lv_group_t *group = lv_group_get_default();
-        if(group != NULL) lv_group_add_obj(group, view.lyrics_surface);
     }
 
     lv_obj_add_flag(view.lyrics_heading, LV_OBJ_FLAG_HIDDEN);

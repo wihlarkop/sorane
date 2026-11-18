@@ -73,6 +73,10 @@ set(SORANE_HOST_UI_SOURCES
     src/screens/library_extras.c
     src/demo_lyrics.c
     src/demo_collections.c
+    src/lyrics/lrc.c
+    src/lyrics/demo_lrc.c
+    src/artwork/fallback.c
+    src/artwork/fallback_image.c
 )
 add_executable(sorane-preview src/main.c ${SORANE_HOST_UI_SOURCES})
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
@@ -93,6 +97,32 @@ if(SORANE_REDUCED_MOTION)
 endif()
 add_test(NAME sorane-host-visual COMMAND sorane-host-visual)
 set_tests_properties(sorane-host-visual PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+add_executable(sorane-demo-lrc-fixtures
+    src/lyrics/test_demo_lrc.c src/lyrics/demo_lrc.c src/lyrics/lrc.c src/demo_library.c)
+target_include_directories(sorane-demo-lrc-fixtures PRIVATE src)
+add_test(NAME sorane-demo-lrc-fixtures COMMAND sorane-demo-lrc-fixtures)
+
+# Keep the bounded demo projection exercised while the Search UI is gated.
+add_executable(sorane-demo-search-fixtures
+    src/library/demo_search_fixtures.c src/library/demo_search.c
+    src/library/search.c src/demo_library.c)
+target_include_directories(sorane-demo-search-fixtures PRIVATE src)
+add_test(NAME sorane-demo-search-fixtures COMMAND sorane-demo-search-fixtures)
+
+add_executable(sorane-lrc-fixtures tools/lyrics/test_lrc.c src/lyrics/lrc.c)
+target_include_directories(sorane-lrc-fixtures PRIVATE src/lyrics)
+add_test(NAME sorane-lrc-fixtures COMMAND sorane-lrc-fixtures)
+
+add_executable(sorane-search-fixtures tools/search/search_fixtures.c src/library/search.c)
+target_include_directories(sorane-search-fixtures PRIVATE src src/library)
+add_test(NAME sorane-search-fixtures COMMAND sorane-search-fixtures)
+add_subdirectory(tools/artwork)
+
+add_executable(sorane-artwork-image-fixtures
+    src/artwork/fallback_image_fixture.c src/artwork/fallback.c src/artwork/fallback_image.c)
+target_link_libraries(sorane-artwork-image-fixtures PRIVATE lvgl)
+add_test(NAME sorane-artwork-image-fixtures COMMAND sorane-artwork-image-fixtures)
 
 # Compile the Linux adapter against the native Linux host ABI as a source check.
 # Cross builds are deliberately excluded until S3-TGT-01 supplies verified

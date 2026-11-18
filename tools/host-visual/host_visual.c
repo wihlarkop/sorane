@@ -75,6 +75,17 @@ static void tap(int x, int y)
     pump(220);
 }
 
+static void key(SDL_Keycode code)
+{
+    SDL_Event event = {0};
+    event.type = SDL_KEYDOWN;
+    event.key.windowID = window_id;
+    event.key.state = SDL_PRESSED;
+    event.key.keysym.sym = code;
+    CHECK(SDL_PushEvent(&event) == 1);
+    pump(250);
+}
+
 static void swipe(int x, int y, int dx, int dy)
 {
     mouse(SDL_MOUSEMOTION, x, y);
@@ -91,6 +102,17 @@ static lv_obj_t *label(lv_obj_t *obj, const char *text)
        strcmp(lv_label_get_text(obj), text) == 0) return obj;
     for(uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
         lv_obj_t *found = label(lv_obj_get_child(obj, (int32_t)i), text);
+        if(found != NULL) return found;
+    }
+    return NULL;
+}
+
+static lv_obj_t *visible_image(lv_obj_t *obj)
+{
+    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    if(lv_obj_check_type(obj, &lv_image_class)) return obj;
+    for(uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t *found = visible_image(lv_obj_get_child(obj, (int32_t)i));
         if(found != NULL) return found;
     }
     return NULL;
@@ -188,6 +210,78 @@ static void home(const char *name, const char *destination)
         CHECK(queue_glyph == (strcmp(destination, "Queue") == 0));
     }
     frame(name);
+}
+
+static void check_lyrics(sorane_player_t *player)
+{
+    CHECK(sorane_player_select_track(player, "track_last_train"));
+    CHECK(sorane_player_pause(player));
+    CHECK(sorane_player_seek(player, 0));
+    tap(180, 91);
+    CHECK(visible_image(lv_screen_active()) != NULL);
+    frame("artwork-focus-local");
+    swipe(180, 153, 0, -86);
+    CHECK(label(lv_screen_active(), "LYRICS") != NULL);
+    CHECK(label(lv_screen_active(), "Waiting for lyrics") != NULL);
+    lv_obj_t *artist = label(lv_screen_active(), "Mira Sol");
+    lv_obj_t *upcoming = label(lv_screen_active(), "The platform hums");
+    CHECK(artist != NULL && upcoming != NULL);
+    if(artist != NULL && upcoming != NULL) {
+        lv_area_t artist_area, upcoming_area;
+        lv_obj_get_coords(artist, &artist_area);
+        lv_obj_get_coords(upcoming, &upcoming_area);
+        CHECK(artist_area.y2 < upcoming_area.y1);
+    }
+    frame("lyrics-local-start");
+
+    CHECK(sorane_player_seek(player, 1900));
+    CHECK(sorane_player_play(player));
+    pump(800);
+    lv_obj_t *line = label(lv_screen_active(), "The platform hums");
+    CHECK(line != NULL && lv_color_eq(lv_obj_get_style_text_color(line, 0),
+                                      lv_color_hex(SORANE_COLOR_DARK_ACCENT)));
+    frame("lyrics-local-active");
+    CHECK(sorane_player_pause(player));
+    CHECK(sorane_player_seek(player, 15000));
+    pump(350);
+    line = label(lv_screen_active(), "Night folds into dawn");
+    CHECK(line != NULL && lv_color_eq(lv_obj_get_style_text_color(line, 0),
+                                      lv_color_hex(SORANE_COLOR_DARK_ACCENT)));
+    frame("lyrics-local-seek");
+    sorane_player_snapshot_t snapshot = {0};
+    CHECK(sorane_player_snapshot(player, &snapshot));
+    CHECK(snapshot.position_ms == 15000 && !snapshot.playing);
+
+    CHECK(sorane_player_select_track(player, "track_blue_distance"));
+    pump(350);
+    CHECK(label(lv_screen_active(), "No lyrics saved") != NULL);
+    frame("lyrics-empty");
+    CHECK(sorane_player_select_track(player, "track_paper_satellites"));
+    pump(350);
+    CHECK(label(lv_screen_active(), "Invalid lyrics") != NULL);
+    frame("lyrics-invalid");
+    CHECK(sorane_player_select_track(player, "track_blue_distance_live"));
+    pump(350);
+    CHECK(label(lv_screen_active(), "Lyrics unavailable") != NULL);
+    frame("lyrics-unavailable");
+    CHECK(sorane_player_select_track(player, "track_map_of_glass"));
+    CHECK(sorane_player_seek(player, 7000));
+    pump(350);
+    line = label(lv_screen_active(), "A quiet line of light");
+    CHECK(line != NULL && lv_color_eq(lv_obj_get_style_text_color(line, 0),
+                                      lv_color_hex(SORANE_COLOR_DARK_ACCENT)));
+    frame("lyrics-demo-fallback");
+
+    key(SDLK_DOWN);
+    CHECK(label(lv_screen_active(), "LYRICS") == NULL);
+    key(SDLK_UP);
+    CHECK(label(lv_screen_active(), "LYRICS") != NULL);
+    swipe(180, 112, 0, 85);
+    CHECK(label(lv_screen_active(), "LYRICS") == NULL);
+    swipe(344, 180, -70, 0);
+    CHECK(label(lv_screen_active(), "NOW PLAYING") != NULL);
+    CHECK(visible_image(lv_screen_active()) != NULL);
+    frame("now-playing-return");
 }
 
 int main(int argc, char **argv)
@@ -296,6 +390,15 @@ int main(int argc, char **argv)
     mouse(SDL_MOUSEBUTTONUP, 315, 220);
     CHECK(label(lv_screen_active(), "Jumped to S") != NULL);
     frame("library-scrub-committed");
+
+    swipe(344, 180, -70, 0);
+    home("home-after-scrub", "Library");
+    swipe(170, 151, 70, 0);
+    tap(180, 151);
+    CHECK(label(lv_screen_active(), "NOW PLAYING") != NULL);
+    CHECK(visible_image(lv_screen_active()) != NULL);
+    frame("now-playing-artwork");
+    check_lyrics(&player);
 
     sorane_platform_deinit(&platform);
     sorane_player_deinit(&player);
