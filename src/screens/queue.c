@@ -6,12 +6,12 @@
 #include "theme.h"
 
 enum {
-    QUEUE_LIST_X = 86,
-    QUEUE_LIST_Y = 180,
-    QUEUE_LIST_WIDTH = 188,
-    QUEUE_LIST_HEIGHT = 96,
+    QUEUE_LIST_X = 84,
+    QUEUE_LIST_Y = 152,
+    QUEUE_LIST_WIDTH = 192,
     QUEUE_ROW_HEIGHT = 48,
-    QUEUE_VISIBLE_ROWS = QUEUE_LIST_HEIGHT / QUEUE_ROW_HEIGHT,
+    QUEUE_VISIBLE_ROWS = 3,
+    QUEUE_LIST_HEIGHT = QUEUE_VISIBLE_ROWS * QUEUE_ROW_HEIGHT,
     MAX_QUEUE_ROWS = 64
 };
 
@@ -140,7 +140,7 @@ static void refresh_view(queue_view_t *target)
 
     char heading[48];
     if(next_count > QUEUE_VISIBLE_ROWS) {
-        (void)snprintf(heading, sizeof(heading), "UP NEXT  /  2 OF %u",
+        (void)snprintf(heading, sizeof(heading), "UP NEXT  /  %u  /  SCROLL",
                        (unsigned)next_count);
     }
     else {
@@ -150,10 +150,9 @@ static void refresh_view(queue_view_t *target)
     sorane_theme_set_label(target->up_next_heading, heading,
                            &lv_font_montserrat_12);
 
+    int previous_scroll = target->scroll_y;
     clear_rows(target);
-    size_t visible_data_count = next_count < MAX_QUEUE_ROWS
-        ? next_count : MAX_QUEUE_ROWS;
-    for(size_t row_index = 0; row_index < visible_data_count; ++row_index) {
+    for(size_t row_index = 0; row_index < next_count; ++row_index) {
         size_t queue_index = first_next + row_index;
         sorane_player_track_info_t track = {0};
         bool available = sorane_player_queue_track(target->context.player,
@@ -177,8 +176,11 @@ static void refresh_view(queue_view_t *target)
 
     int max_scroll = (int)(next_count > QUEUE_VISIBLE_ROWS
         ? (next_count - QUEUE_VISIBLE_ROWS) * QUEUE_ROW_HEIGHT : 0u);
-    if(target->scroll_y > max_scroll) target->scroll_y = max_scroll;
-    lv_obj_scroll_to_y(target->list, target->scroll_y, LV_ANIM_OFF);
+    if(previous_scroll < 0) previous_scroll = 0;
+    if(previous_scroll > max_scroll) previous_scroll = max_scroll;
+    lv_obj_update_layout(target->list);
+    lv_obj_scroll_to_y(target->list, previous_scroll, LV_ANIM_OFF);
+    target->scroll_y = lv_obj_get_scroll_y(target->list);
 }
 
 void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
@@ -188,27 +190,27 @@ void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
     memset(&view, 0, sizeof(view));
     view.page = page;
     if(context != NULL) view.context = *context;
-    (void)sorane_theme_label(page, "QUEUE", 84, 42, 192, 18,
+    (void)sorane_theme_label(page, "QUEUE", 120, 42, 120, 18,
         &lv_font_montserrat_12, SORANE_COLOR_ACCENT_DK, LV_TEXT_ALIGN_CENTER);
-    (void)sorane_theme_label(page, "Current Track", 84, 63, 192, 22,
+    (void)sorane_theme_label(page, "Current Track", 90, 61, 180, 25,
         &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
-    view.current_title = sorane_theme_label(page, "", 90, 93, 180, 21,
+    view.current_title = sorane_theme_label(page, "", 90, 88, 180, 21,
         &lv_font_montserrat_16, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
-    view.current_context = sorane_theme_label(page, "", 90, 116, 180, 18,
+    view.current_context = sorane_theme_label(page, "", 84, 109, 192, 18,
         &lv_font_montserrat_12, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     view.empty_current = sorane_theme_label(page, "", 90, 103, 180, 24,
         &lv_font_montserrat_16, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *rule = lv_obj_create(page);
     if(rule != NULL) {
-        lv_obj_set_pos(rule, 96, 145);
+        lv_obj_set_pos(rule, 96, 129);
         lv_obj_set_size(rule, 168, 1);
         lv_obj_clear_flag(rule, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_style_bg_color(rule, lv_color_hex(SORANE_COLOR_RULE), 0);
         lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(rule, 0, 0);
     }
-    view.up_next_heading = sorane_theme_label(page, "UP NEXT", 90, 154,
-        180, 18, &lv_font_montserrat_12, SORANE_COLOR_MUTED,
+    view.up_next_heading = sorane_theme_label(page, "UP NEXT", 96, 134,
+        168, 17, &lv_font_montserrat_12, SORANE_COLOR_MUTED,
         LV_TEXT_ALIGN_LEFT);
 
     view.list = lv_obj_create(page);
@@ -216,6 +218,7 @@ void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
     lv_obj_set_size(view.list, QUEUE_LIST_WIDTH, QUEUE_LIST_HEIGHT);
     lv_obj_add_flag(view.list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(view.list, LV_DIR_VER);
+    lv_obj_set_scroll_snap_y(view.list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(view.list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(view.list, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(view.list, 0, 0);
@@ -224,6 +227,7 @@ void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
                               LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(view.list, LV_OPA_50, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(view.list, 3, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(view.list, 2, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(view.list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
     lv_obj_add_event_cb(view.list, update_scroll, LV_EVENT_SCROLL, &view);
     view.empty_queue = sorane_theme_label(page, "", QUEUE_LIST_X, 192,

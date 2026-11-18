@@ -8,10 +8,10 @@
 
 enum {
     LIST_X = 84,
-    LIST_Y = 104,
+    LIST_Y = 112,
     LIST_WIDTH = 192,
-    LIST_HEIGHT = 192,
     ROW_HEIGHT = 48,
+    LIST_HEIGHT = 3 * ROW_HEIGHT,
     MAX_ROWS = 32,
     MODE_COUNT = 3
 };
@@ -69,7 +69,7 @@ static const char *const category_titles[] = {
     "Favorites", "Playlists", "Album Artists"
 };
 static const char *const category_meta[] = {
-    "Tracks you keep close", "Curated listening sets", "Music by artist"
+    "Saved tracks", "Listening sets", "Music by artist"
 };
 static const char *const category_counts[] = {
     "3", "3", "4"
@@ -300,7 +300,7 @@ static void render_rows(void)
         bool playing = have_snapshot &&
             strcmp(snapshot.current_track_id, track->id) == 0;
         if(playing) {
-            (void)snprintf(metadata, sizeof(metadata), "%s  ·  PLAYING", artist);
+            (void)snprintf(metadata, sizeof(metadata), "PLAYING / %s", artist);
         }
         else {
             (void)snprintf(metadata, sizeof(metadata), "%s", artist);
@@ -325,6 +325,7 @@ static void render_rows(void)
         (void)sorane_theme_flat_row(view.list, 0, 0, LIST_WIDTH, ROW_HEIGHT,
             title, metadata, "", SORANE_ROW_DISABLED, false, NULL, NULL);
     }
+    lv_obj_update_layout(view.list);
     lv_obj_scroll_to_y(view.list, view.scroll_y[view.mode], LV_ANIM_OFF);
 }
 
@@ -407,19 +408,26 @@ void sorane_library_extras_create(lv_obj_t *page, const sorane_ui_context_t *con
     lv_obj_add_event_cb(page, on_edge_gesture, LV_EVENT_RELEASED, &view);
     lv_obj_add_event_cb(page, on_edge_gesture, LV_EVENT_PRESS_LOST, &view);
 
-    view.title = sorane_theme_label(page, "Collections", 84, 42,
-        192, 28, &lv_font_montserrat_20, SORANE_COLOR_TEXT,
+    view.title = sorane_theme_label(page, "Collections", 95, 56,
+        170, 28, &lv_font_montserrat_20, SORANE_COLOR_TEXT,
         LV_TEXT_ALIGN_CENTER);
-    view.subtitle = sorane_theme_label(page, "", 80, 74, 200, 16,
+    view.subtitle = sorane_theme_label(page, "", 84, 88, 192, 18,
         &lv_font_montserrat_12, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     view.list = lv_obj_create(page);
     lv_obj_set_pos(view.list, LIST_X, LIST_Y);
     lv_obj_set_size(view.list, LIST_WIDTH, LIST_HEIGHT);
     lv_obj_set_scroll_dir(view.list, LV_DIR_VER);
+    lv_obj_set_scroll_snap_y(view.list, LV_SCROLL_SNAP_START);
     lv_obj_set_scrollbar_mode(view.list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(view.list, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(view.list, 0, 0);
     lv_obj_set_style_pad_all(view.list, 0, 0);
+    lv_obj_set_style_bg_color(view.list, lv_color_hex(SORANE_COLOR_ACCENT),
+                              LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(view.list, LV_OPA_50, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(view.list, 3, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(view.list, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(view.list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
     lv_obj_add_flag(view.list, LV_OBJ_FLAG_SCROLLABLE);
 
     render_current_state();
