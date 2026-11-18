@@ -7,12 +7,13 @@ typedef enum {
     SORANE_DEST_NOW_PLAYING = 0,
     SORANE_DEST_LIBRARY,
     SORANE_DEST_QUEUE,
+    /* Retained numeric value for compatibility; no active Global Menu route. */
     SORANE_DEST_MENU,
-    /* HUX routes are appended to keep existing S2 destination values stable. */
+    /* New routes append after legacy values to preserve stored destination ids. */
     SORANE_DEST_HOME,
     SORANE_DEST_ARTWORK_FOCUS,
     SORANE_DEST_COLLECTIONS,
-    /* Logical presentation state within Artwork Focus; not a new screen. */
+    /* Lyrics is an Artwork Focus state, not an independently allocated page. */
     SORANE_DEST_LYRICS
 } sorane_destination_t;
 
