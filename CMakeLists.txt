@@ -58,8 +58,7 @@ endif()
 
 # LVGL's SDL backend is compiled into LVGL and requires SDL includes/linkage.
 target_link_libraries(lvgl PUBLIC ${SORANE_SDL_TARGET})
-add_executable(sorane-preview
-    src/main.c
+set(SORANE_HOST_UI_SOURCES
     src/platform/host_sdl.c
     src/ui.c
     src/theme.c
@@ -75,6 +74,7 @@ add_executable(sorane-preview
     src/demo_lyrics.c
     src/demo_collections.c
 )
+add_executable(sorane-preview src/main.c ${SORANE_HOST_UI_SOURCES})
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
 target_include_directories(sorane-preview PRIVATE src)
 if(SORANE_REDUCED_MOTION)
@@ -85,6 +85,14 @@ endif()
 enable_testing()
 add_subdirectory(tools/device)
 add_subdirectory(tools/library-gesture)
+add_executable(sorane-host-visual tools/host-visual/host_visual.c ${SORANE_HOST_UI_SOURCES})
+target_link_libraries(sorane-host-visual PRIVATE lvgl ${SORANE_SDL_TARGET})
+target_include_directories(sorane-host-visual PRIVATE src)
+if(SORANE_REDUCED_MOTION)
+    target_compile_definitions(sorane-host-visual PRIVATE SORANE_REDUCED_MOTION=1)
+endif()
+add_test(NAME sorane-host-visual COMMAND sorane-host-visual)
+set_tests_properties(sorane-host-visual PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
 # Compile the Linux adapter against the native Linux host ABI as a source check.
 # Cross builds are deliberately excluded until S3-TGT-01 supplies verified

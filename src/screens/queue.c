@@ -196,7 +196,7 @@ void sorane_queue_create(lv_obj_t *page, const sorane_ui_context_t *context)
         &lv_font_montserrat_20, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
     view.current_title = sorane_theme_label(page, "", 90, 88, 180, 21,
         &lv_font_montserrat_16, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
-    view.current_context = sorane_theme_label(page, "", 84, 109, 192, 18,
+    view.current_context = sorane_theme_label(page, "", 64, 109, 232, 18,
         &lv_font_montserrat_12, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);
     view.empty_current = sorane_theme_label(page, "", 90, 103, 180, 24,
         &lv_font_montserrat_16, SORANE_COLOR_MUTED, LV_TEXT_ALIGN_CENTER);

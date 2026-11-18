@@ -158,7 +158,7 @@ static int run_sdl_mouse(void)
 
     int x = (rail.x1 + rail.x2) / 2;
     int start_y = (label.y1 + label.y2) / 2;
-    int end_y = rail.y1 + (rail.y2 - rail.y1) * 3 / 4;
+    int end_y = rail.y1 + (rail.y2 - rail.y1) * 2 / 3;
     size_t selection = current_selection(&view);
 
     /* A press well short of the hold deadline must not arm the scrubber. */
@@ -178,15 +178,13 @@ static int run_sdl_mouse(void)
     CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, x, end_y));
     CHECK(view.scrub_active && view.shown_bucket != start_bucket);
     CHECK(current_selection(&view) == selection);
-    printf("A-Z sample at y=%d targets %c / %c and shows '%s'\n",
-           end_y, view.shown_bucket, view.scrub_bucket, lv_label_get_text(view.hint));
-    CHECK(strcmp(lv_label_get_text(view.hint), "Preview W / release to jump") == 0);
-    CHECK(strcmp(lv_label_get_text(view.az_letter), "W") == 0);
+    CHECK(strcmp(lv_label_get_text(view.hint), "Preview S / release to jump") == 0);
+    CHECK(strcmp(lv_label_get_text(view.az_letter), "S") == 0);
     size_t expected = nearest_bucket_item(&view, view.scrub_bucket, NULL);
     CHECK(expected != selection && expected < view.item_count);
     CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, x, end_y));
     CHECK(!view.scrub_active && current_selection(&view) == expected);
-    CHECK(strcmp(lv_label_get_text(view.hint), "Jumped to W") == 0);
+    CHECK(strcmp(lv_label_get_text(view.hint), "Jumped to S") == 0);
     CHECK(view.mode == LIBRARY_ROOT);
 
     /* Escape cancels a live hold without a jump, opening a row, or leaving Library. */

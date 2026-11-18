@@ -387,10 +387,10 @@ static void update_title(library_view_t *target)
     }
 
     sorane_theme_set_label(target->title, heading, &lv_font_montserrat_14);
-    lv_obj_set_pos(target->title, 96, 58);
+    lv_obj_set_pos(target->title, 96, 49);
     lv_obj_set_size(target->title, 168, 18);
-    lv_obj_set_pos(target->detail_title, 80, 82);
-    lv_obj_set_pos(target->detail_context, 80, 112);
+    lv_obj_set_pos(target->detail_title, 80, 72);
+    lv_obj_set_pos(target->detail_context, 80, 102);
     sorane_theme_set_label(target->detail_title, detail_name, &lv_font_montserrat_20);
     sorane_theme_set_label(target->detail_context, context_text, &lv_font_montserrat_14);
     lv_obj_clear_flag(target->title, LV_OBJ_FLAG_HIDDEN);

@@ -200,6 +200,11 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
     lv_obj_set_pos(row, x, y);
     lv_obj_set_size(row, width, height);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    /* All row children use coordinates relative to the full hit target. */
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_set_style_shadow_width(row, 0, 0);
+    lv_obj_set_style_transform_width(row, 0, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(row, 0, LV_STATE_PRESSED);
     lv_obj_set_style_radius(row, 0, 0);
     lv_obj_set_style_bg_color(row,
                               lv_color_hex(row_color(variant,
@@ -240,23 +245,27 @@ lv_obj_t *sorane_theme_flat_row(lv_obj_t *parent, int x, int y, int width,
         }
     }
 
-    int trailing_width = trailing != NULL && trailing[0] != '\0' ? 42 : 0;
-    int text_x = 12;
-    int text_width = width - text_x - trailing_width - 8;
-    if(text_width < 48) text_width = 48;
-    int title_height = metadata != NULL && metadata[0] != '\0' ? 21 : height - 4;
-    lv_obj_t *title_label = sorane_theme_label(row, title, text_x, 3,
-        text_width, title_height, &lv_font_montserrat_16, text_color,
+    const int label_height = 20; /* Includes the 19px CJK fallback line. */
+    const int text_x = 12;
+    const int right_inset = 8;
+    const int column_gap = 6;
+    const bool has_metadata = metadata != NULL && metadata[0] != '\0';
+    const int trailing_width = trailing != NULL && trailing[0] != '\0' ? 42 : 0;
+    const int trailing_x = width - right_inset - trailing_width;
+    const int text_width = trailing_x - text_x - (trailing_width ? column_gap : 0);
+    const int center_y = (height - label_height) / 2;
+    const int title_y = has_metadata ? (height - 2 * label_height - 1) / 2 : center_y;
+    (void)sorane_theme_label(row, title, text_x, title_y,
+        text_width, label_height, &lv_font_montserrat_16, text_color,
         LV_TEXT_ALIGN_LEFT);
-    (void)title_label;
-    if(metadata != NULL && metadata[0] != '\0') {
-        (void)sorane_theme_label(row, metadata, text_x, height - 19,
-            text_width, 16, &lv_font_montserrat_12, muted_color,
+    if(has_metadata) {
+        (void)sorane_theme_label(row, metadata, text_x, title_y + label_height + 1,
+            text_width, label_height, &lv_font_montserrat_12, muted_color,
             LV_TEXT_ALIGN_LEFT);
     }
     if(trailing_width != 0) {
-        (void)sorane_theme_label(row, trailing, width - trailing_width - 8, 0,
-            trailing_width, height, &lv_font_montserrat_12,
+        (void)sorane_theme_label(row, trailing, trailing_x, center_y + 2,
+            trailing_width, label_height, &lv_font_montserrat_12,
             muted_color, LV_TEXT_ALIGN_RIGHT);
     }
     lv_obj_t *divider = lv_obj_create(row);
