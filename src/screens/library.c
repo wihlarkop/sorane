@@ -864,6 +864,7 @@ static void create_view(library_view_t *target, lv_obj_t *page,
                               LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(target->list, LV_OPA_50, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(target->list, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(target->list, 2, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(target->list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
     lv_obj_add_event_cb(target->list, on_list_scroll, LV_EVENT_SCROLL, target);
     lv_obj_add_event_cb(target->list, on_category_swipe, LV_EVENT_PRESSED, target);
