@@ -12,6 +12,21 @@
 static sorane_platform_t platform;
 static const char *capture_dir;
 static int failures;
+static uint32_t window_id;
+static const uint32_t fixture_mouse_id = UINT32_MAX - 1;
+
+static int SDLCALL filter_fixture_input(void *data, SDL_Event *event)
+{
+    (void)data;
+    /* A windowed capture can run on an active desktop. Only the fixture's
+     * mouse events should drive its scripted route sequence. */
+    if(event->type == SDL_MOUSEMOTION) return event->motion.which == fixture_mouse_id;
+    if(event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP)
+        return event->button.which == fixture_mouse_id;
+    if(event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_LEAVE)
+        return 0;
+    return 1;
+}
 
 #define CHECK(condition) do { if(!(condition)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); \
@@ -33,14 +48,17 @@ static void mouse(uint32_t type, int x, int y)
 {
     SDL_Event event = {0};
     event.type = type;
-    /* LVGL's SDL driver uses UINT32_MAX for the default display. */
+
     if(type == SDL_MOUSEMOTION) {
-        event.motion.windowID = UINT32_MAX;
+        event.motion.windowID = window_id;
+        event.motion.which = fixture_mouse_id;
         event.motion.state = SDL_BUTTON_LMASK;
         event.motion.x = x;
         event.motion.y = y;
     } else {
-        event.button.windowID = UINT32_MAX;
+        event.button.windowID = window_id;
+        event.button.which = fixture_mouse_id;
+        event.button.state = type == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
         event.button.button = SDL_BUTTON_LEFT;
         event.button.x = x;
         event.button.y = y;
@@ -182,6 +200,11 @@ int main(int argc, char **argv)
         sorane_platform_deinit(&platform);
         return 1;
     }
+    SDL_Renderer *renderer = lv_sdl_window_get_renderer(lv_display_get_default());
+    SDL_Window *window = SDL_RenderGetWindow(renderer);
+    window_id = window != NULL ? SDL_GetWindowID(window) : 0;
+    CHECK(window_id != 0);
+    SDL_SetEventFilter(filter_fixture_input, NULL);
     sorane_ui_init(&player);
     pump(350);
     swipe(170, 151, 70, 0);
