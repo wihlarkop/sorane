@@ -84,6 +84,7 @@ endif()
 # The pure parser fixture is portable and is built on both host platforms.
 enable_testing()
 add_subdirectory(tools/device)
+add_subdirectory(tools/library-gesture)
 
 # Compile the Linux adapter against the native Linux host ABI as a source check.
 # Cross builds are deliberately excluded until S3-TGT-01 supplies verified

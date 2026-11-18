@@ -90,6 +90,8 @@ typedef struct {
     lv_point_t mode_press_origin;
     bool mode_press_active;
     bool mode_swiping;
+    lv_obj_t *mode_press_row;
+    sorane_demo_kind_t pending_category;
     bool edge_press_active;
     char scrub_bucket;
     char shown_bucket;
@@ -573,14 +575,50 @@ static void on_library_edge(lv_event_t *event)
     }
 }
 
+static void commit_pending_category(void *user_data)
+{
+    library_view_t *target = user_data;
+    if(target == NULL || target->mode != LIBRARY_ROOT) return;
+
+    target->category = target->pending_category;
+    target->root_selected = 0;
+    target->root_scroll_y = 0;
+    target->history_depth = 0;
+    /* The click event has already been dispatched (or suppressed by scroll).
+     * Clear a possible stale row pointer before replacing list children. */
+    target->ignore_next_click = NULL;
+    target->mode_press_row = NULL;
+    update_title(target);
+    render_list(target, 0);
+}
+
+static lv_obj_t *row_for_event_target(library_view_t *target, lv_obj_t *object)
+{
+    if(target == NULL || object == NULL) return NULL;
+    for(size_t i = 0; i < target->item_count; ++i) {
+        lv_obj_t *row = target->row_buttons[i];
+        for(lv_obj_t *current = object; current != NULL && current != target->list;
+            current = lv_obj_get_parent(current)) {
+            if(current == row) return row;
+        }
+    }
+    return NULL;
+}
+
 static void on_category_swipe(lv_event_t *event)
 {
     library_view_t *target = lv_event_get_user_data(event);
     if(target == NULL || target->mode != LIBRARY_ROOT) return;
     lv_event_code_t code = lv_event_get_code(event);
     if(code == LV_EVENT_PRESS_LOST) {
+        if(target->mode_press_row != NULL &&
+           target->ignore_next_click == target->mode_press_row) {
+            /* LVGL will not send CLICKED after PRESS_LOST. */
+            target->ignore_next_click = NULL;
+        }
         target->mode_press_active = false;
         target->mode_swiping = false;
+        target->mode_press_row = NULL;
         return;
     }
     lv_indev_t *indev = lv_event_get_indev(event);
@@ -591,6 +629,8 @@ static void on_category_swipe(lv_event_t *event)
         target->mode_press_origin = point;
         target->mode_press_active = true;
         target->mode_swiping = false;
+        target->mode_press_row = row_for_event_target(target,
+                                                       lv_event_get_target(event));
     }
     else if(target->mode_press_active && code == LV_EVENT_PRESSING) {
         int dx = point.x - target->mode_press_origin.x;
@@ -599,7 +639,10 @@ static void on_category_swipe(lv_event_t *event)
         int abs_dy = dy < 0 ? -dy : dy;
         if(abs_dx >= 32 && abs_dx > abs_dy) {
             target->mode_swiping = true;
-            lv_indev_wait_release(indev);
+            /* A horizontal mode swipe owns this release. Keep LVGL's normal
+             * release dispatch so the category can commit on release; consume
+             * the row click that LVGL would otherwise send immediately after. */
+            target->ignore_next_click = target->mode_press_row;
         }
     }
     else if(target->mode_press_active && code == LV_EVENT_RELEASED) {
@@ -607,15 +650,12 @@ static void on_category_swipe(lv_event_t *event)
         if(target->mode_swiping) {
             int next = (int)target->category + (dx < 0 ? 1 : 2);
             if(next >= 3) next -= 3;
-            target->category = category_for_index((size_t)next);
-            target->root_selected = 0;
-            target->root_scroll_y = 0;
-            target->history_depth = 0;
-            update_title(target);
-            render_list(target, 0);
+            target->pending_category = category_for_index((size_t)next);
+            (void)lv_async_call(commit_pending_category, target);
         }
         target->mode_press_active = false;
         target->mode_swiping = false;
+        target->mode_press_row = NULL;
     }
 }
 
