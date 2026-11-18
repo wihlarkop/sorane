@@ -97,6 +97,18 @@ static void text_input(const char *text)
     pump(80);
 }
 
+static void text_input_burst(const char *text)
+{
+    for(size_t i = 0; text[i] != '\0'; ++i) {
+        SDL_Event event = {0};
+        event.type = SDL_TEXTINPUT;
+        event.text.windowID = window_id;
+        event.text.text[0] = text[i];
+        event.text.text[1] = '\0';
+        CHECK(SDL_PushEvent(&event) == 1);
+    }
+}
+
 static lv_obj_t *focused(void)
 {
     for(lv_indev_t *indev = lv_indev_get_next(NULL); indev != NULL;
@@ -378,6 +390,19 @@ static void check_search(sorane_player_t *player)
     CHECK(sorane_theme_rect_inside_safe_circle(query_area.x1, query_area.y1, 204, 48, 0));
     CHECK(strcmp(lv_textarea_get_text(query), "") == 0);
     CHECK(label(lv_screen_active(), "26 matches") != NULL);
+
+    char burst[41];
+    for(size_t i = 0; i < sizeof(burst) - 1u; ++i)
+        burst[i] = (char)('a' + i % 26u);
+    burst[sizeof(burst) - 1u] = '\0';
+    text_input_burst(burst);
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strlen(lv_textarea_get_text(query)) == 32u);
+    CHECK(strncmp(lv_textarea_get_text(query), burst, 32u) == 0);
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strcmp(lv_textarea_get_text(query), burst) == 0);
+    lv_textarea_set_text(query, "");
+
     text_input("Blue Distance");
     CHECK(strcmp(lv_textarea_get_text(query), "Blue Distance") == 0);
     CHECK(label(lv_screen_active(), "5 matches") != NULL);

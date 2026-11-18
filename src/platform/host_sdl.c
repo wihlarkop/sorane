@@ -25,6 +25,7 @@ typedef struct {
     SDL_Event events[32];
     size_t count;
     uint32_t window_id;
+    bool deferred;
 } search_events_t;
 
 /* Collect under SDL's event queue lock. Dispatch outside it so LVGL and the
@@ -46,17 +47,23 @@ static int SDLCALL collect_search_event(void *data, SDL_Event *event)
     default: return 1;
     }
     if(id != batch->window_id) return 1;
-    if(batch->count < sizeof(batch->events) / sizeof(batch->events[0]))
+    if(batch->count < sizeof(batch->events) / sizeof(batch->events[0])) {
         batch->events[batch->count++] = *event;
-    return 0;
+        return 0;
+    }
+
+    /* Keep overflow queued for the next host pump. LVGL also reads SDL's
+     * queue, so the caller must defer lv_timer_handler() while this is true. */
+    batch->deferred = true;
+    return 1;
 }
 
-static void pump_search_input(void)
+static bool pump_search_input(void)
 {
-    if(search_input == NULL || !search_input->visible()) return;
+    if(search_input == NULL || !search_input->visible()) return false;
     SDL_Renderer *renderer = lv_sdl_window_get_renderer(lv_display_get_default());
     SDL_Window *window = renderer != NULL ? SDL_RenderGetWindow(renderer) : NULL;
-    if(window == NULL) return;
+    if(window == NULL) return false;
 
     search_events_t batch = {.window_id = SDL_GetWindowID(window)};
     SDL_PumpEvents();
@@ -85,6 +92,7 @@ static void pump_search_input(void)
             }
         }
     }
+    return batch.deferred;
 }
 
 /*
@@ -145,8 +153,8 @@ bool sorane_platform_pump(sorane_platform_t *platform)
 
     if(lv_display_get_default() == NULL) return false;
 
-    pump_search_input();
-    lv_timer_handler();
+    bool search_events_deferred = pump_search_input();
+    if(!search_events_deferred) lv_timer_handler();
 
     /* SDL_QUIT calls lv_deinit() inside the LVGL SDL driver's event timer. */
     if(!lv_is_initialized()) {
