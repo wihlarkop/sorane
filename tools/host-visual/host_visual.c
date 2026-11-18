@@ -264,13 +264,13 @@ int main(int argc, char **argv)
     tap(180, 151);
     CHECK(label(lv_screen_active(), "Albums") != NULL);
 
-    mouse(SDL_MOUSEMOTION, 277, 128);
-    mouse(SDL_MOUSEBUTTONDOWN, 277, 128);
+    mouse(SDL_MOUSEMOTION, 150, 148);
+    mouse(SDL_MOUSEBUTTONDOWN, 150, 148);
     pump(480);
-    mouse(SDL_MOUSEMOTION, 277, 220);
+    mouse(SDL_MOUSEMOTION, 315, 220);
     CHECK(label(lv_screen_active(), "Preview S / release to jump") != NULL);
     frame("library-scrub-preview");
-    mouse(SDL_MOUSEBUTTONUP, 277, 220);
+    mouse(SDL_MOUSEBUTTONUP, 315, 220);
     CHECK(label(lv_screen_active(), "Jumped to S") != NULL);
     frame("library-scrub-committed");
 

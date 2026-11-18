@@ -6,17 +6,13 @@
 #include "demo_library.h"
 
 enum {
-    LIBRARY_LIST_X = 64,
+    LIBRARY_LIST_X = 70,
     LIBRARY_LIST_Y = 124,
-    LIBRARY_LIST_WIDTH = 186,
+    LIBRARY_LIST_WIDTH = 220,
     LIBRARY_LIST_HEIGHT = 144,
     LIBRARY_DETAIL_LIST_X = 70,
     LIBRARY_DETAIL_LIST_WIDTH = 220,
     LIBRARY_ROW_HEIGHT = 48,
-    LIBRARY_AZ_X = 254,
-    LIBRARY_AZ_Y = LIBRARY_LIST_Y,
-    LIBRARY_AZ_WIDTH = 48,
-    LIBRARY_AZ_HEIGHT = LIBRARY_LIST_HEIGHT,
     MAX_ITEMS = 64,
     ALPHABET_BUCKETS = 28,
     MAX_NAV_DEPTH = 2,
@@ -58,7 +54,9 @@ typedef struct {
     lv_obj_t *hint;
     lv_obj_t *detail_title;
     lv_obj_t *detail_context;
-    lv_obj_t *az_rail;
+    lv_obj_t *az_popup;
+    lv_obj_t *az_hint;
+    lv_obj_t *scrub_row;
     lv_obj_t *az_letter;
     lv_obj_t *list;
     lv_timer_t *feedback_timer;
@@ -101,7 +99,7 @@ typedef struct {
 static library_view_t view;
 static const char *const category_labels[] = { "Albums", "Artists", "Tracks" };
 static const char bucket_labels[ALPHABET_BUCKETS + 1] = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-static const char library_hint[] = "Swipe list / Hold A-Z";
+static const char library_hint[] = "Hold a row for A-Z";
 
 static void set_mode(library_view_t *target, library_mode_t mode, const char *detail_id);
 static void on_row_clicked(lv_event_t *event);
@@ -403,10 +401,6 @@ static void set_mode(library_view_t *target, library_mode_t mode, const char *de
 {
     target->mode = mode;
     target->detail_id = detail_id;
-    if(target->az_rail != NULL) {
-        if(mode == LIBRARY_ROOT) lv_obj_clear_flag(target->az_rail, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(target->az_rail, LV_OBJ_FLAG_HIDDEN);
-    }
     update_title(target);
     render_list(target, mode == LIBRARY_ROOT ? target->root_scroll_y : target->detail_scroll_y);
     if(mode == LIBRARY_ROOT) {
@@ -656,10 +650,10 @@ static int bucket_index(char bucket)
 
 static char bucket_for_y(int y)
 {
-    int local_y = y - LIBRARY_AZ_Y;
+    int local_y = y - LIBRARY_LIST_Y;
     if(local_y < 0) local_y = 0;
-    if(local_y >= LIBRARY_AZ_HEIGHT) local_y = LIBRARY_AZ_HEIGHT - 1;
-    int index = local_y * ALPHABET_BUCKETS / LIBRARY_AZ_HEIGHT;
+    if(local_y >= LIBRARY_LIST_HEIGHT) local_y = LIBRARY_LIST_HEIGHT - 1;
+    int index = local_y * ALPHABET_BUCKETS / LIBRARY_LIST_HEIGHT;
     if(index >= ALPHABET_BUCKETS) index = ALPHABET_BUCKETS - 1;
     return bucket_labels[index];
 }
@@ -710,9 +704,9 @@ static void update_scrub_visual(library_view_t *target, char bucket)
     const char *preview = target->scrub_bucket == '\0' ? "Other" : letter;
     char line[40];
     (void)snprintf(line, sizeof(line), "Preview %s / release to jump", preview);
-    sorane_theme_set_label(target->hint, line, &lv_font_montserrat_14);
+    sorane_theme_set_label(target->az_hint, line, &lv_font_montserrat_14);
     sorane_theme_set_label(target->az_letter, preview,
-                           target->scrub_bucket == '\0' ? &lv_font_montserrat_12
+                           target->scrub_bucket == '\0' ? &lv_font_montserrat_20
                                                         : &lv_font_montserrat_24);
 }
 
@@ -728,7 +722,11 @@ static void cancel_scrub(library_view_t *target)
         target->feedback_timer = NULL;
     }
     sorane_theme_set_label(target->hint, library_hint, &lv_font_montserrat_14);
-    sorane_theme_set_label(target->az_letter, "A-Z", &lv_font_montserrat_14);
+    lv_obj_add_flag(target->az_popup, LV_OBJ_FLAG_HIDDEN);
+    if(target->scrub_row != NULL) {
+        lv_obj_clear_flag(target->scrub_row, LV_OBJ_FLAG_PRESS_LOCK);
+        target->scrub_row = NULL;
+    }
     target->press_active = false;
     target->scrub_active = false;
     target->press_indev = NULL;
@@ -772,6 +770,12 @@ static void arm_scrub(lv_timer_t *timer)
     }
 
     target->scrub_active = true;
+    target->mode_press_active = false;
+    target->mode_swiping = false;
+    target->mode_press_row = NULL;
+    target->ignore_next_click = target->scrub_row;
+    lv_obj_add_flag(target->scrub_row, LV_OBJ_FLAG_PRESS_LOCK);
+    lv_obj_clear_flag(target->az_popup, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_scroll_dir(target->list, LV_DIR_NONE);
     update_scrub_visual(target, bucket_for_y(point.y));
 }
@@ -784,8 +788,12 @@ static void on_az_input(lv_event_t *event)
     if(indev == NULL || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return;
 
     if(code == LV_EVENT_PRESSED) {
-        if(target->press_active || target->item_count == 0) return;
+        if(target->press_active || target->mode != LIBRARY_ROOT) return;
+        lv_obj_t *row = row_for_event_target(target, lv_event_get_target(event));
+        if(row == NULL) return;
+        target->ignore_next_click = NULL;
         cancel_scrub(target);
+        target->scrub_row = row;
         target->press_indev = indev;
         target->press_active = true;
         lv_indev_get_point(indev, &target->press_origin);
@@ -810,13 +818,6 @@ static void on_az_input(lv_event_t *event)
         return;
     }
 
-    /* Leaving the rail sideways cancels. Vertical movement clamps to the
-     * endpoints so the first and last buckets remain easy to reach. */
-    if(point.x < LIBRARY_AZ_X - HOLD_SLOP ||
-       point.x >= LIBRARY_AZ_X + LIBRARY_AZ_WIDTH + HOLD_SLOP) {
-        cancel_scrub(target);
-        return;
-    }
     char bucket = bucket_for_y(point.y);
     if(bucket != target->shown_bucket) update_scrub_visual(target, bucket);
     if(code == LV_EVENT_RELEASED) finish_scrub(target);
@@ -867,36 +868,30 @@ static void create_view(library_view_t *target, lv_obj_t *page,
     lv_obj_set_style_pad_right(target->list, 2, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(target->list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
     lv_obj_add_event_cb(target->list, on_list_scroll, LV_EVENT_SCROLL, target);
+    lv_obj_add_event_cb(target->list, on_az_input, LV_EVENT_PRESSED, target);
+    lv_obj_add_event_cb(target->list, on_az_input, LV_EVENT_PRESSING, target);
+    lv_obj_add_event_cb(target->list, on_az_input, LV_EVENT_RELEASED, target);
+    lv_obj_add_event_cb(target->list, on_az_input, LV_EVENT_PRESS_LOST, target);
     lv_obj_add_event_cb(target->list, on_category_swipe, LV_EVENT_PRESSED, target);
     lv_obj_add_event_cb(target->list, on_category_swipe, LV_EVENT_PRESSING, target);
     lv_obj_add_event_cb(target->list, on_category_swipe, LV_EVENT_RELEASED, target);
     lv_obj_add_event_cb(target->list, on_category_swipe, LV_EVENT_PRESS_LOST, target);
 
-    target->az_rail = lv_obj_create(page);
-    lv_obj_set_pos(target->az_rail, LIBRARY_AZ_X, LIBRARY_AZ_Y);
-    lv_obj_set_size(target->az_rail, LIBRARY_AZ_WIDTH, LIBRARY_AZ_HEIGHT);
-    lv_obj_clear_flag(target->az_rail, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(target->az_rail, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK);
-    lv_obj_set_style_radius(target->az_rail, 18, 0);
-    lv_obj_set_style_bg_color(target->az_rail, lv_color_hex(SORANE_COLOR_SURFACE), 0);
-    lv_obj_set_style_bg_color(target->az_rail, lv_color_hex(SORANE_COLOR_PRESSED),
-                              LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(target->az_rail, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(target->az_rail, 0, 0);
-    lv_obj_set_style_pad_all(target->az_rail, 0, 0);
-    lv_obj_set_style_outline_color(target->az_rail,
-                                   lv_color_hex(SORANE_COLOR_ACCENT_DK),
-                                   LV_STATE_FOCUSED);
-    lv_obj_set_style_outline_width(target->az_rail, 2, LV_STATE_FOCUSED);
-    lv_obj_set_style_outline_pad(target->az_rail, 1, LV_STATE_FOCUSED);
-    target->az_letter = sorane_theme_label(target->az_rail, "A-Z", 4,
-        (LIBRARY_AZ_HEIGHT - 26) / 2, LIBRARY_AZ_WIDTH - 8, 26,
-        &lv_font_montserrat_14,
-        SORANE_COLOR_ACCENT_DK, LV_TEXT_ALIGN_CENTER);
-    lv_obj_add_event_cb(target->az_rail, on_az_input, LV_EVENT_PRESSED, target);
-    lv_obj_add_event_cb(target->az_rail, on_az_input, LV_EVENT_PRESSING, target);
-    lv_obj_add_event_cb(target->az_rail, on_az_input, LV_EVENT_RELEASED, target);
-    lv_obj_add_event_cb(target->az_rail, on_az_input, LV_EVENT_PRESS_LOST, target);
+    target->az_popup = lv_obj_create(page);
+    lv_obj_set_pos(target->az_popup, 64, 136);
+    lv_obj_set_size(target->az_popup, 232, 88);
+    lv_obj_clear_flag(target->az_popup, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(target->az_popup, 0, 0);
+    lv_obj_set_style_radius(target->az_popup, 16, 0);
+    lv_obj_set_style_border_width(target->az_popup, 1, 0);
+    lv_obj_set_style_border_color(target->az_popup, lv_color_hex(SORANE_COLOR_RULE), 0);
+    lv_obj_set_style_bg_color(target->az_popup, lv_color_hex(SORANE_COLOR_SURFACE), 0);
+    lv_obj_set_style_bg_opa(target->az_popup, LV_OPA_COVER, 0);
+    target->az_letter = sorane_theme_label(target->az_popup, "", 8, 10, 214, 35,
+        &lv_font_montserrat_24, SORANE_COLOR_ACCENT_DK, LV_TEXT_ALIGN_CENTER);
+    target->az_hint = sorane_theme_label(target->az_popup, "", 8, 49, 214, 20,
+        &lv_font_montserrat_14, SORANE_COLOR_TEXT, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(target->az_popup, LV_OBJ_FLAG_HIDDEN);
     update_title(target);
     render_list(target, 0);
 }

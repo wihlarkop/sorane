@@ -141,33 +141,25 @@ static int run_sdl_mouse(void)
     sorane_library_create(page, &context);
     CHECK(sdl_pump(&platform, 250));
 
-    lv_area_t rail;
-    lv_obj_get_coords(view.az_rail, &rail);
-    lv_area_t label;
-    lv_obj_get_coords(view.az_letter, &label);
-    CHECK(label.x1 >= rail.x1 && label.x2 <= rail.x2);
-    CHECK(label.y1 >= rail.y1 && label.y2 <= rail.y2);
-    CHECK(sorane_theme_rect_inside_safe_circle(rail.x1, rail.y1,
-        lv_area_get_width(&rail), lv_area_get_height(&rail), 3));
     lv_area_t list_area;
     lv_obj_get_coords(view.list, &list_area);
     CHECK(lv_area_get_height(&list_area) == 3 * LIBRARY_ROW_HEIGHT);
-    CHECK(list_area.x2 < rail.x1);
     CHECK(sorane_theme_rect_inside_safe_circle(list_area.x1, list_area.y1,
         lv_area_get_width(&list_area), lv_area_get_height(&list_area), 3));
 
-    int x = (rail.x1 + rail.x2) / 2;
-    int start_y = (label.y1 + label.y2) / 2;
-    int end_y = rail.y1 + (rail.y2 - rail.y1) * 2 / 3;
+    int x = 150;
+    int start_y = list_area.y1 + LIBRARY_ROW_HEIGHT / 2;
+    int end_y = list_area.y1 + 96;
+    int end_x = list_area.x2 + 25;
     size_t selection = current_selection(&view);
 
     /* A press well short of the hold deadline must not arm the scrubber. */
     CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONDOWN, x, start_y));
     CHECK(view.press_active && !view.scrub_active);
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, x, end_y));
+    CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, end_x, end_y));
     CHECK(sdl_pump(&platform, HOLD_MS));
     CHECK(!view.scrub_active);
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, x, end_y));
+    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, end_x, end_y));
     CHECK(current_selection(&view) == selection);
 
     CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONDOWN, x, start_y));
@@ -175,14 +167,19 @@ static int run_sdl_mouse(void)
     CHECK(sdl_pump(&platform, HOLD_MS));
     CHECK(view.scrub_active);
     char start_bucket = view.shown_bucket;
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, x, end_y));
+    CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, end_x, end_y));
     CHECK(view.scrub_active && view.shown_bucket != start_bucket);
+    CHECK(!lv_obj_has_flag(view.az_popup, LV_OBJ_FLAG_HIDDEN));
+    lv_area_t popup;
+    lv_obj_get_coords(view.az_popup, &popup);
+    CHECK(sorane_theme_rect_inside_safe_circle(popup.x1, popup.y1,
+        lv_area_get_width(&popup), lv_area_get_height(&popup), 0));
     CHECK(current_selection(&view) == selection);
-    CHECK(strcmp(lv_label_get_text(view.hint), "Preview S / release to jump") == 0);
+    CHECK(strcmp(lv_label_get_text(view.az_hint), "Preview S / release to jump") == 0);
     CHECK(strcmp(lv_label_get_text(view.az_letter), "S") == 0);
     size_t expected = nearest_bucket_item(&view, view.scrub_bucket, NULL);
     CHECK(expected != selection && expected < view.item_count);
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, x, end_y));
+    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, end_x, end_y));
     CHECK(!view.scrub_active && current_selection(&view) == expected);
     CHECK(strcmp(lv_label_get_text(view.hint), "Jumped to S") == 0);
     CHECK(view.mode == LIBRARY_ROOT);
@@ -197,16 +194,6 @@ static int run_sdl_mouse(void)
     CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, x, start_y));
     CHECK(current_selection(&view) == expected && navigation_count == 0);
 
-    /* An armed pointer can slide sideways to cancel without using a keyboard. */
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONDOWN, x, start_y));
-    CHECK(sdl_pump(&platform, HOLD_MS));
-    CHECK(view.scrub_active);
-    int outside_x = rail.x1 - HOLD_SLOP - 1;
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEMOTION, outside_x, start_y));
-    CHECK(!view.scrub_active && !view.press_active);
-    CHECK(sdl_mouse(&platform, id, SDL_MOUSEBUTTONUP, outside_x, start_y));
-    CHECK(current_selection(&view) == expected && navigation_count == 0);
-    CHECK(view.mode == LIBRARY_ROOT);
     sorane_platform_deinit(&platform);
     puts("SDL mouse Library A-Z press, hold, slide, commit and cancel: PASS");
     return 0;
@@ -281,10 +268,10 @@ int main(int argc, char **argv)
     CHECK(lv_obj_get_scroll_y(view.list) > 0);
 
     /* The A-Z hold still activates and commits on the ordinary release. */
-    pointer_sample(indev, 270, 205, LV_INDEV_STATE_PRESSED);
+    pointer_sample(indev, 150, 205, LV_INDEV_STATE_PRESSED);
     pump(HOLD_MS + 10);
     CHECK(view.scrub_active);
-    pointer_sample(indev, 270, 205, LV_INDEV_STATE_RELEASED);
+    pointer_sample(indev, 150, 205, LV_INDEV_STATE_RELEASED);
     pump(5);
     CHECK(!view.scrub_active);
     CHECK(view.mode == LIBRARY_ROOT);
