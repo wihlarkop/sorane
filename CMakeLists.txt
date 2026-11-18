@@ -3,6 +3,7 @@ project(sorane_host LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+option(SORANE_REDUCED_MOTION "Use reduced-motion UI transitions" OFF)
 include(FetchContent)
 
 # Windows: build SDL2 locally with MSVC; no pkg-config, sudo, vcpkg or WSL required.
@@ -76,6 +77,9 @@ add_executable(sorane-preview
 )
 target_link_libraries(sorane-preview PRIVATE lvgl ${SORANE_SDL_TARGET})
 target_include_directories(sorane-preview PRIVATE src)
+if(SORANE_REDUCED_MOTION)
+    target_compile_definitions(sorane-preview PRIVATE SORANE_REDUCED_MOTION=1)
+endif()
 
 # The pure parser fixture is portable and is built on both host platforms.
 enable_testing()

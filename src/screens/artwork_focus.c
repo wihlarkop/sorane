@@ -107,13 +107,13 @@ static void make_artwork(lv_obj_t *parent)
 static void update_artwork(focus_view_t *v, uint32_t seed)
 {
     static const uint32_t field_colors[] = {
-        0x315451, 0x334F60, 0x514965, 0x3A5A5B
+        0x754D3D, 0x6C4B33, 0x51423E, 0x8A5A3B
     };
     static const uint32_t orbit_colors[] = {
-        0x24413F, 0x263D4A, 0x403B50, 0x2D4748
+        0x3E302C, 0x3D3027, 0x302B29, 0x493327
     };
     static const uint32_t core_colors[] = {
-        SORANE_COLOR_ACCENT, 0x9CCED5, 0xB7C8E0, 0xA7D9D2
+        SORANE_COLOR_DARK_ACCENT, 0xD99A55, 0xC8845C, 0xE8C47D
     };
     size_t palette = seed % (sizeof(field_colors) / sizeof(field_colors[0]));
     int field_width = 48 + (int)(seed % 13u);
@@ -258,16 +258,20 @@ static void set_mode(focus_view_t *v, bool lyrics_visible, bool animate)
         lv_group_focus_obj(focus_target);
 
     if(animate) {
+        uint32_t transition_ms = LYRICS_TRANSITION_MS;
+#if defined(SORANE_REDUCED_MOTION)
+        transition_ms = 90;
+#endif
         if(lyrics_visible) {
-            lv_obj_fade_in(v->lyrics_heading, LYRICS_TRANSITION_MS, 0);
-            lv_obj_fade_in(v->lyric_previous, LYRICS_TRANSITION_MS, 0);
-            lv_obj_fade_in(v->lyric_active, LYRICS_TRANSITION_MS, 0);
-            lv_obj_fade_in(v->lyric_next, LYRICS_TRANSITION_MS, 0);
-            lv_obj_fade_in(v->lyrics_unavailable, LYRICS_TRANSITION_MS, 0);
-            lv_obj_fade_in(v->lyrics_detail, LYRICS_TRANSITION_MS, 0);
+            lv_obj_fade_in(v->lyrics_heading, transition_ms, 0);
+            lv_obj_fade_in(v->lyric_previous, transition_ms, 0);
+            lv_obj_fade_in(v->lyric_active, transition_ms, 0);
+            lv_obj_fade_in(v->lyric_next, transition_ms, 0);
+            lv_obj_fade_in(v->lyrics_unavailable, transition_ms, 0);
+            lv_obj_fade_in(v->lyrics_detail, transition_ms, 0);
         }
         else {
-            lv_obj_fade_in(v->artwork, LYRICS_TRANSITION_MS, 0);
+            lv_obj_fade_in(v->artwork, transition_ms, 0);
         }
     }
 }

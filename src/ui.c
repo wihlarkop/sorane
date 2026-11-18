@@ -17,6 +17,7 @@ typedef struct {
     lv_timer_t *playback_timer;
     sorane_ui_context_t context;
     sorane_destination_t active_destination;
+    sorane_destination_t previous_destination;
     lv_point_t edge_press;
     bool edge_press_active;
     uint32_t last_player_revision;
@@ -56,7 +57,10 @@ static sorane_destination_t return_destination(void)
 {
     switch(app.active_destination) {
     case SORANE_DEST_NOW_PLAYING:
-        return SORANE_DEST_HOME;
+        return is_page_destination(app.previous_destination) &&
+                       app.previous_destination != SORANE_DEST_NOW_PLAYING
+                   ? app.previous_destination
+                   : SORANE_DEST_HOME;
     case SORANE_DEST_QUEUE:
     case SORANE_DEST_ARTWORK_FOCUS:
         return SORANE_DEST_NOW_PLAYING;
@@ -109,6 +113,11 @@ static void set_active_destination(sorane_destination_t destination)
         sorane_destination_t page_destination = page_destinations[i];
         if(page_destination == destination) {
             lv_obj_clear_flag(app.pages[page_destination], LV_OBJ_FLAG_HIDDEN);
+#if !defined(SORANE_REDUCED_MOTION)
+            lv_obj_fade_in(app.pages[page_destination], 180, 0);
+#else
+            lv_obj_set_style_opa(app.pages[page_destination], LV_OPA_COVER, 0);
+#endif
         }
         else {
             lv_obj_add_flag(app.pages[page_destination], LV_OBJ_FLAG_HIDDEN);
@@ -125,6 +134,10 @@ static void set_active_destination(sorane_destination_t destination)
 static void navigate(void *user_data, sorane_destination_t destination)
 {
     (void)user_data;
+    if(destination != SORANE_DEST_MENU && destination != SORANE_DEST_LYRICS &&
+       destination != app.active_destination && is_page_destination(destination)) {
+        app.previous_destination = app.active_destination;
+    }
     set_active_destination(destination);
 }
 
@@ -134,6 +147,10 @@ static void on_escape(lv_event_t *event)
     uint32_t key = lv_event_get_key(event);
     if(key != LV_KEY_ESC && key != LV_KEY_BACKSPACE) return;
     if(app.active_destination == SORANE_DEST_HOME) return;
+    /* Library and Collections own nested return state (detail/category, scroll
+     * position, and selection); let their page handlers consume keyboard Back. */
+    if(app.active_destination == SORANE_DEST_LIBRARY ||
+       app.active_destination == SORANE_DEST_COLLECTIONS) return;
     set_active_destination(return_destination());
 }
 
@@ -210,6 +227,9 @@ static void on_playback_tick(lv_timer_t *timer)
         else if(app.active_destination == SORANE_DEST_QUEUE && track_changed) {
             sorane_queue_refresh(app.pages[SORANE_DEST_QUEUE], &app.context);
         }
+        else if(app.active_destination == SORANE_DEST_HOME && track_changed) {
+            sorane_home_refresh(app.pages[SORANE_DEST_HOME], &app.context);
+        }
     }
     if(app.active_destination == SORANE_DEST_ARTWORK_FOCUS) {
         sorane_artwork_focus_refresh(app.pages[SORANE_DEST_ARTWORK_FOCUS],
@@ -269,6 +289,7 @@ void sorane_ui_init(sorane_player_t *player)
     lv_obj_add_flag(app.pages[SORANE_DEST_COLLECTIONS], LV_OBJ_FLAG_HIDDEN);
 
     app.active_destination = SORANE_DEST_HOME;
+    app.previous_destination = SORANE_DEST_HOME;
     lv_obj_clear_flag(app.pages[SORANE_DEST_HOME], LV_OBJ_FLAG_HIDDEN);
     lv_group_set_default(app.groups[SORANE_DEST_HOME]);
     app.keyboard = find_keypad_input();
