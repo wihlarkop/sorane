@@ -5,6 +5,11 @@
 #include "platform.h"
 #include "search_input.h"
 
+/* LVGL 9.2.2's SDL window loop calls this same synchronous keyboard
+ * dispatcher for each SDL_KEYDOWN/SDL_TEXTINPUT event. It is declared in
+ * that pinned driver's private header, so keep the dependency local here. */
+void lv_sdl_keyboard_handler(SDL_Event *event);
+
 enum {
     SORANE_HOST_DISPLAY_WIDTH = 360,
     SORANE_HOST_DISPLAY_HEIGHT = 360,
@@ -38,12 +43,7 @@ static int SDLCALL collect_search_event(void *data, SDL_Event *event)
     case SDL_TEXTINPUT: id = event->text.windowID; break;
     case SDL_TEXTEDITING: id = event->edit.windowID; break;
     case SDL_MOUSEWHEEL: id = event->wheel.windowID; break;
-    case SDL_KEYDOWN:
-        if(event->key.keysym.sym != SDLK_v ||
-           !(event->key.keysym.mod & KMOD_CTRL) ||
-           (event->key.keysym.mod & KMOD_ALT)) return 1;
-        id = event->key.windowID;
-        break;
+    case SDL_KEYDOWN: id = event->key.windowID; break;
     default: return 1;
     }
     if(id != batch->window_id) return 1;
@@ -78,18 +78,27 @@ static bool pump_search_input(void)
             search_input->wheel(event->wheel.mouseX, event->wheel.mouseY, steps);
         }
         else if(event->type == SDL_TEXTEDITING) {
-            search_input->composition(event->edit.text[0] != '\0');
+            if(search_input->visible())
+                search_input->composition(event->edit.text[0] != '\0');
         }
-        else if(search_input->editing()) {
-            if(event->type == SDL_TEXTINPUT) {
-                event->text.text[SDL_TEXTINPUTEVENT_TEXT_SIZE - 1] = '\0';
+        else if(event->type == SDL_TEXTINPUT) {
+            event->text.text[SDL_TEXTINPUTEVENT_TEXT_SIZE - 1] = '\0';
+            if(search_input->visible() && search_input->editing())
                 search_input->commit(event->text.text);
-            }
-            else {
+            else
+                lv_sdl_keyboard_handler(event);
+        }
+        else if(event->type == SDL_KEYDOWN) {
+            bool paste_command = event->key.keysym.sym == SDLK_v &&
+                                 (event->key.keysym.mod & KMOD_CTRL) != 0 &&
+                                 (event->key.keysym.mod & KMOD_ALT) == 0;
+            if(paste_command && search_input->visible() && search_input->editing()) {
                 char *text = SDL_GetClipboardText();
                 if(text != NULL) search_input->commit(text);
                 SDL_free(text);
             }
+            else
+                lv_sdl_keyboard_handler(event);
         }
     }
     return batch.deferred;

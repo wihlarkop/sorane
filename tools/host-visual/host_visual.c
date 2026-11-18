@@ -75,7 +75,7 @@ static void tap(int x, int y)
     pump(220);
 }
 
-static void key(SDL_Keycode code)
+static void queue_key(SDL_Keycode code)
 {
     SDL_Event event = {0};
     event.type = SDL_KEYDOWN;
@@ -83,10 +83,15 @@ static void key(SDL_Keycode code)
     event.key.state = SDL_PRESSED;
     event.key.keysym.sym = code;
     CHECK(SDL_PushEvent(&event) == 1);
+}
+
+static void key(SDL_Keycode code)
+{
+    queue_key(code);
     pump(250);
 }
 
-static void text_input(const char *text)
+static void queue_text_input(const char *text)
 {
     SDL_Event event = {0};
     event.type = SDL_TEXTINPUT;
@@ -94,6 +99,11 @@ static void text_input(const char *text)
     CHECK(strlen(text) < sizeof(event.text.text));
     (void)snprintf(event.text.text, sizeof(event.text.text), "%s", text);
     CHECK(SDL_PushEvent(&event) == 1);
+}
+
+static void text_input(const char *text)
+{
+    queue_text_input(text);
     pump(80);
 }
 
@@ -403,6 +413,34 @@ static void check_search(sorane_player_t *player)
     CHECK(strcmp(lv_textarea_get_text(query), burst) == 0);
     lv_textarea_set_text(query, "");
 
+    queue_text_input("a");
+    queue_key(SDLK_BACKSPACE);
+    queue_text_input("b");
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strcmp(lv_textarea_get_text(query), "b") == 0);
+    lv_textarea_set_text(query, "");
+
+    queue_text_input("a");
+    queue_key(SDLK_TAB);
+    queue_text_input("b");
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strcmp(lv_textarea_get_text(query), "a") == 0);
+    CHECK(focused() != query);
+    tap(150, 112);
+    CHECK(focused() == query);
+    lv_textarea_set_text(query, "");
+
+    for(size_t i = 0; i < 20; ++i) {
+        queue_text_input("x");
+        queue_key(SDLK_BACKSPACE);
+    }
+    queue_text_input("b");
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strcmp(lv_textarea_get_text(query), "") == 0);
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(strcmp(lv_textarea_get_text(query), "b") == 0);
+    lv_textarea_set_text(query, "");
+
     text_input("Blue Distance");
     CHECK(strcmp(lv_textarea_get_text(query), "Blue Distance") == 0);
     CHECK(label(lv_screen_active(), "5 matches") != NULL);
@@ -500,6 +538,25 @@ static void check_search(sorane_player_t *player)
     CHECK(strlen(lv_textarea_get_text(query)) == 124);
     key(SDLK_ESCAPE);
     CHECK(label(lv_screen_active(), "Tracks") != NULL);
+}
+
+static void check_search_window_shutdown(void)
+{
+    tap(250, 110);
+    lv_obj_t *query = focused();
+    CHECK(query != NULL && lv_obj_check_type(query, &lv_textarea_class));
+    if(query == NULL || !lv_obj_check_type(query, &lv_textarea_class)) return;
+
+    text_input_burst("abcdefghijklmnopqrstuvwxyzabcdefghijklmn");
+    SDL_Event close = {0};
+    close.type = SDL_WINDOWEVENT;
+    close.window.windowID = window_id;
+    close.window.event = SDL_WINDOWEVENT_CLOSE;
+    CHECK(SDL_PushEvent(&close) == 1);
+
+    CHECK(sorane_platform_pump(&platform));
+    CHECK(!sorane_platform_pump(&platform));
+    CHECK(lv_display_get_default() == NULL);
 }
 
 int main(int argc, char **argv)
@@ -619,6 +676,7 @@ int main(int argc, char **argv)
     frame("now-playing-artwork");
     check_lyrics(&player);
     check_search(&player);
+    check_search_window_shutdown();
 
     sorane_platform_deinit(&platform);
     sorane_player_deinit(&player);
