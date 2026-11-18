@@ -65,6 +65,8 @@ set(SORANE_HOST_UI_SOURCES
     src/player.c
     src/player_mock.c
     src/demo_library.c
+    src/library/demo_search.c
+    src/library/search.c
     src/screens/now_playing.c
     src/screens/library.c
     src/screens/queue.c

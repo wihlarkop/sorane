@@ -470,6 +470,7 @@ static void create_view(lv_obj_t *page, const sorane_ui_context_t *context)
                                         SORANE_COLOR_MUTED, LV_TEXT_ALIGN_RIGHT);
     view->seek = lv_slider_create(page);
     if(view->seek != NULL) {
+        lv_obj_add_flag(view->seek, LV_OBJ_FLAG_EVENT_BUBBLE);
         lv_obj_set_pos(view->seek, SEEK_X, SEEK_Y);
         lv_obj_set_size(view->seek, SEEK_WIDTH, SEEK_HEIGHT);
         lv_slider_set_range(view->seek, 0, 1000);

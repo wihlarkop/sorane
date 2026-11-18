@@ -1,6 +1,6 @@
 # Library Search proposal
 
-Owner review is pending. The source-only adapter is available to fixtures. The host Library has no Search entry in this change.
+The owner approved all three states on November 18, 2026, at reviewed HEAD `1c3a8ea08d2e47b582d5fea769240e98a8526f89`. The host preview implements the approved contract in [Draft PR #53](https://github.com/wihlarkop/sorane/pull/53).
 
 Open the single 360×360 SVG at these views in a browser:
 
@@ -20,4 +20,4 @@ Open the single 360×360 SVG at these views in a browser:
 
 Initialize the caller-owned demo projection once per catalog lifetime. It borrows immutable demo strings and allocates no heap memory. The current projection holds 26 items in a 64-item capacity, approximately 4 KiB on a 64-bit host. Keep the projection stationary until all result pointers are finished. Searches cover each item's title, artist and album fields, with ascending result order by kind (track, album, artist) and then original stable ID bytes. Missing display metadata remains empty. Up to 32 results are returned and the API reports whether the limit hid more. ASCII case is folded, while non-ASCII bytes match literally. Accent folding, Unicode normalization and transliteration are outside this contract.
 
-The mockup illustrates five matches, with the first three visible. Text insertion, actual gestures, navigation and focus behavior are proposed interaction requirements awaiting owner approval and implementation.
+The mockup illustrates five matches, with the first three visible. The preview uses the existing Montserrat and CJK font stack. Track duration sits beside the title to leave a full rail for artist and album metadata. Search uses committed SDL text with a 128-byte query cap. IME composition indicators and cancellation use SDL events, with candidate rendering left to the operating system.

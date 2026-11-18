@@ -3,6 +3,7 @@
 
 #include "lvgl.h"
 #include "platform.h"
+#include "search_input.h"
 
 enum {
     SORANE_HOST_DISPLAY_WIDTH = 360,
@@ -12,6 +13,79 @@ enum {
 
 static const char *const SORANE_HOST_WINDOW_TITLE =
     "Sorane - S2 host UI (demo fixture only)";
+
+static const sorane_host_search_input_t *search_input;
+
+void sorane_host_bind_search_input(const sorane_host_search_input_t *input)
+{
+    search_input = input;
+}
+
+typedef struct {
+    SDL_Event events[32];
+    size_t count;
+    uint32_t window_id;
+} search_events_t;
+
+/* Collect under SDL's event queue lock. Dispatch outside it so LVGL and the
+ * clipboard can safely call SDL during normal main-thread processing. */
+static int SDLCALL collect_search_event(void *data, SDL_Event *event)
+{
+    search_events_t *batch = data;
+    uint32_t id;
+    switch(event->type) {
+    case SDL_TEXTINPUT: id = event->text.windowID; break;
+    case SDL_TEXTEDITING: id = event->edit.windowID; break;
+    case SDL_MOUSEWHEEL: id = event->wheel.windowID; break;
+    case SDL_KEYDOWN:
+        if(event->key.keysym.sym != SDLK_v ||
+           !(event->key.keysym.mod & KMOD_CTRL) ||
+           (event->key.keysym.mod & KMOD_ALT)) return 1;
+        id = event->key.windowID;
+        break;
+    default: return 1;
+    }
+    if(id != batch->window_id) return 1;
+    if(batch->count < sizeof(batch->events) / sizeof(batch->events[0]))
+        batch->events[batch->count++] = *event;
+    return 0;
+}
+
+static void pump_search_input(void)
+{
+    if(search_input == NULL || !search_input->visible()) return;
+    SDL_Renderer *renderer = lv_sdl_window_get_renderer(lv_display_get_default());
+    SDL_Window *window = renderer != NULL ? SDL_RenderGetWindow(renderer) : NULL;
+    if(window == NULL) return;
+
+    search_events_t batch = {.window_id = SDL_GetWindowID(window)};
+    SDL_PumpEvents();
+    SDL_FilterEvents(collect_search_event, &batch);
+    for(size_t i = 0; i < batch.count; ++i) {
+        SDL_Event *event = &batch.events[i];
+        if(event->type == SDL_MOUSEWHEEL) {
+            int steps = event->wheel.y;
+            if(steps < -3) steps = -3;
+            if(steps > 3) steps = 3;
+            if(event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED) steps = -steps;
+            search_input->wheel(event->wheel.mouseX, event->wheel.mouseY, steps);
+        }
+        else if(event->type == SDL_TEXTEDITING) {
+            search_input->composition(event->edit.text[0] != '\0');
+        }
+        else if(search_input->editing()) {
+            if(event->type == SDL_TEXTINPUT) {
+                event->text.text[SDL_TEXTINPUTEVENT_TEXT_SIZE - 1] = '\0';
+                search_input->commit(event->text.text);
+            }
+            else {
+                char *text = SDL_GetClipboardText();
+                if(text != NULL) search_input->commit(text);
+                SDL_free(text);
+            }
+        }
+    }
+}
 
 /*
  * LVGL's SDL driver deinitializes LVGL itself for SDL_QUIT. For a normal
@@ -23,6 +97,7 @@ static const char *const SORANE_HOST_WINDOW_TITLE =
  */
 static void release_lvgl(void)
 {
+    search_input = NULL;
     if(!lv_is_initialized()) return;
 
     if(lv_display_get_default() == NULL) {
@@ -70,10 +145,12 @@ bool sorane_platform_pump(sorane_platform_t *platform)
 
     if(lv_display_get_default() == NULL) return false;
 
+    pump_search_input();
     lv_timer_handler();
 
     /* SDL_QUIT calls lv_deinit() inside the LVGL SDL driver's event timer. */
     if(!lv_is_initialized()) {
+        search_input = NULL;
         platform->initialized = false;
         return false;
     }

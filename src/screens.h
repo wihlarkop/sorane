@@ -1,6 +1,14 @@
 #ifndef SORANE_SCREENS_H
 #define SORANE_SCREENS_H
 
+#include <stdbool.h>
+
+bool sorane_library_search_visible(void);
+bool sorane_library_search_query_focused(void);
+void sorane_library_search_commit_text(const char *text);
+void sorane_library_search_set_composing(bool composing);
+void sorane_library_search_wheel(int x, int y, int steps);
+
 #include "theme.h"
 #include "ui_shared.h"
 

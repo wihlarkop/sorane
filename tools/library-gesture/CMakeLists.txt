@@ -4,6 +4,8 @@ add_executable(library_gesture_fixture
     ../../src/platform/host_sdl.c
     ../../src/player.c
     ../../src/demo_library.c
+    ../../src/library/demo_search.c
+    ../../src/library/search.c
 )
 target_link_libraries(library_gesture_fixture PRIVATE lvgl)
 target_include_directories(library_gesture_fixture PRIVATE ../../src)

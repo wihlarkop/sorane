@@ -93,7 +93,7 @@ Three child agents ran concurrently with the parent. They inherited the session 
 
 - **Lyrics** uses original in-memory LRC for Last Train, Slowly with cues at 2.0, 6.0 and 12.5 seconds. Blue Distance has no lines, Paper Satellites has a deliberately malformed fixture and A Map of Glass retains the demo fallback. The view owns at most one parsed document and copies lines into bounded buffers before display. The parser caps input at 64 KiB and 4,096 timestamps.
 - **Artwork** uses one cache per view, keyed by stable track ID and fixed dimensions. Now Playing and Artwork Focus retain 38,880 and 58,800 pixel bytes respectively, plus metadata and alignment. Track changes regenerate the cover on the UI thread. Missing IDs get a generic motif. Resource failures keep the decorative artwork. CPU time and heap high-water marks were not profiled.
-- **Search** projects 26 items into a 64-item caller-owned catalog without heap allocation. Visible Search awaits owner approval of the [360 x 360 design and interaction contract](../design/search/README.md).
+- **Search** projects 26 items into a 64-item caller-owned catalog without heap allocation. The [360 x 360 design and interaction contract](../design/search/README.md) was approved at `1c3a8ea08d2e47b582d5fea769240e98a8526f89`. The approved Search UI continues in the same draft.
 
 ### Host verification
 
@@ -111,3 +111,11 @@ ctest --test-dir build-win -C Release --output-on-failure
 ```
 
 Check warm artwork in Now Playing and Artwork Focus across track changes. In Library Tracks, choose Last Train, Slowly, seek to a known timestamp and swipe up on the artwork. Check timestamp changes while playing, pausing, seeking and reopening Lyrics. Try Blue Distance (Mira Sol), Paper Satellites and A Map of Glass for the empty, invalid and existing demo treatments. Check keyboard Up/Down, right-edge Back, Home wrap, Library hold A-Z, Queue, Collections and exit. Review the Search SVG at the same checkpoint. Owner manual acceptance for #52 is **NOT RUN**.
+
+### Search UI continuation
+
+The owner approved the Library launcher, Results and No Matches at `1c3a8ea08d2e47b582d5fea769240e98a8526f89`. The integrator implemented the Library changes in `build-win/host-ext/search-ui` on `codex/host-ext-search-ui` and applied worker commit `a0caa913de99e927a0ea004e3db8c5ccfbf8dbe3` to the integration branch. Shared input, theme, build, and validation lived in the integration worktree. No subagent was dispatched because the runtime did not expose the requested Luna model.
+
+Windows default Release, SDL dummy smoke, and CTest (10/10) passed. The native Windows SDL fixture exercised the approved launcher and query, empty query and no results, duplicate track selection by keyboard and stable ID, wheel and drag scrolling, album detail and playback return, Escape and right-edge Back, and Library scroll/category restoration. It also covered UTF-8 insertion, malformed sequences, the 128-byte limit, and code-point Backspace. Ctrl+V used the dummy driver's in-process clipboard. Composition cancellation was exercised using scripted SDL editing events. OS IME candidate behavior and accessibility bridges were not tested. The three approved states were captured and inspected at 360 x 360. The PR records exact-HEAD hosted checks and reduced-motion results.
+
+Owner Windows acceptance remains **NOT RUN**. The consolidated Search, Lyrics and Artwork acceptance is reserved for after independent review of the updated HEAD.
