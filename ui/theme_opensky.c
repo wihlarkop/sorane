@@ -82,13 +82,13 @@ static void opensky_nowplaying(const np_parts_t *p){
     }
     if(p->cover_note) lv_obj_set_style_text_color(p->cover_note, TC(ACCENT_PRIMARY), LV_PART_MAIN);
 
-    /* Existing 44 px button targets and glyphs are retained. Translucent fills are simulated with flat role colors. */
+    /* Existing 44 px targets stay generous; the side actions use a low-cost glass tint. */
     lv_obj_t *glass[] = { p->fav, p->sleep, p->mode, p->beam };
     lv_obj_t *glyphs[] = { p->fav_icon, p->sleep_icon, p->mode_icon };
     for(unsigned i = 0; i < sizeof glass / sizeof glass[0]; i++){
         if(!glass[i]) continue;
         lv_obj_set_style_bg_color(glass[i], TC(SURFACE_RAISED), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(glass[i], LV_OPA_20, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(glass[i], LV_OPA_10, LV_PART_MAIN);
         lv_obj_set_style_border_width(glass[i], 0, LV_PART_MAIN);
         lv_obj_set_style_radius(glass[i], LV_RADIUS_CIRCLE, LV_PART_MAIN);
     }
@@ -104,7 +104,7 @@ static void opensky_nowplaying(const np_parts_t *p){
         lv_obj_set_width(p->title, 260);
     }
     if(p->artist){
-        lv_obj_set_style_text_font(p->artist, TF(USER_16), LV_PART_MAIN);
+        lv_obj_set_style_text_font(p->artist, TF(USER_14), LV_PART_MAIN);
         lv_obj_set_style_text_color(p->artist, TC(TEXT_SECONDARY), LV_PART_MAIN);
         lv_obj_set_width(p->artist, 238);
     }
@@ -164,6 +164,7 @@ static void opensky_nowplaying(const np_parts_t *p){
     if(p->elapsed) lv_obj_set_style_text_color(p->elapsed, TC(TEXT_SECONDARY), LV_PART_MAIN);
     if(p->remain) lv_obj_set_style_text_color(p->remain, TC(TEXT_SECONDARY), LV_PART_MAIN);
     if(p->sep) lv_obj_set_style_text_color(p->sep, TC(TEXT_MUTED), LV_PART_MAIN);
+    if(p->sep) lv_obj_add_flag(p->sep, LV_OBJ_FLAG_HIDDEN);
     if(p->dots[0]) lv_obj_set_style_bg_color(p->dots[0], TC(ACCENT_PRIMARY), LV_PART_MAIN);
     if(p->dots[1]) lv_obj_set_style_bg_color(p->dots[1], TC(BORDER_STRONG), LV_PART_MAIN);
     if(p->elapsed) lv_obj_set_y(p->elapsed, 321);
