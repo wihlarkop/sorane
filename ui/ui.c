@@ -718,7 +718,9 @@ static void cover_click_cb(lv_event_t *e)
 static void make_clickable(lv_obj_t *o, const char *cmd)
 {
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(o, 18);
+    /* Sorane's transport controls are already separated; keep their nominal
+     * targets while retaining the larger padding used by other themes. */
+    lv_obj_set_ext_click_area(o, !strcmp(theme_kit()->id, "sorane") ? 0 : 18);
     char an[24];
     lv_obj_add_event_cb(o, transport_cb, LV_EVENT_PRESSED, (void *)cmd);
     lv_obj_add_event_cb(o, transport_cb, LV_EVENT_PRESS_LOST, (void *)cmd);
@@ -3561,7 +3563,7 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_size(fsart, 360, 360);
     lv_obj_set_pos(fsart, 0, 0);
     int sorane_focus = !strcmp(theme_kit()->id, "sorane");
-    lv_obj_set_style_bg_color(fsart, TC(sorane_focus ? FIXED_FOCUS_BG : CANVAS), 0);
+    lv_obj_set_style_bg_color(fsart, sorane_focus ? TC(FIXED_FOCUS_BG) : TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(fsart, LV_OPA_COVER, 0);
     lv_obj_add_flag(fsart, LV_OBJ_FLAG_CLICKABLE);          /* tap anywhere -> close */
     lv_obj_clear_flag(fsart, LV_OBJ_FLAG_SCROLLABLE);
@@ -3582,8 +3584,8 @@ void ui_create(lv_obj_t *root)
     lv_obj_remove_style_all(scrim);
     lv_obj_set_size(scrim, 360, 130);
     lv_obj_align(scrim, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_bg_color(scrim, TC(sorane_focus ? FIXED_FOCUS_BG : SCRIM), 0);
-    lv_obj_set_style_bg_grad_color(scrim, TC(sorane_focus ? FIXED_FOCUS_BG : SCRIM), 0);
+    lv_obj_set_style_bg_color(scrim, sorane_focus ? TC(FIXED_FOCUS_BG) : TC(SCRIM), 0);
+    lv_obj_set_style_bg_grad_color(scrim, sorane_focus ? TC(FIXED_FOCUS_BG) : TC(SCRIM), 0);
     lv_obj_set_style_bg_grad_dir(scrim, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_main_opa(scrim, LV_OPA_TRANSP, 0);  /* transparent at top */
     lv_obj_set_style_bg_grad_opa(scrim, LV_OPA_80, 0);      /* darker at the bottom */
@@ -3592,7 +3594,7 @@ void ui_create(lv_obj_t *root)
 
     fsart_title = indic_label_create(fsart);
     lv_obj_set_width(fsart_title, 240);   /* round-screen chord at y~310 is ~249px wide; 300 overran the bezel */
-    style_text(fsart_title, TF(USER_20), TC(sorane_focus ? FIXED_FOCUS_TEXT : TEXT_PRIMARY));
+    style_text(fsart_title, TF(USER_20), sorane_focus ? TC(FIXED_FOCUS_TEXT) : TC(TEXT_PRIMARY));
     lv_obj_set_style_text_align(fsart_title, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(fsart_title, LV_LABEL_LONG_DOT);
     lv_obj_align(fsart_title, LV_ALIGN_BOTTOM_MID, 0, sorane_focus ? -102 : -50);
@@ -3600,7 +3602,7 @@ void ui_create(lv_obj_t *root)
 
     fsart_artist = indic_label_create(fsart);
     lv_obj_set_width(fsart_artist, 176);   /* chord at y~334 is only ~186px wide; 280 was clipped by the bezel */
-    style_text(fsart_artist, TF(USER_16), TC(sorane_focus ? FIXED_FOCUS_META : TEXT_SECONDARY));
+    style_text(fsart_artist, TF(USER_16), sorane_focus ? TC(FIXED_FOCUS_META) : TC(TEXT_SECONDARY));
     lv_obj_set_style_text_align(fsart_artist, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(fsart_artist, LV_LABEL_LONG_DOT);
     lv_obj_align(fsart_artist, LV_ALIGN_BOTTOM_MID, 0, sorane_focus ? -76 : -26);
