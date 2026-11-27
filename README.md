@@ -25,7 +25,7 @@ The eight original diskOS themes — Halo, Something, Hi-Fi, Terminal, Bauhaus, 
 
 | Sorane theme | Direction | Status |
 | --- | --- | --- |
-| Open Sky | Clear daylight and deep-blue night, with atmospheric gradients and translucent controls | Now Playing in device testing ([PR #58](https://github.com/wihlarkop/sorane/pull/58)) |
+| Open Sky | Clear daylight and deep-blue night, with atmospheric gradients and translucent controls | Now Playing baseline accepted on device ([PR #58](https://github.com/wihlarkop/sorane/pull/58)); Floating Player refinement planned |
 
 The existing theme selector and appearance settings are reused; original themes remain available alongside Sorane themes. See the [development roadmap](https://github.com/wihlarkop/sorane/issues/57).
 
