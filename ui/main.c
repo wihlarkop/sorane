@@ -31,6 +31,7 @@
 #include "fb_pan.h"
 #include "controls.h"
 #include "screens.h"
+#include "home.h"
 #include "modes.h"
 #include "receiver.h"
 #include "device_names_ui.h"
@@ -5334,6 +5335,12 @@ int main(int argc, char **argv){
                      * merely started on the cover is NOT LVGL's (its cover click ignores slides), so
                      * it must still fall through to nav (back/hub). Order-independent: only LVGL
                      * mutates fsart state, so there's no open/close race. */
+                    int vert = ady > adx*2, horiz = adx > ady*2;
+                    int focus_back_origin = sx>=156 && sx<204 && sy>=24 && sy<72;
+                    int focus_lyrics_swipe = fsart_touch && cur==SCR_NOWPLAYING && !focus_back_origin && vert && dy<0 && ady>=g_swipe_thresh && dt<700;
+                    int focus_back_swipe = fsart_touch && cur==SCR_NOWPLAYING && horiz && sx>=300 && dx<0 && adx>=g_swipe_thresh && dt<700;
+                    if(focus_lyrics_swipe) lyrics_open();
+                    else if(focus_back_swipe) ui_np_fsart_close();
                     int cover_tap_gesture = cover_tap && adx < 20 && ady < 20;
                     int lvgl_owned = fsart_touch || cover_tap_gesture || sleep_touch || modal_touch;
                     /* a committed seek on Now Playing consumes the gesture. Replay the (fused) final
@@ -5344,15 +5351,16 @@ int main(int argc, char **argv){
                         ui_np_seek_move(lastx, lasty);
                         seek_consumed = ui_np_seek_release(lastx, lasty);
                     }
-                    int vert = ady > adx*2, horiz = adx > ady*2;
                     if(lvgl_owned || ui_np_fsart_active()){
-                        /* swallow - LVGL handled (or will handle) the open/close */
+                        /* swallow - LVGL handles artwork taps; focus swipes above reveal Lyrics or return to Now Playing */
                     } else if(!seek_consumed && !screen_modal_open()){
                     /* a left-edge Back may be slow (no time limit) when the press began where Back applies and nothing
                      * else took the gesture; the final position still has to meet the rule, so sliding back before the
                      * release is not a Back */
                     int slow = edge_back && cur == s_press_scr && nav_swipe_ok(cur, 0, bl_state != 2);
-                    if(cur==SCR_QUICK && vert && dy<0 && ady>=g_swipe_thresh && dt<700){
+                    if(cur==SCR_LYRICS && sy>=40 && vert && dy>0 && ady>=g_swipe_thresh && dt<700){
+                        screen_back();                       /* downward Lyrics gesture returns to Artwork Focus */
+                    } else if(cur==SCR_QUICK && vert && dy<0 && ady>=g_swipe_thresh && dt<700){
                         screen_back();                       /* swipe up closes quick settings */
                     } else if(cur!=SCR_QUICK && cur!=SCR_SAVER && sy<40 &&
                               vert && dy>0 && dy>=g_swipe_thresh && dt<700){
@@ -5369,9 +5377,13 @@ int main(int argc, char **argv){
                             if(dx < 0) screen_show(SCR_NPHUB);
                             else       screen_back();
                         }
-                    } else if(cur==SCR_HOME && horiz && dx<0 && adx>=g_swipe_thresh && dt<700){
-                        apps_reload();
-                        screen_show(SCR_APPS);    /* slide in the Apps panel */
+                    } else if(cur==SCR_HOME && horiz && adx>=g_swipe_thresh && dt<700){
+                        if(!strcmp(theme_kit()->id, "sorane"))
+                            home_move_selection(dx<0 ? 1 : -1); /* circular four-stop Home carousel */
+                        else {
+                            apps_reload();
+                            screen_show(SCR_APPS);               /* preserve other themes' original Home -> Apps swipe */
+                        }
                     } else if(cur==SCR_ALBUMWALL && s_press_scr==SCR_ALBUMWALL){
                         /* gated on s_press_scr so the very tap that OPENED the cover flow (a click on the
                          * Library "Albums" row) is never re-read here as a cover tap that plays. */

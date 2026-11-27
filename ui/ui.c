@@ -668,6 +668,12 @@ void ui_np_fsart_open(void){
     lv_obj_move_foreground(fsart);
     anim_fade(fsart, LV_OPA_TRANSP, LV_OPA_COVER, 240, NULL);
 }
+static void fsart_lyrics_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED) lyrics_open();
+}
+static void fsart_back_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED) ui_np_fsart_close();
+}
 static void fsart_hidden_cb(lv_anim_t *a){ (void)a; if(fsart) lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN); }
 void ui_np_fsart_close(void){
     if(!fsart || !fsart_on) return;
@@ -3540,7 +3546,7 @@ void ui_create(lv_obj_t *root)
     lv_obj_remove_style_all(fsart);
     lv_obj_set_size(fsart, 360, 360);
     lv_obj_set_pos(fsart, 0, 0);
-    lv_obj_set_style_bg_color(fsart, TC(CANVAS), 0);
+    lv_obj_set_style_bg_color(fsart, TC(FIXED_FOCUS_BG), 0);
     lv_obj_set_style_bg_opa(fsart, LV_OPA_COVER, 0);
     lv_obj_add_flag(fsart, LV_OBJ_FLAG_CLICKABLE);          /* tap anywhere -> close */
     lv_obj_clear_flag(fsart, LV_OBJ_FLAG_SCROLLABLE);
@@ -3559,8 +3565,8 @@ void ui_create(lv_obj_t *root)
     lv_obj_remove_style_all(scrim);
     lv_obj_set_size(scrim, 360, 130);
     lv_obj_align(scrim, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_bg_color(scrim, TC(SCRIM), 0);
-    lv_obj_set_style_bg_grad_color(scrim, TC(SCRIM), 0);
+    lv_obj_set_style_bg_color(scrim, TC(FIXED_FOCUS_BG), 0);
+    lv_obj_set_style_bg_grad_color(scrim, TC(FIXED_FOCUS_BG), 0);
     lv_obj_set_style_bg_grad_dir(scrim, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_main_opa(scrim, LV_OPA_TRANSP, 0);  /* transparent at top */
     lv_obj_set_style_bg_grad_opa(scrim, LV_OPA_80, 0);      /* darker at the bottom */
@@ -3569,19 +3575,53 @@ void ui_create(lv_obj_t *root)
 
     fsart_title = indic_label_create(fsart);
     lv_obj_set_width(fsart_title, 240);   /* round-screen chord at y~310 is ~249px wide; 300 overran the bezel */
-    style_text(fsart_title, TF(USER_20), TC(TEXT_PRIMARY));
+    style_text(fsart_title, TF(USER_20), TC(FIXED_FOCUS_TEXT));
     lv_obj_set_style_text_align(fsart_title, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(fsart_title, LV_LABEL_LONG_DOT);
-    lv_obj_align(fsart_title, LV_ALIGN_BOTTOM_MID, 0, -50);
+    lv_obj_align(fsart_title, LV_ALIGN_BOTTOM_MID, 0, -102);
     lv_obj_clear_flag(fsart_title, LV_OBJ_FLAG_CLICKABLE);
 
     fsart_artist = indic_label_create(fsart);
     lv_obj_set_width(fsart_artist, 176);   /* chord at y~334 is only ~186px wide; 280 was clipped by the bezel */
-    style_text(fsart_artist, TF(USER_16), TC(TEXT_SECONDARY));
+    style_text(fsart_artist, TF(USER_16), TC(FIXED_FOCUS_META));
     lv_obj_set_style_text_align(fsart_artist, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(fsart_artist, LV_LABEL_LONG_DOT);
-    lv_obj_align(fsart_artist, LV_ALIGN_BOTTOM_MID, 0, -26);
+    lv_obj_align(fsart_artist, LV_ALIGN_BOTTOM_MID, 0, -76);
     lv_obj_clear_flag(fsart_artist, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *lyrics_btn = lv_button_create(fsart);
+    lv_obj_remove_style_all(lyrics_btn);
+    lv_obj_set_size(lyrics_btn, 132, 48);
+    lv_obj_align(lyrics_btn, LV_ALIGN_BOTTOM_MID, 0, -22);
+    lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_RAISED), 0);
+    lv_obj_set_style_bg_opa(lyrics_btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), 0);
+    lv_obj_set_style_border_width(lyrics_btn, 1, 0);
+    lv_obj_set_style_radius(lyrics_btn, 2, 0);
+    ui_on(lyrics_btn, fsart_lyrics_cb, LV_EVENT_CLICKED, NULL, "ui.fsart.lyrics", UI_CORE);
+    lv_obj_t *lyrics_label = lv_label_create(lyrics_btn);
+    lv_label_set_text(lyrics_label, "LYRICS");
+    lv_obj_set_style_text_font(lyrics_label, TF(UI_14), 0);
+    lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_TEXT), 0);
+    lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
+    lv_obj_center(lyrics_label);
+
+    lv_obj_t *focus_back = lv_button_create(fsart);
+    lv_obj_remove_style_all(focus_back);
+    lv_obj_set_size(focus_back, 48, 48);
+    lv_obj_align(focus_back, LV_ALIGN_TOP_MID, 0, 24);
+    lv_obj_set_style_radius(focus_back, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_RAISED), 0);
+    lv_obj_set_style_bg_opa(focus_back, LV_OPA_80, 0);
+    lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_TEXT), 0);
+    lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
+    ui_on(focus_back, fsart_back_cb, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
+    lv_obj_t *focus_back_icon = lv_label_create(focus_back);
+    lv_label_set_text(focus_back_icon, LV_SYMBOL_LEFT);
+    lv_obj_set_style_text_font(focus_back_icon, TF(ICON_20), 0);
+    lv_obj_center(focus_back_icon);
 
 
     apply_accent();
