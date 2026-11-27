@@ -1,3 +1,11 @@
+# Sorane
+
+Sorane is an independent community modification of [diskOS](https://github.com/b0hemia/diskOS), focused on original selectable themes and targeted UX improvements for the FiiO SNOWSKY DISC. Original diskOS development and credit belong to [b0hemia](https://github.com/b0hemia) and all diskOS contributors.
+
+The current application baseline is diskOS v1.2.3. All original themes remain available; new Sorane themes will be developed incrementally. See the [Sorane roadmap](https://github.com/wihlarkop/sorane/issues/57). The original diskOS documentation, attribution, license and notices below are preserved.
+
+---
+
 <p align="center">
   <img src="docs/assets/themes-home.png" alt="Eight diskOS themes on the Disc Home screen" width="100%">
 </p>
