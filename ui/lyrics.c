@@ -544,6 +544,9 @@ void lyrics_poll(lv_timer_t *t)
 
 void lyrics_create(lv_obj_t *root)
 {
+    /* Lyrics use the dark focus palette even while Sorane's regular screens use paper.
+     * Keep the generic kit pass from replacing this screen or its lyric text colors. */
+    if(lyrics_sorane()) kit_isolate(root);
     lv_obj_set_style_bg_color(root, lyrics_sorane() ? TC(FIXED_FOCUS_BG) : TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 

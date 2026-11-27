@@ -3528,31 +3528,34 @@ static void sorane_nowplaying(const np_parts_t *p){
     lv_obj_center(p->cover_note);
     lv_obj_set_style_text_color(p->cover_note, TC(ACCENT_PRIMARY), 0);
 
-    lv_obj_set_width(p->title, 276);
-    lv_obj_set_width(p->artist, 276);
-    lv_obj_set_width(p->album, 276);
+    /* Beam occupies the right margin beside this text block. */
+    lv_obj_set_width(p->title, 220);
+    lv_obj_set_width(p->artist, 220);
+    lv_obj_set_width(p->album, 220);
     lv_obj_set_style_text_font(p->title, TF(USER_20), 0);
     lv_obj_set_style_text_font(p->artist, TF(USER_16), 0);
     lv_obj_set_style_text_font(p->album, TF(USER_14), 0);
     lv_obj_set_style_text_color(p->title, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_text_color(p->artist, TC(TEXT_SECONDARY), 0);
     lv_obj_set_style_text_color(p->album, TC(TEXT_MUTED), 0);
-    lv_obj_align(p->title, LV_ALIGN_TOP_MID, 0, 180);
-    lv_obj_align(p->artist, LV_ALIGN_TOP_MID, 0, 206);
-    lv_obj_align(p->album, LV_ALIGN_TOP_MID, 0, 228);
+    lv_obj_align(p->title, LV_ALIGN_TOP_MID, -28, 180);
+    lv_obj_align(p->artist, LV_ALIGN_TOP_MID, -28, 206);
+    lv_obj_align(p->album, LV_ALIGN_TOP_MID, -28, 228);
 
     /* Keep favorite/mode/sleep, Beam, transport, seek and times on this screen. */
     np_sides_on_cover(p, 0);
-    lv_obj_set_pos(p->beam, 118, 170);
-    lv_obj_set_size(p->pp, 50, 50);
+    lv_obj_set_pos(p->beam, 276, 170);
+    lv_obj_set_size(p->pp, 56, 56);
     lv_obj_set_style_radius(p->pp, 2, 0);
     lv_obj_set_style_bg_color(p->pp, TC(ACCENT_PRIMARY), 0);
     lv_obj_set_style_bg_opa(p->pp, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(p->pp, TC(ON_ACCENT), 0);
     lv_obj_set_style_text_align(p->pp, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(p->pp, LV_ALIGN_TOP_MID, 0, 264);
-    lv_obj_align(p->prev, LV_ALIGN_TOP_MID, -66, 274);
-    lv_obj_align(p->next, LV_ALIGN_TOP_MID, 66, 274);
+    lv_obj_align(p->pp, LV_ALIGN_TOP_MID, 0, 258);
+    lv_obj_set_size(p->prev, 48, 48);
+    lv_obj_set_size(p->next, 48, 48);
+    lv_obj_align(p->prev, LV_ALIGN_TOP_MID, -66, 264);
+    lv_obj_align(p->next, LV_ALIGN_TOP_MID, 66, 264);
     lv_obj_set_style_text_color(p->prev, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_text_color(p->next, TC(TEXT_PRIMARY), 0);
     lv_obj_align(p->elapsed, LV_ALIGN_TOP_MID, -56, 318);
