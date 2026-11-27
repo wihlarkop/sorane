@@ -85,19 +85,14 @@ int  mdb_album_keys(mdb_album_key_t *keys, int *counts, int *rep_ids, int cap); 
 int  mdb_album_key_song_ids(const mdb_album_key_t *k, int *ids, int cap);         /* the album's songs, player album order */
 int  mdb_album_plan(const mdb_album_key_t *k, mdb_plan_t *plan);                  /* 1 = plan built (caller frees) */
 int  mdb_artist_plan(const char *key, mdb_plan_t *plan);                           /* Album-Artist view key, or empty key in either mode; 1 = built */
-int  mdb_artist_plan_for_mode(int album_artist, const char *key, mdb_plan_t *plan); /* explicit view grouping; does not change player setting */
 /* Scoped albums (Artist -> Albums -> Songs, Genre -> Albums -> Songs): kind = MDB_SCOPE_*, key = an Artists-view key
  * (grouped per mdb_artist_mode) or a genre name. */
 #define MDB_SCOPE_ARTIST 1
 #define MDB_SCOPE_GENRE  2
 int  mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap);   /* distinct non-empty albums in scope, by name; returns the FULL count (rows written up to cap; artists/counts optional) */
-int  mdb_scope_albums_for_mode(int kind, int album_artist, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap); /* explicit artist grouping */
 int  mdb_scope_albums_buckets(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets); /* same rows/count; optional effective A-Z buckets */
-int  mdb_scope_albums_buckets_for_mode(int kind, int album_artist, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets);
 int  mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_song_t **out, int cap);  /* that album's songs in scope, player album order; returns the rows written (<= cap; out NULL = full count) */
-int  mdb_scope_album_songs_for_mode(int kind, int album_artist, const char *key, const char *album, const mdb_song_t **out, int cap);
 int  mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan);   /* type 7 (artist) / 8 (genre) when exact, else 5; 1 = built (caller frees) */
-int  mdb_scope_album_plan_for_mode(int kind, int album_artist, const char *key, const char *album, mdb_plan_t *plan);
 static inline int mdb_id_cmp(const void *a, const void *b){
     int x = *(const int *)a, y = *(const int *)b;
     return (x > y) - (x < y);
@@ -199,13 +194,10 @@ int  mdb_reserved_slot_set_playlist(long pid);  /* set the reserved slot (seq 0)
 int  mdb_reserved_slot_player_pos(long pid, int row);   /* player's slot position of display row `row` (1-based); 0 = unknown */
 int  mdb_migrate_books(void);                   /* move any .m4b out of music stores into BOOKS; 1=clean/done, 0=failed (retry) */
 char mdb_browse_bucket(int kind, const char *name); /* 1 artist in current mode, 2 album; shared by list/wall */
-char mdb_browse_bucket_mode(int kind, const char *name, int album_artist);
 char mdb_album_bucket(int row); /* Albums/Album Wall row, in mdb_albums order */
 char mdb_scope_album_bucket(int kind, const char *key, const char *album);
 int  mdb_sort_rescan_needed(void); /* maintenance only; never starts a scan */
 int  mdb_artist_count(void);   /* distinct tokenized artist count (for sizing the caller's buffer) */
-int  mdb_artist_count_for_mode(int album_artist);
-int  mdb_artists_for_mode(int album_artist, char names[][MDB_STR], int cap); /* returns full count; output rows limited by cap */
 /* Distinct genres/tags (with track count). */
 int  mdb_genre_count(void);
 int  mdb_genres(char names[][MDB_STR], int *counts, int cap);
@@ -214,7 +206,6 @@ int  mdb_genres(char names[][MDB_STR], int *counts, int cap);
 int  mdb_album_songs(const char *album, const mdb_song_t **out, int cap);
 int  mdb_album_track_ids(const char *album, int *ids, int cap);   /* unsorted IDs, no DB sort (cover lookup) */
 int  mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap);
-int  mdb_artist_songs_for_mode(int album_artist, const char *artist, const mdb_song_t **out, int cap);
 int  mdb_genre_songs(const char *genre, const mdb_song_t **out, int cap);
 
 /* Case-insensitive substring match on title/artist/album. Returns count. */

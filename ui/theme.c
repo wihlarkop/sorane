@@ -113,11 +113,6 @@ static const uint32_t DEFAULT_DARK[THEME_CLR_COUNT] = {
     [THEME_CLR_FIXED_SPLASH_BAND_4]    = 0x5DC8FF,
     [THEME_CLR_FIXED_SPLASH_BAND_5]    = 0x9A73FF,
     [THEME_CLR_FIXED_SPLASH_3]         = 0xF6F2F8,
-    [THEME_CLR_FIXED_FOCUS_BG]         = 0x171714,
-    [THEME_CLR_FIXED_FOCUS_RAISED]     = 0x24231F,
-    [THEME_CLR_FIXED_FOCUS_TEXT]       = 0xF1EDDF,
-    [THEME_CLR_FIXED_FOCUS_META]       = 0xC8B69D,
-    [THEME_CLR_FIXED_FOCUS_AMBER]      = 0xE6B15F,
 };
 
 /* The default theme's LIGHT variant (Outdoor mode forces it). Every text/control pair passes the contrast rules in
@@ -207,11 +202,6 @@ static const uint32_t DEFAULT_LIGHT[THEME_CLR_COUNT] = {
     [THEME_CLR_FIXED_SPLASH_BAND_4]    = 0x5DC8FF,
     [THEME_CLR_FIXED_SPLASH_BAND_5]    = 0x9A73FF,
     [THEME_CLR_FIXED_SPLASH_3]         = 0xF6F2F8,
-    [THEME_CLR_FIXED_FOCUS_BG]         = 0x171714,
-    [THEME_CLR_FIXED_FOCUS_RAISED]     = 0x24231F,
-    [THEME_CLR_FIXED_FOCUS_TEXT]       = 0xF1EDDF,
-    [THEME_CLR_FIXED_FOCUS_META]       = 0xC8B69D,
-    [THEME_CLR_FIXED_FOCUS_AMBER]      = 0xE6B15F,
 };
 
 #include "theme_presets.inc"   /* generated: tools/gen_theme_presets.py */
@@ -320,7 +310,7 @@ void theme_init(void){
     int outdoor = cfg_get_int("outdoor", 0) == 1;
     g_outdoor = outdoor;
     g_variant = (outdoor || cfg_get_int("theme_variant", 0) == 1) ? 1 : 0;
-    g_preset = cfg_get_int("theme_preset", THEME_PRESET_SORANE);
+    g_preset = cfg_get_int("theme_preset", 0);
     g_custom_on = 0;
     g_def = NULL;
     if(g_preset == THEME_PRESET_CUSTOM && load_custom()){
@@ -330,13 +320,13 @@ void theme_init(void){
         g_preset = 0;                                   /* use Default this run; KEEP the choice (the file may be back) */
         g_pal = g_variant ? DEFAULT_LIGHT : DEFAULT_DARK;
     } else {
-        if(g_preset < 0 || g_preset >= THEME_PRESET_COUNT){ g_preset = THEME_PRESET_SORANE; cfg_set_int("theme_preset", THEME_PRESET_SORANE); }   /* Settings shows it */
+        if(g_preset < 0 || g_preset >= THEME_PRESET_COUNT){ g_preset = 0; cfg_set_int("theme_preset", 0); }   /* Settings shows it */
         g_pal = g_variant ? PRESETS[g_preset].light : PRESETS[g_preset].dark;
         g_def = theme_def_find(PRESETS[g_preset].name);   /* NULL for Default */
     }
     /* fixed identities (brand, QR, splash, debug) are the same in every palette; a palette that changes one is
      * refused as a whole rather than half-applied */
-    for(int r = THEME_CLR_FIXED_LASTFM; r <= THEME_CLR_FIXED_FOCUS_AMBER; r++)
+    for(int r = THEME_CLR_FIXED_LASTFM; r <= THEME_CLR_FIXED_SPLASH_3; r++)
         if(g_pal[r] != DEFAULT_DARK[r]){ fprintf(stderr, "theme: palette changes fixed role %d, using dark\n", r);
                                          g_pal = DEFAULT_DARK; g_variant = 0; g_preset = 0; g_custom_on = 0; g_def = NULL; break; }
     g_traits = g_def ? g_def->traits : 0;

@@ -96,11 +96,6 @@ typedef enum {
     THEME_CLR_FIXED_SPLASH_BAND_4,
     THEME_CLR_FIXED_SPLASH_BAND_5,
     THEME_CLR_FIXED_SPLASH_3,
-    THEME_CLR_FIXED_FOCUS_BG,         /* Artwork Focus ink surface; stable in Outdoor mode */
-    THEME_CLR_FIXED_FOCUS_RAISED,
-    THEME_CLR_FIXED_FOCUS_TEXT,
-    THEME_CLR_FIXED_FOCUS_META,
-    THEME_CLR_FIXED_FOCUS_AMBER,
     THEME_CLR_COUNT
 } theme_color_role_t;
 

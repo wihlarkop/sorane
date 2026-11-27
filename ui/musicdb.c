@@ -384,11 +384,8 @@ static char mdb_bucket(const char *s){
     return c>='A' && c<='Z' ? (char)c : '#';
 }
 char mdb_browse_bucket(int kind, const char *name){
-    return mdb_browse_bucket_mode(kind, name, g_artist_mode);
-}
-char mdb_browse_bucket_mode(int kind, const char *name, int album_artist){
     const char *key=NULL;
-    if(kind==1) key=mdb_sort_find(album_artist ? 1 : 0,name,0,NULL,0);
+    if(kind==1) key=mdb_sort_find(g_artist_mode ? 1 : 0,name,0,NULL,0);
     else if(kind==2){
         for(int i=0;i<g_sort_n;i++) if(g_sort_keys[i].kind==2 && !strcmp(g_sort_keys[i].name,name)) key=mdb_sort_min(key,g_sort_keys[i].value);
     }
@@ -1300,39 +1297,10 @@ static int artist_credited(const char *raw, const char *artist);
 int mdb_artist_missing(const char *key){
     return !key || key[strspn(key, " \t\r\n\v\f")] == 0;
 }
-static int artist_has_mode(int album_artist, const mdb_song_t *s, const char *key){
-    const char *raw = album_artist ? s->artist_group : s->artist;
-    if(!key[0]) return album_artist ? mdb_artist_missing(raw) : !mdb_split_artists(raw, NULL, 0);
-    return album_artist ? !strcmp(raw, key) : artist_credited(raw, key);
-}
-static int artist_has(const mdb_song_t *s, const char *key){ return artist_has_mode(g_artist_mode, s, key); }
-
-/* Album Artists is also a Collections-only view. Build its exact grouping from
- * the catalog without changing g_artist_mode, which mirrors the player's setting. */
-static int album_artist_names(char names[][MDB_STR], int cap){
-    char (*buf)[MDB_STR] = malloc((size_t)(g_n > 0 ? g_n : 1) * MDB_STR);
-    if(!buf) return 0;
-    int n=0;
-    for(int i=0;i<g_n;i++){
-        if(mdb_artist_missing(g_songs[i].artist_group)) memset(buf[n++],0,MDB_STR);
-        else memcpy(buf[n++],g_songs[i].artist_group,MDB_STR);
-    }
-    qsort(buf,(size_t)n,MDB_STR,mdb_name_ci_exact_cmp);
-    int w=0;
-    for(int i=0;i<n;i++) if(w==0 || strcmp(buf[w-1],buf[i])){ if(w!=i) memcpy(buf[w],buf[i],MDB_STR); w++; }
-    mdb_order_names_by_code(buf,w,1);
-    if(names) for(int i=0;i<w && i<cap;i++) memcpy(names[i],buf[i],MDB_STR);
-    free(buf);
-    return w;
-}
-int mdb_artists_for_mode(int album_artist, char names[][MDB_STR], int cap){
-    album_artist = album_artist ? 1 : 0;
-    if(album_artist == g_artist_mode){
-        int n=mdb_artist_count();
-        if(names && cap>0) mdb_artists(names,cap);
-        return n;
-    }
-    return album_artist_names(names,cap);
+static int artist_has(const mdb_song_t *s, const char *key){
+    const char *raw = g_artist_mode ? s->artist_group : s->artist;
+    if(!key[0]) return g_artist_mode ? mdb_artist_missing(raw) : !mdb_split_artists(raw, NULL, 0);   /* no credit = Unknown */
+    return g_artist_mode ? !strcmp(raw, key) : artist_credited(raw, key);
 }
 
 int mdb_artists(char names[][MDB_STR], int cap){
@@ -1394,10 +1362,6 @@ int mdb_artists(char names[][MDB_STR], int cap){
 int mdb_artist_count(void){
     if(g_cart_n < 0){ char dummy[MDB_STR]; mdb_artists((char (*)[MDB_STR])dummy, 0); }   /* build cache, copy nothing */
     return g_cart_n < 0 ? 0 : g_cart_n;
-}
-int mdb_artist_count_for_mode(int album_artist){
-    album_artist = album_artist ? 1 : 0;
-    return album_artist == g_artist_mode ? mdb_artist_count() : album_artist_names(NULL,0);
 }
 
 typedef struct { const char *name; int code; int count; } mdb_gn_t;   /* a genre, its stock code, its song count */
@@ -1544,30 +1508,27 @@ static int artist_credited(const char *raw, const char *artist){
     return 0;
 }
 
-int mdb_artist_songs_for_mode(int album_artist, const char *artist, const mdb_song_t **out, int cap){
+int mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap){
     int n = 0;
     for(int i=0;i<g_n && n<cap;i++)
-        if(artist && artist_has_mode(album_artist, &g_songs[i], artist))
+        if(artist && artist_has(&g_songs[i], artist))
             out[n++] = &g_songs[i];
     return n;
-}
-int mdb_artist_songs(const char *artist, const mdb_song_t **out, int cap){
-    return mdb_artist_songs_for_mode(g_artist_mode, artist, out, cap);
 }
 /* The play plan for one Artists-view key under "Album Artist" (mdb_artist_mode 1): the player's own artist queue
  * (type 2, COALESCE(ALBUM_ARTIST,ARTIST)=key in its title order - the same ORDER BY as mdb_play_pos) when it holds
  * exactly the songs the view shows; else an exact reserved-slot queue (type 5) of the view's songs. plan->ids is the
  * queue in the order it will play, so mdb_plan_pos is a position in the queue the player really builds. */
-int mdb_artist_plan_for_mode(int album_artist, const char *key, mdb_plan_t *plan){
+int mdb_artist_plan(const char *key, mdb_plan_t *plan){
     if(!key || !plan) return 0;
     memset(plan, 0, sizeof *plan);
     if(!key[0]){                      /* multiple raw keys: exact songs, in unchanged library order */
         int n = 0;
-        for(int i = 0; i < g_n; i++) if(artist_has_mode(album_artist, &g_songs[i], key)) n++;
+        for(int i = 0; i < g_n; i++) if(artist_has(&g_songs[i], key)) n++;
         if(!n) return 0;
         plan->ids = malloc((size_t)n * sizeof *plan->ids);
         if(!plan->ids) return 0;
-        for(int i = 0; i < g_n; i++) if(artist_has_mode(album_artist, &g_songs[i], key)) plan->ids[plan->count++] = g_songs[i].id;
+        for(int i = 0; i < g_n; i++) if(artist_has(&g_songs[i], key)) plan->ids[plan->count++] = g_songs[i].id;
         plan->list_type = 5;
         return 1;
     }
@@ -1616,18 +1577,15 @@ int mdb_artist_plan_for_mode(int album_artist, const char *key, mdb_plan_t *plan
     plan->ids = a; plan->count = n;
     return 1;
 }
-int mdb_artist_plan(const char *key, mdb_plan_t *plan){
-    return mdb_artist_plan_for_mode(g_artist_mode, key, plan);
-}
 
 /* ---- Scoped albums: Artist -> Albums -> Songs and Genre -> Albums -> Songs (parity L20/L23) ------------------------
  * V2.57 mq_ui lists an artist's / a genre's albums and plays them with the stock artist+album (type 7, payload
  * {"artist":"X", "album":"Y"}) and genre+album (type 8, payload {"style":"X", "album":"Y"}) queues (mq_ui
  * snprintf sites 0x44c46c / 0x44c504). The scope membership below is the same predicate the flat drills use
  * (mdb_artist_songs / mdb_genre_songs), so an album row's count matches the songs it opens. */
-static int scope_has(int kind, int album_artist, const mdb_song_t *s, const char *key){
+static int scope_has(int kind, const mdb_song_t *s, const char *key){
     if(kind == MDB_SCOPE_GENRE) return !strcasecmp(s->genre, key);
-    return artist_has_mode(album_artist, s, key);
+    return artist_has(s, key);
 }
 static int scope_song_cmp(const void *a, const void *b){        /* the player's album order (code, name; exact name = one group), then library order */
     const mdb_song_t *x = *(const mdb_song_t *const *)a, *y = *(const mdb_song_t *const *)b;
@@ -1649,11 +1607,11 @@ static int mdb_scope_group_cmp(const void *a, const void *b){
     if(!x->sort && !y->sort && !x->code && !y->code) return strcmp(x->al,y->al);
     return mdb_ai_code_cmp(a,b);
 }
-static int mdb_scope_sorted(int kind, int album_artist, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets){
+static int mdb_scope_sorted(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets){
     mdb_ai_t *rows=calloc((size_t)(g_n ? g_n : 1),sizeof *rows);
     if(!rows) return 0;
     int m=0;
-    for(int i=0;i<g_n;i++) if(g_songs[i].album[0] && scope_has(kind,album_artist,&g_songs[i],key)){
+    for(int i=0;i<g_n;i++) if(g_songs[i].album[0] && scope_has(kind,&g_songs[i],key)){
         rows[m].al=g_songs[i].album; rows[m].ar=g_songs[i].artist; rows[m].idx=i;
         rows[m].cnt=1; rows[m].code=g_songs[i].code_album;
         rows[m].sort=mdb_song_album_sort(g_songs[i].id); m++;
@@ -1676,23 +1634,20 @@ static int mdb_scope_sorted(int kind, int album_artist, const char *key, char na
     }
     free(rows); return n;
 }
-char mdb_scope_album_bucket_for_mode(int kind, int album_artist, const char *key, const char *album){
+char mdb_scope_album_bucket(int kind, const char *key, const char *album){
     const char *sort=NULL;
-    for(int i=0;i<g_n;i++) if(!strcmp(g_songs[i].album,album) && scope_has(kind,album_artist,&g_songs[i],key))
+    for(int i=0;i<g_n;i++) if(!strcmp(g_songs[i].album,album) && scope_has(kind,&g_songs[i],key))
         sort=mdb_sort_min(sort,mdb_song_album_sort(g_songs[i].id));
     return mdb_bucket(sort ? sort : album);
 }
-char mdb_scope_album_bucket(int kind, const char *key, const char *album){
-    return mdb_scope_album_bucket_for_mode(kind,g_artist_mode,key,album);
-}
-int mdb_scope_albums_buckets_for_mode(int kind, int album_artist, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets){
+int mdb_scope_albums_buckets(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets){
     if(!key || (!key[0] && kind != MDB_SCOPE_ARTIST)) return 0;
     for(int i=0;i<g_sort_n;i++) if(g_sort_keys[i].kind==2)
-        return mdb_scope_sorted(kind,album_artist,key,names,artists,counts,cap,buckets);
+        return mdb_scope_sorted(kind,key,names,artists,counts,cap,buckets);
     const mdb_song_t **tmp = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *tmp);
     if(!tmp) return 0;
     int m = 0;
-    for(int i = 0; i < g_n; i++) if(g_songs[i].album[0] && scope_has(kind, album_artist, &g_songs[i], key)) tmp[m++] = &g_songs[i];
+    for(int i = 0; i < g_n; i++) if(g_songs[i].album[0] && scope_has(kind, &g_songs[i], key)) tmp[m++] = &g_songs[i];
     qsort(tmp, (size_t)m, sizeof *tmp, scope_song_cmp);
     int n = 0;
     for(int i = 0; i < m; ){
@@ -1709,25 +1664,19 @@ int mdb_scope_albums_buckets_for_mode(int kind, int album_artist, const char *ke
     free(tmp);
     return n;
 }
-int mdb_scope_albums_buckets(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap, char *buckets){
-    return mdb_scope_albums_buckets_for_mode(kind,g_artist_mode,key,names,artists,counts,cap,buckets);
-}
-int mdb_scope_albums_for_mode(int kind, int album_artist, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap){
-    return mdb_scope_albums_buckets_for_mode(kind,album_artist,key,names,artists,counts,cap,NULL);
-}
 int mdb_scope_albums(int kind, const char *key, char names[][MDB_STR], char artists[][MDB_STR], int *counts, int cap){
     return mdb_scope_albums_buckets(kind,key,names,artists,counts,cap,NULL);
 }
 /* The songs of one album inside a scope, in the player's album order (disc, track, title code; unknown last). Fills up to
  * cap rows of out and returns the number written (out NULL: the full count). *exact = 1 when the order came from the DB; 0 = the DB order could not be
  * read for every row, so the rows are in library order (the plan then always uses the exact custom queue). */
-static int scope_album_rows(int kind, int album_artist, const char *key, const char *album, const mdb_song_t **out, int cap, int *exact){
+static int scope_album_rows(int kind, const char *key, const char *album, const mdb_song_t **out, int cap, int *exact){
     if(exact) *exact = 0;
     if(!key || (!key[0] && kind != MDB_SCOPE_ARTIST) || !album || !album[0]) return 0;
     const mdb_song_t **cand = malloc((size_t)(g_n > 0 ? g_n : 1) * sizeof *cand);
     if(!cand) return 0;
     int n = 0;
-    for(int i = 0; i < g_n; i++) if(!strcmp(g_songs[i].album, album) && scope_has(kind, album_artist, &g_songs[i], key)) cand[n++] = &g_songs[i];
+    for(int i = 0; i < g_n; i++) if(!strcmp(g_songs[i].album, album) && scope_has(kind, &g_songs[i], key)) cand[n++] = &g_songs[i];
     if(n == 0){ free(cand); return 0; }
     const mdb_song_t **srt = malloc((size_t)n * sizeof *srt), **ord = malloc((size_t)n * sizeof *ord);
     const mdb_song_t **use = cand;
@@ -1755,26 +1704,23 @@ static int scope_album_rows(int kind, int album_artist, const char *key, const c
     free(cand); free(srt); free(ord);
     return out ? w : n;      /* rows written when out is given (never more than cap); the full count for a count-only call */
 }
-int mdb_scope_album_songs_for_mode(int kind, int album_artist, const char *key, const char *album, const mdb_song_t **out, int cap){
-    return scope_album_rows(kind, album_artist, key, album, out, cap, NULL);
-}
 int mdb_scope_album_songs(int kind, const char *key, const char *album, const mdb_song_t **out, int cap){
-    return mdb_scope_album_songs_for_mode(kind,g_artist_mode,key,album,out,cap);
+    return scope_album_rows(kind, key, album, out, cap, NULL);
 }
 /* The play plan for one album inside a scope: the stock artist+album queue (type 7) or genre+album queue (type 8) when the
  * player builds exactly these songs in exactly this order from a payload that can carry the key (no '"': the player
  * reads each value with sscanf %[^"]); else the exact reserved-slot queue (type 5, built at play time). Same rule as
  * mdb_album_plan, so a position computed from plan->ids is always a position in the queue the player really builds. */
-int mdb_scope_album_plan_for_mode(int kind, int album_artist, const char *key, const char *album, mdb_plan_t *plan){
+int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan){
     if(!plan) return 0;
     memset(plan, 0, sizeof *plan);
     if(!key || (!key[0] && kind != MDB_SCOPE_ARTIST) || !album || !album[0]) return 0;
-    int n = scope_album_rows(kind, album_artist, key, album, NULL, 0, NULL);
+    int n = scope_album_rows(kind, key, album, NULL, 0, NULL);
     if(n <= 0) return 0;
     const mdb_song_t **rows = malloc((size_t)n * sizeof *rows);
     int *a = malloc((size_t)n * sizeof *a), *b = malloc((size_t)(n + 1) * sizeof *b);
     int exact = 0;
-    if(!rows || !a || !b || scope_album_rows(kind, album_artist, key, album, rows, n, &exact) != n){ free(rows); free(a); free(b); return 0; }
+    if(!rows || !a || !b || scope_album_rows(kind, key, album, rows, n, &exact) != n){ free(rows); free(a); free(b); return 0; }
     for(int i = 0; i < n; i++) a[i] = rows[i]->id;
     free(rows);
     plan->list_type = 5;
@@ -1800,9 +1746,6 @@ int mdb_scope_album_plan_for_mode(int kind, int album_artist, const char *key, c
     free(b);
     plan->ids = a; plan->count = n;
     return 1;
-}
-int mdb_scope_album_plan(int kind, const char *key, const char *album, mdb_plan_t *plan){
-    return mdb_scope_album_plan_for_mode(kind,g_artist_mode,key,album,plan);
 }
 
 /* The V2.57 favourites queue order: the same title-code ORDER BY as mdb_play_pos's ORDER_TAIL, on MY_LOVE

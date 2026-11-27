@@ -28,7 +28,7 @@ static int remote_view(cw *w, cw_view *v){ return playback_source() == PB_SRC_AI
 #define UN_SHOW   100                  /* upcoming rows shown; the rest is summarised in a footer */
 #define UN_FIRST  12                   /* rows built at once (a screenful), the rest a few per tick */
 #define UN_RETRY  8                    /* 1 s retries while the queue is being rebuilt */
-static lv_obj_t   *g_un_list, *g_un_title, *g_un_scroll_hint;
+static lv_obj_t   *g_un_list, *g_un_title;
 static lv_timer_t *g_un_fill, *g_un_watch;
 static mdb_qrow_t  g_un_rows[UN_SHOW + 1];
 static int         g_un_n, g_un_fill_i, g_un_more, g_un_retries, g_un_retry;   /* g_un_retry: last read was transient */
@@ -43,8 +43,6 @@ static cw_view     g_un_view;
 static int         g_un_source; static unsigned g_un_attempt;
 static int         g_un_cast;          /* the list shows the Cast queue */
 
-static int un_sorane_theme(void){ return !strcmp(theme_kit()->id, "sorane"); }
-
 static void un_rebuild(void);
 
 static void un_fmt_dur(int ms, char *out, size_t n){
@@ -56,7 +54,7 @@ static lv_obj_t *un_note(const char *msg){
     lv_obj_t *l = indic_label_create(g_un_list);
     lv_label_set_text(l, msg);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(l, un_sorane_theme() ? 200 : 260);
+    lv_obj_set_width(l, 260);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
     lv_obj_set_style_text_font(l, TF(UI_14), 0);
@@ -160,16 +158,12 @@ static void un_row_cb(lv_event_t *e){
 static void un_add_row(int i){
     const mdb_qrow_t *q = &g_un_rows[i];
     int cur = (i == 0);
-    int sorane = un_sorane_theme();
-    int row_w = sorane ? 200 : 268;
-    int row_h = sorane ? 48 : 52;
-    int text_w = sorane ? 112 : 186;
     lv_obj_t *r = lv_button_create(g_un_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, row_w, row_h);
-    lv_obj_set_style_radius(r, sorane ? 0 : 10, 0);
-    lv_obj_set_style_bg_color(r, sorane ? TC(SURFACE_SELECTED) : (cur ? TC(SURFACE_RAISED) : TC(SURFACE)), 0);
-    lv_obj_set_style_bg_opa(r, sorane ? (cur ? LV_OPA_COVER : LV_OPA_TRANSP) : (cur ? LV_OPA_COVER : LV_OPA_50), 0);
+    lv_obj_set_size(r, 268, 52);
+    lv_obj_set_style_radius(r, 10, 0);
+    lv_obj_set_style_bg_color(r, (cur ? TC(SURFACE_RAISED) : TC(SURFACE)), 0);
+    lv_obj_set_style_bg_opa(r, cur ? LV_OPA_COVER : LV_OPA_50, 0);
     lv_obj_set_style_bg_color(r, TC(RAISED_PRESSED), LV_STATE_PRESSED);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     ui_on(r, un_edit_open, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "upnext.edit", UI_CORE);
@@ -181,7 +175,7 @@ static void un_add_row(int i){
         track_state_t st; ipc_get_state(&st); un_update_title(&st);
     } else lv_label_set_text(t, q->title[0] ? q->title : "Untitled");
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(t, sorane ? 16 : 14, sorane ? 4 : 6); lv_obj_set_size(t, text_w, 21);
+    lv_obj_set_pos(t, 14, 6); lv_obj_set_size(t, 186, 21);
     lv_obj_set_style_text_font(t, TF(USER_16), 0);
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
 
@@ -194,42 +188,20 @@ static void un_add_row(int i){
     }
     lv_label_set_text(s, subtitle);
     lv_label_set_long_mode(s, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(s, sorane ? 16 : 14, sorane ? 25 : 28); lv_obj_set_size(s, text_w, 17);
-    lv_obj_set_style_text_font(s, sorane ? TF(UI_12) : (cur ? TF(UI_14) : TF(USER_14)), 0);
-    lv_obj_set_style_text_color(s, sorane ? TC(TEXT_SECONDARY) : (cur ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED)), 0);
+    lv_obj_set_pos(s, 14, 28); lv_obj_set_size(s, 186, 17);
+    lv_obj_set_style_text_font(s, cur ? TF(UI_14) : TF(USER_14), 0);
+    lv_obj_set_style_text_color(s, cur ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), 0);
 
     indic_row_fit(r, t, s);
     char dur[12]; un_fmt_dur(q->dur_ms, dur, sizeof dur);
     if(dur[0]){
         lv_obj_t *d = indic_label_create(r);                       /* length, right-aligned */
         lv_label_set_text(d, dur);
-        lv_obj_set_pos(d, sorane ? 148 : 202, 17); lv_obj_set_size(d, sorane ? 42 : 54, 18);
+        lv_obj_set_pos(d, 202, 17); lv_obj_set_size(d, 54, 18);
         lv_obj_set_style_text_align(d, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(d, TF(UI_12), 0);
         lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
         kit_row_value(r, t, s, d, KIT_VALUE_DURATION);
-    }
-    if(sorane){
-        if(cur){
-            lv_obj_t *signal = lv_obj_create(r);
-            lv_obj_remove_style_all(signal);
-            lv_obj_clear_flag(signal, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_set_size(signal, 5, 5);
-            lv_obj_set_style_radius(signal, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_bg_color(signal, TC(ACCENT_PRIMARY), 0);
-            lv_obj_set_style_bg_opa(signal, LV_OPA_COVER, 0);
-            lv_obj_set_pos(signal, 6, 11);
-            kit_isolate(signal);
-        }
-        lv_obj_t *rule = lv_obj_create(r);
-        lv_obj_remove_style_all(rule);
-        lv_obj_clear_flag(rule, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_size(rule, row_w - 16, 1);
-        lv_obj_set_style_bg_color(rule, TC(BORDER), 0);
-        lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
-        lv_obj_set_pos(rule, 8, row_h - 1);
-        kit_isolate(rule);
-        kit_keep(r);
     }
 }
 
@@ -266,10 +238,6 @@ static void un_mode_caption(int mode){
 static void un_show(int n, int mode){   /* n rows are read: caption, the first screenful, the rest a few per tick, the footer */
     g_un_retries = 0;
     g_un_n = n;
-    if(g_un_scroll_hint){
-        if(un_sorane_theme() && n > 4) lv_obj_remove_flag(g_un_scroll_hint, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(g_un_scroll_hint, LV_OBJ_FLAG_HIDDEN);
-    }
     un_mode_caption(mode);
     g_un_fill_i = 0;
     int first = n < UN_FIRST ? n : UN_FIRST;
@@ -343,26 +311,15 @@ void upnext_create(lv_obj_t *root){
 
     g_un_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_un_list);
-    int sorane = un_sorane_theme();
-    lv_obj_set_pos(g_un_list, sorane ? 70 : 30, 72);
-    lv_obj_set_size(g_un_list, sorane ? 220 : 300, sorane ? 224 : 272);
-    lv_obj_set_style_pad_bottom(g_un_list, sorane ? 0 : 44, 0);    /* keep complete Sorane rows inside the safe circle */
+    lv_obj_set_pos(g_un_list, 30, 72); lv_obj_set_size(g_un_list, 300, 272);
+    lv_obj_set_style_pad_bottom(g_un_list, 44, 0);                 /* last row scrolls clear of the round bezel */
     lv_obj_set_style_bg_opa(g_un_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_un_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_un_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(g_un_list, sorane ? 0 : 6, 0);
+    lv_obj_set_style_pad_row(g_un_list, 6, 0);
     lv_obj_set_scroll_dir(g_un_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_un_list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(g_un_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    if(sorane){
-        g_un_scroll_hint = indic_label_create(root);
-        lv_label_set_text(g_un_scroll_hint, "Scroll for more");
-        lv_obj_set_pos(g_un_scroll_hint, 120, 300); lv_obj_set_size(g_un_scroll_hint, 120, 16);
-        lv_obj_set_style_text_align(g_un_scroll_hint, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(g_un_scroll_hint, TF(UI_12), 0);
-        lv_obj_set_style_text_color(g_un_scroll_hint, TC(TEXT_SECONDARY), 0);
-        lv_obj_add_flag(g_un_scroll_hint, LV_OBJ_FLAG_HIDDEN);
-    }
 }
 
 /* Called on every SCR_UPNEXT show (screenmgr), so a deep link or a back-navigation also reads the queue fresh. */

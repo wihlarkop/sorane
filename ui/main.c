@@ -31,7 +31,6 @@
 #include "fb_pan.h"
 #include "controls.h"
 #include "screens.h"
-#include "home.h"
 #include "modes.h"
 #include "receiver.h"
 #include "device_names_ui.h"
@@ -72,7 +71,6 @@ static int g_sender_pending; static rd_receiver g_sender_target;
 static int sender_dispatch(const track_state_t *, int);
 static int sender_reload_ready(void);
 void ui_refresh_remote_volume(void);
-int library_swipe_mode(int delta);
 /* AirPlay proof build only (AIRPLAY_PROOF=1, slice P1): the production build compiles none of this and every hook below is a constant. */
 #ifdef DISKOS_AIRPLAY_PROOF
 #include "airplay_probe.h"
@@ -5329,16 +5327,13 @@ int main(int argc, char **argv){
                     int adx=dx<0?-dx:dx, ady=dy<0?-dy:dy;
                     uint32_t dt=lv_tick_elaps(sms);
                     int cur=screen_current();
-                    /* Artwork taps remain LVGL-owned. Sorane Focus gestures are classified here
-                     * only after screen/modal ownership is known. */
-                    int vert = ady > adx*2, horiz = adx > ady*2;
-                    int sorane = !strcmp(theme_kit()->id, "sorane");
-                    int focus_owner = sorane && fsart_touch && s_press_scr==SCR_NOWPLAYING && cur==SCR_NOWPLAYING &&
-                                      !modal_touch && !sleep_touch && !screen_modal_open() && !kbinput_active() && bl_state!=2;
-                    int focus_lyrics_swipe = focus_owner && vert && dy<0 && sx>=24 && sx<336 && ady>=g_swipe_thresh && dt<700;
-                    int focus_back_swipe = focus_owner && horiz && sx>=336 && dx<0 && adx>=48 && dt<900;
-                    if(focus_lyrics_swipe) lyrics_open();
-                    else if(focus_back_swipe) ui_np_fsart_close();
+                    /* fsart is owned entirely by LVGL (cover click opens, overlay click closes).
+                     * Swallow (never open/close/seek/nav) when the overlay is up / the press began
+                     * on it (fsart_touch), or when this is a genuine TAP that began on the cover
+                     * (cover_tap + small travel) - LVGL's cover click opens that one. A SWIPE that
+                     * merely started on the cover is NOT LVGL's (its cover click ignores slides), so
+                     * it must still fall through to nav (back/hub). Order-independent: only LVGL
+                     * mutates fsart state, so there's no open/close race. */
                     int cover_tap_gesture = cover_tap && adx < 20 && ady < 20;
                     int lvgl_owned = fsart_touch || cover_tap_gesture || sleep_touch || modal_touch;
                     /* a committed seek on Now Playing consumes the gesture. Replay the (fused) final
@@ -5349,25 +5344,15 @@ int main(int argc, char **argv){
                         ui_np_seek_move(lastx, lasty);
                         seek_consumed = ui_np_seek_release(lastx, lasty);
                     }
+                    int vert = ady > adx*2, horiz = adx > ady*2;
                     if(lvgl_owned || ui_np_fsart_active()){
-                        /* swallow; LVGL handles Focus taps and the guarded Sorane gestures above own Focus swipes */
+                        /* swallow - LVGL handled (or will handle) the open/close */
                     } else if(!seek_consumed && !screen_modal_open()){
                     /* a left-edge Back may be slow (no time limit) when the press began where Back applies and nothing
                      * else took the gesture; the final position still has to meet the rule, so sliding back before the
                      * release is not a Back */
                     int slow = edge_back && cur == s_press_scr && nav_swipe_ok(cur, 0, bl_state != 2);
-                    int sorane_return = sorane && cur==s_press_scr && horiz && dx<0 && sx>=336 && adx>=48 && dt<900 &&
-                                        nav_press_ok && !lv_indev_get_scroll_obj(g_touch);
-                    if(sorane_return){
-                        if(cur==SCR_LIBRARY && library_back()) { /* nested Library view restored in place */ }
-                        else {
-                            if(cur==SCR_ALBUMWALL) albumwall_drag_cancel();
-                            screen_back();
-                        }
-                    } else if(sorane && cur==SCR_LYRICS && s_press_scr==SCR_LYRICS && sy>=40 && vert && dy>0 &&
-                       ady>=g_swipe_thresh && dt<700 && nav_press_ok && !lv_indev_get_scroll_obj(g_touch)){
-                        screen_back();                       /* downward Lyrics gesture returns to Artwork Focus after real scrolls */
-                    } else if(cur==SCR_QUICK && vert && dy<0 && ady>=g_swipe_thresh && dt<700){
+                    if(cur==SCR_QUICK && vert && dy<0 && ady>=g_swipe_thresh && dt<700){
                         screen_back();                       /* swipe up closes quick settings */
                     } else if(cur!=SCR_QUICK && cur!=SCR_SAVER && sy<40 &&
                               vert && dy>0 && dy>=g_swipe_thresh && dt<700){
@@ -5376,24 +5361,17 @@ int main(int argc, char **argv){
                     } else if(sy >= HOME_SWIPE_Y && vert && dy<0 && ady>=g_swipe_thresh && dt<700 &&
                               nav_press_ok && cur==s_press_scr && nav_swipe_ok(cur, 0, bl_state != 2)){
                         go_home(cur);                        /* quick swipe up from the bottom edge = Home */
-                    } else if(sorane && cur==SCR_LIBRARY && s_press_scr==SCR_LIBRARY && horiz && sx>=24 && sx<302 && sy>=64 && sy<336 &&
-                              adx>=48 && dt<900 && nav_press_ok && !lv_indev_get_scroll_obj(g_touch)){
-                        library_swipe_mode(dx<0 ? -1 : 1);
                     } else if(cur==SCR_NOWPLAYING){
                         /* On Now Playing a nav swipe must be a LONG, STRAIGHT,
                          * horizontal slide (so it's not confused with a seek drag
                          * along the ring): right = hub, left = back. */
                         if(adx >= NP_NAV_DIST && adx > ady*NP_NAV_STRAIGHT && (dt<900 || (slow && dx>0))){
                             if(dx < 0) screen_show(SCR_NPHUB);
-                            else if(!sorane) screen_back();
+                            else       screen_back();
                         }
-                    } else if(cur==SCR_HOME && horiz && adx>=g_swipe_thresh && dt<700){
-                        if(sorane){
-                            if(sx>=24 && sx<336 && s_press_scr==SCR_HOME) home_move_selection(dx<0 ? 1 : -1);
-                        } else if(dx<0){
-                            apps_reload();
-                            screen_show(SCR_APPS);               /* other themes keep their original left-only Home -> Apps swipe */
-                        }
+                    } else if(cur==SCR_HOME && horiz && dx<0 && adx>=g_swipe_thresh && dt<700){
+                        apps_reload();
+                        screen_show(SCR_APPS);    /* slide in the Apps panel */
                     } else if(cur==SCR_ALBUMWALL && s_press_scr==SCR_ALBUMWALL){
                         /* gated on s_press_scr so the very tap that OPENED the cover flow (a click on the
                          * Library "Albums" row) is never re-read here as a cover tap that plays. */
@@ -5408,7 +5386,7 @@ int main(int argc, char **argv){
                             albumwall_drag(lastx);              /* apply the (fused) final finger position first */
                             albumwall_drag_end();               /* then finger drag -> inertial fling + snap */
                         }
-                    } else if(!sorane && horiz && dx>0 && adx>=g_swipe_thresh && (dt<700 || slow) &&
+                    } else if(horiz && dx>0 && adx>=g_swipe_thresh && (dt<700 || slow) &&
                               sx < BACK_START_MAX_X){
                         fprintf(stderr,"BACK swipe sx=%d dx=%d dy=%d dt=%u\n",sx,dx,dy,dt); fflush(stderr);
                         /* inside Library, step through its sub-views first */
