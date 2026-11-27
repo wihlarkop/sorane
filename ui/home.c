@@ -39,7 +39,6 @@ static lv_obj_t *g_np_title;
 static lv_obj_t *g_np_artist;
 static lv_obj_t *g_np_state;
 static lv_obj_t *g_sorane_carousel, *g_sorane_carousel_icon, *g_sorane_carousel_title;
-static lv_obj_t *g_sorane_carousel_prev, *g_sorane_carousel_next;
 static int g_sorane_carousel_index;
 extern void library_open_collections(void); /* library.c: existing Favorites/Playlists/Album Artists view */
 /* "something" theme (THEME_TRAIT_MATRIX_CLOCK): a block-matrix clock drawn into one canvas. Two can exist: Home's
@@ -200,18 +199,8 @@ static const char *const SORANE_HOME_ICONS[4] = {
 
 static void sorane_home_refresh(void){
     if(!g_sorane_carousel_icon || !g_sorane_carousel_title) return;
-    int prev = (g_sorane_carousel_index + 3) % 4;
-    int next = (g_sorane_carousel_index + 1) % 4;
     lv_label_set_text(g_sorane_carousel_icon, SORANE_HOME_ICONS[g_sorane_carousel_index]);
     lv_label_set_text(g_sorane_carousel_title, SORANE_HOME_NAMES[g_sorane_carousel_index]);
-    if(g_sorane_carousel_prev){
-        lv_obj_t *label = lv_obj_get_child(g_sorane_carousel_prev, 0);
-        if(label) lv_label_set_text(label, SORANE_HOME_ICONS[prev]);
-    }
-    if(g_sorane_carousel_next){
-        lv_obj_t *label = lv_obj_get_child(g_sorane_carousel_next, 0);
-        if(label) lv_label_set_text(label, SORANE_HOME_ICONS[next]);
-    }
 }
 
 void home_move_selection(int delta){
@@ -232,12 +221,6 @@ void home_activate_selection(void){
 
 static void sorane_home_activate_cb(lv_event_t *e){
     if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_activate_selection();
-}
-static void sorane_home_prev_cb(lv_event_t *e){
-    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_move_selection(-1);
-}
-static void sorane_home_next_cb(lv_event_t *e){
-    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_move_selection(1);
 }
 
 static void sorane_home_carousel_create(lv_obj_t *root){
@@ -273,31 +256,8 @@ static void sorane_home_carousel_create(lv_obj_t *root){
     lv_obj_set_style_text_color(g_sorane_carousel_title, TC(TEXT_PRIMARY), 0);
     lv_obj_align(g_sorane_carousel_title, LV_ALIGN_BOTTOM_MID, 0, -12);
     kit_keep(g_sorane_carousel_title);
-
-    g_sorane_carousel_prev = lv_button_create(root);
-    g_sorane_carousel_next = lv_button_create(root);
-    lv_obj_t *previews[2] = { g_sorane_carousel_prev, g_sorane_carousel_next };
-    for(int i = 0; i < 2; i++){
-        lv_obj_t *btn = previews[i];
-        lv_obj_remove_style_all(btn);
-        lv_obj_set_pos(btn, i ? 272 : 36, 146);
-        lv_obj_set_size(btn, 52, 52);
-        lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(btn, TC(SURFACE), 0);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(btn, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
-        lv_obj_set_style_border_width(btn, 1, 0);
-        lv_obj_set_style_border_color(btn, TC(BORDER), 0);
-        lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
-        ui_on(btn, i ? sorane_home_next_cb : sorane_home_prev_cb, LV_EVENT_CLICKED, NULL,
-              i ? "home.carousel.next" : "home.carousel.previous", UI_CORE);
-        lv_obj_t *glyph = lv_label_create(btn);
-        lv_obj_remove_style_all(glyph);
-        lv_obj_set_style_text_font(glyph, TF(ICON_20), 0);
-        lv_obj_set_style_text_color(glyph, TC(TEXT_SECONDARY), 0);
-        lv_obj_center(glyph);
-        kit_keep(btn); kit_keep(glyph);
-    }
+    /* The centered item is the only visible carousel control. Gestures/keyboard
+     * change selection through home_move_selection(); tap opens the selection. */
     sorane_home_refresh();
 }
 

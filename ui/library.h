@@ -123,4 +123,7 @@ static inline int libsort_reader(sqlite3 *db, sqlite3_stmt **out){
 
 /* Open the DE Hybrid Collections root in the existing Library screen. */
 void library_open_collections(void);
+/* Accepted horizontal Library gesture: delta < 0 = left (Albums -> Artists -> Songs),
+ * delta > 0 = right. Returns 1 only for those root views; caller owns arbitration. */
+int library_swipe_mode(int delta);
 #endif

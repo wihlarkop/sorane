@@ -330,7 +330,7 @@ void theme_init(void){
         g_preset = 0;                                   /* use Default this run; KEEP the choice (the file may be back) */
         g_pal = g_variant ? DEFAULT_LIGHT : DEFAULT_DARK;
     } else {
-        if(g_preset < 0 || g_preset >= THEME_PRESET_COUNT){ g_preset = 0; cfg_set_int("theme_preset", 0); }   /* Settings shows it */
+        if(g_preset < 0 || g_preset >= THEME_PRESET_COUNT){ g_preset = THEME_PRESET_SORANE; cfg_set_int("theme_preset", THEME_PRESET_SORANE); }   /* Settings shows it */
         g_pal = g_variant ? PRESETS[g_preset].light : PRESETS[g_preset].dark;
         g_def = theme_def_find(PRESETS[g_preset].name);   /* NULL for Default */
     }

@@ -49,6 +49,12 @@ static void search_layout(int active){
 static library_song_click_cb_t g_song_cb;
 static char g_query[96];
 
+static void search_duration(char *out, size_t cap, int ms){
+    if(ms<=0){ out[0]=0; return; }
+    long long sec=((long long)ms+500)/1000;
+    snprintf(out,cap,"%lld:%02lld",sec/60,sec%60);
+}
+
 void search_set_song_click_cb(library_song_click_cb_t cb){ g_song_cb = cb; }
 
 static void result_cb(lv_event_t *e){
@@ -76,7 +82,7 @@ static void rebuild(const char *q){
         const mdb_song_t *s = buf[i];
         lv_obj_t *row = lv_obj_create(g_results);
         lv_obj_remove_style_all(row);
-        int row_h = !strcmp(theme_kit()->id, "sorane") ? 52 : 46;
+        int row_h = 48;
         lv_obj_set_size(row, 268, row_h);
         lv_obj_set_style_radius(row, 8, 0);
         lv_obj_set_style_bg_color(row, TC(LIST_PRESSED), LV_STATE_PRESSED);
@@ -91,11 +97,21 @@ static void rebuild(const char *q){
         lv_obj_set_style_text_font(t, TF(USER_16), 0);   /* CJK titles via Source Han Sans fallback */
         lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
         lv_obj_t *a = indic_label_create(row);
-        lv_label_set_text(a, s->artist);
+        char meta[2 * MDB_STR + 8], dur[16];
+        snprintf(meta,sizeof meta,"%s · %s",s->artist[0]?s->artist:"Unknown artist",
+                 s->album[0]?s->album:"Unknown album");
+        lv_label_set_text(a, meta);
         lv_label_set_long_mode(a, LV_LABEL_LONG_DOT);
-        lv_obj_set_pos(a, 12, 25); lv_obj_set_size(a, 244, 16);
+        lv_obj_set_pos(a, 12, 25); lv_obj_set_size(a, 180, 17);
         lv_obj_set_style_text_font(a, TF(USER_14), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_SECONDARY), 0);
+        lv_obj_t *d = indic_label_create(row);
+        search_duration(dur,sizeof dur,s->dur_ms);
+        lv_label_set_text(d,dur);
+        lv_obj_set_pos(d,198,27); lv_obj_set_size(d,58,16);
+        lv_obj_set_style_text_align(d,LV_TEXT_ALIGN_RIGHT,0);
+        lv_obj_set_style_text_font(d,TF(UI_14),0);
+        lv_obj_set_style_text_color(d,TC(TEXT_MUTED),0);
         indic_row_fit(row, t, a);
         theme_list_row(row);
     }
@@ -195,7 +211,7 @@ void search_create(lv_obj_t *root){
     lv_obj_set_style_bg_opa(g_results, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_results, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_results, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(g_results, !strcmp(theme_kit()->id, "sorane") ? 0 : 6, 0);
+    lv_obj_set_style_pad_row(g_results, 0, 0);
     lv_obj_set_style_pad_bottom(g_results, 44, 0);   /* last rows scroll clear of the round bottom bezel */
     lv_obj_set_scroll_dir(g_results, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_results, LV_SCROLLBAR_MODE_OFF);
