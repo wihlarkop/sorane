@@ -76,7 +76,8 @@ static void rebuild(const char *q){
         const mdb_song_t *s = buf[i];
         lv_obj_t *row = lv_obj_create(g_results);
         lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, 268, 46);
+        int row_h = !strcmp(theme_kit()->id, "sorane") ? 52 : 46;
+        lv_obj_set_size(row, 268, row_h);
         lv_obj_set_style_radius(row, 8, 0);
         lv_obj_set_style_bg_color(row, TC(LIST_PRESSED), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(row, LV_OPA_70, LV_STATE_PRESSED);
@@ -96,6 +97,7 @@ static void rebuild(const char *q){
         lv_obj_set_style_text_font(a, TF(USER_14), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_SECONDARY), 0);
         indic_row_fit(row, t, a);
+        theme_list_row(row);
     }
     if(n > MAX_RESULTS){    /* genuinely truncated - tell the user to narrow down */
         lv_obj_t *f = indic_label_create(g_results);
@@ -193,7 +195,7 @@ void search_create(lv_obj_t *root){
     lv_obj_set_style_bg_opa(g_results, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_results, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_results, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(g_results, 6, 0);
+    lv_obj_set_style_pad_row(g_results, !strcmp(theme_kit()->id, "sorane") ? 0 : 6, 0);
     lv_obj_set_style_pad_bottom(g_results, 44, 0);   /* last rows scroll clear of the round bottom bezel */
     lv_obj_set_scroll_dir(g_results, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_results, LV_SCROLLBAR_MODE_OFF);

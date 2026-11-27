@@ -18,9 +18,12 @@
 #include "config.h"
 #include "i18n.h"
 
-enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_COUNT };
+enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_COLLECTIONS, VIEW_COUNT };
 #define CAT_FOLDERS 1000   /* menu sentinel: opens the folder browser (a screen, not a library view) */
 #define CAT_BOOKS   1001   /* menu sentinel: opens the Books (audiobook) screen */
+#define CAT_COLLECTION_FAVS 1002
+#define CAT_COLLECTION_PLAYLISTS 1003
+#define CAT_COLLECTION_ARTISTS 1004
 
 static int g_row_height = 52;
 #define ROW_H g_row_height
@@ -36,6 +39,7 @@ static uint32_t  g_lhint_tick = 0;
 static lv_timer_t *g_lhint_timer;
 static char      g_lhint_ch = 0;
 static int g_view = VIEW_MENU;
+static int g_collections_active, g_collection_artist_mode, g_collection_saved_artist_mode;
 static int g_drill_kind = 0;  /* 1 album, 2 artist, 3 genre */
 /* Artist / Genre drills open on their ALBUMS (parity L23): level 1 = the album list (an "All Songs" row first), level 2 =
  * one album's songs by that artist / in that genre, level 0 = the flat all-songs drill (the old view; also a deep link). */
@@ -81,6 +85,13 @@ static int g_jump_dy, g_jump_rest;   /* the pending jump keeps its row dy px bel
 
 static void library_reload(void);
 static void place_forget(void);
+
+static int library_row_gap(void){ return !strcmp(theme_kit()->id, "sorane") ? 0 : 4; }
+static void collection_restore_artist_mode(void){
+    if(!g_collection_artist_mode) return;
+    mdb_set_artist_mode(g_collection_saved_artist_mode);
+    g_collection_artist_mode = 0;
+}
 
 static char first_letter(const char *s){
     while(*s==' ') s++;
@@ -294,6 +305,17 @@ static void menu_cb(lv_event_t *e){
     if(v==CAT_FOLDERS){ folderbrowser_open(); return; }   /* opens a screen, not a library view */
     if(v==CAT_BOOKS){ books_open(); return; }             /* audiobooks: a screen, not a library view */
     if(v==VIEW_ALBUMS && cfg_get_int("album_view", 0)==1){ screen_show(SCR_ALBUMWALL); return; }  /* cover flow */
+    if(g_view==VIEW_COLLECTIONS){
+        if(v==CAT_COLLECTION_FAVS) g_view=VIEW_FAVS;
+        else if(v==CAT_COLLECTION_PLAYLISTS) g_view=VIEW_PLAYLISTS;
+        else if(v==CAT_COLLECTION_ARTISTS){
+            g_collection_saved_artist_mode=mdb_artist_mode();
+            g_collection_artist_mode=1;
+            mdb_set_artist_mode(1);             /* Album Artists is a view over the existing catalog, not a new index. */
+            g_view=VIEW_ARTISTS;
+        } else return;
+        g_drill_kind=0; place_forget(); library_reload(); return;
+    }
     g_view=v;
     g_drill_kind=0; library_reload();
 }
@@ -309,6 +331,15 @@ int library_back(void){
         }
         g_view=(g_drill_kind==1)?VIEW_ALBUMS:(g_drill_kind==3)?VIEW_GENRES:VIEW_ARTISTS;
         g_drill_kind=0; library_reload(); return 1;
+    }
+    if(g_collections_active && g_view!=VIEW_COLLECTIONS){
+        collection_restore_artist_mode();
+        g_view=VIEW_COLLECTIONS; g_drill_kind=0; place_forget(); library_reload(); return 1;
+    }
+    if(g_view==VIEW_COLLECTIONS){
+        collection_restore_artist_mode();
+        g_collections_active=0; g_view=VIEW_MENU; place_forget();
+        return 0;
     }
     if(g_deeplink && g_view==VIEW_ARTISTS){   /* a deep-linked artist drill moved to Artists by the Artist setting: Back still leaves to the hub */
         g_deeplink=0; g_view=VIEW_MENU; g_drill_kind=0; place_forget(); library_reload(); return 0;
@@ -453,7 +484,7 @@ static void jump_finish(void){
     if(g_jump_idx < 0) return;
     int idx = g_jump_idx, dy = g_jump_dy;
     g_jump_idx = -1; g_jump_dy = g_jump_rest = 0;
-    lv_obj_scroll_to_y(g_list,(idx+g_has_header)*(ROW_H+4)-dy,LV_ANIM_OFF);
+    lv_obj_scroll_to_y(g_list,(idx+g_has_header)*(ROW_H+library_row_gap())-dy,LV_ANIM_OFF);
     row_pool_update(&g_rows);
 }
 void library_jump_cancel(void){ g_jump_idx = -1; }
@@ -486,7 +517,7 @@ static void fill_start(int n){
         row_two(r,top,NULL,right,kind); theme_list_row(r);
     }
     int x = 9;
-    if(!row_pool_start(&g_rows,g_list,n-prefix,ROW_H,4,g_hdr_extra_px+(g_has_header+prefix)*(ROW_H+4),x,
+    if(!row_pool_start(&g_rows,g_list,n-prefix,ROW_H,library_row_gap(),g_hdr_extra_px+(g_has_header+prefix)*(ROW_H+library_row_gap()),x,
                        g_has_header+prefix+(g_hdr_extra_px!=0),prefix,two_line,bind_row)) ui_toast("Out of memory");
 }
 
@@ -738,7 +769,7 @@ static void add_plist_row(int centered){
     g_has_header = 2;                            /* Play All / Shuffle + this row */
 }
 
-static const char *VIEW_TITLE[] = { "Library","Songs","Albums","Artists","Playlists","Favourites","Genres","","Most Played","Recently Played","History" };
+static const char *VIEW_TITLE[] = { "Library","Songs","Albums","Artists","Playlists","Favourites","Genres","","Most Played","Recently Played","History","Collections" };
 /* keep VIEW_TITLE[] in lockstep with the view enum so VIEW_TITLE[g_view] can't read out of bounds */
 _Static_assert(sizeof(VIEW_TITLE)/sizeof(VIEW_TITLE[0]) == VIEW_COUNT, "VIEW_TITLE must have one entry per view");
 
@@ -778,6 +809,21 @@ static void library_reload_read(void){
             ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i], "library.menu", UI_CORE);
             row_two(r, tr(CATS[i]), NULL, NULL, KIT_VALUE_COUNT);
             lv_obj_t *ch = indic_label_create(r);
+            lv_label_set_text(ch, LV_SYMBOL_RIGHT);
+            lv_obj_set_pos(ch, 240, 17);
+            lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+            theme_list_row(r);
+        }
+        return;
+    }
+    if(g_view==VIEW_COLLECTIONS){
+        static const char *CATS[] = { "Favourites", "Playlists", "Album Artists" };
+        static const int CATV[] = { CAT_COLLECTION_FAVS, CAT_COLLECTION_PLAYLISTS, CAT_COLLECTION_ARTISTS };
+        for(int i=0;i<(int)(sizeof CATS/sizeof CATS[0]);i++){
+            lv_obj_t *r=base_row();
+            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i], "library.collection", UI_CORE);
+            row_two(r, tr(CATS[i]), NULL, NULL, KIT_VALUE_COUNT);
+            lv_obj_t *ch=indic_label_create(r);
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
             lv_obj_set_pos(ch, 240, 17);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
@@ -927,7 +973,7 @@ static int ctx_same(const lib_ctx_t *a, const lib_ctx_t *b){
 }
 static int ctx_depth(const lib_ctx_t *c){
     switch(c->view){
-        case VIEW_MENU: return 0;
+        case VIEW_MENU: case VIEW_COLLECTIONS: return 0;
         case VIEW_MOSTPLAYED: case VIEW_RECENT: return 2;
         case VIEW_GROUP:
             if(c->kind == 1) return 2;
@@ -938,7 +984,7 @@ static int ctx_depth(const lib_ctx_t *c){
     }
 }
 static int place_rows(const lib_ctx_t *c){
-    if(c->view == VIEW_MENU || c->view == VIEW_HISTORY)
+    if(c->view == VIEW_MENU || c->view == VIEW_COLLECTIONS || c->view == VIEW_HISTORY)
         return g_list ? (int)lv_obj_get_child_count(g_list) : 0;     /* built at once, every child is a row */
     return g_count;
 }
@@ -979,7 +1025,7 @@ static void place_capture(const lib_ctx_t *c, lib_place_t *p){
     if(g_jump_idx >= 0 && g_jump_rest){ *p = g_rest; return; }       /* a restore still on its way is where the user is going */
     int n = place_rows(c);
     if(n <= 0) return;
-    const int pitch = ROW_H + 4;
+    const int pitch = ROW_H + library_row_gap();
     int y = lv_obj_get_scroll_y(g_list), pos = y - g_hdr_extra_px, k = -1;
     p->ctx = *c; p->valid = 1; p->y = y; p->idx = -1;
     if(pos >= 0) k = pos / pitch - g_has_header;
@@ -1063,7 +1109,21 @@ void library_refresh(void){ if(g_list) library_reload(); }
  * entry, not now: when Library itself is the screen leaving, its rows stay as they were while it slides away. A deep
  * link (library_open_album / _artist) sets its own view and drops the pending reset. */
 static int g_reset_top = 0;
-void library_reset_top(void){ g_reset_top = 1; }
+void library_reset_top(void){
+    collection_restore_artist_mode();
+    g_collections_active=0;
+    g_reset_top = 1;
+}
+void library_open_collections(void){
+    collection_restore_artist_mode();
+    g_collection_saved_artist_mode=mdb_artist_mode();
+    g_collections_active=1;
+    g_view=VIEW_COLLECTIONS; g_drill_kind=0; g_scope_lvl=0; g_scope_from_albums=0; g_deeplink=0;
+    g_drill[0]=0; g_scope_album[0]=0;
+    place_forget();
+    if(g_list) library_reload();
+    screen_show(SCR_LIBRARY);
+}
 /* Catalog rows change only on an explicit refresh (scan/settings) or a new drill.
  * Keep the rows and any in-flight fill on back navigation.
  * DB-backed views can change elsewhere while hidden; drills also re-resolve their
@@ -1074,6 +1134,7 @@ void library_enter(void){
     if(!g_jump_rest) g_jump_idx = -1;       /* a return must keep a restore waiting on the streamed fill */
     if(g_reset_top){
         g_reset_top = 0;
+        collection_restore_artist_mode(); g_collections_active=0;
         g_view = VIEW_MENU; g_drill_kind = 0; g_scope_lvl = 0; g_scope_from_albums = 0; g_deeplink = 0;
         g_drill[0] = 0; g_scope_album[0] = 0;
         place_forget();                      /* a fresh start: no level remembers where it was */
@@ -1135,7 +1196,7 @@ void library_scroll_letter_tick(void){
      * showed stale letters from a prior view. Allowlist, so any new view defaults to no hint. */
     if(!(g_view==VIEW_SONGS || g_view==VIEW_GROUP || g_view==VIEW_ALBUMS ||
          g_view==VIEW_ARTISTS || g_view==VIEW_GENRES || g_view==VIEW_FAVS)) return;
-    int pitch = ROW_H + 4;
+    int pitch = ROW_H + library_row_gap();
     int idx = (lv_obj_get_scroll_y(g_list) - g_hdr_extra_px)/pitch - g_has_header;
     if(idx < 0) idx = 0; else if(idx >= g_count) idx = g_count - 1;
     char ch = g_first[idx];
@@ -1193,7 +1254,7 @@ void library_create(lv_obj_t *root){
     lv_obj_set_pos(g_list, 30, LIST_Y); lv_obj_set_size(g_list, 286, LIST_H);
     lv_obj_set_style_bg_opa(g_list, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_bottom(g_list, 44, 0);   /* round bottom bezel */
-    lv_obj_set_style_pad_row(g_list, 4, 0);
+    lv_obj_set_style_pad_row(g_list, library_row_gap(), 0);
     lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
