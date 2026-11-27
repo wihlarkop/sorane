@@ -67,6 +67,7 @@ static lv_obj_t *spindle;       /* vinyl-style centre label (hidden in Cover mod
  * incl. its online-fetched art). Tap the cover to open, tap again to close. Overlay on the NP root. */
 static lv_obj_t *fsart, *fsart_img, *fsart_title, *fsart_artist;
 static int fsart_on;
+static int fsart_press_x, fsart_press_y, fsart_press_valid;
 static lv_obj_t *title;
 static lv_obj_t *artist;
 static lv_obj_t *album;   /* also hosts the track position: "N / M" or "Album [U+00B7] N/M" */
@@ -680,12 +681,31 @@ void ui_np_fsart_close(void){
     fsart_on = 0;
     anim_fade(fsart, LV_OPA_COVER, LV_OPA_TRANSP, 200, fsart_hidden_cb);
 }
-int ui_np_fsart_active(void){ return fsart_on; }
+int ui_np_fsart_active(void){ return fsart_on && screen_current() == SCR_NOWPLAYING; }
 static void fsart_click_cb(lv_event_t *e){
-    /* LVGL is the sole closer. The opening tap's CLICKED targets the cover (the press
-     * target), not this overlay, so raising fsart mid-click can't retarget it here -
-     * no timing guard needed. main.c only swallows the raw gesture; it never mutates fsart. */
-    if(lv_event_get_code(e)==LV_EVENT_CLICKED) ui_np_fsart_close();
+    lv_event_code_t code = lv_event_get_code(e);
+    if(code == LV_EVENT_PRESSED){
+        lv_indev_t *id = lv_indev_active();
+        fsart_press_valid = id != NULL;
+        if(id){ lv_point_t p; lv_indev_get_point(id, &p); fsart_press_x = p.x; fsart_press_y = p.y; }
+        return;
+    }
+    if(code == LV_EVENT_PRESS_LOST){ fsart_press_valid = 0; return; }
+    if(code != LV_EVENT_CLICKED) return;
+
+    /* Sorane Focus uses swipes for Lyrics and return navigation. Keep a swipe's
+     * CLICKED event from closing the overlay before main.c can route that gesture.
+     * Other kits retain their existing tap behavior. */
+    if(!strcmp(theme_kit()->id, "sorane")){
+        if(!fsart_press_valid) return;
+        lv_indev_t *id = lv_indev_active();
+        if(!id) return;
+        lv_point_t p; lv_indev_get_point(id, &p);
+        int dx = p.x - fsart_press_x, dy = p.y - fsart_press_y;
+        if((dx < 0 ? -dx : dx) > 18 || (dy < 0 ? -dy : dy) > 18) return;
+    }
+    fsart_press_valid = 0;
+    ui_np_fsart_close();
 }
 
 static void cover_click_cb(lv_event_t *e)
@@ -3550,6 +3570,8 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_style_bg_opa(fsart, LV_OPA_COVER, 0);
     lv_obj_add_flag(fsart, LV_OBJ_FLAG_CLICKABLE);          /* tap anywhere -> close */
     lv_obj_clear_flag(fsart, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(fsart, fsart_click_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(fsart, fsart_click_cb, LV_EVENT_PRESS_LOST, NULL);
     ui_on(fsart, fsart_click_cb, LV_EVENT_CLICKED, NULL, "ui.fsart", UI_CORE);
     lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN);
     /* the theme pass must not restyle the overlay: a theme's container border (1 px Terminal, 2 px Zine) inset the
@@ -3589,39 +3611,41 @@ void ui_create(lv_obj_t *root)
     lv_obj_align(fsart_artist, LV_ALIGN_BOTTOM_MID, 0, -76);
     lv_obj_clear_flag(fsart_artist, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t *lyrics_btn = lv_button_create(fsart);
-    lv_obj_remove_style_all(lyrics_btn);
-    lv_obj_set_size(lyrics_btn, 132, 48);
-    lv_obj_align(lyrics_btn, LV_ALIGN_BOTTOM_MID, 0, -22);
-    lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_RAISED), 0);
-    lv_obj_set_style_bg_opa(lyrics_btn, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), 0);
-    lv_obj_set_style_border_width(lyrics_btn, 1, 0);
-    lv_obj_set_style_radius(lyrics_btn, 2, 0);
-    ui_on(lyrics_btn, fsart_lyrics_cb, LV_EVENT_CLICKED, NULL, "ui.fsart.lyrics", UI_CORE);
-    lv_obj_t *lyrics_label = lv_label_create(lyrics_btn);
-    lv_label_set_text(lyrics_label, "LYRICS");
-    lv_obj_set_style_text_font(lyrics_label, TF(UI_14), 0);
-    lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_TEXT), 0);
-    lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
-    lv_obj_center(lyrics_label);
+    if(strcmp(theme_kit()->id, "sorane")){
+        lv_obj_t *lyrics_btn = lv_button_create(fsart);
+        lv_obj_remove_style_all(lyrics_btn);
+        lv_obj_set_size(lyrics_btn, 132, 48);
+        lv_obj_align(lyrics_btn, LV_ALIGN_BOTTOM_MID, 0, -22);
+        lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_RAISED), 0);
+        lv_obj_set_style_bg_opa(lyrics_btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
+        lv_obj_set_style_border_color(lyrics_btn, TC(FIXED_FOCUS_AMBER), 0);
+        lv_obj_set_style_border_width(lyrics_btn, 1, 0);
+        lv_obj_set_style_radius(lyrics_btn, 2, 0);
+        ui_on(lyrics_btn, fsart_lyrics_cb, LV_EVENT_CLICKED, NULL, "ui.fsart.lyrics", UI_CORE);
+        lv_obj_t *lyrics_label = lv_label_create(lyrics_btn);
+        lv_label_set_text(lyrics_label, "LYRICS");
+        lv_obj_set_style_text_font(lyrics_label, TF(UI_14), 0);
+        lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_TEXT), 0);
+        lv_obj_set_style_text_color(lyrics_label, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
+        lv_obj_center(lyrics_label);
 
-    lv_obj_t *focus_back = lv_button_create(fsart);
-    lv_obj_remove_style_all(focus_back);
-    lv_obj_set_size(focus_back, 48, 48);
-    lv_obj_align(focus_back, LV_ALIGN_TOP_MID, 0, 24);
-    lv_obj_set_style_radius(focus_back, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_RAISED), 0);
-    lv_obj_set_style_bg_opa(focus_back, LV_OPA_80, 0);
-    lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_TEXT), 0);
-    lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
-    ui_on(focus_back, fsart_back_cb, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
-    lv_obj_t *focus_back_icon = lv_label_create(focus_back);
-    lv_label_set_text(focus_back_icon, LV_SYMBOL_LEFT);
-    lv_obj_set_style_text_font(focus_back_icon, TF(ICON_20), 0);
-    lv_obj_center(focus_back_icon);
+        lv_obj_t *focus_back = lv_button_create(fsart);
+        lv_obj_remove_style_all(focus_back);
+        lv_obj_set_size(focus_back, 48, 48);
+        lv_obj_align(focus_back, LV_ALIGN_TOP_MID, 0, 24);
+        lv_obj_set_style_radius(focus_back, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_RAISED), 0);
+        lv_obj_set_style_bg_opa(focus_back, LV_OPA_80, 0);
+        lv_obj_set_style_bg_color(focus_back, TC(FIXED_FOCUS_AMBER), LV_STATE_PRESSED);
+        lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_TEXT), 0);
+        lv_obj_set_style_text_color(focus_back, TC(FIXED_FOCUS_BG), LV_STATE_PRESSED);
+        ui_on(focus_back, fsart_back_cb, LV_EVENT_CLICKED, NULL, "nav.back", UI_CORE);
+        lv_obj_t *focus_back_icon = lv_label_create(focus_back);
+        lv_label_set_text(focus_back_icon, LV_SYMBOL_LEFT);
+        lv_obj_set_style_text_font(focus_back_icon, TF(ICON_20), 0);
+        lv_obj_center(focus_back_icon);
+    }
 
 
     apply_accent();
