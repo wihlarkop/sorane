@@ -21,7 +21,7 @@ LV_FONT_DECLARE(diskos_dot_28)
 #define F(role, face, px) [THEME_FONT_##role] = { &(face), px }
 
 extern const theme_kit_t theme_kit_something, theme_kit_hifi, theme_kit_term, theme_kit_bauh, theme_kit_blue,
-                         theme_kit_stone, theme_kit_zine;
+                         theme_kit_stone, theme_kit_zine, theme_kit_opensky;
 
 static const theme_def_t DEFS[] = {
     { .name = "something",
@@ -77,6 +77,7 @@ static const theme_def_t DEFS[] = {
                 F(UI_24, diskos_zine_ui_24, 24), F(HEADER, diskos_zine_glitch_26, 26), F(CLOCK, diskos_zine_clk_50, 50),
                 F(SAVER_CLOCK, diskos_zine_clk_50, 50), F(DATE, diskos_zine_bold_16, 16) },
       .texture = THEME_TEX_PAPER, .title_case = THEME_CASE_UPPER, .fixed_accent = 1, .kit = &theme_kit_zine },
+    { .name = "Open Sky", .fixed_accent = 1, .kit = &theme_kit_opensky },
 };
 
 const theme_def_t *theme_def_find(const char *name){

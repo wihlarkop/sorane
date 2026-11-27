@@ -3236,6 +3236,7 @@ void ui_host_receiver_exit(void){ ui_receiver_return(); }
 void ui_create(lv_obj_t *root)
 {
     memset(g_np_control, 0, sizeof g_np_control);
+    g_np_backdrop_on = 1;    /* each Now Playing build starts with the original art backdrop; a kit may disable it */
     lv_obj_t *scr = root;
     if(theme_screen_plain(THEME_PLAIN_NOWPLAYING)) theme_screen_solid(scr);   /* the theme draws Now Playing plain */
 
