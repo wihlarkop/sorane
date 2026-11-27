@@ -146,7 +146,6 @@ static int missing_artist_play_mode(int album_artist, int id){
     mdb_plan_free(&plan);
     return ok;
 }
-static int missing_artist_play(int id){ return missing_artist_play_mode(mdb_artist_mode(),id); }
 static void song_cb(lv_event_t *e){
     if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
     int i = row_slot_index(lv_event_get_user_data(e));
@@ -154,6 +153,12 @@ static void song_cb(lv_event_t *e){
     int id = (g_view==VIEW_MOSTPLAYED || g_view==VIEW_RECENT) ? g_favs[i].id : g_buf[i]->id;
     if(g_view==VIEW_GROUP && g_drill_kind==2 && !g_drill[0]){
         if(!missing_artist_play_mode(scope_artist_mode(),id)) return;
+    } else if(g_view==VIEW_GROUP && g_drill_kind==2 && scope_artist_mode()){
+        mdb_plan_t plan;
+        if(!mdb_artist_plan_for_mode(scope_artist_mode(), g_drill, &plan)){ ui_toast("Couldn't play that list"); return; }
+        int ok = ui_play_plan(&plan, id);
+        mdb_plan_free(&plan);
+        if(!ok) return;
     } else if(!g_song_cb || !g_song_cb(id)) return;   /* refused / not sent: already toasted, stay on the list */
     screen_show(SCR_NOWPLAYING);
 }
@@ -636,7 +641,7 @@ static void play_list_mode(int mode){
     /* V2.57 favourites start from a MY_LOVE.ID, not a position (index 0 is refused) */
     if(lt == 6 && fw_fav_play_by_love_id()){ if(pos > g_count || !ui_play_favorite(g_favs[pos-1].love_id, pos)) return; }
     else if(lt == 2 && !nm[0]){
-        if(!missing_artist_play(mode == 1 ? -2 : -1)) return;
+        if(!missing_artist_play_mode(scope_artist_mode(), mode == 1 ? -2 : -1)) return;
     }
     else if(lt == 2 && (g_collection_artist_mode || mdb_artist_mode())){
         mdb_plan_t plan; int ok = 0;
