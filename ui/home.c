@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "home.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -37,6 +38,9 @@ static lv_obj_t *g_np_thumb_glyph;
 static lv_obj_t *g_np_title;
 static lv_obj_t *g_np_artist;
 static lv_obj_t *g_np_state;
+static lv_obj_t *g_sorane_carousel, *g_sorane_carousel_icon, *g_sorane_carousel_title;
+static int g_sorane_carousel_index;
+extern void library_open_collections(void); /* library.c: existing Favorites/Playlists/Album Artists view */
 /* "something" theme (THEME_TRAIT_MATRIX_CLOCK): a block-matrix clock drawn into one canvas. Two can exist: Home's
  * (handle 0) and the screensaver's (handle 1); each has its own canvas, buffer and AM/PM label. */
 typedef struct { lv_obj_t *canvas, *ampm, *colon[2]; uint8_t *buf; int y; int drawn; char time[16]; } mclock_t;   /* time: drawn text */
@@ -187,6 +191,76 @@ static lv_color_t g_accent;
 static int g_progress, g_has_track;
 
 #define HOME_TAP_SLOP 16   /* a press that moved further was a swipe (Home -> Apps), not a tap */
+
+static const char *const SORANE_HOME_NAMES[4] = { "Now Playing", "Library", "Queue", "Collections" };
+static const char *const SORANE_HOME_ICONS[4] = {
+    LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY, LV_SYMBOL_LIST, "\xEF\x80\x84" /* heart */
+};
+
+static void sorane_home_refresh(void){
+    if(!g_sorane_carousel_icon || !g_sorane_carousel_title) return;
+    lv_label_set_text(g_sorane_carousel_icon, SORANE_HOME_ICONS[g_sorane_carousel_index]);
+    lv_label_set_text(g_sorane_carousel_title, SORANE_HOME_NAMES[g_sorane_carousel_index]);
+}
+
+void home_move_selection(int delta){
+    if(!theme_kit() || strcmp(theme_kit()->id, "sorane") || !delta) return;
+    g_sorane_carousel_index = (g_sorane_carousel_index + (delta > 0 ? 1 : 3)) % 4;
+    sorane_home_refresh();
+}
+
+void home_activate_selection(void){
+    if(!theme_kit() || strcmp(theme_kit()->id, "sorane")) return;
+    switch(g_sorane_carousel_index){
+    case 0: screen_show(SCR_NOWPLAYING); break;
+    case 1: screen_show(SCR_LIBRARY); break;
+    case 2: screen_show(SCR_UPNEXT); break;
+    case 3: library_open_collections(); break; /* existing Library/player data; no second collection backend */
+    }
+}
+
+static void sorane_home_activate_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_activate_selection();
+}
+
+static void sorane_home_carousel_create(lv_obj_t *root){
+    g_sorane_carousel_index = 0;
+    g_sorane_carousel = lv_button_create(root);
+    lv_obj_remove_style_all(g_sorane_carousel);
+    lv_obj_set_pos(g_sorane_carousel, 118, 128);
+    lv_obj_set_size(g_sorane_carousel, 124, 88);
+    lv_obj_set_style_radius(g_sorane_carousel, 8, 0);
+    lv_obj_set_style_bg_color(g_sorane_carousel, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(g_sorane_carousel, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(g_sorane_carousel, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(g_sorane_carousel, 1, 0);
+    lv_obj_set_style_border_color(g_sorane_carousel, TC(ACCENT_PRIMARY), 0);
+    lv_obj_set_style_border_opa(g_sorane_carousel, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(g_sorane_carousel, LV_OBJ_FLAG_SCROLLABLE);
+    ui_on(g_sorane_carousel, sorane_home_activate_cb, LV_EVENT_CLICKED, NULL, "home.carousel.activate", UI_CORE);
+    kit_keep(g_sorane_carousel);
+
+    g_sorane_carousel_icon = lv_label_create(g_sorane_carousel);
+    lv_obj_remove_style_all(g_sorane_carousel_icon);
+    lv_obj_set_style_text_font(g_sorane_carousel_icon, TF(ICON_28), 0);
+    lv_obj_set_style_text_color(g_sorane_carousel_icon, TC(ACCENT_PRIMARY), 0);
+    lv_obj_align(g_sorane_carousel_icon, LV_ALIGN_CENTER, 0, -14);
+    kit_keep(g_sorane_carousel_icon);
+
+    g_sorane_carousel_title = indic_label_create(g_sorane_carousel);
+    lv_obj_remove_style_all(g_sorane_carousel_title);
+    lv_obj_set_width(g_sorane_carousel_title, 112);
+    lv_label_set_long_mode(g_sorane_carousel_title, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(g_sorane_carousel_title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_sorane_carousel_title, TF(UI_14), 0);
+    lv_obj_set_style_text_color(g_sorane_carousel_title, TC(TEXT_PRIMARY), 0);
+    lv_obj_align(g_sorane_carousel_title, LV_ALIGN_BOTTOM_MID, 0, -12);
+    kit_keep(g_sorane_carousel_title);
+    /* The centered item is the only visible carousel control. Gestures/keyboard
+     * change selection through home_move_selection(); tap opens the selection. */
+    sorane_home_refresh();
+}
+
 static void nav_event_cb(lv_event_t *e)
 {
     if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
@@ -617,6 +691,7 @@ void home_create(lv_obj_t *root)
                             g_np_thumb, g_np_art_img, g_np_thumb_glyph, g_np_title, g_np_artist, pp_btn, g_np_state };
         theme_kit()->home(&hp);
     }
+    if(!strcmp(theme_kit()->id, "sorane")) sorane_home_carousel_create(root);
     lv_async_call(np_fit_async, NULL);   /* after the theme pass has set the final faces */
 }
 

@@ -120,4 +120,10 @@ static inline int libsort_reader(sqlite3 *db, sqlite3_stmt **out){
         " AND lower(S.PATH) NOT LIKE '%.m4b' ORDER BY S.ID;",-1,out,NULL);
     return rc==SQLITE_OK ? 1 : -1;
 }
+
+/* Open the DE Hybrid Collections root in the existing Library screen. */
+void library_open_collections(void);
+/* Accepted horizontal Library gesture: delta < 0 = left (Albums -> Artists -> Songs),
+ * delta > 0 = right. Returns 1 only for those root views; caller owns arbitration. */
+int library_swipe_mode(int delta);
 #endif

@@ -21,7 +21,7 @@ LV_FONT_DECLARE(diskos_dot_28)
 #define F(role, face, px) [THEME_FONT_##role] = { &(face), px }
 
 extern const theme_kit_t theme_kit_something, theme_kit_hifi, theme_kit_term, theme_kit_bauh, theme_kit_blue,
-                         theme_kit_stone, theme_kit_zine;
+                         theme_kit_stone, theme_kit_zine, theme_kit_sorane;
 
 static const theme_def_t DEFS[] = {
     { .name = "something",
@@ -77,6 +77,15 @@ static const theme_def_t DEFS[] = {
                 F(UI_24, diskos_zine_ui_24, 24), F(HEADER, diskos_zine_glitch_26, 26), F(CLOCK, diskos_zine_clk_50, 50),
                 F(SAVER_CLOCK, diskos_zine_clk_50, 50), F(DATE, diskos_zine_bold_16, 16) },
       .texture = THEME_TEX_PAPER, .title_case = THEME_CASE_UPPER, .fixed_accent = 1, .kit = &theme_kit_zine },
+    { .name = "sorane",
+      .font = { F(UI_12, diskos_stone_ui_12, 12), F(UI_14, diskos_stone_ui_14, 14), F(USER_14, diskos_stone_ui_14, 14),
+                F(UI_16, diskos_stone_ui_16, 16), F(USER_16, diskos_stone_ui_16, 16), F(UI_18, diskos_stone_ui_18, 18),
+                F(USER_18, diskos_stone_ui_18, 18), F(UI_20, diskos_stone_ui_20, 20), F(USER_20, diskos_stone_ui_20, 20),
+                F(UI_24, diskos_stone_ui_24, 24), F(HEADER, diskos_zine_ui_24, 24), F(CLOCK, diskos_stone_clk_64, 64),
+                F(SAVER_CLOCK, diskos_stone_clk_64, 64), F(DATE, diskos_stone_ui_16, 16),
+                F(HEADER_SM, diskos_zine_ui_20, 20) },
+      .texture = THEME_TEX_NONE, .title_case = THEME_CASE_KEEP, .plain = THEME_PLAIN_HOME | THEME_PLAIN_LIBRARY |
+                  THEME_PLAIN_NOWPLAYING, .fixed_accent = 1, .kit = &theme_kit_sorane },
 };
 
 const theme_def_t *theme_def_find(const char *name){

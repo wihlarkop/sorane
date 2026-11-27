@@ -40,6 +40,10 @@ static unsigned g_last_pos_seq = 0;
 static long g_pos_base = 0;        /* last reported position (a1 frames arrive about once a second) */
 static uint32_t g_pos_tick = 0;    /* ...and when it arrived, to interpolate between frames */
 
+static int lyrics_sorane(void){ return !strcmp(theme_kit()->id, "sorane"); }
+static lv_color_t lyrics_primary(void){ return lyrics_sorane() ? TC(FIXED_FOCUS_TEXT) : TC(TEXT_LYRICS); }
+static lv_color_t lyrics_secondary(void){ return lyrics_sorane() ? TC(FIXED_FOCUS_META) : TC(TEXT_MUTED); }
+
 /* worker->main handoff guarded by a mutex (volatile gives no cross-thread memory
  * ordering - on the dual-core X2000 the main thread could see g_lready set before the
  * g_lbuf writes are visible). The lock release/acquire pairs publish with consume. */
@@ -332,8 +336,9 @@ static void show_text(const char *txt, int message)
             lv_obj_set_style_translate_x(g_text, 0, 0);
             lv_obj_set_style_text_align(g_text, LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_text_font(g_text, TF(USER_16), 0);
-            lv_obj_set_style_text_color(g_text, TC(TEXT_LYRICS), 0);
+            lv_obj_set_style_text_color(g_text, lyrics_primary(), 0);
         } }
+    if(g_text && message && lyrics_sorane()) lv_obj_set_style_text_color(g_text, lyrics_secondary(), 0);
     if(g_scroll) lv_obj_scroll_to_y(g_scroll, 0, LV_ANIM_OFF);
 }
 #ifdef DISKOS_HOST
@@ -356,7 +361,7 @@ static int show_timed(const char *lrc)
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_font(l, TF(USER_16), 0);
-        lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
+        lv_obj_set_style_text_color(l, lyrics_secondary(), 0);
         lv_label_set_text(l, g_ltext[g_ll[i].text] ? g_ltext + g_ll[i].text : " ");   /* an empty timed line is a pause */
     }
     g_nll = n; g_lcur = -2; g_holding = 0; g_scroll_target = -1;
@@ -390,9 +395,9 @@ static void lyrics_follow(void)
     if(!g_nll || !g_lines_box) return;
     int idx = lrc_index_at(g_ll, g_nll, lyrics_position());
     if(idx != g_lcur){
-        if(g_lcur >= 0 && g_lcur < g_nll) lv_obj_set_style_text_color(lv_obj_get_child(g_lines_box, g_lcur), TC(TEXT_MUTED), 0);
+        if(g_lcur >= 0 && g_lcur < g_nll) lv_obj_set_style_text_color(lv_obj_get_child(g_lines_box, g_lcur), lyrics_secondary(), 0);
         g_lcur = idx;
-        if(idx >= 0) lv_obj_set_style_text_color(lv_obj_get_child(g_lines_box, idx), TC(TEXT_LYRICS), 0);
+        if(idx >= 0) lv_obj_set_style_text_color(lv_obj_get_child(g_lines_box, idx), lyrics_primary(), 0);
     }
     if(g_lcur < 0) return;
     if(g_holding && (int32_t)(lv_tick_get() - g_hold_until) < 0) return;   /* the user is reading elsewhere */
@@ -539,10 +544,22 @@ void lyrics_poll(lv_timer_t *t)
 
 void lyrics_create(lv_obj_t *root)
 {
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
+    /* Lyrics use the dark focus palette even while Sorane's regular screens use paper.
+     * Keep the generic kit pass from replacing this screen or its lyric text colors. */
+    if(lyrics_sorane()) kit_isolate(root);
+    lv_obj_set_style_bg_color(root, lyrics_sorane() ? TC(FIXED_FOCUS_BG) : TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    ui_header(root, "Lyrics");   /* shared standard header */
+    lv_obj_t *header = ui_header(root, "Lyrics");   /* shared standard header */
+    if(lyrics_sorane()){
+        lv_obj_set_style_text_color(header, TC(FIXED_FOCUS_TEXT), 0);
+        lv_obj_t *back = lv_obj_get_child(root, 0);
+        if(back){
+            lv_obj_set_style_bg_color(back, TC(FIXED_FOCUS_RAISED), LV_STATE_PRESSED);
+            lv_obj_t *icon = lv_obj_get_child(back, 0);
+            if(icon) lv_obj_set_style_text_color(icon, TC(FIXED_FOCUS_TEXT), 0);
+        }
+    }
 
     g_scroll = lv_obj_create(root);
     lv_obj_remove_style_all(g_scroll);
@@ -557,7 +574,7 @@ void lyrics_create(lv_obj_t *root)
     lv_label_set_long_mode(g_text, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(g_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(g_text, TF(USER_16), 0);   /* CJK lyrics render via Source Han Sans fallback */
-    lv_obj_set_style_text_color(g_text, TC(TEXT_LYRICS), 0);
+    lv_obj_set_style_text_color(g_text, lyrics_primary(), 0);
     lv_label_set_text(g_text, "");
 
     g_lines_box = lv_obj_create(g_scroll);
