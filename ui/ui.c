@@ -97,6 +97,8 @@ static lv_obj_t *t_elapsed;
 static lv_obj_t *t_remain;
 
 static lv_color_t accent;
+static void np_button_feedback(lv_event_t *e);
+static int opensky_active(void);
 static char last_path[TRACK_PATH_MAX];
 static char g_stat_path[TRACK_PATH_MAX];   /* last track counted in play history (count once per new track) */
 static int g_cast_played;       /* 15c: main.c's receiver confirmation (PLAYING on the facade track's own media); the play-history gate while casting */
@@ -382,11 +384,32 @@ static void some_ring_create(lv_obj_t *parent){
     lv_obj_set_style_arc_opa(ring, LV_OPA_TRANSP, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, LV_PART_KNOB);
 }
-static void seek_show(int32_t v){
+static int g_ring_interp_on;
+static void ring_interp_exec(void *var, int32_t value){ lv_arc_set_value((lv_obj_t *)var, value); }
+static void ring_interp_done(lv_anim_t *a){ (void)a; g_ring_interp_on = 0; }
+static void ring_value_set(int32_t value, int animate){
+    if(!ring) return;
+    lv_anim_delete(ring, ring_interp_exec);
+    g_ring_interp_on = 0;
+    if(animate && lv_anim_count_running() < 4 && lv_arc_get_value(ring) != value){
+        lv_anim_t a; lv_anim_init(&a);
+        lv_anim_set_var(&a, ring);
+        lv_anim_set_exec_cb(&a, ring_interp_exec);
+        lv_anim_set_values(&a, lv_arc_get_value(ring), value);
+        lv_anim_set_duration(&a, 180);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_set_completed_cb(&a, ring_interp_done);
+        g_ring_interp_on = 1;
+        lv_anim_start(&a);
+    } else {
+        lv_arc_set_value(ring, value);
+    }
+}
+static void seek_show_mode(int32_t v, int animate){
     g_seek_shown = v;
     int hifi = hifi_np_active();
     if(theme_trait(THEME_TRAIT_MATRIX_CLOCK)) some_ring_show(v);
-    else if(!hifi) lv_arc_set_value(ring, v);
+    else if(!hifi) ring_value_set(v, animate);
     if(hifi) hifi_ticks_show(v);
     if(theme_kit()->np_progress) theme_kit()->np_progress(v);
     if(g_seek_bar){
@@ -394,6 +417,7 @@ static void seek_show(int32_t v){
         else lv_bar_set_value(g_seek_bar, v, LV_ANIM_OFF);
     }
 }
+static void seek_show(int32_t v){ seek_show_mode(v, 0); }
 void ui_np_seek_line(lv_obj_t *bar){
     g_seek_bar = bar;
     if(bar){
@@ -534,14 +558,14 @@ int ui_np_seek_release(int x, int y){
     return consumed;
 }
 
-static void set_progress_changed(int32_t value)
+static void set_progress_changed(int32_t value, int animate)
 {
     if(g_scrubbing) return;   /* the finger owns the arc while scrubbing */
     if(value < 0) value = 0;
     if(value > 1000) value = 1000;
 
-    if(ring && shown_progress != value) {
-        seek_show(value);
+    if(ring && (shown_progress != value || (!animate && g_ring_interp_on))) {
+        seek_show_mode(value, animate);
         shown_progress = value;
     }
 }
@@ -636,16 +660,22 @@ static int np_control_click(lv_event_t *e){
 }
 static void transport_cb(lv_event_t *e)
 {
+    np_button_feedback(e);
     if(np_control_click(e)) ui_transport_command((const char *)lv_event_get_user_data(e));
 }
 
-/* The cover opens Song Info on a TAP, but it is also where a horizontal
+/* Open Sky opens full-screen art on a TAP; the cover is also where a horizontal
  * slide-to-the-side (-> Now Playing hub) often starts.  A clickable-but-not-
  * scrollable object still fires CLICKED after a slide, which used to open Song
  * Info instead of letting the swipe reach the hub.  So only treat it as a tap
  * when the finger barely moved; a slide is ignored here and handled by the
  * main-loop swipe gesture (-> SCR_NPHUB). */
 static int g_cover_px, g_cover_py;
+static int opensky_active(void){ return theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"); }
+static void np_button_feedback(lv_event_t *e){
+    if(opensky_active() && screen_anim_on() && lv_event_get_code(e) == LV_EVENT_PRESSED)
+        anim_press(lv_event_get_target(e));
+}
 /* ---- full-screen album art (image choice: fsart_reload_img, below the art state) ---- */
 static char fsart_path[TRACK_PATH_MAX];
 static pb_source fsart_source;
@@ -663,16 +693,18 @@ void ui_np_fsart_open(void){
     fsart_reload_img();
     if(fsart_local()) sharp_cover_request();           /* no-op when it is ready, already asked for, or there is no track */
     fsart_refresh_text();
-    lv_obj_set_style_opa(fsart, LV_OPA_TRANSP, 0);
+    int animate = !opensky_active() || screen_anim_on();
+    lv_obj_set_style_opa(fsart, animate ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_remove_flag(fsart, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(fsart);
-    anim_fade(fsart, LV_OPA_TRANSP, LV_OPA_COVER, 240, NULL);
+    if(animate) anim_fade(fsart, LV_OPA_TRANSP, LV_OPA_COVER, opensky_active() ? 180 : 240, NULL);
 }
 static void fsart_hidden_cb(lv_anim_t *a){ (void)a; if(fsart) lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN); }
 void ui_np_fsart_close(void){
     if(!fsart || !fsart_on) return;
     fsart_on = 0;
-    anim_fade(fsart, LV_OPA_COVER, LV_OPA_TRANSP, 200, fsart_hidden_cb);
+    if(!opensky_active() || screen_anim_on()) anim_fade(fsart, LV_OPA_COVER, LV_OPA_TRANSP, opensky_active() ? 160 : 200, fsart_hidden_cb);
+    else lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN);
 }
 int ui_np_fsart_active(void){ return fsart_on; }
 static void fsart_click_cb(lv_event_t *e){
@@ -684,16 +716,17 @@ static void fsart_click_cb(lv_event_t *e){
 
 static void cover_click_cb(lv_event_t *e)
 {
-    if(ui_receiver_active()) return;
+    if(ui_receiver_active() || !opensky_active()) return;
     lv_event_code_t code = lv_event_get_code(e);
     lv_indev_t *id = lv_indev_active();
     if(code == LV_EVENT_PRESSED) {
         if(id){ lv_point_t p; lv_indev_get_point(id, &p); g_cover_px = p.x; g_cover_py = p.y; }
     }
-    /* Cover-tap no longer opens full-screen art (removed per product decision - the
-     * vinyl screensaver is the album-art showcase; full-screen art stays available via
-     * Options -> Full-screen Art). The PRESSED tracking above + main.c's cover-tap
-     * seek-skip remain so a tap on the cover can't accidentally seek. */
+    if(code == LV_EVENT_CLICKED && g_np_have && id){
+        lv_point_t p; lv_indev_get_point(id, &p);
+        int dx = p.x - g_cover_px, dy = p.y - g_cover_py;
+        if((dx < 0 ? -dx : dx) <= 18 && (dy < 0 ? -dy : dy) <= 18) ui_np_fsart_open();
+    }
 }
 static void make_clickable(lv_obj_t *o, const char *cmd)
 {
@@ -1105,6 +1138,7 @@ static void fav_refresh(int on, int have)
 
 static void fav_click_cb(lv_event_t *e)
 {
+    np_button_feedback(e);
     if(ui_receiver_active()) return;
     int valid = np_control_click(e);
     if(lv_event_get_code(e) == LV_EVENT_CLICKED && !valid) return;
@@ -1132,6 +1166,7 @@ static void fav_click_cb(lv_event_t *e)
  * Wi-Fi is needed); it sends no player frame and never seeks. Same swipe guard as the heart. The glyph is the accent while a session is up. */
 static void beam_click_cb(lv_event_t *e)
 {
+    np_button_feedback(e);
     lv_indev_t *id = lv_indev_active();
     if(lv_event_get_code(e) == LV_EVENT_PRESSED){
         if(id){ lv_point_t p; lv_indev_get_point(id, &p); g_beam_px = p.x; g_beam_py = p.y; }
@@ -1192,6 +1227,7 @@ static void mode_refresh(int wm)
 
 static void mode_click_cb(lv_event_t *e)
 {
+    np_button_feedback(e);
     if(ui_receiver_in_use()) return;
     int valid = np_control_click(e);
     if(lv_event_get_code(e) == LV_EVENT_CLICKED && !valid) return;
@@ -1648,14 +1684,21 @@ void ui_np_cover_changed(void)
     int bauhaus = !strcmp(theme_kit()->id, "bauhaus");
     const lv_image_dsc_t *sharp = bauhaus ? sharp_cover_get() : NULL;
     int d = sharp ? 360 : COVER_D;
+    const void *new_src = sharp ? (const void *)sharp :
+                          g_np_small_valid ? (coverdsc_valid ? (const void *)&g_coverdsc : (const void *)cover_src) : NULL;
     lv_image_set_src(cover_img, NULL);   /* detach even if the next file source fails to open */
-    lv_image_set_src(cover_img, sharp ? (const void *)sharp :
-                     g_np_small_valid ? (coverdsc_valid ? (const void *)&g_coverdsc : (const void *)cover_src) : NULL);
+    lv_image_set_src(cover_img, new_src);
     lv_obj_set_size(cover_img, d, d);
     lv_image_set_inner_align(cover_img, LV_IMAGE_ALIGN_CENTER);
     lv_image_set_pivot(cover_img, d / 2, d / 2);
     lv_image_set_scale(cover_img, bauhaus && !sharp ? 623 : 256);
     lv_obj_center(cover_img);
+    if(new_src && opensky_active() && screen_current() == SCR_NOWPLAYING && screen_anim_on()){
+        lv_obj_set_style_opa(cover_img, LV_OPA_TRANSP, LV_PART_MAIN);
+        anim_fade(cover_img, LV_OPA_TRANSP, LV_OPA_COVER, 180, NULL);
+    } else {
+        lv_obj_set_style_opa(cover_img, LV_OPA_COVER, LV_PART_MAIN);
+    }
     set_cover_fallback(!sharp && !g_np_small_valid, g_np_cover_loading != 0);
     if(fsart_on) fsart_reload_img();   /* every source: the overlay follows the art state (track change, decode landed) */
 }
@@ -2211,6 +2254,7 @@ static void sleep_scrim_cb(lv_event_t *e){ if(lv_event_get_code(e) == LV_EVENT_C
 
 static void sleep_click_cb(lv_event_t *e)
 {
+    np_button_feedback(e);
     if(ui_receiver_active()) return;
     if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
     if(g_sleep_dlg){ ui_np_close_overlays(); return; }              /* tap the moon again to dismiss */
@@ -3388,6 +3432,7 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_size(btn_sleep, 44, 44);
     lv_obj_align(btn_sleep, LV_ALIGN_TOP_MID, 118, 126);
     lv_obj_add_flag(btn_sleep, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(btn_sleep, sleep_click_cb, LV_EVENT_PRESSED, NULL);
     ui_on(btn_sleep, sleep_click_cb, LV_EVENT_CLICKED, NULL, "ui.sleep", UI_CORE);
     sleep_icon = lv_label_create(btn_sleep);
     lv_obj_set_style_text_font(sleep_icon, TF(ICON_28), LV_PART_MAIN);
@@ -3613,7 +3658,8 @@ void ui_update(const track_state_t *st)
     receiver_view_tick(NULL);
     if(ui_receiver_active()) return;
     np_identity identity = np_identity_of(st);
-    if(!np_identity_equal(&g_np_identity, &identity)){
+    int identity_changed = !np_identity_equal(&g_np_identity, &identity);
+    if(identity_changed){
         if(g_seek_cand){ g_seek_blocked = 1; g_seek_on = g_scrubbing = 0; }
         g_seek_hold_until = 0; g_seek_target_ms = -1;
         g_np_identity = identity;
@@ -3667,7 +3713,7 @@ void ui_update(const track_state_t *st)
         if(btn_sleep) lv_obj_add_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* no track -> hide the sleep moon too */
         ui_np_close_overlays();   /* no track -> dismiss any open sleep popover */
         g_track_dur = 0;
-        set_progress_changed(0);
+        set_progress_changed(0, 0);
         return;
     }
 
@@ -3789,7 +3835,7 @@ void ui_update(const track_state_t *st)
             snprintf(remain_buf, sizeof(remain_buf), "0:00");
         }
         set_label_text_changed(t_remain, remain_buf);
-        set_progress_changed(progress);
+        set_progress_changed(progress, opensky_active() && screen_anim_on() && !identity_changed && st->state == 2);
     }
 
     ui_pp_glyph(btn_pp, ui_pp_icon_playing(st->state == 2));

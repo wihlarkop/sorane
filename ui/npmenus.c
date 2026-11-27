@@ -404,10 +404,10 @@ static void nphub_populate(void){
         menu_row(g_hub_list, "Chapters",        hub_chapters_cb, NULL);
         menu_row(g_hub_list, "Book details",    ctx_info_cb,     NULL);   /* Song Info screen, relabelled for books */
         menu_row(g_hub_list, "Equalizer",       hub_eq_cb,       NULL);
-        menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb,    NULL);
+        if(strcmp(theme_kit()->id, "Open Sky")) menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb, NULL);
     } else {
         menu_row(g_hub_list, "Up Next",         hub_upnext_cb, NULL);
-        menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb,  NULL);
+        if(strcmp(theme_kit()->id, "Open Sky")) menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb, NULL);
         menu_row(g_hub_list, "Equalizer",       hub_eq_cb,     NULL);
         menu_row(g_hub_list, "Song Info",       ctx_info_cb,   NULL);
         menu_row(g_hub_list, "Lyrics",          ctx_lyrics_cb, NULL);
