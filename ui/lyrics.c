@@ -665,18 +665,27 @@ static void lyrics_begin(int immersive)
 {
     track_state_t st; ly_state(&st);
     int needs_db=playback_source()==PB_SRC_LOCAL && (!st.have_track || st.title_ready) && !st.title[0];
+    /* Keep the stock SCR_LYRICS entry transactional: if the library is busy,
+     * leave its current view/request untouched and report the original toast. */
+    if(!immersive && needs_db && !mdb_ui_read_begin()){
+        ui_toast("Library busy - try again");
+        return;
+    }
     g_req++;   /* path/view request supersedes any in-flight fetch */
     g_immersive = immersive;
-    g_local_done = g_local_found = 0; g_retry_pending = 0;
-    g_imm_loading = 0; immersive_clear_content();
+    g_local_done = g_local_found = 0;
+    if(immersive){
+        g_retry_pending = 0;
+        g_imm_loading = 0;
+        immersive_clear_content();
+    }
     g_title_pending = st.have_track && !st.title_ready;
     g_token = st.playback_token; g_generation = st.player_generation;
-    g_have_track = st.have_track;
+    if(immersive) g_have_track = st.have_track;
     snprintf(g_path, sizeof g_path, "%s", st.path);
-    if(needs_db && !mdb_ui_read_begin()){
+    if(immersive && needs_db && !mdb_ui_read_begin()){
         g_retry_pending = 1;
         if(immersive && g_imm_focus && g_imm_visible) immersive_status("Library busy - try again");
-        else if(!immersive){ show_text("Library busy - try again", 1); screen_show(SCR_LYRICS); }
         return;
     }
     lyrics_query(&st);
@@ -767,19 +776,23 @@ static void lyrics_commit_title(const track_state_t *st)
 void lyrics_poll(lv_timer_t *t)
 {
     (void)t;
-    /* If the track changed while the lyrics screen is open, reload for the new track
-     * (g_path is the track we last fetched for). lyrics_open() re-resolves the live
-     * track, bumps g_req to supersede any in-flight fetch, and updates g_path so this
-     * fires once per change. Only while SCR_LYRICS is visible - no wasted fetches. */
+    /* SCR_LYRICS keeps the stock path-only lifecycle. Open Sky additionally tracks
+     * playback identity and retries library contention while its immersive view is live. */
     int on = screen_current() == SCR_LYRICS;
     int immersive = g_immersive && ui_np_fsart_active();
     if(on || immersive){
         track_state_t st; ly_state(&st);
-        if(st.have_track != g_have_track || st.playback_token != g_token || st.player_generation != g_generation || strcmp(st.path, g_path)){
-            if(immersive) lyrics_immersive_open(); else lyrics_open(); return;
+        if(on){
+            if(st.path[0] && strcmp(st.path, g_path)){ lyrics_open(); return; }
+            lyrics_commit_title(&st);
         }
-        if(g_retry_pending){ if(immersive) lyrics_immersive_open(); else lyrics_open(); return; }
-        lyrics_commit_title(&st);
+        if(immersive){
+            if(st.have_track != g_have_track || st.playback_token != g_token || st.player_generation != g_generation || strcmp(st.path, g_path)){
+                lyrics_immersive_open(); return;
+            }
+            if(g_retry_pending){ lyrics_immersive_open(); return; }
+            lyrics_commit_title(&st);
+        }
     }
     immersive = g_immersive && ui_np_fsart_active();
     if(t) lv_timer_set_period(t, ((on || (immersive && g_imm_visible)) && g_nll) ? 200 : 500);   /* follow only visible timed lyrics */
@@ -811,6 +824,7 @@ void lyrics_poll(lv_timer_t *t)
             if(on) show_text(g_lbuf, g_lkind == 0);
         }
         g_imm_available = g_lkind != 0 && (g_lkind == 1 ? g_lplain[0] != 0 : (g_nll > 0 || g_lplain[0] != 0));
+        if(immersive) ui_np_fsart_lyrics_readability(g_imm_available);
         if(immersive && g_imm_visible){
             if(g_imm_available) immersive_render();
             else if(g_imm_focus) immersive_status("No synchronized lyrics\nfor this track");
