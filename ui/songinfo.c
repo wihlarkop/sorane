@@ -49,6 +49,7 @@ static lv_obj_t *g_root, *g_list;
 static lv_obj_t *g_os_panel, *g_os_audio, *g_os_file;
 static lv_obj_t *g_os_title, *g_os_artist, *g_os_album;
 static int g_si_open_sky_music = -1;
+static int g_si_was_current;
 
 /* ---- value formatting (pure; ASCII only) ---------------------------------------------------------------------- */
 typedef struct {
@@ -321,6 +322,8 @@ static void si_os_row_style(int index){
     lv_obj_set_style_radius(cell, 0, 0);
     lv_obj_set_style_text_font(key, theme_font_fixed(THEME_FONT_UI_14), 0);
     lv_obj_set_style_text_font(value, theme_font_fixed(THEME_FONT_UI_14), 0);
+    if(index == F_GENRE)
+        lv_obj_set_style_text_font(value, theme_font_fixed(THEME_FONT_USER_14), 0);
     lv_obj_set_style_text_color(key, TC(TEXT_SECONDARY), 0);
     lv_obj_set_style_text_color(value, TC(TEXT_PRIMARY), 0);
     if(index == F_FOLDER || index == F_FILE){
@@ -342,6 +345,11 @@ static void si_os_row_style(int index){
     }
     lv_label_set_long_mode(key, LV_LABEL_LONG_WRAP);
     lv_label_set_long_mode(value, LV_LABEL_LONG_WRAP);
+}
+
+static void si_scroll_reset(void){
+    if(g_list) lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
+    if(g_os_panel) lv_obj_scroll_to_y(g_os_panel, 0, LV_ANIM_OFF);
 }
 
 static void si_os_make_layout(lv_obj_t *root){
@@ -369,7 +377,7 @@ static void si_os_make_layout(lv_obj_t *root){
     lv_obj_clear_flag(identity, LV_OBJ_FLAG_SCROLLABLE);
     g_os_title = si_os_label(identity, "Untitled", 18, 1);
     g_os_artist = si_os_label(identity, "Unknown artist", 14, 1);
-    g_os_album = si_os_label(identity, "Unknown album", 14, 0);
+    g_os_album = si_os_label(identity, "Unknown album", 14, 1);
 
     g_os_audio = si_os_card(g_os_panel, "AUDIO");
     g_os_file = si_os_card(g_os_panel, "FILE");
@@ -383,6 +391,7 @@ void songinfo_create(lv_obj_t *root)
     g_list = NULL;
     g_os_panel = g_os_audio = g_os_file = NULL;
     g_os_title = g_os_artist = g_os_album = NULL;
+    g_si_was_current = 0;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
@@ -498,6 +507,10 @@ static void si_style_music_rows(int open_sky_music)
 void songinfo_set(const track_state_t *st)
 {
     if(!g_val[0]) return;
+    int current = screen_current() == SCR_SONGINFO;
+    int entered = current && !g_si_was_current;
+    g_si_was_current = current;
+    if(entered) si_scroll_reset();
     if(!st || !st->have_track){
         for(int i=0;i<F_COUNT;i++) if(g_val[i]) ui_label_set_changed(g_val[i], "-");
         si_show(g_cell[F_NARRATOR], 0);
@@ -535,6 +548,7 @@ void songinfo_set(const track_state_t *st)
         mdb_ui_read_end();
     }
     int have = si_poll(st->path, tk_track, &tech, &changed);
+    if(current && changed && !entered) si_scroll_reset();
     static si_tech_t cur;                                  /* this track's worker result so far (zeros until it lands) */
     if(changed) memset(&cur, 0, sizeof cur);
     if(have) cur = tech;
