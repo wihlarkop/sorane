@@ -40,10 +40,10 @@ static lv_obj_t *g_np_artist;
 static lv_obj_t *g_np_state;
 static lv_obj_t *g_home_np_progress;
 static lv_obj_t *g_home_nav_content, *g_home_nav_icon, *g_home_nav_label;
+static int g_home_nav_base_x;
 static int g_home_np_playing;
 static int g_home_opensky;
 static int g_home_menu_index;
-static int g_home_menu_anim_from;
 static int g_home_menu_anim_to;
 static const char *const g_home_menu_label[] = { "Library", "Albums", "Favourites", "Playlists", "Audio Source", "Apps", "Settings" };
 static const char *const g_home_menu_icon[] = {
@@ -283,8 +283,8 @@ static void home_menu_anim_in(lv_anim_t *a){
     if(!g_home_nav_content || !g_home_nav_icon || !g_home_nav_label) return;
     lv_label_set_text(g_home_nav_icon, g_home_menu_icon[g_home_menu_index]);
     lv_label_set_text(g_home_nav_label, tr(g_home_menu_label[g_home_menu_index]));
-    int base = g_home_menu_anim_to;
-    int from = base + (g_home_menu_anim_to < g_home_menu_anim_from ? 18 : -18);
+    int base = g_home_nav_base_x;
+    int from = base + (g_home_menu_anim_to < base ? 18 : -18);
     lv_obj_set_x(g_home_nav_content, from);
     anim_slide_x(g_home_nav_content, from, base, ANIM_FAST, NULL);
 }
@@ -294,8 +294,7 @@ static void home_menu_step(int direction){
     int old_x = lv_obj_get_x(g_home_nav_content);
     int new_index = (g_home_menu_index + (direction > 0 ? 1 : count - 1)) % count;
     g_home_menu_index = new_index;
-    g_home_menu_anim_from = old_x;
-    g_home_menu_anim_to = old_x + (direction > 0 ? -18 : 18);
+    g_home_menu_anim_to = g_home_nav_base_x + (direction > 0 ? -18 : 18);
     anim_slide_x(g_home_nav_content, old_x, g_home_menu_anim_to, ANIM_FAST, home_menu_anim_in);
 }
 static void home_menu_open(void){
@@ -666,6 +665,7 @@ void home_create(lv_obj_t *root)
     lv_obj_t *nav_content = lv_obj_create(root);
     lv_obj_remove_style_all(nav_content);
     lv_obj_set_pos(nav_content, 128, 150);
+    g_home_nav_base_x = 128;
     lv_obj_set_size(nav_content, 104, 72);
     lv_obj_clear_flag(nav_content, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(nav_content, LV_OBJ_FLAG_HIDDEN);
