@@ -31,6 +31,9 @@ def test_artwork_overlay_keeps_lyrics_and_navigation_open_sky_only() -> None:
     click = body(ui, "fsart_click_cb")
     assert "fsart_lyrics_visible = !fsart_lyrics_visible" in click
     assert "lyrics_immersive_visible(fsart_lyrics_visible)" in click
+    readability = body(ui, "ui_np_fsart_lyrics_readability")
+    assert "available && fsart_on && opensky_active() && fsart_lyrics_visible" in readability
+    assert "show && fsart_lyrics_focus" in readability
     gesture = body(ui, "ui_np_fsart_gesture")
     assert 'if(dy < 0)' in gesture and "lyrics_immersive_focus(1)" in gesture
     assert "else ui_np_fsart_close()" in gesture
@@ -71,7 +74,7 @@ def test_overlay_contrast_wrapping_and_artwork_only_cleanup() -> None:
     assert "if(plain_changed)" in render
     ui = read("ui.c")
     click = body(ui, "fsart_click_cb")
-    assert "fsart_lyrics_visible && fsart_lyrics_focus" in click
+    assert "lyrics_immersive_visible(fsart_lyrics_visible)" in click
     assert "lv_obj_set_size(fsart_lyrics_scrim, 360, 360)" in ui
     assert "lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_20" in ui
     assert "lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_50" in ui
@@ -121,7 +124,8 @@ def test_overlay_swipes_preserve_modal_ownership_and_original_theme_tap() -> Non
     assert "!ui_volume_hit(lastx, lasty)" in release
     ui = read("ui.c")
     click = body(ui, "fsart_click_cb")
-    assert "} else ui_np_fsart_close();" in click
+    assert "code == LV_EVENT_CLICKED && !opensky_active()" in click
+    assert "ui_np_fsart_close(); return;" in click
 
 
 if __name__ == "__main__":

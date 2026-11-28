@@ -406,6 +406,7 @@ void lyrics_immersive_open(void);
 void lyrics_immersive_close(void);
 void lyrics_immersive_focus(int focus);
 void lyrics_immersive_visible(int visible);
+void ui_np_fsart_lyrics_readability(int available); /* Open Sky only: hide lyric tint until readable lyrics are present */
 void lyrics_immersive_scroll_start(int x, int y); /* snapshot scroll edges at touch-down for gesture arbitration */
 int lyrics_immersive_scrolls(int x, int y, int dy); /* Lyrics Focus viewport can consume this vertical swipe */
 void lyrics_poll(lv_timer_t *t);            /* apply a finished fetch (main thread) */
