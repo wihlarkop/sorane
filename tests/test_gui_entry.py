@@ -292,7 +292,7 @@ raise SystemExit(gui_entry.main([]))
             from ctypes import wintypes as w
             native_dialog('startup failed')
             self.assertEqual(api.MessageBoxW.argtypes, [w.HWND, w.LPCWSTR, w.LPCWSTR, w.UINT])
-        api.MessageBoxW.assert_called_once_with(None, 'startup failed', 'diskOS Installer', 0x10010)
+        api.MessageBoxW.assert_called_once_with(None, 'startup failed', 'Sorane Installer', 0x10010)
 
 
 class LogFixture:
@@ -420,13 +420,13 @@ class LogLifecycleTests(LogFixture, unittest.TestCase):
     def test_second_instance_refused_and_first_can_keep_writing(self):
         log, path = self.start()
         log.event('first instance')
-        with self.assertRaisesRegex(OSError, 'diskOS Installer is already open'):
+        with self.assertRaisesRegex(OSError, 'Sorane Installer is already open'):
             entry._open_log()
         with mock.patch.object(entry, '_show_error') as dialog, \
                 mock.patch.object(entry, '_run_installer') as run:
             self.assertEqual(entry.main([]), 1)
             run.assert_not_called()
-        dialog.assert_called_once_with('diskOS Installer is already open. Close it and retry.')
+        dialog.assert_called_once_with('Sorane Installer is already open. Close it and retry.')
         self.assertIn('first instance', path.read_text())
         log.event('still running')
         self.assertIn('still running', path.read_text())
@@ -444,9 +444,9 @@ class LogLifecycleTests(LogFixture, unittest.TestCase):
                 run.assert_not_called()
                 text = dialog.call_args.args[0]
                 if number in (errno.EWOULDBLOCK, errno.EAGAIN):
-                    self.assertEqual(text, 'diskOS Installer is already open. Close it and retry.')
+                    self.assertEqual(text, 'Sorane Installer is already open. Close it and retry.')
                 else:
-                    self.assertIn('Could not start diskOS Installer', text)
+                    self.assertIn('Could not start Sorane Installer', text)
                     self.assertIn('lock failure', text)
 
     def test_ring_rotates_across_launches_and_within_a_large_session(self):
@@ -639,7 +639,7 @@ class WindowsLogBoundaryTests(unittest.TestCase):
                 mock.patch.object(entry, '_run_installer') as run:
             self.assertEqual(entry.main([]), 1)
             run.assert_not_called()
-        dialog.assert_called_once_with('diskOS Installer is already open. Close it and retry.')
+        dialog.assert_called_once_with('Sorane Installer is already open. Close it and retry.')
         self.assertEqual(self.api.CreateFileW.call_args.args[2], 1)
 
     def test_other_windows_open_failures_keep_startup_error_details(self):
@@ -655,7 +655,7 @@ class WindowsLogBoundaryTests(unittest.TestCase):
                     mock.patch.object(entry, '_show_error') as dialog:
                 self.assertEqual(entry.main([]), 1)
                 text = dialog.call_args.args[0]
-                self.assertIn('Could not start diskOS Installer', text)
+                self.assertIn('Could not start Sorane Installer', text)
                 self.assertIn('real open failure', text)
                 self.assertIn('Details:', text)
 

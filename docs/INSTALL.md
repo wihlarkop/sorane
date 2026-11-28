@@ -1,4 +1,4 @@
-# Install diskOS 1.2.3
+# Sorane Installer for diskOS 1.2.3
 
 [Home](../README.md) | [Tour](TOUR.md) | [Privacy](PRIVACY.md)
 
@@ -62,7 +62,7 @@ Install Python 3.10 or newer, uv, and the host packages before running setup. `t
    right-click the download link and choose **Download Linked File**. The installer
    requires the original archive to verify its recorded checksum.
 4. Power off the Disc, hold **Volume Down**, and connect USB directly with a data
-   cable. The screen stays black in mask-ROM mode. Select **Install diskOS...**,
+   cable. The screen stays black in mask-ROM mode. Select **Install Sorane...**,
    read the confirmation and begin flashing. Keep the lid open and USB connected.
    The installer prevents sleep automatically during the flash and logs that it
    is active. Wait for successful verification before power-cycling the Disc.
@@ -118,8 +118,8 @@ elevation, firmware files, or persistent user state.
 
 Command: uv run --locked --offline --no-sync -- python -m diskos_installer dry-run --scenario install-success
 
-See the issue #67 usage and scenario guide at
-docs/installer-issue-67/USAGE.md for all fixture outcomes and TUI launch
+See the offline simulation and usage guide at
+docs/installer/README.md for all fixture outcomes and TUI launch
 instructions.
 
 ## Graphical installer
@@ -142,7 +142,7 @@ instructions.
    firmware readiness, and installer tools. It shows items needing attention and flash-mode help;
    **Refresh** checks again. Checklist warnings do not block the install; the installer validates
    the firmware and actual USB access before flashing.
-5. Select **Install diskOS...**. After building the image, the installer shows a confirmation
+5. Select **Install Sorane...**. After building the image, the installer shows a confirmation
    screen. Tick **I understand and will keep the USB cable connected until it finishes.**, then
    select **Begin flash (~20 min)**. The run screen shows elapsed time and progress; **Details**
    opens the log. Do not disconnect the cable or let the host sleep. The result screen gives

@@ -112,17 +112,18 @@ class SoraneInstallerTUI(App[None]):
         ("dry-run", "Dry Run"), ("settings", "Settings"),
     )
 
-    def __init__(self, run_lock=None):
+    def __init__(self, run_lock=None, initial_page="overview"):
         super().__init__()
         self.run_lock = run_lock
+        self._simulation_only = initial_page == "dry-run"
         self._events: queue.Queue = queue.Queue()
         self._reporter = QueueReporter(self._events)
         self._operation_running = False
         self._real_workflow_active = False
         from diskos_installer.gui_theme import system_mode
         self._system_dark = system_mode() == "dark"
-        self._current_page = "overview"
-        self._mode = "real"
+        self._current_page = initial_page
+        self._mode = "simulation" if self._simulation_only else "real"
         self._readiness = None
         self._theme_choice = "Follow System"
 
@@ -131,20 +132,27 @@ class SoraneInstallerTUI(App[None]):
         self.register_theme(THEME_LIGHT)
         self.theme = "sorane-dark"
         self.set_interval(0.08, self._drain_events)
-        await self._show_page("overview")
+        await self._show_page(self._current_page)
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with Vertical(id="shell"):
-            yield Static("REAL DEVICE MODE | status not checked", id="mode-banner", classes="real")
+            banner = SIMULATION_BANNER if self._simulation_only else "REAL DEVICE MODE | status not checked"
+            classes = "simulation" if self._simulation_only else "real"
+            yield Static(banner, id="mode-banner", classes=classes)
             with Horizontal(id="nav"):
                 for key, title in self.NAV_ITEMS:
-                    yield Button(title, id=f"nav-{key}", variant="primary" if key == "overview" else "default")
+                    button = Button(title, id=f"nav-{key}", variant="primary" if key == self._current_page else "default")
+                    if self._simulation_only and key not in ("dry-run", "settings"):
+                        button.disabled = True
+                    yield button
             yield Vertical(id="content")
             yield RichLog(id="event-log", wrap=True, highlight=True, markup=False)
         yield Footer()
 
     def _set_mode(self, mode: str) -> None:
+        if self._simulation_only and mode != "simulation":
+            mode = "simulation"
         self._mode = mode
         banner = self.query_one("#mode-banner", Static)
         if mode == "simulation":
@@ -161,6 +169,8 @@ class SoraneInstallerTUI(App[None]):
 
 
     async def _show_page(self, page: str) -> None:
+        if self._simulation_only and page not in ("dry-run", "settings"):
+            return
         self._current_page = page
         self._set_mode("simulation" if page == "dry-run" else "real")
         content = self.query_one("#content", Vertical)
@@ -195,10 +205,11 @@ class SoraneInstallerTUI(App[None]):
                 Static("Update uses the same verified installer workflow as Install and preserves the selected recovery path.", classes="muted"),
             )
         elif page == "restore":
-            backup_label = "Saved stock backup: available" if state.have_stock_image() else "Saved stock backup: not found"
+            have_backup = False if self._simulation_only else state.have_stock_image()
+            backup_label = "Saved stock backup: available" if have_backup else "Saved stock backup: not found"
             await content.mount(
                 Label("Backup & Restore", classes="title"),
-                Static(backup_label, classes="good" if state.have_stock_image() else "warning"),
+                Static(backup_label, classes="good" if have_backup else "warning"),
                 Static("Restore can use the validated saved stock backup or a local official FiiO firmware ZIP. The engine checks backup integrity and firmware base before writing."),
                 Label("Optional official FiiO firmware ZIP", classes="field"),
                 Input(placeholder="Leave empty to use the saved backup", id="restore-firmware"),
@@ -229,11 +240,12 @@ class SoraneInstallerTUI(App[None]):
                 Select([(name, name) for name in ("Light", "Dark", "Follow System")],
                        value=self._theme_choice, id="theme-select", allow_blank=False),
                 Static("Light and Dark preserve the Sorane palette. Follow System uses the terminal framework's default dark preference.", classes="muted"),
-                Static("Powered by diskOS", classes="muted"),
             )
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id or ""
+        if self._simulation_only and button_id not in ("nav-dry-run", "nav-settings", "run-simulation"):
+            return
         if button_id.startswith("nav-"):
             await self._show_page(button_id[4:])
             return
@@ -272,10 +284,11 @@ class SoraneInstallerTUI(App[None]):
         key = self.query_one("#scenario-select", Select).value
         self._operation_running = True
         self._reporter.status(SIMULATION_BANNER)
-        self._run_worker(lambda: service.run_simulation(str(key), self._reporter), label="simulation")
+        from diskos_installer.application.simulation import run_simulation
+        self._run_worker(lambda: run_simulation(str(key), self._reporter), label="simulation")
 
     def _start_install(self) -> None:
-        if self._operation_running:
+        if self._simulation_only or self._operation_running:
             return
         firmware = self.query_one("#install-firmware", Input).value.strip() or None
         stock = self.query_one("#install-stock", Input).value.strip() or None
@@ -291,7 +304,7 @@ class SoraneInstallerTUI(App[None]):
         self._run_worker(lambda: service.do_install(params, self._reporter, self._confirm_from_worker), label="install")
 
     def _start_restore(self) -> None:
-        if self._operation_running:
+        if self._simulation_only or self._operation_running:
             return
         firmware = self.query_one("#restore-firmware", Input).value.strip() or None
         if not flasher.flash_eligible():
@@ -332,7 +345,7 @@ class SoraneInstallerTUI(App[None]):
         threading.Thread(target=run, name=f"sorane-tui-{label}", daemon=True).start()
 
     def _run_readiness(self) -> None:
-        if self._operation_running:
+        if self._simulation_only or self._operation_running:
             return
         self._operation_running = True
 
@@ -395,10 +408,10 @@ class SoraneInstallerTUI(App[None]):
                 log.write(Text(str(message), style=style) if style else str(message))
 
 
-def main(run_lock=None) -> int:
-    """Launch the interactive TUI. A caller may pass an already-held run lock."""
+def main(run_lock=None, initial_page="overview") -> int:
+    """Launch the interactive TUI, optionally locked to its offline simulation page."""
     try:
-        SoraneInstallerTUI(run_lock=run_lock).run()
+        SoraneInstallerTUI(run_lock=run_lock, initial_page=initial_page).run()
     except KeyboardInterrupt:
         return 130
     return 0

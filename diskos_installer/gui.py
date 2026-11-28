@@ -194,7 +194,8 @@ class App:
         self._saved_pack = []
         self._stage_start = self._flash_start = self._expect_secs = self._progress = None
 
-        self._simulation_mode = initial_section == "dry-run"
+        self._simulation_only = initial_section == "dry-run"
+        self._simulation_mode = self._simulation_only
         self._initial_section = initial_section
         self._special_saved_pack = None
         self.theme_preference = "Dark"
@@ -238,7 +239,9 @@ class App:
         self.content = ttk.Frame(self.shell, style="TFrame")
         self.content.pack(side="left", fill="both", expand=True)
         ttk.Label(self.sidebar, text="SORANE", style="Brand.TLabel").pack(anchor="w", padx=16, pady=(22, 0))
-        ttk.Label(self.sidebar, text="INSTALLER", style="Sub.TLabel").pack(anchor="w", padx=16, pady=(1, 20))
+        ttk.Label(self.sidebar, text="INSTALLER", style="Sub.TLabel").pack(anchor="w", padx=16, pady=(1, 2))
+        ttk.Label(self.sidebar, text="Powered by diskOS", style="Sub.TLabel").pack(
+            anchor="w", padx=16, pady=(0, 16))
         self.mode_badge = ttk.Label(self.sidebar, text="REAL DEVICE MODE", style="Kicker.TLabel")
         self.mode_badge.pack(fill="x", padx=12, pady=(0, 14))
         self.nav_buttons = []
@@ -247,10 +250,10 @@ class App:
                                ("Settings", "settings"), ("Dry Run", "dry-run")):
             button = ttk.Button(self.sidebar, text=title, style="Nav.TButton",
                                 command=lambda value=section: self._show_section(value))
+            if self._simulation_only and section not in ("settings", "dry-run"):
+                button.state(["disabled"])
             button.pack(fill="x", padx=10, pady=2)
             self.nav_buttons.append(button)
-        ttk.Label(self.sidebar, text="Powered by diskOS", style="Sub.TLabel").pack(
-            side="bottom", anchor="w", padx=16, pady=16)
         self._canvas = tk.Canvas(self.content, bg=BG, highlightthickness=0, bd=0, height=1)
         self._vbar = ttk.Scrollbar(self.content, orient="vertical", command=self._canvas.yview)
         self._canvas.configure(yscrollcommand=self._vbar.set)
@@ -493,6 +496,8 @@ class App:
     def _show_section(self, section):
         if self.state == RUNNING or self._driver_running:
             return
+        if self._simulation_only and section not in ("settings", "dry-run"):
+            return
         if section in ("settings", "dry-run"):
             if self._special_saved_pack is None:
                 self._special_saved_pack = []
@@ -517,8 +522,11 @@ class App:
                 self.mode_badge.configure(text="SIMULATION MODE", style="Kicker.TLabel", foreground=WARN)
                 self.simulation_frame.pack(fill="x", before=self.prog)
             else:
-                self._simulation_mode = False
-                self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
+                self._simulation_mode = self._simulation_only
+                if self._simulation_only:
+                    self.mode_badge.configure(text="SIMULATION ONLY", style="Kicker.TLabel", foreground=WARN)
+                else:
+                    self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
                 self.settings_frame.pack(fill="x", before=self.prog)
             self._active_section = section
             self._scroll_top()
@@ -578,14 +586,16 @@ class App:
         if key is None:
             return
         self._simulation_mode = True
-        self.mode_badge.configure(text="SIMULATION MODE", style="Kicker.TLabel", foreground=WARN)
+        self.mode_badge.configure(text=("SIMULATION ONLY" if self._simulation_only else "SIMULATION MODE"),
+                                  style="Kicker.TLabel", foreground=WARN)
         def run(_params, reporter, _confirm):
             class SimulationReporter:
                 def phase(self, name, destructive=False):
                     reporter.phase(name, destructive=False)
                 def __getattr__(self, name):
                     return getattr(reporter, name)
-            return service.run_simulation(key, SimulationReporter())
+            from diskos_installer.application.simulation import run_simulation
+            return run_simulation(key, SimulationReporter())
         self._launch(run, {})
 
     def _sync_progress(self):
@@ -680,7 +690,7 @@ class App:
                 inner, text="", bg=PANEL, fg=WARN, font=self.f_sub, justify="left", wraplength=540)
             self.variant_warn_lbl.grid(row=11, column=0, columnspan=2, sticky="w", pady=(sp["s"], 0), padx=(hang, 0))
             self.variant_warn_lbl.grid_remove()          # no empty gap until Dev is picked
-            self.ota_key = ota_key_available()
+            self.ota_key = False if self._simulation_only else ota_key_available()
             self.ota_var = tk.BooleanVar(value=self.ota_key)
             self.ota_cb = ota_cb = ttk.Checkbutton(inner, text=OTA_LABEL, variable=self.ota_var,
                                                     style="Panel.TCheckbutton")
@@ -692,7 +702,8 @@ class App:
                 row=13, column=0, columnspan=2, sticky="w", pady=(0, 0), padx=(hang, 0))
             inner.columnconfigure(0, weight=1)
         elif m == "restore":
-            have = state.stock_image_exists() and self._restore_why is None   # fast; plan_restore decides at click time
+            have = (not self._simulation_only and state.stock_image_exists()
+                    and self._restore_why is None)   # production restore state is not read in simulation
             msg = ("A saved bone-stock image is available - restore is one click."
                    if have else
                    "No saved stock image. The installer rebuilds it from the official FiiO firmware."

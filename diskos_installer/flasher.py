@@ -427,7 +427,7 @@ def _flash(image_path, target_ver, log_path, rep, launched, completed):
         raise FlashError(
             "the NAND writer is not the exact build this installer was made with - refusing to run it "
             "(an unknown writer might not check the Disc's firmware base)", code="E123",
-            action="use a diskOS installer bundle built by this project")
+            action="use a Sorane Installer bundle built by this project")
     wcap = desc[0]
     if target_ver not in basegate.CATALOGUE:
         raise FlashError(f"no known firmware base for V{target_ver} - refusing to flash", code="E125",

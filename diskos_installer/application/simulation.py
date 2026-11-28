@@ -39,7 +39,7 @@ SCENARIOS = (
     Scenario("disconnect-before-write", "Disconnect before write", "install", "disconnected", "confirmation",
              "The simulated device disconnected before any write began."),
     Scenario("unknown-write-result", "Connection lost during write", "install", "recovery-required", "writing",
-             "The simulated write outcome is unknown. Keep the device connected and follow recovery guidance."),
+             "The simulated write outcome is unknown. No physical device was accessed; this fixture does not require recovery."),
     Scenario("cancelled", "Cancel before write", "install", "cancelled", "confirmation",
              "The simulation was cancelled before any write began."),
 )
@@ -75,9 +75,7 @@ def run_simulation(key, rep, *, cancel=None):
         if selected.stop_phase == phase_key:
             rep.phase(title)
             if selected.outcome == "recovery-required":
-                rep.indeterminate(True, "Possible write in progress", expect_secs=1)
-                rep.indeterminate(False)
-                rep.warning("Recovery required: the simulated write result is unknown.")
+                rep.warning("Recovery-required simulation state; no physical device was accessed.")
                 rep.error(selected.detail)
                 return {"ok": False, "recovery_required": True, "simulated": True,
                         "scenario": selected.key, "action": selected.action}
@@ -94,7 +92,7 @@ def run_simulation(key, rep, *, cancel=None):
             rep.warning("Simulation cancelled before the simulated write; nothing was written.")
             return {"ok": False, "aborted": True, "simulated": True,
                     "scenario": selected.key, "action": selected.action}
-        rep.phase(title, destructive=(phase_key == "writing"))
+        rep.phase(title, destructive=False)
         completed += 1
         rep.progress(completed, len(_PHASES))
         rep.log("Fixture checkpoint: " + phase_key)
