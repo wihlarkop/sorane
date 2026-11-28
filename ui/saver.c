@@ -90,6 +90,7 @@ static int g_have_track = 0; /* is a track currently loaded? The art savers (Cov
                                 nothing (blank/clock) instead of a stale cover. Set by
                                 saver_set_track. The spin is separately gated on actually-playing
                                 (main.c), so a paused-but-loaded track shows the cover, frozen. */
+static int g_have_backdrop;
 static int g_have_sky_thumb;
 static char g_sky_thumb_path[48];
 
@@ -772,9 +773,9 @@ static void relayout(int style)
     /* a unique theme's clock + date block sits on the round screen's optical centre (Default keeps its layout) */
     int theme_dy = (theme_def() && style == 3) ? 24 : 0;   /* Cover keeps its stack: with a track it is centred */
 
-    /* backdrop only in Cover AND only when a track is loaded (never reveal a stale cover on an
-     * idle player when the style changes or the saver is entered manually) */
-    if (g_bg) { if (cover && g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+    /* The current art source is retained while other styles are active, so switching back to
+     * Cover can reveal this track's image. No-art tracks never expose an older image. */
+    if (g_bg) { if (cover && g_have_backdrop) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
                 else                        lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN); }
 
     /* The Open Sky option uses the active Open Sky day/night palette roles. */
@@ -810,7 +811,7 @@ static void relayout(int style)
         lv_obj_set_style_image_opa(g_bg, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(g_bg, 0, 0);
         lv_obj_set_style_clip_corner(g_bg, false, 0);
-        if(cover && g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+        if(cover && g_have_backdrop) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
     }
     if(g_sky_thumb){
@@ -1252,13 +1253,20 @@ void saver_set_track(const char *title, const char *artist, const void *backdrop
         else                                               vinyl_update_vis();
     }
 
+    g_have_backdrop = g_have_track && backdrop_src;
     if (g_bg) {
-        if (g_have_track && backdrop_src && g_style == 0) {
+        if (g_have_backdrop) {
+            /* Keep the source current even while another saver is selected. Artwork uses two
+             * reusable /tmp paths, so drop its cache before assigning a newly decoded cover. */
+            lv_image_cache_drop(backdrop_src);
             lv_image_set_src(g_bg, backdrop_src);
-            lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_move_background(g_bg);
+            if(g_style == 0){
+                lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_move_background(g_bg);
+            }else lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
         } else {
-            lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);   /* only Cover uses the blurred backdrop */
+            lv_image_set_src(g_bg, NULL);
+            lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);   /* no current blurred art to show */
         }
     }
     song_visibility();
