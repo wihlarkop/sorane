@@ -426,6 +426,8 @@ int  library_drill_context(int *list_type, char *name, int cap);
 int  library_back(void);
 /* the next Library entry starts at its top-level menu, as a fresh start does (Home swipe) */
 void library_reset_top(void);
+void library_open_category(int category); /* Home carousel: 1 Albums, 2 Favourites, 3 Playlists */
+int home_menu_swipe(int sx, int sy, int dx); /* consume horizontal Home carousel gestures only */
 #include "art_identity.h"
 /* Verified picture reuse; books additionally retain full path ownership. */
 void sharp_cover_set_identity(const char *path, const art_picture_id *picture, int book);

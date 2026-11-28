@@ -21,6 +21,7 @@
 enum { VIEW_MENU, VIEW_SONGS, VIEW_ALBUMS, VIEW_ARTISTS, VIEW_PLAYLISTS, VIEW_FAVS, VIEW_GENRES, VIEW_GROUP, VIEW_MOSTPLAYED, VIEW_RECENT, VIEW_HISTORY, VIEW_COUNT };
 #define CAT_FOLDERS 1000   /* menu sentinel: opens the folder browser (a screen, not a library view) */
 #define CAT_BOOKS   1001   /* menu sentinel: opens the Books (audiobook) screen */
+#define CAT_SEARCH  1002   /* menu sentinel: opens Search without adding a Home shortcut */
 
 static int g_row_height = 52;
 #define ROW_H g_row_height
@@ -293,6 +294,7 @@ static void menu_cb(lv_event_t *e){
     int v=(int)(uintptr_t)lv_event_get_user_data(e);
     if(v==CAT_FOLDERS){ folderbrowser_open(); return; }   /* opens a screen, not a library view */
     if(v==CAT_BOOKS){ books_open(); return; }             /* audiobooks: a screen, not a library view */
+    if(v==CAT_SEARCH){ screen_show(SCR_SEARCH); return; } /* Search remains reachable from Library */
     if(v==VIEW_ALBUMS && cfg_get_int("album_view", 0)==1){ screen_show(SCR_ALBUMWALL); return; }  /* cover flow */
     g_view=v;
     g_drill_kind=0; library_reload();
@@ -770,12 +772,14 @@ static void library_reload_read(void){
 
     if(g_view==VIEW_MENU){
         /* "Most Played" + "Recently Played" are play STATS, not catalog axes -> grouped under History */
-        static const char *CATS[] = { "Songs","Albums","Artists","Genres","Playlists","Favourites","Folders","Books","History" };
-        static const int   CATV[] = { VIEW_SONGS,VIEW_ALBUMS,VIEW_ARTISTS,VIEW_GENRES,VIEW_PLAYLISTS,VIEW_FAVS,CAT_FOLDERS,CAT_BOOKS,VIEW_HISTORY };
+        static const char *CATS[] = { "Search","Songs","Albums","Artists","Genres","Playlists","Favourites","Folders","Books","History" };
+        static const int   CATV[] = { CAT_SEARCH,VIEW_SONGS,VIEW_ALBUMS,VIEW_ARTISTS,VIEW_GENRES,VIEW_PLAYLISTS,VIEW_FAVS,CAT_FOLDERS,CAT_BOOKS,VIEW_HISTORY };
         for(int i=0;i<(int)(sizeof CATS/sizeof CATS[0]);i++){
             if(!DISKOS_AUDIOBOOKS && CATV[i]==CAT_BOOKS) continue;   /* compile-time gate (DISKOS_AUDIOBOOKS, currently 1): hides the Books row when the audiobook feature is built out */
             lv_obj_t *r = base_row();
-            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i], "library.menu", UI_CORE);
+            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i],
+                  CATV[i] == CAT_SEARCH ? "library.search" : "library.menu",
+                  CATV[i] == CAT_SEARCH ? UI_REACHABLE : UI_CORE);
             row_two(r, tr(CATS[i]), NULL, NULL, KIT_VALUE_COUNT);
             lv_obj_t *ch = indic_label_create(r);
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);
@@ -1064,6 +1068,18 @@ void library_refresh(void){ if(g_list) library_reload(); }
  * link (library_open_album / _artist) sets its own view and drops the pending reset. */
 static int g_reset_top = 0;
 void library_reset_top(void){ g_reset_top = 1; }
+/* Home carousel shortcuts reuse the current Library views and screen destinations. The numeric categories are
+ * 1=Albums, 2=Favourites, 3=Playlists; Albums still honors the existing cover-flow preference. */
+void library_open_category(int category){
+    if(category == 1 && cfg_get_int("album_view", 0) == 1){ screen_show(SCR_ALBUMWALL); return; }
+    int view = category == 1 ? VIEW_ALBUMS : category == 2 ? VIEW_FAVS : category == 3 ? VIEW_PLAYLISTS : VIEW_MENU;
+    g_reset_top = 0;
+    g_view = view; g_drill_kind = 0; g_scope_lvl = 0; g_scope_from_albums = 0; g_deeplink = 0;
+    g_drill[0] = 0; g_scope_album[0] = 0;
+    place_forget();
+    if(g_list) library_reload();
+    screen_show(SCR_LIBRARY);
+}
 /* Catalog rows change only on an explicit refresh (scan/settings) or a new drill.
  * Keep the rows and any in-flight fill on back navigation.
  * DB-backed views can change elsewhere while hidden; drills also re-resolve their

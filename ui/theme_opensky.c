@@ -3,11 +3,121 @@
 /* Open Sky is an additive Sorane kit: its drawing stays local, while ui.c owns every action and gesture. */
 #include "theme.h"
 #include "theme_kit.h"
+#include "screens.h"
+#include "i18n.h"
 
 void ui_np_backdrop_enabled(int on); /* ui.c */
 void ui_glyph_center_ink(lv_obj_t *label); /* ui.c */
 
 static lv_obj_t *opensky_beam_button;
+
+static void opensky_home(const home_parts_t *p){
+    if(!p || !p->root) return;
+    home_set_backdrop_enabled(0);
+
+    /* The same static two-stop sky used by Open Sky Now Playing. */
+    lv_obj_set_style_bg_color(p->root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(p->root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(p->root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(p->root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(p->root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(p->root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(p->root, LV_OPA_COVER, LV_PART_MAIN);
+
+    /* Open Sky keeps the existing Quick Settings top-edge gesture and removes only the weather glance. */
+    lv_obj_add_flag(p->weather, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(p->search, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(p->library, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(p->hint, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_set_pos(p->status, 0, 21);
+    lv_obj_set_width(p->status, 360);
+    lv_obj_set_style_text_font(p->status, TF(UI_14), 0);
+    lv_obj_set_style_text_color(p->status, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(p->clock, 0, 53);
+    lv_obj_set_width(p->clock, 360);
+    lv_obj_set_style_text_color(p->clock, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(p->date, 0, 111);
+    lv_obj_set_width(p->date, 360);
+    lv_obj_set_style_text_font(p->date, TF(DATE), 0);
+    lv_obj_set_style_text_color(p->date, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_letter_space(p->date, 1, 0);
+
+    /* Only the selected destination is shown. Arrows are directional, tappable hints; a horizontal swipe in
+     * this central zone uses the same wrapping selector. */
+    lv_obj_set_pos(p->nav_action, 108, 143);
+    lv_obj_set_size(p->nav_action, 144, 88);
+    lv_obj_set_style_bg_opa(p->nav_action, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(p->nav_action, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_set_style_radius(p->nav_action, 18, 0);
+    lv_obj_set_pos(p->nav_content, 128, 154);
+    lv_obj_set_size(p->nav_content, 104, 72);
+    lv_obj_clear_flag(p->nav_content, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(p->nav_icon, LV_SYMBOL_DIRECTORY);
+    lv_obj_set_width(p->nav_icon, 104);
+    lv_obj_set_style_text_font(p->nav_icon, TF(UI_32), 0);
+    lv_obj_set_style_text_color(p->nav_icon, TC(ACCENT_PRIMARY), 0);
+    lv_obj_align(p->nav_icon, LV_ALIGN_TOP_MID, 0, 0);
+    lv_label_set_text(p->nav_label, tr("Library"));
+    lv_obj_set_width(p->nav_label, 136);
+    lv_obj_set_style_text_font(p->nav_label, TF(UI_14), 0);
+    lv_obj_set_style_text_color(p->nav_label, TC(TEXT_PRIMARY), 0);
+    lv_obj_align(p->nav_label, LV_ALIGN_BOTTOM_MID, 0, -1);
+    lv_obj_set_pos(p->nav_prev, 68, 171);
+    lv_obj_set_pos(p->nav_next, 252, 171);
+    lv_obj_set_style_text_color(lv_obj_get_child(p->nav_prev, 0), TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(p->nav_next, 0), TC(TEXT_SECONDARY), 0);
+    lv_obj_clear_flag(p->nav_prev, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(p->nav_next, LV_OBJ_FLAG_HIDDEN);
+
+    /* The mini-player is Home's sole glass card. Its 42px source artwork remains live and is shown 1:1. */
+    lv_obj_set_pos(p->np, 40, 255);
+    lv_obj_set_size(p->np, 280, 76);
+    lv_obj_set_style_radius(p->np, 22, 0);
+    lv_obj_set_style_bg_color(p->np, theme_variant() ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
+    lv_obj_set_style_bg_opa(p->np, theme_variant() ? LV_OPA_70 : LV_OPA_60, 0);
+    lv_obj_set_style_border_color(p->np, TC(OUTLINE_BRIGHT), 0);
+    lv_obj_set_style_border_opa(p->np, LV_OPA_20, 0);
+    lv_obj_set_style_border_width(p->np, 1, 0);
+    lv_obj_set_pos(p->np_thumb, 12, 10);
+    lv_obj_set_size(p->np_thumb, 52, 52);
+    lv_obj_set_style_radius(p->np_thumb, 12, 0);
+    lv_obj_set_style_clip_corner(p->np_thumb, true, 0);
+    lv_obj_set_style_bg_color(p->np_thumb, TC(ART_PLACEHOLDER), 0);
+    lv_obj_set_style_bg_opa(p->np_thumb, LV_OPA_COVER, 0);
+    lv_obj_set_size(p->np_art, 42, 42);
+    lv_obj_center(p->np_art);
+    lv_obj_set_style_text_font(p->np_glyph, TF(UI_20), 0);
+    lv_obj_set_style_text_color(p->np_glyph, TC(TEXT_PRIMARY), 0);
+    lv_obj_center(p->np_glyph);
+    lv_obj_set_pos(p->np_title, 76, 15);
+    lv_obj_set_size(p->np_title, 146, 24);
+    lv_label_set_long_mode(p->np_title, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(p->np_title, TF(USER_16), 0);
+    lv_obj_set_style_text_color(p->np_title, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_pos(p->np_artist, 76, 40);
+    lv_obj_set_size(p->np_artist, 146, 20);
+    lv_label_set_long_mode(p->np_artist, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(p->np_artist, TF(USER_14), 0);
+    lv_obj_set_style_text_color(p->np_artist, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_pos(p->pp, 226, 13);
+    lv_obj_set_size(p->pp, 42, 42);
+    lv_obj_set_style_radius(p->pp, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(p->pp, TC(ACCENT_PRIMARY), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(p->pp, LV_OPA_30, LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(p->pp_label, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_font(p->pp_label, TF(UI_20), 0);
+    lv_obj_center(p->pp_label);
+    lv_obj_set_pos(p->np_progress, 18, 68);
+    lv_obj_set_size(p->np_progress, 244, 2);
+    lv_obj_set_style_radius(p->np_progress, 1, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(p->np_progress, TC(CONTROL_TRACK), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(p->np_progress, LV_OPA_70, LV_PART_MAIN);
+    lv_obj_set_style_border_width(p->np_progress, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(p->np_progress, 1, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(p->np_progress, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(p->np_progress, LV_OPA_COVER, LV_PART_INDICATOR);
+}
 
 static uint32_t opensky_glyph_codepoint(const lv_obj_t *label){
     const unsigned char *t = (const unsigned char *)lv_label_get_text(label);
@@ -176,6 +286,7 @@ static void opensky_nowplaying(const np_parts_t *p){
 
 const theme_kit_t theme_kit_opensky = {
     .id = "Open Sky",
+    .home = opensky_home,
     .nowplaying = opensky_nowplaying,
     .pass_end = opensky_center_beam_ink,
 };

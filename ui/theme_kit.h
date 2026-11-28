@@ -72,6 +72,7 @@ void kit_some_dot_arrow(lv_obj_t *glyph, int left); /* Something's decorative ma
 typedef struct {
     lv_obj_t *root, *status, *clock, *date, *weather, *search, *library, *hint, *np, *np_thumb, *np_art, *np_glyph,
              *np_title, *np_artist, *pp, *pp_label;
+    lv_obj_t *nav_action, *nav_content, *nav_icon, *nav_label, *nav_prev, *nav_next, *np_progress;
 } home_parts_t;
 
 /* AirPlay receiving (ui.c) hides the local Now Playing and shows its own composition: no seek, no play-order, favourite,
