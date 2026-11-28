@@ -156,7 +156,7 @@ void search_host_query(const char *text){ on_query(text); }
 #endif
 static void clear_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) on_query(""); }
 static void on_query_done(const char *text){
-    if(text && text[0]) on_query(text);   /* Cancel or empty Save keeps the results; the X button clears */
+    if(text) on_query(text);   /* Cancel passes NULL; an empty Save is a confirmed clear. */
 }
 static void bar_cb(lv_event_t *e){
     if(lv_event_get_code(e)==LV_EVENT_CLICKED) kbinput_open_limited("Search", g_query, on_query_done, sizeof g_query-1);
