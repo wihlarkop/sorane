@@ -47,6 +47,7 @@ static void opensky_home(const home_parts_t *p){
      * this central zone uses the same wrapping selector. */
     lv_obj_set_pos(p->nav_action, 108, 143);
     lv_obj_set_size(p->nav_action, 144, 88);
+    lv_obj_clear_flag(p->nav_action, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_bg_opa(p->nav_action, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_opa(p->nav_action, LV_OPA_10, LV_STATE_PRESSED);
     lv_obj_set_style_radius(p->nav_action, 18, 0);

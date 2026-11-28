@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="840" viewBox="0 0 800 840" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky Home mockups</title>
+  <desc id="desc">Four 360 by 360 circular Home screens: daylight and night, each with playing and no-track states. Each shows the centered Library carousel selection. Menu order: Library, Albums, Favourites, Playlists, Audio Source, Apps, Settings.</desc>
+  <defs>
+    <linearGradient id="day" x2="0" y2="1">
+      <stop stop-color="#318BD3"/>
+      <stop offset=".43" stop-color="#8FC7EB"/>
+      <stop offset="1" stop-color="#F6FBFE"/>
+    </linearGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#07152B"/>
+      <stop offset=".52" stop-color="#16385E"/>
+      <stop offset="1" stop-color="#0A1B34"/>
+    </linearGradient>
+    <linearGradient id="dayGlass" x2="0" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity=".67"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".40"/>
+    </linearGradient>
+    <linearGradient id="nightGlass" x2="0" y2="1">
+      <stop stop-color="#A7DFFF" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#8DC8F5" stop-opacity=".10"/>
+    </linearGradient>
+    <clipPath id="round"><circle cx="180" cy="180" r="179"/></clipPath>
+  <clipPath id="cover"><rect x="56" y="247" width="52" height="52" rx="11"/></clipPath>
+    <g id="statusDay" fill="none" stroke="#16324D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/>
+      <path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/>
+      <rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#16324D" stroke="none"/>
+    </g>
+    <g id="statusNight" fill="none" stroke="#E8F4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/>
+      <path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/>
+      <rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#E8F4FF" stroke="none"/>
+    </g>
+    <g id="sun" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="8" cy="8" r="3.5"/><path d="M8 0v2M8 14v2M0 8h2m12 0h2M2.3 2.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4m-8.6 8.6-1.4 1.4"/>
+    </g>
+    <g id="moon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13.5 11.8A7 7 0 0 1 4.2 2.5 7 7 0 1 0 13.5 11.8Z"/>
+    </g>
+  </defs>
+  <rect width="800" height="840" fill="#101723"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="22" y="12" font-size="10" fill="#AAB7C7">MENU ORDER · LIBRARY → ALBUMS → FAVOURITES → PLAYLISTS → AUDIO SOURCE → APPS ↻</text>
+    <text x="22" y="28" font-size="14" font-weight="700" letter-spacing="1.5">DAYLIGHT</text>
+    <text x="22" y="448" font-size="14" font-weight="700" letter-spacing="1.5">DAYLIGHT</text>
+    <text x="398" y="28" font-size="14" font-weight="700" letter-spacing="1.5">NIGHT</text>
+    <text x="398" y="448" font-size="14" font-weight="700" letter-spacing="1.5">NIGHT</text>
+    <text x="22" y="47" font-size="11" fill="#AAB7C7">PLAYING</text>
+    <text x="398" y="47" font-size="11" fill="#AAB7C7">PLAYING</text>
+    <text x="22" y="467" font-size="11" fill="#AAB7C7">NO TRACK</text>
+    <text x="398" y="467" font-size="11" fill="#AAB7C7">NO TRACK</text>
+  </g>
+
+  <!-- Daylight · playing -->
+  <g transform="translate(22 60)" font-family="Arial, Helvetica, sans-serif" color="#18324B" fill="currentColor">
+    <g clip-path="url(#round)">
+      <circle cx="180" cy="180" r="180" fill="url(#day)"/>
+      <use xlink:href="#statusDay"/>
+      <text x="211" y="32" font-size="12" fill="#16324D">85%</text>
+      <text x="180" y="96" text-anchor="middle" font-size="51" font-weight="500" letter-spacing="-2">5:35</text>
+      <text x="264" y="92" font-size="16" font-weight="600">PM</text>
+      <text x="180" y="121" text-anchor="middle" font-size="14" font-weight="600" letter-spacing=".25">WED, 07 OCT</text>
+      <path d="M112 163l-8 9 8 9" fill="none" stroke="#42627B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M248 163l8 9-8 9" fill="none" stroke="#42627B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M162 154h13l5 5h14v22h-32z" fill="#18324B"/>
+      <text x="180" y="202" text-anchor="middle" font-size="12" font-weight="600" opacity=".84">Library</text>
+      <rect x="44" y="238" width="272" height="70" rx="23" fill="url(#dayGlass)" stroke="#FFFFFF" stroke-opacity=".78"/>
+      <g clip-path="url(#cover)"><svg x="56" y="247" width="52" height="52" viewBox="210 80 300 300" preserveAspectRatio="xMidYMid slice"><image x="0" y="0" width="720" height="720" xlink:href="../../../site/img/np-default-dark.webp"/></svg></g>
+      <text x="117" y="267" font-size="14" font-weight="700">Between Tides</text>
+      <text x="117" y="285" font-size="12" opacity=".78">Iona Relay</text>
+      <path d="M117 295h137" stroke="#18324B" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M117 295h62" stroke="#1C6AA6" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="288" cy="273" r="21" fill="#FFFFFF" fill-opacity=".54" stroke="#FFFFFF" stroke-opacity=".72"/>
+      <path d="M284 264v18m8-18v18" stroke="#18324B" stroke-width="3" stroke-linecap="round"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".62"/>
+  </g>
+
+  <!-- Night · playing -->
+  <g transform="translate(398 60)" font-family="Arial, Helvetica, sans-serif" color="#EFF7FF" fill="currentColor">
+    <g clip-path="url(#round)">
+      <circle cx="180" cy="180" r="180" fill="url(#night)"/>
+      <use xlink:href="#statusNight"/>
+      <text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="96" text-anchor="middle" font-size="51" font-weight="500" letter-spacing="-2">5:35</text>
+      <text x="264" y="92" font-size="16" font-weight="600">PM</text>
+      <text x="180" y="121" text-anchor="middle" font-size="14" font-weight="600" letter-spacing=".25" fill="#C5D9ED">WED, 07 OCT</text>
+      <path d="M112 163l-8 9 8 9" fill="none" stroke="#B9D7EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M248 163l8 9-8 9" fill="none" stroke="#B9D7EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M162 154h13l5 5h14v22h-32z" fill="#EAF5FF"/><text x="180" y="202" text-anchor="middle" font-size="12" font-weight="600" fill="#D7EAF9" opacity=".88">Library</text>
+      <rect x="44" y="238" width="272" height="70" rx="23" fill="url(#nightGlass)" stroke="#BFE7FF" stroke-opacity=".38"/>
+      <g clip-path="url(#cover)"><svg x="56" y="247" width="52" height="52" viewBox="210 80 300 300" preserveAspectRatio="xMidYMid slice"><image x="0" y="0" width="720" height="720" xlink:href="../../../site/img/np-default-dark.webp"/></svg></g>
+      <text x="117" y="267" font-size="14" font-weight="700">Between Tides</text>
+      <text x="117" y="285" font-size="12" fill="#CBDCED">Iona Relay</text>
+      <path d="M117 295h137" stroke="#DBF1FF" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/><path d="M117 295h62" stroke="#7BC9FF" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="288" cy="273" r="21" fill="#A8DFFF" fill-opacity=".2" stroke="#BFE7FF" stroke-opacity=".4"/><path d="M284 264v18m8-18v18" stroke="#F2F8FF" stroke-width="3" stroke-linecap="round"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".34"/>
+  </g>
+
+  <!-- Daylight · no track -->
+  <g transform="translate(22 480)" font-family="Arial, Helvetica, sans-serif" color="#18324B" fill="currentColor">
+    <g clip-path="url(#round)">
+      <circle cx="180" cy="180" r="180" fill="url(#day)"/>
+      <use xlink:href="#statusDay"/><text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="96" text-anchor="middle" font-size="51" font-weight="500" letter-spacing="-2">5:35</text><text x="264" y="92" font-size="16" font-weight="600">PM</text>
+      <text x="180" y="121" text-anchor="middle" font-size="14" font-weight="600" letter-spacing=".25">WED, 07 OCT</text>
+      <path d="M112 163l-8 9 8 9" fill="none" stroke="#42627B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/><path d="M248 163l8 9-8 9" fill="none" stroke="#42627B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M162 154h13l5 5h14v22h-32z" fill="#18324B"/><text x="180" y="202" text-anchor="middle" font-size="12" font-weight="600" opacity=".84">Library</text>
+      <rect x="44" y="238" width="272" height="70" rx="23" fill="url(#dayGlass)" stroke="#FFFFFF" stroke-opacity=".78"/><circle cx="82" cy="273" r="24" fill="#FFFFFF" fill-opacity=".55"/><path d="M74 273h16m-8-8v16" stroke="#4A789B" stroke-width="2" stroke-linecap="round"/>
+      <text x="117" y="267" font-size="14" font-weight="700">Not Playing</text><text x="117" y="285" font-size="12" opacity=".78">Library</text>
+      <circle cx="288" cy="273" r="21" fill="#FFFFFF" fill-opacity=".54" stroke="#FFFFFF" stroke-opacity=".72"/><path d="m284 263 11 10-11 10z" fill="#18324B"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".62"/>
+  </g>
+
+  <!-- Night · no track -->
+  <g transform="translate(398 480)" font-family="Arial, Helvetica, sans-serif" color="#EFF7FF" fill="currentColor">
+    <g clip-path="url(#round)">
+      <circle cx="180" cy="180" r="180" fill="url(#night)"/>
+      <use xlink:href="#statusNight"/><text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="96" text-anchor="middle" font-size="51" font-weight="500" letter-spacing="-2">5:35</text><text x="264" y="92" font-size="16" font-weight="600">PM</text>
+      <text x="180" y="121" text-anchor="middle" font-size="14" font-weight="600" letter-spacing=".25" fill="#C5D9ED">WED, 07 OCT</text>
+      <path d="M112 163l-8 9 8 9" fill="none" stroke="#B9D7EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/><path d="M248 163l8 9-8 9" fill="none" stroke="#B9D7EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="M162 154h13l5 5h14v22h-32z" fill="#EAF5FF"/><text x="180" y="202" text-anchor="middle" font-size="12" font-weight="600" fill="#D7EAF9" opacity=".88">Library</text>
+      <rect x="44" y="238" width="272" height="70" rx="23" fill="url(#nightGlass)" stroke="#BFE7FF" stroke-opacity=".38"/><circle cx="82" cy="273" r="24" fill="#A8DFFF" fill-opacity=".15"/><path d="M74 273h16m-8-8v16" stroke="#9CCFEB" stroke-width="2" stroke-linecap="round"/>
+      <text x="117" y="267" font-size="14" font-weight="700">Not Playing</text><text x="117" y="285" font-size="12" fill="#CBDCED">Library</text>
+      <circle cx="288" cy="273" r="21" fill="#A8DFFF" fill-opacity=".2" stroke="#BFE7FF" stroke-opacity=".4"/><path d="m284 263 11 10-11 10z" fill="#F2F8FF"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".34"/>
+  </g>
+</svg>

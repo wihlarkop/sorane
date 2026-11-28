@@ -294,7 +294,10 @@ static void menu_cb(lv_event_t *e){
     int v=(int)(uintptr_t)lv_event_get_user_data(e);
     if(v==CAT_FOLDERS){ folderbrowser_open(); return; }   /* opens a screen, not a library view */
     if(v==CAT_BOOKS){ books_open(); return; }             /* audiobooks: a screen, not a library view */
-    if(v==CAT_SEARCH){ screen_show(SCR_SEARCH); return; } /* Search remains reachable from Library */
+    if(v==CAT_SEARCH){
+        if(theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky")) screen_show(SCR_SEARCH);
+        return;
+    } /* Search remains reachable from Open Sky Library */
     if(v==VIEW_ALBUMS && cfg_get_int("album_view", 0)==1){ screen_show(SCR_ALBUMWALL); return; }  /* cover flow */
     g_view=v;
     g_drill_kind=0; library_reload();
@@ -772,14 +775,22 @@ static void library_reload_read(void){
 
     if(g_view==VIEW_MENU){
         /* "Most Played" + "Recently Played" are play STATS, not catalog axes -> grouped under History */
-        static const char *CATS[] = { "Search","Songs","Albums","Artists","Genres","Playlists","Favourites","Folders","Books","History" };
-        static const int   CATV[] = { CAT_SEARCH,VIEW_SONGS,VIEW_ALBUMS,VIEW_ARTISTS,VIEW_GENRES,VIEW_PLAYLISTS,VIEW_FAVS,CAT_FOLDERS,CAT_BOOKS,VIEW_HISTORY };
+        if(theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky")){
+            lv_obj_t *r = base_row();
+            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CAT_SEARCH, "library.search", UI_REACHABLE);
+            row_two(r, tr("Search"), NULL, NULL, KIT_VALUE_COUNT);
+            lv_obj_t *ch = indic_label_create(r);
+            lv_label_set_text(ch, LV_SYMBOL_RIGHT);
+            lv_obj_set_pos(ch, 240, 17);
+            lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
+            theme_list_row(r);
+        }
+        static const char *CATS[] = { "Songs","Albums","Artists","Genres","Playlists","Favourites","Folders","Books","History" };
+        static const int   CATV[] = { VIEW_SONGS,VIEW_ALBUMS,VIEW_ARTISTS,VIEW_GENRES,VIEW_PLAYLISTS,VIEW_FAVS,CAT_FOLDERS,CAT_BOOKS,VIEW_HISTORY };
         for(int i=0;i<(int)(sizeof CATS/sizeof CATS[0]);i++){
             if(!DISKOS_AUDIOBOOKS && CATV[i]==CAT_BOOKS) continue;   /* compile-time gate (DISKOS_AUDIOBOOKS, currently 1): hides the Books row when the audiobook feature is built out */
             lv_obj_t *r = base_row();
-            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i],
-                  CATV[i] == CAT_SEARCH ? "library.search" : "library.menu",
-                  CATV[i] == CAT_SEARCH ? UI_REACHABLE : UI_CORE);
+            ui_on(r, menu_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)CATV[i], "library.menu", UI_CORE);
             row_two(r, tr(CATS[i]), NULL, NULL, KIT_VALUE_COUNT);
             lv_obj_t *ch = indic_label_create(r);
             lv_label_set_text(ch, LV_SYMBOL_RIGHT);

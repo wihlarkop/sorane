@@ -44,7 +44,6 @@ static int g_home_nav_base_x;
 static int g_home_np_playing;
 static int g_home_opensky;
 static int g_home_menu_index;
-static int g_home_menu_anim_to;
 static const char *const g_home_menu_label[] = { "Library", "Albums", "Favourites", "Playlists", "Audio Source", "Apps", "Settings" };
 static const char *const g_home_menu_icon[] = {
     LV_SYMBOL_DIRECTORY, LV_SYMBOL_IMAGE, LV_SYMBOL_OK, LV_SYMBOL_LIST,
@@ -278,26 +277,21 @@ void home_set_settings_click_cb(home_settings_click_cb_t cb)
 
 static void home_menu_step(int direction);
 static void home_menu_open(void);
-static void home_menu_anim_in(lv_anim_t *a){
-    (void)a;
-    if(!g_home_nav_content || !g_home_nav_icon || !g_home_nav_label) return;
-    lv_label_set_text(g_home_nav_icon, g_home_menu_icon[g_home_menu_index]);
-    lv_label_set_text(g_home_nav_label, tr(g_home_menu_label[g_home_menu_index]));
-    int base = g_home_nav_base_x;
-    int from = base + (g_home_menu_anim_to < base ? 18 : -18);
-    lv_obj_set_x(g_home_nav_content, from);
-    anim_slide_x(g_home_nav_content, from, base, ANIM_FAST, NULL);
-}
 static void home_menu_step(int direction){
     const int count = (int)(sizeof g_home_menu_label / sizeof g_home_menu_label[0]);
     if(!g_home_opensky || !g_home_nav_content || direction == 0) return;
-    int old_x = lv_obj_get_x(g_home_nav_content);
     int new_index = (g_home_menu_index + (direction > 0 ? 1 : count - 1)) % count;
     g_home_menu_index = new_index;
-    g_home_menu_anim_to = g_home_nav_base_x + (direction > 0 ? -18 : 18);
-    anim_slide_x(g_home_nav_content, old_x, g_home_menu_anim_to, ANIM_FAST, home_menu_anim_in);
+    /* Update the visible choice before starting motion so a quick tap always opens the label on screen.
+     * anim_slide_x replaces the previous transition, keeping rapid swipes bounded to one moving object. */
+    lv_label_set_text(g_home_nav_icon, g_home_menu_icon[g_home_menu_index]);
+    lv_label_set_text(g_home_nav_label, tr(g_home_menu_label[g_home_menu_index]));
+    int from = g_home_nav_base_x + (direction > 0 ? 18 : -18);
+    lv_obj_set_x(g_home_nav_content, from);
+    anim_slide_x(g_home_nav_content, from, g_home_nav_base_x, ANIM_FAST, NULL);
 }
 static void home_menu_open(void){
+    if(!g_home_opensky) return;
     switch(g_home_menu_index){
     case 0: library_reset_top(); screen_show(SCR_LIBRARY); break;
     case 1: library_open_category(1); break; /* Albums */
@@ -661,6 +655,7 @@ void home_create(lv_obj_t *root)
     lv_obj_set_size(nav_action, 144, 86);
     lv_obj_set_ext_click_area(nav_action, 8);
     lv_obj_clear_flag(nav_action, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(nav_action, LV_OBJ_FLAG_HIDDEN);
     ui_on(nav_action, home_menu_action_cb, LV_EVENT_CLICKED, NULL, "home.library", UI_CORE);
     lv_obj_t *nav_content = lv_obj_create(root);
     lv_obj_remove_style_all(nav_content);
