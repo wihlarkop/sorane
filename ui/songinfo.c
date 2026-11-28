@@ -31,10 +31,23 @@ int ui_label_set_changed(lv_obj_t *obj, const char *txt);
 
 enum { F_TITLE, F_ARTIST, F_NARRATOR, F_ALBUM, F_GENRE, F_FORMAT, F_RATE, F_DEPTH, F_BITRATE, F_CHANNELS, F_DURATION, F_SIZE, F_FOLDER, F_FILE, F_COUNT };
 static const char *KEYS[F_COUNT] = { "Title","Artist","Narrated by","Album","Genre","Format","Sample Rate","Bit Depth","Bit Rate","Channels","Duration","File Size","Folder","File" };
+#define SI_OS_VIEW_X 48
+#define SI_OS_VIEW_Y 100
+#define SI_OS_VIEW_W 264
+#define SI_OS_VIEW_H 200
+#define SI_OS_BACK_X 69
+#define SI_OS_BACK_Y 51
+#define SI_OS_BACK_W 44
+#define SI_OS_BACK_H 40
+#define SI_OS_BACK_EXT 6
+#define SI_OS_SCROLL LV_DIR_VER
 static lv_obj_t *g_val[F_COUNT];
 static lv_obj_t *g_key[F_COUNT];
 static lv_obj_t *g_cell[F_COUNT];   /* whole rows, so a not-applicable one (e.g. Narrated by for music) can be hidden */
 static lv_obj_t *g_header;
+static lv_obj_t *g_root, *g_list;
+static lv_obj_t *g_os_panel, *g_os_audio, *g_os_file;
+static lv_obj_t *g_os_title, *g_os_artist, *g_os_album;
 static int g_si_open_sky_music = -1;
 
 /* ---- value formatting (pure; ASCII only) ---------------------------------------------------------------------- */
@@ -243,28 +256,152 @@ static int si_poll(const char *path, int track, si_tech_t *out, int *changed){
     return got;
 }
 
+static lv_obj_t *si_os_label(lv_obj_t *parent, const char *text, int size, int user_text){
+    lv_obj_t *label = indic_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_obj_set_width(label, 218);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(label, theme_font_fixed(user_text ? THEME_FONT_USER_14 : THEME_FONT_UI_14), 0);
+    lv_obj_set_style_text_color(label, TC(TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    if(size == 18) lv_obj_set_style_text_font(label, theme_font_fixed(THEME_FONT_USER_18), 0);
+    return label;
+}
+
+static lv_obj_t *si_os_card(lv_obj_t *parent, const char *heading){
+    lv_obj_t *card = lv_obj_create(parent);
+    lv_obj_remove_style_all(card);
+    lv_obj_set_width(card, 240);
+    lv_obj_set_height(card, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(card, 10, 0);
+    lv_obj_set_style_pad_row(card, 5, 0);
+    lv_obj_set_style_bg_color(card, TC(SURFACE_RAISED), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_50, 0);
+    lv_obj_set_style_border_color(card, TC(BORDER_STRONG), 0);
+    lv_obj_set_style_border_opa(card, LV_OPA_50, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_radius(card, 14, 0);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *label = indic_label_create(card);
+    lv_label_set_text(label, heading);
+    lv_obj_set_width(label, 218);
+    lv_obj_set_style_text_font(label, theme_font_fixed(THEME_FONT_UI_14), 0);
+    lv_obj_set_style_text_color(label, TC(TEXT_SECONDARY), 0);
+    return card;
+}
+
+static void si_os_back_geometry(int on){
+    if(!g_root) return;
+    for(uint32_t i = 0; i < lv_obj_get_child_count(g_root); i++){
+        lv_obj_t *child = lv_obj_get_child(g_root, i);
+        if(!lv_obj_has_flag(child, LV_OBJ_FLAG_CLICKABLE) ||
+           lv_obj_get_width(child) < 30 || lv_obj_get_width(child) > 60 ||
+           lv_obj_get_height(child) > 60) continue;
+        lv_obj_set_pos(child, on ? SI_OS_BACK_X : 72, on ? SI_OS_BACK_Y : 24);
+        lv_obj_set_size(child, SI_OS_BACK_W, SI_OS_BACK_H);
+        lv_obj_set_ext_click_area(child, on ? SI_OS_BACK_EXT : 10);
+        return;
+    }
+}
+
+static void si_os_row_style(int index){
+    lv_obj_t *cell = g_cell[index], *key = g_key[index], *value = g_val[index];
+    if(!cell || !key || !value) return;
+    lv_obj_remove_style_all(cell);
+    lv_obj_set_width(cell, 218);
+    lv_obj_set_height(cell, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_top(cell, 1, 0);
+    lv_obj_set_style_pad_bottom(cell, 1, 0);
+    lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_opa(cell, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(cell, 0, 0);
+    lv_obj_set_style_radius(cell, 0, 0);
+    lv_obj_set_style_text_font(key, theme_font_fixed(THEME_FONT_UI_14), 0);
+    lv_obj_set_style_text_font(value, theme_font_fixed(THEME_FONT_UI_14), 0);
+    lv_obj_set_style_text_color(key, TC(TEXT_SECONDARY), 0);
+    lv_obj_set_style_text_color(value, TC(TEXT_PRIMARY), 0);
+    if(index == F_FOLDER || index == F_FILE){
+        lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_width(key, 218);
+        lv_obj_set_width(value, 218);
+        lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_font(value, theme_font_fixed(THEME_FONT_USER_14), 0);
+    }else{
+        lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_width(key, 82);
+        lv_obj_set_width(value, 132);
+        lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_label_set_long_mode(value, LV_LABEL_LONG_WRAP);
+    }
+    lv_label_set_long_mode(key, LV_LABEL_LONG_WRAP);
+    lv_label_set_long_mode(value, LV_LABEL_LONG_WRAP);
+}
+
+static void si_os_make_layout(lv_obj_t *root){
+    g_os_panel = lv_obj_create(root);
+    lv_obj_remove_style_all(g_os_panel);
+    lv_obj_set_pos(g_os_panel, SI_OS_VIEW_X, SI_OS_VIEW_Y);
+    lv_obj_set_size(g_os_panel, SI_OS_VIEW_W, SI_OS_VIEW_H);
+    lv_obj_set_flex_flow(g_os_panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(g_os_panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(g_os_panel, 8, 0);
+    lv_obj_set_style_pad_row(g_os_panel, 8, 0);
+    lv_obj_set_style_bg_opa(g_os_panel, LV_OPA_TRANSP, 0);
+    lv_obj_set_scroll_dir(g_os_panel, SI_OS_SCROLL);
+    lv_obj_set_scrollbar_mode(g_os_panel, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_add_flag(g_os_panel, LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *identity = lv_obj_create(g_os_panel);
+    lv_obj_remove_style_all(identity);
+    lv_obj_set_width(identity, 240);
+    lv_obj_set_height(identity, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(identity, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(identity, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(identity, 1, 0);
+    lv_obj_set_style_bg_opa(identity, LV_OPA_TRANSP, 0);
+    lv_obj_clear_flag(identity, LV_OBJ_FLAG_SCROLLABLE);
+    g_os_title = si_os_label(identity, "Untitled", 18, 1);
+    g_os_artist = si_os_label(identity, "Unknown artist", 14, 1);
+    g_os_album = si_os_label(identity, "Unknown album", 14, 0);
+
+    g_os_audio = si_os_card(g_os_panel, "AUDIO");
+    g_os_file = si_os_card(g_os_panel, "FILE");
+    lv_obj_add_flag(g_os_panel, LV_OBJ_FLAG_HIDDEN);
+}
+
 void songinfo_create(lv_obj_t *root)
 {
     g_si_open_sky_music = -1;
+    g_root = root;
+    g_list = NULL;
+    g_os_panel = g_os_audio = g_os_file = NULL;
+    g_os_title = g_os_artist = g_os_album = NULL;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
     g_header = ui_header(root, "Song Info");   /* standard shared header (relabelled for books) */
 
-    lv_obj_t *list = lv_obj_create(root);
-    lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, 35, 70); lv_obj_set_size(list, 290, 252);   /* centred on the screen (35 + 290 / 2 = 180) */
-    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_bottom(list, 44, 0);   /* round bottom bezel */
-    lv_obj_set_style_pad_row(list, 12, 0);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);   /* cells on the centre line */
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    g_list = lv_obj_create(root);
+    lv_obj_remove_style_all(g_list);
+    lv_obj_set_pos(g_list, 35, 70); lv_obj_set_size(g_list, 290, 252);   /* stock and audiobook layout */
+    lv_obj_set_style_bg_opa(g_list, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_bottom(g_list, 44, 0);   /* round bottom bezel */
+    lv_obj_set_style_pad_row(g_list, 12, 0);
+    lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_flag(g_list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
 
     for(int i=0;i<F_COUNT;i++){
-        lv_obj_t *cell = lv_obj_create(list);
+        lv_obj_t *cell = lv_obj_create(g_list);
         lv_obj_remove_style_all(cell);
         lv_obj_set_width(cell, 268);
         lv_obj_set_height(cell, LV_SIZE_CONTENT);
@@ -289,6 +426,7 @@ void songinfo_create(lv_obj_t *root)
         lv_label_set_text(v, "-");
         g_val[i] = v;
     }
+    si_os_make_layout(root);
 }
 
 /* A row shown or hidden only when that changes: each flag change marks the shared screen for a layout pass. */
@@ -299,26 +437,60 @@ static void si_show(lv_obj_t *cell, int on)
     }
 }
 
-/* Open Sky gives music metadata quiet glass rows. Book details keep the existing diskOS layout. */
+/* Open Sky music gets grouped, scrollable details; all other screens keep the original list layout. */
 static void si_style_music_rows(int open_sky_music)
 {
     if(g_si_open_sky_music == open_sky_music) return;
+    int was_open_sky_music = g_si_open_sky_music;
     g_si_open_sky_music = open_sky_music;
-    for(int i = 0; i < F_COUNT; i++){
-        lv_obj_t *cell = g_cell[i];
-        if(!cell) continue;
-        if(open_sky_music){
-            lv_obj_set_style_bg_color(cell, TC(SURFACE_RAISED), 0);
-            lv_obj_set_style_bg_opa(cell, LV_OPA_30, 0);
-            lv_obj_set_style_border_color(cell, TC(BORDER_STRONG), 0);
-            lv_obj_set_style_border_opa(cell, LV_OPA_50, 0);
-            lv_obj_set_style_border_width(cell, 1, 0);
-            lv_obj_set_style_radius(cell, 14, 0);
-        }else{
-            lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_opa(cell, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_width(cell, 0, 0);
-            lv_obj_set_style_radius(cell, 0, 0);
+    if(open_sky_music){
+        static const int audio[] = { F_GENRE, F_FORMAT, F_RATE, F_DEPTH, F_BITRATE, F_CHANNELS, F_DURATION };
+        static const int file[] = { F_SIZE, F_FOLDER, F_FILE };
+        for(size_t i = 0; i < sizeof audio / sizeof *audio; i++){
+            si_os_row_style(audio[i]);
+            lv_obj_set_parent(g_cell[audio[i]], g_os_audio);
+        }
+        for(size_t i = 0; i < sizeof file / sizeof *file; i++){
+            si_os_row_style(file[i]);
+            lv_obj_set_parent(g_cell[file[i]], g_os_file);
+        }
+        lv_obj_add_flag(g_list, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(g_os_panel, LV_OBJ_FLAG_HIDDEN);
+        si_os_back_geometry(1);
+        lv_obj_set_style_bg_color(g_root, TC(DECOR_1), 0);
+        lv_obj_set_style_bg_grad_color(g_root, TC(CANVAS), 0);
+        lv_obj_set_style_bg_grad_dir(g_root, LV_GRAD_DIR_VER, 0);
+        lv_obj_set_style_bg_main_stop(g_root, 0, 0);
+        lv_obj_set_style_bg_grad_stop(g_root, 255, 0);
+        lv_obj_set_style_bg_grad_opa(g_root, LV_OPA_COVER, 0);
+    }else{
+        /* Reparent every row in source order so Book Details and the eight stock themes retain their old layout. */
+        for(int i = 0; i < F_COUNT; i++) if(g_cell[i]) lv_obj_set_parent(g_cell[i], g_list);
+        lv_obj_add_flag(g_os_panel, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(g_list, LV_OBJ_FLAG_HIDDEN);
+        if(was_open_sky_music){
+            const theme_kit_t *kit = theme_kit();
+            if(kit && kit->id && strcmp(kit->id, "Open Sky") == 0) si_os_back_geometry(0);
+            lv_obj_set_style_bg_color(g_root, TC(CANVAS), 0);
+            lv_obj_set_style_bg_grad_opa(g_root, LV_OPA_TRANSP, 0);
+        }
+        for(int i = 0; i < F_COUNT; i++){
+            lv_obj_t *cell = g_cell[i];
+            if(!cell) continue;
+            lv_obj_remove_style_all(cell);
+            lv_obj_set_width(cell, 268);
+            lv_obj_set_height(cell, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_clear_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_width(g_key[i], LV_SIZE_CONTENT);
+            lv_obj_set_width(g_val[i], 268);
+            lv_obj_set_style_text_align(g_val[i], LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_long_mode(g_val[i], LV_LABEL_LONG_WRAP);
+            lv_obj_set_style_text_font(g_key[i], TF(UI_14), 0);
+            lv_obj_set_style_text_font(g_val[i], TF(USER_16), 0);
+            lv_obj_set_style_text_color(g_key[i], TC(TEXT_MUTED), 0);
+            lv_obj_set_style_text_color(g_val[i], TC(TEXT_PRIMARY), 0);
         }
     }
 }
@@ -330,16 +502,28 @@ void songinfo_set(const track_state_t *st)
         for(int i=0;i<F_COUNT;i++) if(g_val[i]) ui_label_set_changed(g_val[i], "-");
         si_show(g_cell[F_NARRATOR], 0);
         static const int optional[] = { F_GENRE, F_DEPTH, F_BITRATE, F_CHANNELS, F_SIZE, F_FOLDER };
-        for(size_t i=0;i<sizeof optional/sizeof *optional;i++) si_show(g_cell[optional[i]], 0);
+        for(size_t i=0;i<sizeof optional/sizeof *optional;i++) si_show(g_cell[optional[i]], g_si_open_sky_music == 1);
+        if(g_si_open_sky_music == 1){
+            ui_label_set_changed(g_os_title, "No track selected");
+            ui_label_set_changed(g_os_artist, "—");
+            ui_label_set_changed(g_os_album, "—");
+        }
         return;
     }
+
+    int book = ui_view_is_book(st->path);   /* never the book page for a Cast track */
+    const theme_kit_t *kit = theme_kit();
+    int open_sky_music = !book && kit && kit->id && strcmp(kit->id, "Open Sky") == 0;
+    si_style_music_rows(open_sky_music);
 
     /* every playback update lands here: a value is set only when it changed (the Album slot is set below) */
     ui_label_set_changed(g_val[F_TITLE],  st->title_ready ? (st->title[0] ? st->title : "Untitled") : "");
     ui_label_set_changed(g_val[F_ARTIST], st->artist[0]?st->artist:"-");
+    ui_label_set_changed(g_os_title, st->title_ready ? (st->title[0] ? st->title : "Untitled") : "Untitled");
+    ui_label_set_changed(g_os_artist, st->artist[0] ? st->artist : "Unknown artist");
 
-    /* tech rows: the rate is the player's own (a2 frame); the rest comes from the worker (bounded header read + stat +
-     * DB genre), applied when it lands. A row with no known value stays hidden rather than showing a dash. */
+    /* Tech rows use the player's rate plus the bounded worker probe. Stock layouts hide unavailable optional rows;
+     * Open Sky leaves the grouped rows visible with an em dash so missing metadata is explicit. */
     si_tech_t tech; int changed = 0;
     /* which CUE/ISO track is playing: the queue row (a2 pos_id) names it; re-asked only when the row or file changes */
     static char tk_path[TRACK_PATH_MAX]; static int tk_pos = -1, tk_track;
@@ -356,6 +540,7 @@ void songinfo_set(const track_state_t *st)
     if(have) cur = tech;
 
     char fmt[16]; si_fmt_format(fmt, sizeof fmt, st->path, st->is_dsd, cur.dsd_hz, st->sample_rate);
+    if(open_sky_music && !strcmp(fmt, "-")) snprintf(fmt, sizeof fmt, "—");
     ui_label_set_changed(g_val[F_FORMAT], fmt);
 
     /* Sample Rate is the LOCAL player's own output rate (a2 frame). A Cast track is decoded by the receiver, which reports no rate, and the
@@ -364,22 +549,24 @@ void songinfo_set(const track_state_t *st)
     int casting = playback_source() != PB_SRC_LOCAL;
     char rate[24];
     si_fmt_rate(rate, sizeof rate, (st->is_dsd && cur.dsd_hz > 0) ? cur.dsd_hz : st->sample_rate);
+    if(open_sky_music && !strcmp(rate, "-")) snprintf(rate, sizeof rate, "—");
     ui_label_set_changed(g_val[F_RATE], rate);
-    si_show(g_cell[F_RATE], !casting);
+    si_show(g_cell[F_RATE], !casting || open_sky_music);
 
     char vb[24];
     if(cur.genre[0]){ ui_label_set_changed(g_val[F_GENRE], cur.genre); si_show(g_cell[F_GENRE], 1); }
-    else si_show(g_cell[F_GENRE], 0);
+    else { ui_label_set_changed(g_val[F_GENRE], "—"); si_show(g_cell[F_GENRE], open_sky_music); }
     si_fmt_bits(vb, sizeof vb, cur.bits);
-    if(cur.bits > 0){ ui_label_set_changed(g_val[F_DEPTH], vb); si_show(g_cell[F_DEPTH], 1); } else si_show(g_cell[F_DEPTH], 0);
+    if(cur.bits > 0){ ui_label_set_changed(g_val[F_DEPTH], vb); si_show(g_cell[F_DEPTH], 1); } else { ui_label_set_changed(g_val[F_DEPTH], "—"); si_show(g_cell[F_DEPTH], open_sky_music); }
     si_fmt_kbps(vb, sizeof vb, cur.kbps);
-    if(cur.kbps > 0){ ui_label_set_changed(g_val[F_BITRATE], vb); si_show(g_cell[F_BITRATE], 1); } else si_show(g_cell[F_BITRATE], 0);
+    if(cur.kbps > 0){ ui_label_set_changed(g_val[F_BITRATE], vb); si_show(g_cell[F_BITRATE], 1); } else { ui_label_set_changed(g_val[F_BITRATE], "—"); si_show(g_cell[F_BITRATE], open_sky_music); }
     si_fmt_channels(vb, sizeof vb, cur.channels);
-    if(cur.channels > 0){ ui_label_set_changed(g_val[F_CHANNELS], vb); si_show(g_cell[F_CHANNELS], 1); } else si_show(g_cell[F_CHANNELS], 0);
+    if(cur.channels > 0){ ui_label_set_changed(g_val[F_CHANNELS], vb); si_show(g_cell[F_CHANNELS], 1); } else { ui_label_set_changed(g_val[F_CHANNELS], "—"); si_show(g_cell[F_CHANNELS], open_sky_music); }
     si_fmt_size(vb, sizeof vb, cur.size);
-    if(cur.size > 0){ ui_label_set_changed(g_val[F_SIZE], vb); si_show(g_cell[F_SIZE], 1); } else si_show(g_cell[F_SIZE], 0);
-    char folder[128]; si_fmt_folder(folder, sizeof folder, st->path);
-    if(folder[0]){ ui_label_set_changed(g_val[F_FOLDER], folder); si_show(g_cell[F_FOLDER], 1); } else si_show(g_cell[F_FOLDER], 0);
+    if(cur.size > 0){ ui_label_set_changed(g_val[F_SIZE], vb); si_show(g_cell[F_SIZE], 1); } else { ui_label_set_changed(g_val[F_SIZE], "—"); si_show(g_cell[F_SIZE], open_sky_music); }
+    char folder[TRACK_PATH_MAX]; si_fmt_folder(folder, sizeof folder, st->path);
+    if(folder[0]){ ui_label_set_changed(g_val[F_FOLDER], folder); si_show(g_cell[F_FOLDER], 1); }
+    else { ui_label_set_changed(g_val[F_FOLDER], "—"); si_show(g_cell[F_FOLDER], open_sky_music); }
 
     char dur[20]="-";
     if(st->duration_ms>0){
@@ -387,16 +574,15 @@ void songinfo_set(const track_state_t *st)
         if(h>0) snprintf(dur,sizeof dur,"%ld:%02ld:%02ld", h, m, s);   /* long books: H:MM:SS */
         else    snprintf(dur,sizeof dur,"%ld:%02ld", m, s);
     }
+    if(open_sky_music && !strcmp(dur, "-")) snprintf(dur, sizeof dur, "—");
     ui_label_set_changed(g_val[F_DURATION], dur);
 
     /* file basename */
     const char *base=strrchr(st->path,'/'); base = base?base+1:st->path;
     ui_label_set_changed(g_val[F_FILE], base[0]?base:"-");
+    if(open_sky_music && !base[0]) ui_label_set_changed(g_val[F_FILE], "—");
 
     /* Audiobook: relabel to "Book details" and turn the Album slot into reading progress. */
-    int book = ui_view_is_book(st->path);   /* never the book page for a Cast track */
-    const theme_kit_t *kit = theme_kit();
-    si_style_music_rows(!book && kit && kit->id && strcmp(kit->id, "Open Sky") == 0);
     if(ui_label_input_changed(g_header, book ? "Book details" : "Song Info")) theme_title_text(g_header, book ? "Book details" : "Song Info");
     ui_label_set_changed(g_key[F_ARTIST],   book ? "Author" : "Artist");
     ui_label_set_changed(g_key[F_ALBUM],    book ? "Progress" : "Album");
@@ -415,6 +601,7 @@ void songinfo_set(const track_state_t *st)
     } else {
         ui_label_set_changed(g_val[F_ALBUM], st->album[0]?st->album:"-");   /* restore album for music */
     }
+    ui_label_set_changed(g_os_album, !book && st->album[0] ? st->album : "Unknown album");
 
     /* Narrator uses the same snapshot installed for Now Playing on this update. */
     const bookmeta_snapshot *meta = ui_bookmeta_snapshot(st);
