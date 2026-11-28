@@ -457,7 +457,7 @@ class AppFlows(unittest.TestCase):
         self._button("Remove installer data...").invoke()
         self._button("Back to install").invoke()
         self.assertEqual(app.mode.get(), "install")
-        self.assertEqual(str(app.action_btn.cget("text")), "Install diskOS...")
+        self.assertEqual(str(app.action_btn.cget("text")), "Install Sorane")
         self.assertEqual(self.calls, [])
 
     # ---- Dev warning ----
@@ -507,7 +507,7 @@ class AppFlows(unittest.TestCase):
         self.assertEqual(desc, sorted([
             "TButton:Restore stock firmware...", "TButton:Remove installer data...", "TButton:Back to install",
             "TButton:Browse...", "TButton:Get firmware", "TEntry:", "TRadiobutton:Public (recommended)", "TButton:Advanced",
-            "TRadiobutton:Dev (root shell)", "TCheckbutton:" + gui.OTA_LABEL, "TButton:Install diskOS..."]))
+            "TRadiobutton:Dev (root shell)", "TCheckbutton:" + gui.OTA_LABEL, "TButton:Install Sorane"]))
         self.assertFalse(any(self._disabled(w) for w in ctrls))
         self.gate = threading.Event()
         self._go("/fw/disc.zip")
