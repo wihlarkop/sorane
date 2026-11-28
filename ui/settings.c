@@ -1003,6 +1003,7 @@ static void detail_choice_async(void *u){ (void)u; setting_detail_refresh(); }
 /* ---- Saver Style page: existing indices stay fixed; Custom is 5 and Open Sky is the additive style at 6. ---- */
 #define SS_CUSTOM 5
 static int is_saver_row(const setting_t *s){ return s && s->cfg_key && !strcmp(s->cfg_key, "saver_style"); }
+static int is_opensky_theme(void){ const char *id = theme_kit()->id; return id && !strcmp(id, "Open Sky"); }
 /* The one writer of the Custom selection: this page, and a successful Use Image (decision 80). */
 int settings_saver_select_custom(void){ return cfg_set_int("saver_style", SS_CUSTOM); }
 
@@ -1112,8 +1113,10 @@ void setting_detail_refresh(void){
         if(s->opts == i18n_lang_names) lv_obj_set_height(list, 215);
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
         int is_saver = is_saver_row(s);
+        int option_count = is_saver && !is_opensky_theme() ? SS_CUSTOM + 1 : s->nopts;
+        if(is_saver && !is_opensky_theme() && v == 6) v = 3;  /* Open Sky is unavailable elsewhere; show the resolver's Digital fallback. */
         lv_obj_t *sel = NULL;
-        for(int i = 0; i < s->nopts; i++){
+        for(int i = 0; i < option_count; i++){
             lv_obj_t *row = setting_card(list);
             int cur = (i == v);
             if(cur) lv_obj_set_style_bg_color(row, TC(SURFACE_SELECTED), 0);

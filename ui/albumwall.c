@@ -34,6 +34,10 @@
 #define AW_CARDS  9        /* rendered cards: bases -4..+4 (buffers for entering/leaving) */
 #define AW_LRU    13       /* baked sprites resident (9 visible span + prefetch) */
 #define AW_PREFETCH 5      /* decode this far each side while browsing */
+#define AW_SKY_CARD_W 210
+#define AW_SKY_CARD_H 64
+#define AW_SKY_CARD_X ((360 - AW_SKY_CARD_W) / 2)
+#define AW_SKY_CARD_Y 254
 
 /* slot centres at integer positions -2..+2; the strip interpolates between them */
 static const float SLOT_X[5] = { 52, 90, 180, 270, 308 };
@@ -670,8 +674,8 @@ void albumwall_refresh(void){
     if(aw_is_opensky()){
         g_meta_card = lv_obj_create(g_root);
         lv_obj_remove_style_all(g_meta_card);
-        lv_obj_set_size(g_meta_card, 270, 72);
-        lv_obj_align(g_meta_card, LV_ALIGN_TOP_MID, 0, 253);
+        lv_obj_set_size(g_meta_card, AW_SKY_CARD_W, AW_SKY_CARD_H);
+        lv_obj_set_pos(g_meta_card, AW_SKY_CARD_X, AW_SKY_CARD_Y);
         lv_obj_set_style_radius(g_meta_card, 18, LV_PART_MAIN);
         lv_obj_set_style_bg_color(g_meta_card, TC(SURFACE), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(g_meta_card, LV_OPA_70, LV_PART_MAIN);
@@ -688,17 +692,22 @@ void albumwall_refresh(void){
     lv_obj_add_flag(g_initial, LV_OBJ_FLAG_HIDDEN);
 
     g_name = indic_label_create(g_root);
-    lv_label_set_long_mode(g_name, LV_LABEL_LONG_DOT); lv_obj_set_size(g_name, 260, 24);
-    lv_obj_set_style_text_align(g_name, LV_TEXT_ALIGN_CENTER, 0); lv_obj_align(g_name, LV_ALIGN_TOP_MID, 0, aw_is_opensky() ? 260 : 266);
+    int sky = aw_is_opensky();
+    lv_label_set_long_mode(g_name, LV_LABEL_LONG_DOT); lv_obj_set_size(g_name, sky ? 190 : 260, sky ? 22 : 24);
+    lv_obj_set_style_text_align(g_name, LV_TEXT_ALIGN_CENTER, 0); lv_obj_align(g_name, LV_ALIGN_TOP_MID, 0, sky ? 255 : 266);
     lv_obj_set_style_text_font(g_name, TF(USER_18), 0); lv_obj_set_style_text_color(g_name, TC(TEXT_PRIMARY), 0);
 
     g_artist = indic_label_create(g_root);
-    lv_label_set_long_mode(g_artist, LV_LABEL_LONG_DOT); lv_obj_set_size(g_artist, 220, 20);
-    lv_obj_set_style_text_align(g_artist, LV_TEXT_ALIGN_CENTER, 0); lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, aw_is_opensky() ? 286 : 292);
+    lv_label_set_long_mode(g_artist, LV_LABEL_LONG_DOT); lv_obj_set_size(g_artist, sky ? 190 : 220, 20);
+    lv_obj_set_style_text_align(g_artist, LV_TEXT_ALIGN_CENTER, 0); lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, sky ? 278 : 292);
     lv_obj_set_style_text_font(g_artist, TF(USER_16), 0); lv_obj_set_style_text_color(g_artist, TC(TEXT_MUTED), 0);
 
     g_counter = lv_label_create(g_root);
-    lv_obj_align(g_counter, LV_ALIGN_TOP_MID, 0, aw_is_opensky() ? 313 : 318);
+    if(sky){
+        lv_obj_set_size(g_counter, 190, 17);
+        lv_obj_set_style_text_align(g_counter, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    lv_obj_align(g_counter, LV_ALIGN_TOP_MID, 0, sky ? 299 : 318);
     lv_obj_set_style_text_font(g_counter, TF(UI_14), 0); lv_obj_set_style_text_color(g_counter, TC(TEXT_DISABLED), 0);
 
     aw_render_all(); aw_labels();

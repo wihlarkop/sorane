@@ -37,6 +37,7 @@ static lv_font_t s_swfont;   /* montserrat_16 + weather-icon fallback */
 static lv_timer_t *g_analog_timer;
 static lv_obj_t *g_bg;
 static lv_obj_t *g_sky_card;
+static lv_obj_t *g_sky_thumb;
 static lv_obj_t *g_sky_empty;
 static lv_obj_t *g_sky_empty_mark;
 static lv_obj_t *g_clock;
@@ -89,6 +90,8 @@ static int g_have_track = 0; /* is a track currently loaded? The art savers (Cov
                                 nothing (blank/clock) instead of a stale cover. Set by
                                 saver_set_track. The spin is separately gated on actually-playing
                                 (main.c), so a paused-but-loaded track shows the cover, frozen. */
+static int g_have_sky_thumb;
+static char g_sky_thumb_path[48];
 
 static int g_style = -1;   /* currently-applied style */
 static int g_song_dirty = 1;  /* an input of the tick's layout changed (a text, the style): run it on the next tick */
@@ -562,6 +565,7 @@ static void song_visibility(void){
     if(g_track){ if(show) lv_obj_remove_flag(g_track, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_track, LV_OBJ_FLAG_HIDDEN); }
     if(g_artist){ if(show) lv_obj_remove_flag(g_artist, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_artist, LV_OBJ_FLAG_HIDDEN); }
     if(g_sky_card){ if(sky_style() && g_have_track) lv_obj_remove_flag(g_sky_card, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_sky_card, LV_OBJ_FLAG_HIDDEN); }
+    if(g_sky_thumb){ if(sky_style() && g_have_track && g_have_sky_thumb) lv_obj_remove_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN); }
     if(g_sky_empty){ if(sky_style() && !g_have_track) lv_obj_remove_flag(g_sky_empty, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_sky_empty, LV_OBJ_FLAG_HIDDEN); }
     if(zine_saver()){
         extern void kit_zine_song_visibility(int show);
@@ -752,7 +756,9 @@ static void relayout(int style)
     if(style == SAVER_STYLE_CUSTOM){
         /* Custom is its own container: hide the built-in parts and run no theme hook over them. Leaving Custom runs
          * the ordinary path below again, which shows exactly what each of the five styles needs. */
-        lv_obj_t *parts[] = { g_bg, g_vinyl, g_face, g_hour, g_min, g_sec, g_hub, g_clock, g_mer, g_date, g_weather, g_track, g_artist };
+        lv_obj_t *parts[] = { g_bg, g_sky_card, g_sky_thumb, g_sky_empty, g_sky_empty_mark,
+                              g_vinyl, g_face, g_hour, g_min, g_sec, g_hub, g_clock, g_mer,
+                              g_date, g_weather, g_track, g_artist };
         for(unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++) if(parts[i]) lv_obj_add_flag(parts[i], LV_OBJ_FLAG_HIDDEN);
         for(int i = 0; i < 12; i++) if(g_tick[i]) lv_obj_add_flag(g_tick[i], LV_OBJ_FLAG_HIDDEN);
         g_song_dirty = 1;
@@ -795,17 +801,7 @@ static void relayout(int style)
         lv_obj_set_style_border_opa(g_sky_card, theme_variant() ? LV_OPA_70 : LV_OPA_20, 0);
         lv_obj_set_style_border_width(g_sky_card, 1, 0);
     }
-    if(g_bg && sky){
-        lv_obj_set_size(g_bg, 52, 52);
-        lv_obj_set_pos(g_bg, 82, 223);
-        lv_image_set_scale(g_bg, 37);  /* 360 px source cover to the 52 px card thumbnail */
-        lv_obj_set_style_image_recolor_opa(g_bg, 0, 0);
-        lv_obj_set_style_image_opa(g_bg, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(g_bg, 12, 0);
-        lv_obj_set_style_clip_corner(g_bg, true, 0);
-        if(g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(g_bg);
-    }else if(g_bg){
+    if(g_bg){
         lv_obj_set_size(g_bg, 360, 360);
         lv_obj_align(g_bg, LV_ALIGN_CENTER, 0, 0);
         lv_image_set_scale(g_bg, 256);
@@ -814,6 +810,20 @@ static void relayout(int style)
         lv_obj_set_style_image_opa(g_bg, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(g_bg, 0, 0);
         lv_obj_set_style_clip_corner(g_bg, false, 0);
+        if(cover && g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+    }
+    if(g_sky_thumb){
+        lv_obj_set_size(g_sky_thumb, 52, 52);
+        lv_obj_set_pos(g_sky_thumb, 82, 223);
+        lv_image_set_scale(g_sky_thumb, 317);  /* existing 42px unblurred Home thumbnail -> 52px card image */
+        lv_obj_set_style_image_recolor_opa(g_sky_thumb, 0, 0);
+        lv_obj_set_style_image_opa(g_sky_thumb, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(g_sky_thumb, 12, 0);
+        lv_obj_set_style_clip_corner(g_sky_thumb, true, 0);
+        if(sky && g_have_track && g_have_sky_thumb) lv_obj_remove_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN);
+        if(sky) lv_obj_move_foreground(g_sky_thumb);
     }
 
     /* vinyl: just the spinning square cover (shown only in vinyl style + when a cover
@@ -922,6 +932,9 @@ void saver_create(lv_obj_t *root)
     lv_obj_set_style_image_recolor(g_bg, TC(IMAGE_TINT), 0);
     lv_obj_set_style_image_recolor_opa(g_bg, 185, 0);
     lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+
+    g_sky_thumb = lv_image_create(root);
+    lv_obj_add_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN);
 
     g_sky_card = lv_obj_create(root);
     kit_keep(g_sky_card);
@@ -1197,12 +1210,26 @@ void saver_set_weather(const char *text)
     if(g_cp.box) custom_ov_feed_tick();
 }
 
-void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path)
+void saver_set_track(const char *title, const char *artist, const void *backdrop_src,
+                     const char *thumb_src, const char *path)
 {
     /* The caller passes a non-NULL title iff st.have_track (NULL when no track), so key off
      * NULL-ness, not emptiness - a valid but untitled file still counts as a loaded track. */
     custom_ov_feed_track(title, artist);   /* the Custom overlay's title and artist (no-op without a group) */
     g_have_track = (title != NULL);
+    g_have_sky_thumb = g_have_track && thumb_src && thumb_src[0];
+    if(g_sky_thumb){
+        lv_image_set_src(g_sky_thumb, NULL);
+        if(g_sky_thumb_path[0]) lv_image_cache_drop(g_sky_thumb_path);
+        g_sky_thumb_path[0] = '\0';
+        if(g_have_sky_thumb){
+            snprintf(g_sky_thumb_path, sizeof g_sky_thumb_path, "%s", thumb_src);
+            lv_image_cache_drop(g_sky_thumb_path);  /* /tmp thumb slots are reused; never show a cached prior track */
+            lv_image_set_src(g_sky_thumb, g_sky_thumb_path);
+        }
+        if(sky_style() && g_have_sky_thumb) lv_obj_remove_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_sky_thumb, LV_OBJ_FLAG_HIDDEN);
+    }
     const char *p = (g_have_track && path) ? path : "";
     sharp_cover_set_source(p);
     /* the original input: a dotted label edits its own copy */
@@ -1226,15 +1253,15 @@ void saver_set_track(const char *title, const char *artist, const void *backdrop
     }
 
     if (g_bg) {
-        if (g_have_track && backdrop_src) {
+        if (g_have_track && backdrop_src && g_style == 0) {
             lv_image_set_src(g_bg, backdrop_src);
-            if (g_style == 0 || sky_style()) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-            if(sky_style()) lv_obj_move_foreground(g_bg);
-            else lv_obj_move_background(g_bg);
+            lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_background(g_bg);
         } else {
-            lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);   /* no track -> no backdrop art */
+            lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);   /* only Cover uses the blurred backdrop */
         }
     }
+    song_visibility();
 }
 
 void sharp_cover_deliver(void){if(g_vpoll)vinyl_poll(g_vpoll);}

@@ -40,7 +40,8 @@ lv_obj_t *screen_get_root(int which);
 void saver_create(lv_obj_t *root);
 void saver_set_clock(const char *t, const char *date);
 void saver_set_weather(const char *text);
-void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
+void saver_set_track(const char *title, const char *artist, const void *backdrop_src,
+                     const char *thumb_src, const char *path);
 const char *ui_current_backdrop_src(void);
 /* quick settings (quicksettings.c) */
 void quicksettings_create(lv_obj_t *root);

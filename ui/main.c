@@ -5140,7 +5140,8 @@ int main(int argc, char **argv){
                 snprintf(np_last_artist, sizeof np_last_artist, "%s", anow);
                 saver_set_track(vs.have_track?ipc_display_title(&vs):NULL,
                                 vs.have_track?vs.artist:NULL,
-                                ui_current_backdrop_src(), vs.have_track?vs.path:NULL);
+                                ui_current_backdrop_src(), ui_current_thumb_src(),
+                                vs.have_track?vs.path:NULL);
             }
             quicksettings_refresh(vplaying);
             songinfo_set(&vs);
@@ -5165,7 +5166,8 @@ int main(int argc, char **argv){
             home_set_backdrop(ui_current_backdrop_src());
             saver_set_track(vs.have_track?ipc_display_title(&vs):NULL,
                             vs.have_track?vs.artist:NULL,
-                            ui_current_backdrop_src(), vs.have_track?vs.path:NULL);
+                            ui_current_backdrop_src(), ui_current_thumb_src(),
+                            vs.have_track?vs.path:NULL);
             npmenu_set(vs.have_track ? &vs : NULL, vplaying, ui_current_thumb_src());
         }
         /* spin the vinyl only while it's the visible, playing, lit Now Playing */
