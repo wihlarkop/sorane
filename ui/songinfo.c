@@ -3,6 +3,7 @@
 #include "indic.h"
 #include "screens.h"
 #include "theme.h"
+#include "theme_kit.h"
 #include "musicdb.h"   /* mdb_is_book_path: this page doubles as "Book details" for an audiobook */
 #include "scanner.h"   /* scan_read_narrator */
 #include "playback.h"   /* playback_source: Cast rows */
@@ -34,6 +35,7 @@ static lv_obj_t *g_val[F_COUNT];
 static lv_obj_t *g_key[F_COUNT];
 static lv_obj_t *g_cell[F_COUNT];   /* whole rows, so a not-applicable one (e.g. Narrated by for music) can be hidden */
 static lv_obj_t *g_header;
+static int g_si_open_sky_music = -1;
 
 /* ---- value formatting (pure; ASCII only) ---------------------------------------------------------------------- */
 typedef struct {
@@ -243,6 +245,7 @@ static int si_poll(const char *path, int track, si_tech_t *out, int *changed){
 
 void songinfo_create(lv_obj_t *root)
 {
+    g_si_open_sky_music = -1;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
@@ -293,6 +296,30 @@ static void si_show(lv_obj_t *cell, int on)
 {
     if(cell && on == lv_obj_has_flag(cell, LV_OBJ_FLAG_HIDDEN)){
         if(on) lv_obj_remove_flag(cell, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(cell, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/* Open Sky gives music metadata quiet glass rows. Book details keep the existing diskOS layout. */
+static void si_style_music_rows(int open_sky_music)
+{
+    if(g_si_open_sky_music == open_sky_music) return;
+    g_si_open_sky_music = open_sky_music;
+    for(int i = 0; i < F_COUNT; i++){
+        lv_obj_t *cell = g_cell[i];
+        if(!cell) continue;
+        if(open_sky_music){
+            lv_obj_set_style_bg_color(cell, TC(SURFACE_RAISED), 0);
+            lv_obj_set_style_bg_opa(cell, LV_OPA_30, 0);
+            lv_obj_set_style_border_color(cell, TC(BORDER_STRONG), 0);
+            lv_obj_set_style_border_opa(cell, LV_OPA_50, 0);
+            lv_obj_set_style_border_width(cell, 1, 0);
+            lv_obj_set_style_radius(cell, 14, 0);
+        }else{
+            lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_opa(cell, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(cell, 0, 0);
+            lv_obj_set_style_radius(cell, 0, 0);
+        }
     }
 }
 
@@ -368,6 +395,8 @@ void songinfo_set(const track_state_t *st)
 
     /* Audiobook: relabel to "Book details" and turn the Album slot into reading progress. */
     int book = ui_view_is_book(st->path);   /* never the book page for a Cast track */
+    const theme_kit_t *kit = theme_kit();
+    si_style_music_rows(!book && kit && kit->id && strcmp(kit->id, "Open Sky") == 0);
     if(ui_label_input_changed(g_header, book ? "Book details" : "Song Info")) theme_title_text(g_header, book ? "Book details" : "Song Info");
     ui_label_set_changed(g_key[F_ARTIST],   book ? "Author" : "Artist");
     ui_label_set_changed(g_key[F_ALBUM],    book ? "Progress" : "Album");
