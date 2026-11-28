@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="2670" viewBox="0 0 800 2670" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky immersive artwork and lyrics mockups for issue 61</title>
+  <desc id="desc">Twelve circular 360 by 360 screen concepts: Daylight and Night variants for synchronized lyrics, artwork only, Lyrics Focus, missing artwork, artwork-only when lyrics are unavailable, and the unavailable-lyrics message in Lyrics Focus. Screen text stays inside the circular safe area.</desc>
+  <defs>
+    <linearGradient id="dayCanvas" x2="0" y2="1"><stop stop-color="#318BD3"/><stop offset=".52" stop-color="#9BCFEB"/><stop offset="1" stop-color="#F6FBFE"/></linearGradient>
+    <linearGradient id="nightCanvas" x2="0" y2="1"><stop stop-color="#07152B"/><stop offset=".52" stop-color="#16385E"/><stop offset="1" stop-color="#0A1B34"/></linearGradient>
+    <linearGradient id="topScrim" x2="0" y2="1"><stop stop-color="#061A30" stop-opacity=".62"/><stop offset="1" stop-color="#061A30" stop-opacity="0"/></linearGradient>
+    <linearGradient id="lyricsScrim" x2="0" y2="1"><stop stop-color="#061A30" stop-opacity=".10"/><stop offset=".48" stop-color="#061A30" stop-opacity=".50"/><stop offset="1" stop-color="#061A30" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="bottomScrim" x2="0" y2="1"><stop stop-color="#061A30" stop-opacity="0"/><stop offset="1" stop-color="#061A30" stop-opacity=".68"/></linearGradient>
+    <clipPath id="round"><circle cx="180" cy="180" r="179"/></clipPath>
+    <g id="statusDay" fill="none" stroke="#F5FAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/><path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/>
+      <rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#F5FAFF" stroke="none"/>
+    </g>
+    <g id="statusNight" fill="none" stroke="#F5FAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/><path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/>
+      <rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#F5FAFF" stroke="none"/>
+    </g>
+    <g id="coastFallbackDay">
+      <rect width="360" height="360" fill="url(#dayCanvas)"/>
+      <circle cx="248" cy="142" r="43" fill="#FFF5DA" fill-opacity=".68"/>
+      <path d="M0 218Q53 203 99 214t93-1q49-18 91 2t77-1v146H0z" fill="#74B8D8" fill-opacity=".62"/>
+      <path d="M0 250q48-10 93 2t89 0q53-12 102 2t76 0v106H0z" fill="#337997" fill-opacity=".72"/>
+      <path d="M0 279q56-9 101 3t93 0q54-10 100 2t66 0v76H0z" fill="#1C526D" fill-opacity=".76"/>
+    </g>
+    <g id="coastFallbackNight">
+      <rect width="360" height="360" fill="url(#nightCanvas)"/>
+      <circle cx="248" cy="142" r="39" fill="#D8ECFF" fill-opacity=".80"/>
+      <path d="M0 218Q53 203 99 214t93-1q49-18 91 2t77-1v146H0z" fill="#255D7C" fill-opacity=".72"/>
+      <path d="M0 250q48-10 93 2t89 0q53-12 102 2t76 0v106H0z" fill="#174461" fill-opacity=".86"/>
+      <path d="M0 279q56-9 101 3t93 0q54-10 100 2t66 0v76H0z" fill="#0D304B" fill-opacity=".92"/>
+    </g>
+  </defs>
+
+  <rect width="800" height="2670" fill="#101723"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="27" font-size="11" fill="#AAB7C7" letter-spacing="1.1">ROADMAP #57 · ISSUE #61 · OPEN SKY</text>
+    <text x="20" y="52" font-size="21" font-weight="700" letter-spacing=".5">IMMERSIVE ARTWORK &amp; LYRICS</text>
+    <text x="20" y="72" font-size="12" fill="#AAB7C7">Full-bleed art on the 360 × 360 round display · Daylight and Night concepts</text>
+
+    <text x="20" y="99" font-size="12" font-weight="700" letter-spacing=".8">ARTWORK + SYNCHRONIZED LYRICS · DAYLIGHT</text>
+    <text x="420" y="99" font-size="12" font-weight="700" letter-spacing=".8">ARTWORK + SYNCHRONIZED LYRICS · NIGHT</text>
+  </g>
+
+  <!-- Artwork with synchronized lyrics -->
+  <g transform="translate(20 110)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="80" fill="url(#topScrim)"/>
+      <rect y="78" width="360" height="230" fill="url(#lyricsScrim)"/>
+      <use href="#statusDay"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="67" text-anchor="middle" fill="#FFF" font-size="10" font-weight="700" letter-spacing="1.5">BETWEEN TIDES · IONA RELAY</text>
+      <text x="180" y="137" text-anchor="middle" fill="#FFF" fill-opacity=".67" font-size="13">When the morning pulls the blue</text>
+      <text x="180" y="175" text-anchor="middle" fill="#FFF" fill-opacity=".75" font-size="13">I let the tide carry me through</text>
+      <rect x="42" y="187" width="276" height="38" rx="19" fill="#E8F6FF" fill-opacity=".25" stroke="#F6FCFF" stroke-opacity=".42"/>
+      <text x="180" y="211" text-anchor="middle" fill="#FFF" font-size="14" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="253" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">And every road leads back to you</text>
+      <rect y="282" width="360" height="78" fill="url(#bottomScrim)"/>
+      <text x="180" y="300" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">TAP AGAIN · HIDE LYRICS</text>
+      <text x="180" y="322" text-anchor="middle" fill="#FFF" fill-opacity=".8" font-size="10">SWIPE UP · LYRICS FOCUS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".75"/>
+  </g>
+  <g transform="translate(420 110)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#07152B" fill-opacity=".39"/><rect width="360" height="80" fill="url(#topScrim)"/>
+      <rect y="78" width="360" height="230" fill="url(#lyricsScrim)"/>
+      <use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="67" text-anchor="middle" fill="#FFF" font-size="10" font-weight="700" letter-spacing="1.5">BETWEEN TIDES · IONA RELAY</text>
+      <text x="180" y="137" text-anchor="middle" fill="#FFF" fill-opacity=".67" font-size="13">When the morning pulls the blue</text>
+      <text x="180" y="175" text-anchor="middle" fill="#FFF" fill-opacity=".75" font-size="13">I let the tide carry me through</text>
+      <rect x="42" y="187" width="276" height="38" rx="19" fill="#A7DFFF" fill-opacity=".20" stroke="#C8EAFF" stroke-opacity=".4"/>
+      <text x="180" y="211" text-anchor="middle" fill="#FFF" font-size="14" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="253" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">And every road leads back to you</text>
+      <rect y="282" width="360" height="78" fill="url(#bottomScrim)"/>
+      <text x="180" y="300" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">TAP AGAIN · HIDE LYRICS</text>
+      <text x="180" y="322" text-anchor="middle" fill="#FFF" fill-opacity=".8" font-size="10">SWIPE UP · LYRICS FOCUS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="509" font-size="12" font-weight="700" letter-spacing=".8">PURE FULL-SCREEN ARTWORK · DAYLIGHT</text>
+    <text x="420" y="509" font-size="12" font-weight="700" letter-spacing=".8">PURE FULL-SCREEN ARTWORK · NIGHT</text>
+  </g>
+
+  <!-- Pure full-screen artwork, no lyrics -->
+  <g transform="translate(20 520)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="72" fill="url(#topScrim)"/><use href="#statusDay"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <rect y="255" width="360" height="105" fill="url(#bottomScrim)"/>
+      <text x="180" y="282" text-anchor="middle" fill="#FFF" font-size="18" font-weight="700">Between Tides</text>
+      <text x="180" y="304" text-anchor="middle" fill="#FFF" fill-opacity=".86" font-size="13">Iona Relay</text>
+      <text x="180" y="326" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="10" letter-spacing="1">TAP · LYRICS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".75"/>
+  </g>
+  <g transform="translate(420 520)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#07152B" fill-opacity=".39"/><rect width="360" height="72" fill="url(#topScrim)"/>
+      <use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <rect y="255" width="360" height="105" fill="url(#bottomScrim)"/>
+      <text x="180" y="282" text-anchor="middle" fill="#FFF" font-size="18" font-weight="700">Between Tides</text>
+      <text x="180" y="304" text-anchor="middle" fill="#FFF" fill-opacity=".86" font-size="13">Iona Relay</text>
+      <text x="180" y="326" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="10" letter-spacing="1">TAP · LYRICS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="919" font-size="12" font-weight="700" letter-spacing=".8">LYRICS FOCUS · DAYLIGHT</text>
+    <text x="420" y="919" font-size="12" font-weight="700" letter-spacing=".8">LYRICS FOCUS · NIGHT</text>
+  </g>
+
+  <!-- Lyrics Focus: subdued full-bleed artwork, more visible lines -->
+  <g transform="translate(20 930)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#133F5D" fill-opacity=".58"/><rect width="360" height="68" fill="#061A30" fill-opacity=".34"/>
+      <use href="#statusDay"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="83" text-anchor="middle" fill="#FFF" fill-opacity=".85" font-size="10" font-weight="700" letter-spacing="1.4">LYRICS FOCUS</text>
+      <text x="180" y="124" text-anchor="middle" fill="#FFF" fill-opacity=".62" font-size="13">When the morning pulls the blue</text>
+      <text x="180" y="162" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">I let the tide carry me through</text>
+      <rect x="35" y="178" width="290" height="42" rx="21" fill="#EAF7FF" fill-opacity=".25" stroke="#FFF" stroke-opacity=".5"/>
+      <text x="180" y="205" text-anchor="middle" fill="#FFF" font-size="15" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="248" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">And every road leads back to you</text>
+      <text x="180" y="286" text-anchor="middle" fill="#FFF" fill-opacity=".62" font-size="13">The water turns, the light moves on</text>
+      <rect y="315" width="360" height="45" fill="#061A30" fill-opacity=".36"/>
+      <text x="180" y="322" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">SWIPE DOWN · NOW PLAYING</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".65"/>
+  </g>
+  <g transform="translate(420 930)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#07152B" fill-opacity=".70"/><rect width="360" height="68" fill="#061A30" fill-opacity=".45"/>
+      <use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="83" text-anchor="middle" fill="#FFF" fill-opacity=".85" font-size="10" font-weight="700" letter-spacing="1.4">LYRICS FOCUS</text>
+      <text x="180" y="124" text-anchor="middle" fill="#FFF" fill-opacity=".62" font-size="13">When the morning pulls the blue</text>
+      <text x="180" y="162" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">I let the tide carry me through</text>
+      <rect x="35" y="178" width="290" height="42" rx="21" fill="#A7DFFF" fill-opacity=".18" stroke="#C8EAFF" stroke-opacity=".42"/>
+      <text x="180" y="205" text-anchor="middle" fill="#FFF" font-size="15" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="248" text-anchor="middle" fill="#FFF" fill-opacity=".72" font-size="13">And every road leads back to you</text>
+      <text x="180" y="286" text-anchor="middle" fill="#FFF" fill-opacity=".62" font-size="13">The water turns, the light moves on</text>
+      <rect y="315" width="360" height="45" fill="#061A30" fill-opacity=".48"/>
+      <text x="180" y="322" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">SWIPE DOWN · NOW PLAYING</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="1329" font-size="12" font-weight="700" letter-spacing=".8">MISSING ARTWORK · DAYLIGHT</text>
+    <text x="420" y="1329" font-size="12" font-weight="700" letter-spacing=".8">MISSING ARTWORK · NIGHT</text>
+  </g>
+
+  <!-- Missing artwork fallback: Open Sky gradients, never a thumbnail placeholder -->
+  <g transform="translate(20 1340)">
+    <g clip-path="url(#round)">
+      <use href="#coastFallbackDay"/><use href="#statusDay"/><text x="212" y="32" fill="#17334B" font-size="11">85%</text>
+      <text x="180" y="85" text-anchor="middle" fill="#17334B" font-size="10" font-weight="700" letter-spacing="1.5">ARTWORK UNAVAILABLE</text>
+      <rect y="112" width="360" height="170" fill="url(#lyricsScrim)"/>
+      <text x="180" y="158" text-anchor="middle" fill="#FFF" fill-opacity=".78" font-size="13">When the morning pulls the blue</text>
+      <rect x="42" y="177" width="276" height="38" rx="19" fill="#FFF" fill-opacity=".28" stroke="#FFF" stroke-opacity=".62"/>
+      <text x="180" y="201" text-anchor="middle" fill="#17334B" font-size="14" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="242" text-anchor="middle" fill="#FFF" fill-opacity=".82" font-size="13">And every road leads back to you</text>
+      <text x="180" y="300" text-anchor="middle" fill="#17334B" font-size="17" font-weight="700">Between Tides</text>
+      <text x="180" y="322" text-anchor="middle" fill="#24445F" font-size="12">Iona Relay</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".75"/>
+  </g>
+  <g transform="translate(420 1340)">
+    <g clip-path="url(#round)">
+      <use href="#coastFallbackNight"/><use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="85" text-anchor="middle" fill="#FFF" font-size="10" font-weight="700" letter-spacing="1.5">ARTWORK UNAVAILABLE</text>
+      <rect y="112" width="360" height="170" fill="#07152B" fill-opacity=".24"/>
+      <text x="180" y="158" text-anchor="middle" fill="#FFF" fill-opacity=".78" font-size="13">When the morning pulls the blue</text>
+      <rect x="42" y="177" width="276" height="38" rx="19" fill="#A7DFFF" fill-opacity=".18" stroke="#C8EAFF" stroke-opacity=".46"/>
+      <text x="180" y="201" text-anchor="middle" fill="#FFF" font-size="14" font-weight="700">The open sky is coming into view</text>
+      <text x="180" y="242" text-anchor="middle" fill="#FFF" fill-opacity=".82" font-size="13">And every road leads back to you</text>
+      <text x="180" y="300" text-anchor="middle" fill="#FFF" font-size="17" font-weight="700">Between Tides</text>
+      <text x="180" y="322" text-anchor="middle" fill="#C7D8E9" font-size="12">Iona Relay</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="1739" font-size="12" font-weight="700" letter-spacing=".8">MISSING LYRICS · ARTWORK ONLY · DAYLIGHT</text>
+    <text x="420" y="1739" font-size="12" font-weight="700" letter-spacing=".8">MISSING LYRICS · ARTWORK ONLY · NIGHT</text>
+  </g>
+
+  <!-- Missing lyrics open directly to artwork-only; no unavailable message here. -->
+  <g transform="translate(20 1750)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="72" fill="url(#topScrim)"/><use href="#statusDay"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <rect y="248" width="360" height="112" fill="url(#bottomScrim)"/>
+      <text x="180" y="282" text-anchor="middle" fill="#FFF" font-size="18" font-weight="700">Between Tides</text>
+      <text x="180" y="304" text-anchor="middle" fill="#FFF" fill-opacity=".86" font-size="13">Iona Relay</text>
+      <text x="180" y="326" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="10" letter-spacing="1">SWIPE UP · LYRICS FOCUS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".75"/>
+  </g>
+  <g transform="translate(420 1750)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#07152B" fill-opacity=".39"/><rect width="360" height="72" fill="url(#topScrim)"/><use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <rect y="248" width="360" height="112" fill="url(#bottomScrim)"/>
+      <text x="180" y="282" text-anchor="middle" fill="#FFF" font-size="18" font-weight="700">Between Tides</text>
+      <text x="180" y="304" text-anchor="middle" fill="#FFF" fill-opacity=".86" font-size="13">Iona Relay</text>
+      <text x="180" y="326" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="10" letter-spacing="1">SWIPE UP · LYRICS FOCUS</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="20" y="2149" font-size="12" font-weight="700" letter-spacing=".8">LYRICS UNAVAILABLE · LYRICS FOCUS · DAYLIGHT</text>
+    <text x="420" y="2149" font-size="12" font-weight="700" letter-spacing=".8">LYRICS UNAVAILABLE · LYRICS FOCUS · NIGHT</text>
+  </g>
+
+  <!-- Show unavailable lyrics only after explicitly entering Lyrics Focus. -->
+  <g transform="translate(20 2160)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#133F5D" fill-opacity=".62"/><rect width="360" height="72" fill="#061A30" fill-opacity=".4"/><use href="#statusDay"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="96" text-anchor="middle" fill="#FFF" font-size="10" font-weight="700" letter-spacing="1.4">LYRICS FOCUS</text>
+      <circle cx="180" cy="155" r="23" fill="#FFF" fill-opacity=".18" stroke="#FFF" stroke-opacity=".55"/><path d="M180 143v16m0 7v1" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="180" y="211" text-anchor="middle" fill="#FFF" font-size="16" font-weight="700">No synchronized lyrics</text>
+      <text x="180" y="234" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="12">for this track</text>
+      <rect y="282" width="360" height="78" fill="#061A30" fill-opacity=".42"/><text x="180" y="322" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">SWIPE DOWN · NOW PLAYING</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".75"/>
+  </g>
+  <g transform="translate(420 2160)">
+    <g clip-path="url(#round)">
+      <image href="assets/coastal-cover-art.jpg" x="0" y="0" width="360" height="360" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="360" height="360" fill="#07152B" fill-opacity=".74"/><rect width="360" height="72" fill="#061A30" fill-opacity=".52"/><use href="#statusNight"/><text x="212" y="32" fill="#FFF" font-size="11">85%</text>
+      <text x="180" y="96" text-anchor="middle" fill="#FFF" font-size="10" font-weight="700" letter-spacing="1.4">LYRICS FOCUS</text>
+      <circle cx="180" cy="155" r="23" fill="#A7DFFF" fill-opacity=".14" stroke="#C8EAFF" stroke-opacity=".46"/><path d="M180 143v16m0 7v1" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="180" y="211" text-anchor="middle" fill="#FFF" font-size="16" font-weight="700">No synchronized lyrics</text>
+      <text x="180" y="234" text-anchor="middle" fill="#FFF" fill-opacity=".83" font-size="12">for this track</text>
+      <rect y="282" width="360" height="78" fill="#061A30" fill-opacity=".52"/><text x="180" y="322" text-anchor="middle" fill="#FFF" font-size="10" letter-spacing="1">SWIPE DOWN · NOW PLAYING</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#A9D7F7" stroke-opacity=".48"/>
+  </g>
+
+  <rect y="2570" width="800" height="100" fill="#101723"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#CAD6E2" font-size="11">
+    <text x="20" y="2590">NOW PLAYING → TAP ARTWORK → ART + LYRICS → TAP AGAIN → ART ONLY</text>
+    <text x="20" y="2608">SWIPE UP → LYRICS FOCUS → SWIPE DOWN → NOW PLAYING</text>
+    <text x="20" y="2627">With no lyrics, artwork tap opens artwork only; unavailable message appears only in Lyrics Focus.</text>
+    <text x="20" y="2646" fill="#8FA2B5">Illustrative track and lyrics. Each circular screen is 360 × 360; screen text stays within its safe area.</text>
+  </g>
+</svg>
