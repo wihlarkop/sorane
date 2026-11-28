@@ -275,6 +275,7 @@ int  kbinput_active(void);   /* 1 while the modal keyboard is up (suppress gestu
 /* search */
 void search_create(lv_obj_t *root);
 void search_refresh(void);
+void search_leave(void);
 void ui_clock_refresh(void);
 /* IPC decode seams (frames wired in once decoded) */
 int ui_seek_to(long ms);   /* returns 0 if the seek frame was queued, -1 if the send failed */

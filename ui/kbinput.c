@@ -134,6 +134,8 @@ static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
     memset(k,0,sizeof *k);
     k->ctx=c; k->kind=kind; k->row=row; k->col=col;
     k->btn=lv_button_create(c->kb);
+    /* Virtual-key taps must not steal focus from the edited textarea. */
+    lv_obj_remove_flag(k->btn, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_set_pos(k->btn,x,y);
     lv_obj_set_size(k->btn,w,SKB_ROW_H);
     lv_obj_set_ext_click_area(k->btn,1);   /* easier taps; 1px keeps zero overlap inside the 3-4px row gaps */
@@ -244,6 +246,7 @@ static void clear_reason(lv_event_t *e){
 
 static void pill(lv_obj_t *parent, int x, int y, const char *sym, lv_color_t col, lv_event_cb_t cb){
     lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 60, 36);
     lv_obj_align(b, LV_ALIGN_TOP_MID, x, y);
@@ -280,6 +283,8 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
     lv_obj_clear_flag(g_modal, LV_OBJ_FLAG_SCROLLABLE);
 
     g_ta = lv_textarea_create(g_modal);
+    /* Keep the cursor style visible while the on-screen keys are tapped. */
+    lv_obj_add_state(g_ta, LV_STATE_FOCUSED);
     lv_textarea_set_one_line(g_ta, true);
     lv_obj_set_scroll_dir(g_ta, LV_DIR_HOR);   /* one line: allow only the cursor-follow HORIZONTAL scroll - no vertical jitter */
     lv_obj_set_scrollbar_mode(g_ta, LV_SCROLLBAR_MODE_OFF);

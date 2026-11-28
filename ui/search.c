@@ -236,4 +236,19 @@ void search_refresh(void){
     if(g_results) rebuild(g_query);
 }
 
+/* A Search visit owns its query and result position. Leaving the screen ends
+ * that visit; opening the keyboard and cancelling it does not. */
+void search_leave(void){
+    g_query[0]=0;
+    if(g_bar_lbl){
+        lv_label_set_text(g_bar_lbl, "Search library");
+        lv_obj_set_style_text_color(g_bar_lbl, query_color(0), 0);
+    }
+    if(g_clear) lv_obj_add_flag(g_clear, LV_OBJ_FLAG_HIDDEN);
+    search_layout(0);
+    if(g_results){
+        rebuild(g_query);
+        lv_obj_scroll_to_y(g_results, 0, LV_ANIM_OFF);
+    }
+}
 lv_obj_t *search_scroller(void){ return g_results; }
