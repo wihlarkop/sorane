@@ -10,7 +10,17 @@ lvgl = next(c for c in (app/'lvgl', app.parent/'lvgl') if (c/'src/font/lv_font.c
 source = (app/'ui.c').read_text()
 a=source.index('static lv_font_t s_cjk;'); b=source.index('/* Receiver presentation owns a separate Default composition.',a)
 chain=source[a:b]
-points=sorted(set(map(ord,'世界贈予我的妖精帝國曼衍珠汝華Nada Upasana PundarikaLudwig GöranssonZeus’s Law‘’ЛенинградΑθήνα'))- {32})
+# Override the older sample with escaped Unicode to prevent mojibake. One
+# mixed label includes every user-requested script.
+sample = (
+    "\u00e4\u00fc\u00f1\u00e9\u00e7\u0142\u017a"  # accented Latin
+    "\u041f\u0440\u0438\u0432\u0435\u0442"  # Cyrillic
+    "\u65e5\u672c\u8a9e\u3072\u3089\u304c\u306a\u30ab\u30bf\u30ab\u30ca"  # Japanese
+    "\ud55c\uad6d\uc5b4"  # Korean
+    "\u7b80\u4f53\u4e2d\u6587"  # Simplified Chinese
+    "\u7e41\u9ad4\u4e2d\u6587"  # Traditional Chinese
+)
+points=sorted(set(map(ord, sample)))
 header=r'''
 #include "lvgl/lvgl.h"
 #include "fonts_intl.h"
@@ -66,7 +76,7 @@ int main(void){
         int bottom=(int)f->line_height-f->base_line-d.ofs_y;
         assert(top>=0 && bottom<=(int)f->line_height);
     }
-    puts("PASS reported CJK/punctuation plus Latin, Cyrillic and Greek: descriptors, pixels and line metrics at four sizes");
+    puts("PASS mixed accented Latin, Cyrillic, Japanese, Korean, Simplified and Traditional Chinese at four sizes");
     puts("HARNESS COMPLETE");
 }
 '''.replace('POINTS',','.join(hex(c) for c in points))

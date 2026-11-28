@@ -181,6 +181,7 @@ static void transition(int from, int to, int dir)
      * routes through here - screen_show alone missed the back case, leaving stale labels
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_CASTPICK && to != from) cast_ui_enter();
+    if (to == SCR_SONGINFO && to != from) songinfo_enter();
     if (to == SCR_SETTINGS) settings_refresh_list();
     else if (to == SCR_SETLIST) setlist_refresh();          /* one category's rows, rebuilt per entry */
     else if (to == SCR_SETTING_DETAIL) setting_detail_refresh();  /* stay live if changed elsewhere (e.g. drawer EQ) */

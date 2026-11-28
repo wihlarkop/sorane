@@ -27,12 +27,24 @@ kb = (UI / "kbinput.c").read_text(encoding="utf-8")
 search = (UI / "search.c").read_text(encoding="utf-8")
 keyboard_callback = c_function(kb, "static void skb_key_cb(lv_event_t *e)")
 query_done = c_function(search, "static void on_query_done(const char *text)")
+search_leave = c_function(search, "void search_leave(void)")
+screenmgr = (UI / "screenmgr.c").read_text(encoding="utf-8")
+screen_leave = c_function(screenmgr, "static void screen_leave(int from, int to)")
 
 assert 'ui_on(k->btn, skb_key_cb, LV_EVENT_CLICKED' in kb
 assert 'ui_on(k->btn, skb_key_cb, LV_EVENT_LONG_PRESSED' in kb
 assert 'lv_textarea_set_text(c->ta, "")' in keyboard_callback
 assert "lv_textarea_delete_char(c->ta)" in keyboard_callback
 assert "if(text) on_query(text)" in query_done
+
+# Ending a Search visit clears its query, empty state/results, clear control,
+# and scroll position; a keyboard Cancel stays inside the visit and preserves it.
+assert "if (from == SCR_SEARCH && to != SCR_SEARCH) search_leave();" in screen_leave
+assert "g_query[0]=0" in search_leave
+assert 'lv_label_set_text(g_bar_lbl, "Search library")' in search_leave
+assert "lv_obj_add_flag(g_clear, LV_OBJ_FLAG_HIDDEN)" in search_leave
+assert "search_layout(0)" in search_leave and "rebuild(g_query)" in search_leave
+assert "lv_obj_scroll_to_y(g_results, 0, LV_ANIM_OFF)" in search_leave
 
 harness = r'''#include <assert.h>
 #include <stdint.h>

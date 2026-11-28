@@ -49,7 +49,6 @@ static lv_obj_t *g_root, *g_list;
 static lv_obj_t *g_os_panel, *g_os_audio, *g_os_file;
 static lv_obj_t *g_os_title, *g_os_artist, *g_os_album;
 static int g_si_open_sky_music = -1;
-static int g_si_was_current;
 
 /* ---- value formatting (pure; ASCII only) ---------------------------------------------------------------------- */
 typedef struct {
@@ -352,6 +351,10 @@ static void si_scroll_reset(void){
     if(g_os_panel) lv_obj_scroll_to_y(g_os_panel, 0, LV_ANIM_OFF);
 }
 
+void songinfo_enter(void){
+    si_scroll_reset();
+}
+
 static void si_os_make_layout(lv_obj_t *root){
     g_os_panel = lv_obj_create(root);
     lv_obj_remove_style_all(g_os_panel);
@@ -391,7 +394,6 @@ void songinfo_create(lv_obj_t *root)
     g_list = NULL;
     g_os_panel = g_os_audio = g_os_file = NULL;
     g_os_title = g_os_artist = g_os_album = NULL;
-    g_si_was_current = 0;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
@@ -508,9 +510,6 @@ void songinfo_set(const track_state_t *st)
 {
     if(!g_val[0]) return;
     int current = screen_current() == SCR_SONGINFO;
-    int entered = current && !g_si_was_current;
-    g_si_was_current = current;
-    if(entered) si_scroll_reset();
     if(!st || !st->have_track){
         for(int i=0;i<F_COUNT;i++) if(g_val[i]) ui_label_set_changed(g_val[i], "-");
         si_show(g_cell[F_NARRATOR], 0);
@@ -548,7 +547,7 @@ void songinfo_set(const track_state_t *st)
         mdb_ui_read_end();
     }
     int have = si_poll(st->path, tk_track, &tech, &changed);
-    if(current && changed && !entered) si_scroll_reset();
+    if(current && changed) si_scroll_reset();
     static si_tech_t cur;                                  /* this track's worker result so far (zeros until it lands) */
     if(changed) memset(&cur, 0, sizeof cur);
     if(have) cur = tech;

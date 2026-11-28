@@ -70,15 +70,17 @@ def test_user_metadata_widgets_select_user_fallback_font_roles() -> None:
 
 def test_songinfo_scroll_resets_on_entry_and_track_identity_only() -> None:
     setter = SOURCE[SOURCE.index("void songinfo_set("):]
-    assert "screen_current() == SCR_SONGINFO" in setter
     reset = SOURCE[SOURCE.index("static void si_scroll_reset"):SOURCE.index("static void si_os_make_layout")]
     assert "lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF)" in reset
     assert "lv_obj_scroll_to_y(g_os_panel, 0, LV_ANIM_OFF)" in reset
-    assert re.search(r"if\(entered\)\s+si_scroll_reset\(\)", setter)
+    enter = re.search(r"void songinfo_enter\(void\)\s*\{([^}]*)\}", SOURCE)
+    assert enter and "si_scroll_reset()" in enter.group(1)
+    screenmgr = (ROOT / "screenmgr.c").read_text(encoding="utf-8")
+    assert "if (to == SCR_SONGINFO && to != from) songinfo_enter();" in screenmgr
     # `changed` comes from si_poll(path, subtrack), while worker completion only
     # sets `have`; the scroll reset must not be keyed to async metadata arrival.
     assert "si_poll(st->path, tk_track, &tech, &changed)" in setter
-    assert re.search(r"if\(current && changed && !entered\)\s+si_scroll_reset\(\)", setter)
+    assert re.search(r"if\(current && changed\)\s+si_scroll_reset\(\)", setter)
     poll = SOURCE[SOURCE.index("static int si_poll("):SOURCE.index("static lv_obj_t *si_os_label")]
     assert "strcmp(g_si_path, path) != 0 || g_si_track != track" in poll
     assert "*changed = 1" in poll
