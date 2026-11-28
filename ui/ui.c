@@ -680,6 +680,7 @@ static void np_button_feedback(lv_event_t *e){
 /* ---- full-screen album art (image choice: fsart_reload_img, below the art state) ---- */
 static char fsart_path[TRACK_PATH_MAX];
 static pb_source fsart_source;
+static lv_color_t fsart_lyric_color(uint32_t rgb){ return theme_color_from_rgb(rgb); }
 static void fsart_reload_img(void);
 static int fsart_local(void);
 static void fsart_refresh_text(void){
@@ -746,7 +747,7 @@ static void fsart_click_cb(lv_event_t *e){
             fsart_lyrics_visible = !fsart_lyrics_visible;
             lyrics_immersive_visible(fsart_lyrics_visible);
             if(fsart_lyrics_scrim){ if(fsart_lyrics_visible) lv_obj_remove_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN); }
-            if(fsart_focus_tint){ if(fsart_lyrics_focus) lv_obj_remove_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN); }
+            if(fsart_focus_tint){ if(fsart_lyrics_visible && fsart_lyrics_focus) lv_obj_remove_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN); }
         } else ui_np_fsart_close();
     }
 }
@@ -3687,8 +3688,12 @@ void ui_create(lv_obj_t *root)
     fsart_lyrics_scrim = lv_obj_create(fsart);
     lv_obj_remove_style_all(fsart_lyrics_scrim);
     lv_obj_set_size(fsart_lyrics_scrim, 360, 220); lv_obj_set_pos(fsart_lyrics_scrim, 0, 70);
-    lv_obj_set_style_bg_color(fsart_lyrics_scrim, TC(SCRIM), 0);
-    lv_obj_set_style_bg_opa(fsart_lyrics_scrim, LV_OPA_30, 0);
+    lv_obj_set_style_bg_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
+    lv_obj_set_style_bg_grad_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
+    lv_obj_set_style_bg_grad_dir(fsart_lyrics_scrim, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_70, 0);
+    lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_80, 0);
+    lv_obj_set_style_bg_opa(fsart_lyrics_scrim, LV_OPA_COVER, 0);
     lv_obj_clear_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
 
