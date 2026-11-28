@@ -359,3 +359,8 @@ def do_remove(params, rep, confirm):
         return {"ok": False, "errors": errors, "removed": d}
     rep.ok(f"removed all tool state and GUI logs: {d}")
     return {"ok": True, "removed": d}
+
+def run_simulation(scenario, rep, *, cancel=None):
+    """Execute an offline fixture workflow through the shared service facade."""
+    from .application.simulation import run_simulation as simulate
+    return simulate(scenario, rep, cancel=cancel)

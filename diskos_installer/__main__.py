@@ -22,6 +22,7 @@ import tempfile
 from diskos_installer import (__version__, bundle, errors, flasher, imagebuild,
                               platform_probe, service, state, ui)
 from diskos_installer.reporter import CLIReporter
+from diskos_installer.application.simulation import SCENARIOS
 
 
 # --- single-run lock so two installers can't touch the ONE physical device at once. It must be
@@ -271,6 +272,13 @@ def cmd_restore_stock(args):
     return 0 if r.get("ok") else (3 if r.get("aborted") else 1)
 
 
+def cmd_dry_run(args):
+    """Run a deterministic simulation without a lock, device probe, or production effects."""
+    result = service.run_simulation(args.scenario, CLIReporter())
+    # Failure and recovery outcomes are expected fixture results, not command failures.
+    return 0 if result.get("simulated") else 1
+
+
 def cmd_remove(args):
     def confirm(summary):
         ui.warn(summary.get("consequence", ""))
@@ -301,6 +309,10 @@ def build_parser():
     sub = p.add_subparsers(dest="cmd", required=False)
 
     sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    dry = sub.add_parser("dry-run", help="simulate an installer workflow offline; never accesses a device")
+    dry.add_argument("--scenario", choices=[scenario.key for scenario in SCENARIOS],
+                     default="install-success", help="deterministic fixture scenario")
+    dry.set_defaults(func=cmd_dry_run)
 
     d = sub.add_parser("doctor", help="report host, bundled tools, device, and state")
     d.set_defaults(func=cmd_doctor)
@@ -361,6 +373,9 @@ def _main(argv=None):
     if child_args and child_args[0] == firmware_fetch.MODE:  # acquisition helper: no GUI, no lock
         return firmware_fetch.helper_main(child_args)
     args = build_parser().parse_args(argv)
+    # Simulation intentionally bypasses the device lock and all production probes.
+    if getattr(args, "cmd", None) == "dry-run":
+        return args.func(args)
     # no subcommand, or 'gui' -> launch the graphical installer (under the lock)
     if getattr(args, "cmd", None) in (None, "gui"):
         from diskos_installer import gui
