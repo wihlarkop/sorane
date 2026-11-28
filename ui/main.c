@@ -5369,6 +5369,9 @@ int main(int argc, char **argv){
                             if(dx < 0) screen_show(SCR_NPHUB);
                             else       screen_back();
                         }
+                    } else if(cur==SCR_HOME && horiz && adx>=g_swipe_thresh && dt<700 &&
+                              home_menu_swipe(sx, sy, dx)){
+                        /* the central Open Sky destination changes; the rest of Home stays fixed */
                     } else if(cur==SCR_HOME && horiz && dx<0 && adx>=g_swipe_thresh && dt<700){
                         apps_reload();
                         screen_show(SCR_APPS);    /* slide in the Apps panel */

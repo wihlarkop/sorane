@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "anim.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -37,6 +38,17 @@ static lv_obj_t *g_np_thumb_glyph;
 static lv_obj_t *g_np_title;
 static lv_obj_t *g_np_artist;
 static lv_obj_t *g_np_state;
+static lv_obj_t *g_home_np_progress;
+static lv_obj_t *g_home_nav_content, *g_home_nav_icon, *g_home_nav_label;
+static int g_home_nav_base_x;
+static int g_home_np_playing;
+static int g_home_opensky;
+static int g_home_menu_index;
+static const char *const g_home_menu_label[] = { "Library", "Albums", "Favourites", "Playlists", "Audio Source", "Apps", "Settings" };
+static const char *const g_home_menu_icon[] = {
+    LV_SYMBOL_DIRECTORY, LV_SYMBOL_IMAGE, LV_SYMBOL_OK, LV_SYMBOL_LIST,
+    LV_SYMBOL_VOLUME_MID, LV_SYMBOL_BARS, LV_SYMBOL_SETTINGS
+};
 /* "something" theme (THEME_TRAIT_MATRIX_CLOCK): a block-matrix clock drawn into one canvas. Two can exist: Home's
  * (handle 0) and the screensaver's (handle 1); each has its own canvas, buffer and AM/PM label. */
 typedef struct { lv_obj_t *canvas, *ampm, *colon[2]; uint8_t *buf; int y; int drawn; char time[16]; } mclock_t;   /* time: drawn text */
@@ -263,6 +275,48 @@ void home_set_settings_click_cb(home_settings_click_cb_t cb)
     g_settings_cb = cb;
 }
 
+static void home_menu_step(int direction);
+static void home_menu_open(void);
+static void home_menu_step(int direction){
+    const int count = (int)(sizeof g_home_menu_label / sizeof g_home_menu_label[0]);
+    if(!g_home_opensky || !g_home_nav_content || direction == 0) return;
+    int new_index = (g_home_menu_index + (direction > 0 ? 1 : count - 1)) % count;
+    g_home_menu_index = new_index;
+    /* Update the visible choice before starting motion so a quick tap always opens the label on screen.
+     * anim_slide_x replaces the previous transition, keeping rapid swipes bounded to one moving object. */
+    lv_label_set_text(g_home_nav_icon, g_home_menu_icon[g_home_menu_index]);
+    lv_label_set_text(g_home_nav_label, tr(g_home_menu_label[g_home_menu_index]));
+    int from = g_home_nav_base_x + (direction > 0 ? 18 : -18);
+    lv_obj_set_x(g_home_nav_content, from);
+    anim_slide_x(g_home_nav_content, from, g_home_nav_base_x, ANIM_FAST, NULL);
+}
+static void home_menu_open(void){
+    if(!g_home_opensky) return;
+    switch(g_home_menu_index){
+    case 0: library_reset_top(); screen_show(SCR_LIBRARY); break;
+    case 1: library_open_category(1); break; /* Albums */
+    case 2: library_open_category(2); break; /* Favourites */
+    case 3: library_open_category(3); break; /* Playlists */
+    case 4: modes_open(); break;                                /* Audio Source */
+    case 5: apps_reload(); screen_show(SCR_APPS); break;
+    case 6: screen_show(SCR_SETTINGS); break;
+    }
+}
+static void home_menu_action_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_menu_open();
+}
+static void home_menu_prev_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_menu_step(-1);
+}
+static void home_menu_next_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_CLICKED && ui_press_travel() <= HOME_TAP_SLOP) home_menu_step(1);
+}
+int home_menu_swipe(int sx, int sy, int dx){
+    if(!g_home_opensky || sx < 72 || sx > 288 || sy < 140 || sy > 224 || dx == 0) return 0;
+    home_menu_step(dx < 0 ? 1 : -1);
+    return 1;
+}
+
 void home_set_clock(const char *time_text, const char *sub_text)
 {
     /* minute-resolution text on a 10 s tick: a theme's clock drawing follows from the time text alone */
@@ -383,6 +437,7 @@ static int g_rx_owned;   /* a receiver drives the capsule: main.c's local pushes
 static void now_playing_apply(const char *title, const char *artist, lv_color_t accent, bool playing)
 {
     g_accent = accent;
+    g_home_np_playing = playing;
 
     int changed = ui_label_set_changed(g_np_title, title ? title : tr("Not Playing"));
     changed |= ui_label_set_changed(g_np_artist, artist ? artist : tr("Library"));
@@ -391,6 +446,10 @@ static void now_playing_apply(const char *title, const char *artist, lv_color_t 
 
     if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
     if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
+    if(g_home_np_progress && g_home_opensky && !playing && g_has_track){
+        lv_anim_delete(g_home_np_progress, NULL);
+        lv_bar_set_value(g_home_np_progress, LV_CLAMP(0, g_progress, 1000), LV_ANIM_OFF);
+    }
 }
 
 void home_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing)
@@ -398,9 +457,38 @@ void home_set_now_playing(const char *title, const char *artist, lv_color_t acce
     if (!g_rx_owned) now_playing_apply(title, artist, accent, playing);
 }
 
+static void home_np_progress_exec(void *obj, int32_t value){
+    lv_bar_set_value((lv_obj_t *)obj, (int)value, LV_ANIM_OFF);
+}
+static void home_np_progress_update(int progress, int have_track){
+    if(!g_home_np_progress || !g_home_opensky) return;
+    if(!have_track){
+        lv_anim_delete(g_home_np_progress, NULL);
+        lv_obj_add_flag(g_home_np_progress, LV_OBJ_FLAG_HIDDEN);
+        lv_bar_set_value(g_home_np_progress, 0, LV_ANIM_OFF);
+        return;
+    }
+    lv_obj_clear_flag(g_home_np_progress, LV_OBJ_FLAG_HIDDEN);
+    progress = LV_CLAMP(0, progress, 1000);
+    int current = lv_bar_get_value(g_home_np_progress);
+    lv_anim_delete(g_home_np_progress, NULL);
+    if(g_home_np_playing && progress > current && progress - current <= 180){
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, g_home_np_progress);
+        lv_anim_set_exec_cb(&a, home_np_progress_exec);
+        lv_anim_set_values(&a, current, progress);
+        lv_anim_set_time(&a, 850);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_start(&a);
+    } else {
+        lv_bar_set_value(g_home_np_progress, progress, LV_ANIM_OFF);
+    }
+}
 static void progress_apply(int progress, int have_track){
     g_progress = progress; g_has_track = have_track;
-    theme_kit()->home_progress(g_np_capsule, progress, have_track, g_accent);
+    if(g_home_opensky) home_np_progress_update(progress, have_track);
+    else theme_kit()->home_progress(g_np_capsule, progress, have_track, g_accent);
 }
 void home_set_progress(int progress, int have_track){ if (!g_rx_owned) progress_apply(progress, have_track); }
 
@@ -420,7 +508,8 @@ void home_set_accent(lv_color_t accent)
     g_accent = accent;
     if (g_np_thumb) lv_obj_set_style_bg_color(g_np_thumb, accent, 0);
     if (g_status_arc) lv_obj_set_style_arc_color(g_status_arc, accent, LV_PART_INDICATOR);
-    if(g_np_capsule) theme_kit()->home_progress(g_np_capsule, g_progress, g_has_track, accent);
+    if(g_home_opensky) home_np_progress_update(g_progress, g_has_track);
+    else if(g_np_capsule) theme_kit()->home_progress(g_np_capsule, g_progress, g_has_track, accent);
 }
 
 /* full-screen blurred backdrop (the 360px gblur'd cover), or NULL to clear -> black */
@@ -442,7 +531,7 @@ void home_set_backdrop(const char *src)
 void home_set_art_src(const void *src)
 {
     if (!g_np_art_img || !g_np_thumb_glyph) return;
-    if (g_mclock || !g_art_on) return;                     /* the theme's pill shows no art (something: ring + waveform) */
+    if (theme_trait(THEME_TRAIT_MATRIX_CLOCK) || !g_art_on) return; /* Something draws its own ring + waveform in the cover */
 
     if (src) {
         /* src is a native-size 42px thumb (decoded by ui.c) - display 1:1, no
@@ -459,6 +548,16 @@ void home_set_art_src(const void *src)
 
 void home_create(lv_obj_t *root)
 {
+    g_home_opensky = theme_kit() && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky");
+    if(g_home_opensky){
+        home_set_backdrop_enabled(0);
+    } else {
+        home_set_backdrop_enabled(1);
+    }
+    g_home_menu_index = 0;
+    g_home_nav_content = g_home_nav_icon = g_home_nav_label = NULL;
+    g_home_np_progress = NULL;
+    g_art_on = 1;
     if (theme_screen_plain(THEME_PLAIN_HOME)) theme_screen_solid(root);   /* the theme draws Home plain */
     g_accent = TC(ACCENT_EMPHASIS);
 
@@ -507,7 +606,7 @@ void home_create(lv_obj_t *root)
     lv_label_set_long_mode(g_weather, LV_LABEL_LONG_DOT);
     lv_obj_add_flag(g_weather, LV_OBJ_FLAG_CLICKABLE);       /* glance -> tap opens the weather app */
     lv_obj_set_ext_click_area(g_weather, 12);                /* thin line: enlarge the touch target */
-    ui_on(g_weather, weather_event_cb, LV_EVENT_CLICKED, NULL, "home.weather", UI_CORE);
+    ui_on(g_weather, weather_event_cb, LV_EVENT_CLICKED, NULL, "home.weather", UI_REACHABLE);
 
     /* search button (top-right) with a drawn magnifier glyph */
     lv_obj_t *sbtn = lv_button_create(root);
@@ -518,7 +617,7 @@ void home_create(lv_obj_t *root)
     lv_obj_set_style_radius(sbtn, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(sbtn, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(sbtn, LV_OPA_COVER, LV_STATE_PRESSED);
-    ui_on(sbtn, nav_event_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)SCR_SEARCH, "home.search", UI_CORE);
+    ui_on(sbtn, nav_event_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)SCR_SEARCH, "home.search", UI_REACHABLE);
     lv_obj_t *ring = lv_obj_create(sbtn);
     lv_obj_remove_style_all(ring);
     lv_obj_set_size(ring, 16, 16);
@@ -547,6 +646,56 @@ void home_create(lv_obj_t *root)
     lv_obj_t *hint = make_label(root, LV_SYMBOL_RIGHT, TF(UI_14),
                                 TC(TEXT_HINT));
     lv_obj_align(hint, LV_ALIGN_RIGHT_MID, -6, 0);
+
+    /* Open Sky's single centered destination control. Its children and arrow buttons are hidden by default;
+     * the additive Open Sky Home hook reveals and styles them without changing another theme's Home. */
+    lv_obj_t *nav_action = lv_button_create(root);
+    lv_obj_remove_style_all(nav_action);
+    lv_obj_set_pos(nav_action, 108, 145);
+    lv_obj_set_size(nav_action, 144, 86);
+    lv_obj_set_ext_click_area(nav_action, 8);
+    lv_obj_clear_flag(nav_action, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(nav_action, LV_OBJ_FLAG_HIDDEN);
+    ui_on(nav_action, home_menu_action_cb, LV_EVENT_CLICKED, NULL, "home.library", UI_CORE);
+    lv_obj_t *nav_content = lv_obj_create(root);
+    lv_obj_remove_style_all(nav_content);
+    lv_obj_set_pos(nav_content, 128, 150);
+    g_home_nav_base_x = 128;
+    lv_obj_set_size(nav_content, 104, 72);
+    lv_obj_clear_flag(nav_content, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(nav_content, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *nav_icon = make_label(nav_content, LV_SYMBOL_DIRECTORY, TF(UI_32), TC(TEXT_PRIMARY));
+    lv_obj_set_width(nav_icon, 104);
+    lv_obj_align(nav_icon, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_t *nav_label = make_label(nav_content, tr("Library"), TF(UI_14), TC(TEXT_PRIMARY));
+    lv_obj_set_width(nav_label, 130);
+    lv_obj_align(nav_label, LV_ALIGN_BOTTOM_MID, 0, 0);
+    /* Carousel handlers use these bindings to update the active destination before opening it. */
+    g_home_nav_content = nav_content;
+    g_home_nav_icon = nav_icon;
+    g_home_nav_label = nav_label;
+    lv_obj_t *nav_prev = lv_button_create(root);
+    lv_obj_remove_style_all(nav_prev);
+    lv_obj_set_pos(nav_prev, 68, 164);
+    lv_obj_set_size(nav_prev, 40, 40);
+    lv_obj_set_ext_click_area(nav_prev, 8);
+    lv_obj_add_flag(nav_prev, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(nav_prev, LV_OBJ_FLAG_SCROLLABLE);
+    ui_on(nav_prev, home_menu_prev_cb, LV_EVENT_CLICKED, NULL, "home.menu.prev", UI_REACHABLE);
+    lv_obj_t *nav_prev_glyph = make_label(nav_prev, LV_SYMBOL_LEFT, TF(UI_14), TC(TEXT_SECONDARY));
+    lv_obj_center(nav_prev_glyph);
+    lv_obj_clear_flag(nav_prev_glyph, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *nav_next = lv_button_create(root);
+    lv_obj_remove_style_all(nav_next);
+    lv_obj_set_pos(nav_next, 252, 164);
+    lv_obj_set_size(nav_next, 40, 40);
+    lv_obj_set_ext_click_area(nav_next, 8);
+    lv_obj_add_flag(nav_next, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(nav_next, LV_OBJ_FLAG_SCROLLABLE);
+    ui_on(nav_next, home_menu_next_cb, LV_EVENT_CLICKED, NULL, "home.menu.next", UI_REACHABLE);
+    lv_obj_t *nav_next_glyph = make_label(nav_next, LV_SYMBOL_RIGHT, TF(UI_14), TC(TEXT_SECONDARY));
+    lv_obj_center(nav_next_glyph);
+    lv_obj_clear_flag(nav_next_glyph, LV_OBJ_FLAG_CLICKABLE);
 
     g_np_capsule = lv_button_create(root);
     lv_obj_remove_style_all(g_np_capsule);
@@ -599,6 +748,15 @@ void home_create(lv_obj_t *root)
     lv_obj_set_style_text_font(g_np_artist, TF(USER_14), 0);   /* CJK artist names render */
     lv_obj_set_style_text_color(g_np_artist, TC(TEXT_SECONDARY), 0);
 
+    g_home_np_progress = lv_bar_create(g_np_capsule);
+    lv_obj_remove_style_all(g_home_np_progress);
+    lv_obj_set_pos(g_home_np_progress, 18, 68);
+    lv_obj_set_size(g_home_np_progress, 240, 2);
+    lv_bar_set_range(g_home_np_progress, 0, 1000);
+    lv_bar_set_value(g_home_np_progress, 0, LV_ANIM_OFF);
+    lv_obj_add_flag(g_home_np_progress, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(g_home_np_progress, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+
     lv_obj_t *pp_btn = lv_button_create(g_np_capsule);
     lv_obj_remove_style_all(pp_btn);
     lv_obj_set_pos(pp_btn, 208, 7);
@@ -614,7 +772,8 @@ void home_create(lv_obj_t *root)
     if (theme_trait(THEME_TRAIT_MATRIX_CLOCK)) something_home(root, lib_pill, sbtn);
     if (theme_kit()->home){                            /* the active theme lays Home out its own way */
         home_parts_t hp = { root, g_status, g_clock, g_clock_sub, g_weather, sbtn, lib_pill, hint, g_np_capsule,
-                            g_np_thumb, g_np_art_img, g_np_thumb_glyph, g_np_title, g_np_artist, pp_btn, g_np_state };
+                            g_np_thumb, g_np_art_img, g_np_thumb_glyph, g_np_title, g_np_artist, pp_btn, g_np_state,
+                            nav_action, nav_content, nav_icon, nav_label, nav_prev, nav_next, g_home_np_progress };
         theme_kit()->home(&hp);
     }
     lv_async_call(np_fit_async, NULL);   /* after the theme pass has set the final faces */
