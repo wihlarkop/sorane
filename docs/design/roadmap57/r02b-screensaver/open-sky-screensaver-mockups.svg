@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="930" viewBox="0 0 800 930" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky screensaver mockups</title>
+  <desc id="desc">Four round 360 pixel screens show a restrained Open Sky screensaver in daylight and night, each with a loaded track and an empty player. The clock and date remain the focus. Track details appear in a small glass card only when a track is loaded.</desc>
+  <defs>
+    <linearGradient id="day" x2="0" y2="1"><stop stop-color="#318BD3"/><stop offset=".44" stop-color="#8FC7EB"/><stop offset="1" stop-color="#F6FBFE"/></linearGradient>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#07152B"/><stop offset=".52" stop-color="#16385E"/><stop offset="1" stop-color="#0A1B34"/></linearGradient>
+    <linearGradient id="dayGlass" x2="0" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".68"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".42"/></linearGradient>
+    <linearGradient id="nightGlass" x2="0" y2="1"><stop stop-color="#A7DFFF" stop-opacity=".20"/><stop offset="1" stop-color="#8DC8F5" stop-opacity=".11"/></linearGradient>
+    <linearGradient id="cover" x2="1" y2="1"><stop stop-color="#F3C98C"/><stop offset=".48" stop-color="#D37B62"/><stop offset="1" stop-color="#566C8C"/></linearGradient>
+    <clipPath id="round"><circle cx="180" cy="180" r="179"/></clipPath>
+    <g id="statusDay" fill="none" stroke="#16324D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/><path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/><rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#16324D" stroke="none"/></g>
+    <g id="statusNight" fill="none" stroke="#E8F4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M134 27q8-8 16 0M137 30q5-5 10 0M142 33h.1"/><path d="M163 21l8 7-8 7V21zm0 7 8-7m-8 7 8 7"/><rect x="184" y="23" width="19" height="11" rx="2"/><path d="M204 26v5"/><rect x="186" y="25" width="14" height="7" rx="1" fill="#E8F4FF" stroke="none"/></g>
+  </defs>
+  <rect width="800" height="930" fill="#101723"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#E7EDF5">
+    <text x="22" y="25" font-size="11" fill="#AAB7C7" letter-spacing="1.1">ROADMAP #57 · R02b · DESIGN MOCKUP</text>
+    <text x="22" y="51" font-size="20" font-weight="700" letter-spacing="1.5">OPEN SKY SCREENSAVER</text>
+    <text x="22" y="71" font-size="12" fill="#AAB7C7">Large time, quiet date, and optional track identity. No new controls or playback behavior.</text>
+    <text x="22" y="101" font-size="13" font-weight="700" letter-spacing="1.1">DAYLIGHT</text>
+    <text x="398" y="101" font-size="13" font-weight="700" letter-spacing="1.1">NIGHT</text>
+    <text x="22" y="119" font-size="10" fill="#AAB7C7">PLAYING</text><text x="398" y="119" font-size="10" fill="#AAB7C7">PLAYING</text>
+    <text x="22" y="504" font-size="10" fill="#AAB7C7">NO TRACK</text><text x="398" y="504" font-size="10" fill="#AAB7C7">NO TRACK</text>
+  </g>
+  <!-- Daylight · playing -->
+  <g transform="translate(22 128)" font-family="Arial, Helvetica, sans-serif" color="#16324D" fill="currentColor">
+    <g clip-path="url(#round)"><circle cx="180" cy="180" r="180" fill="url(#day)"/><use href="#statusDay"/>
+      <text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="107" text-anchor="middle" font-size="58" font-weight="500" letter-spacing="-2.5">5:35</text>
+      <text x="180" y="137" text-anchor="middle" font-size="14" font-weight="600" letter-spacing="1.1" fill="#24445F" opacity=".83">WED, 07 OCT</text>
+      <path d="M89 178h182" stroke="#FFFFFF" stroke-width="1" opacity=".42"/>
+      <rect x="70" y="211" width="220" height="76" rx="22" fill="url(#dayGlass)" stroke="#FFFFFF" stroke-opacity=".74"/>
+      <rect x="82" y="223" width="52" height="52" rx="12" fill="url(#cover)"/>
+      <circle cx="108" cy="249" r="13" fill="none" stroke="#FFF7E8" stroke-opacity=".78" stroke-width="1.5"/><path d="M99 254l8-12 10 12" fill="none" stroke="#FFF7E8" stroke-width="1.5"/>
+      <text x="145" y="242" font-size="14" font-weight="700">Between Tides</text><text x="145" y="264" font-size="12" opacity=".78">Iona Relay</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".62"/>
+  </g>
+  <!-- Night · playing -->
+  <g transform="translate(398 128)" font-family="Arial, Helvetica, sans-serif" color="#EFF7FF" fill="currentColor">
+    <g clip-path="url(#round)"><circle cx="180" cy="180" r="180" fill="url(#night)"/><use href="#statusNight"/>
+      <text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="107" text-anchor="middle" font-size="58" font-weight="500" letter-spacing="-2.5">5:35</text>
+      <text x="180" y="137" text-anchor="middle" font-size="14" font-weight="600" letter-spacing="1.1" fill="#C3D9EF" opacity=".83">WED, 07 OCT</text>
+      <path d="M89 178h182" stroke="#B9DCFA" stroke-width="1" opacity=".22"/>
+      <rect x="70" y="211" width="220" height="76" rx="22" fill="url(#nightGlass)" stroke="#B9DCFA" stroke-opacity=".25"/>
+      <rect x="82" y="223" width="52" height="52" rx="12" fill="url(#cover)"/>
+      <circle cx="108" cy="249" r="13" fill="none" stroke="#FFF7E8" stroke-opacity=".78" stroke-width="1.5"/><path d="M99 254l8-12 10 12" fill="none" stroke="#FFF7E8" stroke-width="1.5"/>
+      <text x="145" y="242" font-size="14" font-weight="700">Between Tides</text><text x="145" y="264" font-size="12" fill="#C7D8E9">Iona Relay</text>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#8DC8F5" stroke-opacity=".42"/>
+  </g>
+  <!-- Daylight · no track -->
+  <g transform="translate(22 519)" font-family="Arial, Helvetica, sans-serif" color="#16324D" fill="currentColor">
+    <g clip-path="url(#round)"><circle cx="180" cy="180" r="180" fill="url(#day)"/><use href="#statusDay"/><text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="145" text-anchor="middle" font-size="62" font-weight="500" letter-spacing="-2.5">5:35</text>
+      <text x="180" y="175" text-anchor="middle" font-size="14" font-weight="600" letter-spacing="1.1" fill="#24445F" opacity=".83">WED, 07 OCT</text>
+      <path d="M122 208h116" stroke="#FFFFFF" stroke-width="1" opacity=".48"/>
+      <circle cx="180" cy="242" r="18" fill="#FFFFFF" fill-opacity=".24"/><path d="M174 242h12m-6-6v12" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity=".82"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#D9F1FF" stroke-opacity=".62"/>
+  </g>
+  <!-- Night · no track -->
+  <g transform="translate(398 519)" font-family="Arial, Helvetica, sans-serif" color="#EFF7FF" fill="currentColor">
+    <g clip-path="url(#round)"><circle cx="180" cy="180" r="180" fill="url(#night)"/><use href="#statusNight"/><text x="211" y="32" font-size="12">85%</text>
+      <text x="180" y="145" text-anchor="middle" font-size="62" font-weight="500" letter-spacing="-2.5">5:35</text>
+      <text x="180" y="175" text-anchor="middle" font-size="14" font-weight="600" letter-spacing="1.1" fill="#C3D9EF" opacity=".83">WED, 07 OCT</text>
+      <path d="M122 208h116" stroke="#B9DCFA" stroke-width="1" opacity=".3"/>
+      <circle cx="180" cy="242" r="18" fill="#8DC8F5" fill-opacity=".10"/><path d="M174 242h12m-6-6v12" stroke="#B9DDF9" stroke-width="1.5" stroke-linecap="round" opacity=".84"/>
+    </g><circle cx="180" cy="180" r="179" fill="none" stroke="#8DC8F5" stroke-opacity=".42"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#AAB7C7" font-size="10">
+    <text x="22" y="914">Proposal: empty state keeps only the existing clock and date; the small plus is a visual quiet-state marker, not an action.</text>
+  </g>
+</svg>

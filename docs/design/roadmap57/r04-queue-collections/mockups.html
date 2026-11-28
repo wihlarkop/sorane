@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Sky · Queue & Collections mockups</title>
+<style>
+:root{color-scheme:dark;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;background:#101723;color:#e7edf5}
+*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1160px;margin-inline:auto}
+h1{font-size:22px;letter-spacing:.03em;margin:0 0 6px}p{color:#aab7c7;margin:0 0 24px;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(320px,1fr));gap:26px 32px}
+.specimen{min-width:0}.specimen h2{font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:#aab7c7;margin:0 0 10px}
+.screen{--sky1:#318bd3;--sky2:#8fc7eb;--sky3:#f6fbfe;--ink:#18324b;--muted:#46627b;--glass:rgba(255,255,255,.48);--line:rgba(255,255,255,.72);--accent:#2679b8;
+position:relative;width:min(100%,360px);aspect-ratio:1;border-radius:50%;overflow:hidden;margin:auto;color:var(--ink);background:linear-gradient(180deg,var(--sky1),var(--sky2) 43%,var(--sky3));box-shadow:0 12px 30px #0008,inset 0 0 0 1px #d9f1ff99;padding:25px 37px 22px}
+.screen.night{--sky1:#07152b;--sky2:#16385e;--sky3:#0a1b34;--ink:#eff7ff;--muted:#b4cce1;--glass:rgba(141,200,245,.13);--line:rgba(191,231,255,.38);--accent:#7cc8f2;box-shadow:0 12px 30px #0009,inset 0 0 0 1px #bfe7ff66}
+.status{height:15px;display:flex;justify-content:center;align-items:center;gap:7px;font-size:9px;letter-spacing:.08em;color:var(--muted);opacity:.9}
+.status i{width:8px;height:6px;border:1px solid currentColor;border-radius:2px;display:inline-block}.status b{font-weight:600}
+.head{height:48px;display:flex;align-items:center;gap:9px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:16px;font-weight:650}
+.back{font-size:20px;font-weight:400;color:var(--muted)}.head small{margin-left:auto;font-size:10px;font-weight:500;color:var(--muted)}
+.caption{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:9px 0 6px}
+.rows{display:flex;flex-direction:column;gap:4px}.row{height:39px;border-radius:10px;background:var(--glass);border:1px solid var(--line);display:flex;align-items:center;padding:0 10px;gap:8px;min-width:0}
+.row.current{background:color-mix(in srgb,var(--glass) 55%,var(--accent) 16%);border-color:color-mix(in srgb,var(--line) 55%,var(--accent))}
+.cover{width:27px;height:27px;flex:none;border-radius:6px;background:linear-gradient(135deg,#e3aa78,#743e53 52%,#243d61);box-shadow:inset 0 0 0 1px #ffffff33}
+.cover.c2{background:linear-gradient(135deg,#d4d4c3,#718e81 48%,#244b5d)}.cover.c3{background:linear-gradient(135deg,#edb99c,#ae644c 48%,#49344d)}.cover.c4{background:linear-gradient(135deg,#dfcf8e,#78865a 55%,#26354a)}
+.meta{min-width:0;flex:1}.title{font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tail{font-size:9px;color:var(--muted);white-space:nowrap}.heart{font-size:13px;color:#cc6273}.play{width:23px;height:23px;border-radius:50%;background:#ffffff55;display:grid;place-items:center;font-size:10px}
+.actions{display:flex;gap:7px;margin:10px auto 0;justify-content:center}.pill{border:1px solid var(--line);background:var(--glass);border-radius:15px;padding:5px 13px;font-size:9px;font-weight:600;color:var(--ink)}.pill.primary{background:var(--accent);border-color:transparent;color:#fff}
+.empty{position:absolute;inset:123px 46px 75px;display:grid;place-content:center;text-align:center}.empty .mark{font-size:25px;color:var(--accent);margin-bottom:8px}.empty strong{font-size:12px}.empty span{font-size:9px;color:var(--muted);margin-top:4px}
+.detail{display:flex;align-items:center;gap:10px;padding:11px 4px 9px}.detail .cover{width:43px;height:43px;border-radius:9px}.detail .title{font-size:12px}.detail .sub{font-size:9px}
+.footer{position:absolute;bottom:35px;left:0;right:0;text-align:center;font-size:8px;color:var(--muted);letter-spacing:.08em}
+.note{font-size:11px;color:#9eacbe;margin:8px auto 0;max-width:360px}
+@media(max-width:760px){body{padding:20px 14px}.grid{grid-template-columns:1fr;gap:20px}.screen{width:min(100%,360px)}}
+</style>
+<body>
+<h1>Open Sky · Queue &amp; Collections</h1>
+<p>R04 visual study for the 360 px round display. Familiar diskOS navigation and list actions remain in place; Open Sky carries the sky gradient into translucent, high-contrast rows. Daylight and Night are paired below. Empty states describe existing library/player conditions.</p>
+<main class="grid" id="gallery"></main>
+<script>
+const rows={
+  upnext:[['current','Between Tides','Iona Relay','NOW'],['','Glass Harbor','Mira Sol','3:42'],['','Northbound','Lumen Park','4:08']],
+  favourites:[['','Stillwater','Iona Relay','♥'],['','A Small Blue Hour','Nara Vale','♥'],['','Open Window','Juniper Lane','♥']],
+  playlists:[['','Evening Drift','12 songs','›'],['','Quiet Miles','8 songs','›'],['','Field Notes','24 songs','›']],
+  history:[['','Northbound','Lumen Park · Today','3:58'],['','Stillwater','Iona Relay · Yesterday','4:11'],['','Soft Current','Mira Sol · Yesterday','3:36']],
+  detail:[['','Between Tides','Iona Relay','3:42'],['','Glass Harbor','Mira Sol','4:08'],['','Northbound','Lumen Park','3:58']]
+};
+const pages=[
+ {key:'upnext',label:'Up Next',theme:'day',caption:'PLAYING NOW',footer:'Tap a row to jump · queue order from player'},
+ {key:'upnext',label:'Up Next',theme:'night',empty:true,caption:'QUEUE',footer:'Playback queue is empty'},
+ {key:'favourites',label:'Favourites',theme:'day',caption:'3 SAVED SONGS',footer:'Hold a song to remove it'},
+ {key:'favourites',label:'Favourites',theme:'night',empty:true,caption:'YOUR LIBRARY',footer:'Songs you save appear here'},
+ {key:'playlists',label:'Playlists',theme:'day',caption:'3 PLAYLISTS',footer:'Tap a playlist to open'},
+ {key:'playlists',label:'Playlists',theme:'night',empty:true,caption:'YOUR PLAYLISTS',footer:'Create one from a song or collection'},
+ {key:'history',label:'History',theme:'day',caption:'RECENTLY PLAYED',footer:'Most played and recent remain grouped here'},
+ {key:'history',label:'History',theme:'night',empty:true,caption:'LISTENING HISTORY',footer:'Played songs appear here'},
+ {key:'detail',label:'Evening Drift',theme:'day',caption:'12 SONGS · PLAYLIST',detail:true,footer:'Hold a song to remove it from this playlist'},
+ {key:'detail',label:'Evening Drift',theme:'night',empty:true,detail:true,caption:'PLAYLIST',footer:'Add songs from Now Playing'}
+];
+function rowHtml(r,i){return `<div class="row ${r[0]}"><span class="cover c${i%4+1}"></span><div class="meta"><div class="title">${r[1]}</div><div class="sub">${r[2]}</div></div><span class="tail">${r[3]}</span></div>`}
+function pageHtml(p){let content=p.empty?`<div class="empty"><div class="mark">${p.key==='favourites'?'♡':p.key==='history'?'◷':p.key==='upnext'?'♪':'＋'}</div><strong>${p.key==='upnext'?'Nothing queued':p.key==='favourites'?'No Favourites yet':p.key==='playlists'?'No playlists yet':p.key==='history'?'No listening history':'Empty playlist'}</strong><span>${p.key==='upnext'?'Start a song to build Up Next':p.key==='detail'?'Add songs from Now Playing':'Your music will appear here'}</span></div>`:`<div class="rows">${rows[p.key].map(rowHtml).join('')}</div>`;
+let top=p.detail?`<div class="detail"><span class="cover c2"></span><div class="meta"><div class="title">Iona Relay</div><div class="sub">12 songs · 46 min</div></div></div><div class="actions"><span class="pill primary">▶ Play</span><span class="pill">⤨ Shuffle</span><span class="pill">•••</span></div>`:p.key==='upnext'?`<div class="detail"><span class="cover"></span><div class="meta"><div class="title">Between Tides</div><div class="sub">Iona Relay · playing</div></div><span class="play">Ⅱ</span></div>`:'';
+return `<article class="specimen"><h2>${p.label} · ${p.theme==='day'?'Daylight':'Night'}${p.empty?' · empty state':''}</h2><div class="screen ${p.theme==='night'?'night':''}"><div class="status"><b>◖ Wi-Fi</b><i></i><b>84%</b></div><div class="head"><span class="back">‹</span><span>${p.label}</span><small>•••</small></div>${top}<div class="caption">${p.caption}</div>${content}<div class="footer">${p.footer}</div></div><div class="note">${p.key==='upnext'?'Queue is read from the active player order; tap selects a queued track.':p.key==='favourites'?'Saved songs play on tap; hold opens the existing remove confirmation.':p.key==='playlists'?'Playlist rows keep existing create, open and management actions.':p.key==='history'?'History remains the existing recent and most-played entry point.':'Play and Shuffle keep current playlist behavior; hold a track to remove that occurrence.'}</div></article>`}
+document.getElementById('gallery').innerHTML=pages.map(pageHtml).join('');
+</script>
+</body>
+</html>

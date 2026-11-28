@@ -18,6 +18,32 @@ static lv_obj_t *g_clear;     /* clear-query (X) button, shown only with a query
 static lv_obj_t *g_hint;      /* "Songs, artists, albums" sub-hint (empty state only) */
 static lv_obj_t *g_results;
 
+static int search_is_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
+static void search_opensky_backdrop(lv_obj_t *root){
+    if(!search_is_opensky()) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
+
+static void search_opensky_glass(lv_obj_t *obj, int radius){
+    if(!search_is_opensky()) return;
+    lv_obj_set_style_bg_color(obj, TC(SURFACE), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_70, LV_PART_MAIN);
+    lv_obj_set_style_border_color(obj, TC(OUTLINE_BRIGHT), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(obj, LV_OPA_20, LV_PART_MAIN);
+    lv_obj_set_style_border_width(obj, 1, LV_PART_MAIN);
+    lv_obj_set_style_radius(obj, radius, LV_PART_MAIN);
+}
+
 /* Two layouts: EMPTY (nothing typed) centres the field in the middle of the screen; ACTIVE (a query)
  * pins the field to the top and gives the whole screen to results. */
 static void search_layout(int active){
@@ -96,6 +122,7 @@ static void rebuild(const char *q){
         lv_obj_set_style_text_font(a, TF(USER_14), 0);
         lv_obj_set_style_text_color(a, TC(TEXT_SECONDARY), 0);
         indic_row_fit(row, t, a);
+        search_opensky_glass(row, 12);
     }
     if(n > MAX_RESULTS){    /* genuinely truncated - tell the user to narrow down */
         lv_obj_t *f = indic_label_create(g_results);
@@ -129,7 +156,7 @@ void search_host_query(const char *text){ on_query(text); }
 #endif
 static void clear_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) on_query(""); }
 static void on_query_done(const char *text){
-    if(text && text[0]) on_query(text);   /* Cancel or empty Save keeps the results; the X button clears */
+    if(text) on_query(text);   /* Cancel passes NULL; an empty Save is a confirmed clear. */
 }
 static void bar_cb(lv_event_t *e){
     if(lv_event_get_code(e)==LV_EVENT_CLICKED) kbinput_open_limited("Search", g_query, on_query_done, sizeof g_query-1);
@@ -138,6 +165,7 @@ static void bar_cb(lv_event_t *e){
 void search_create(lv_obj_t *root){
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    search_opensky_backdrop(root);
 
     ui_header_cb(root, "Search", back_cb);
     g_back = lv_obj_get_child(root, 0);   /* the shared builders create Back first */
@@ -149,6 +177,7 @@ void search_create(lv_obj_t *root){
     lv_obj_set_style_radius(g_bar, 12, 0);
     lv_obj_set_style_bg_color(g_bar, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(g_bar, LV_OPA_COVER, 0);
+    search_opensky_glass(g_bar, 14);
     ui_on(g_bar, bar_cb, LV_EVENT_CLICKED, NULL, "search.bar", UI_CORE);
     g_bar_lbl = indic_label_create(g_bar);
     lv_label_set_text(g_bar_lbl, "Search library");
@@ -207,4 +236,19 @@ void search_refresh(void){
     if(g_results) rebuild(g_query);
 }
 
+/* A Search visit owns its query and result position. Leaving the screen ends
+ * that visit; opening the keyboard and cancelling it does not. */
+void search_leave(void){
+    g_query[0]=0;
+    if(g_bar_lbl){
+        lv_label_set_text(g_bar_lbl, "Search library");
+        lv_obj_set_style_text_color(g_bar_lbl, query_color(0), 0);
+    }
+    if(g_clear) lv_obj_add_flag(g_clear, LV_OBJ_FLAG_HIDDEN);
+    search_layout(0);
+    if(g_results){
+        rebuild(g_query);
+        lv_obj_scroll_to_y(g_results, 0, LV_ANIM_OFF);
+    }
+}
 lv_obj_t *search_scroller(void){ return g_results; }

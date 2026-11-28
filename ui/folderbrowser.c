@@ -72,7 +72,42 @@ static int         g_nent;
 static int         g_opened;
 static lv_obj_t   *g_list;
 static lv_obj_t   *g_title;
+static lv_obj_t   *g_path_label;
 static row_pool_t g_rows;
+
+static int folder_is_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
+static void folder_opensky_backdrop(lv_obj_t *root){
+    if(!folder_is_opensky()) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
+
+static void folder_opensky_row(lv_obj_t *row){
+    if(!folder_is_opensky()) return;
+    lv_obj_set_style_bg_color(row, TC(SURFACE), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(row, LV_OPA_70, LV_PART_MAIN);
+    lv_obj_set_style_border_color(row, TC(OUTLINE_BRIGHT), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(row, LV_OPA_20, LV_PART_MAIN);
+    lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
+    lv_obj_set_style_radius(row, 12, LV_PART_MAIN);
+}
+
+static void folder_opensky_path(void){
+    if(!g_path_label || !folder_is_opensky()) return;
+    const char *suffix = g_dir + strlen(FB_ROOT);
+    char path[FB_MAXPATH + 16];
+    snprintf(path, sizeof path, "SD card  ·  %s", suffix[0] ? suffix : "/");
+    lv_label_set_text(g_path_label, path);
+}
 
 /* audio files diskOS can play - mirror scanner.c is_audio() exactly. */
 static int fb_has_ext(const char *name, const char *ext){
@@ -346,6 +381,7 @@ static void fb_bind(row_slot_t *s, int fresh){
     if(!en->is_dir) lv_obj_add_flag(ch,LV_OBJ_FLAG_HIDDEN);
     indic_row_fit(r,nm,NULL);
     theme_list_row(r);
+    folder_opensky_row(r);
 }
 
 static void fb_rebuild(void){
@@ -354,6 +390,7 @@ static void fb_rebuild(void){
         int at_root = (strcmp(g_dir, FB_ROOT) == 0);
         theme_title_text(g_title, at_root ? "Files" : fb_basename(g_dir));
     }
+    folder_opensky_path();
     if(!g_list) return;
     lv_obj_clean(g_list);
 
@@ -460,13 +497,22 @@ static void fb_header_back_cb(lv_event_t *e){
 void folderbrowser_create(lv_obj_t *root){
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    folder_opensky_backdrop(root);
 
     g_title = ui_header_cb(root, "Files", fb_header_back_cb);   /* back-chevron ascends a level */
 
+    g_path_label = indic_label_create(root);
+    lv_obj_set_size(g_path_label, 260, 18);
+    lv_obj_align(g_path_label, LV_ALIGN_TOP_MID, 0, 58);
+    lv_obj_set_style_text_align(g_path_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_path_label, TF(UI_12), 0);
+    lv_obj_set_style_text_color(g_path_label, TC(TEXT_MUTED), 0);
+    if(!folder_is_opensky()) lv_obj_add_flag(g_path_label, LV_OBJ_FLAG_HIDDEN);
+
     g_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_list);
-    lv_obj_set_pos(g_list, 41, 72);   /* its 268 px rows (5 px in) land centred on the screen */
-    lv_obj_set_size(g_list, 290, 272);
+    lv_obj_set_pos(g_list, 41, folder_is_opensky() ? 82 : 72);   /* its 268 px rows (5 px in) land centred on the screen */
+    lv_obj_set_size(g_list, 290, folder_is_opensky() ? 262 : 272);
     lv_obj_set_style_pad_bottom(g_list, 44, 0);   /* last row scrolls clear of the round bottom bezel */
     lv_obj_set_style_bg_opa(g_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_COLUMN);

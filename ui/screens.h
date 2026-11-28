@@ -40,7 +40,8 @@ lv_obj_t *screen_get_root(int which);
 void saver_create(lv_obj_t *root);
 void saver_set_clock(const char *t, const char *date);
 void saver_set_weather(const char *text);
-void saver_set_track(const char *title, const char *artist, const void *backdrop_src, const char *path);
+void saver_set_track(const char *title, const char *artist, const void *backdrop_src,
+                     const char *thumb_src, const char *path);
 const char *ui_current_backdrop_src(void);
 /* quick settings (quicksettings.c) */
 void quicksettings_create(lv_obj_t *root);
@@ -51,6 +52,7 @@ void quicksettings_refresh(int playing);
 /* song info (songinfo.c) */
 void songinfo_create(lv_obj_t *root);
 void songinfo_set(const track_state_t *st);
+void songinfo_enter(void);
 /* Now Playing side menus (npmenus.c) + custom EQ (eqcustom.c) */
 void npmenu_create(lv_obj_t *root);
 void nphub_create(lv_obj_t *root);   /* right-swipe hub: Playback + Options buttons */
@@ -274,6 +276,7 @@ int  kbinput_active(void);   /* 1 while the modal keyboard is up (suppress gestu
 /* search */
 void search_create(lv_obj_t *root);
 void search_refresh(void);
+void search_leave(void);
 void ui_clock_refresh(void);
 /* IPC decode seams (frames wired in once decoded) */
 int ui_seek_to(long ms);   /* returns 0 if the seek frame was queued, -1 if the send failed */

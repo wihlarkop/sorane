@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sorane · Open Sky roadmap #57 review</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #101723; color: #e7edf5; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; }
+    header { padding: 36px max(24px, calc((100vw - 1120px)/2)); background: linear-gradient(155deg, #143251, #101723 72%); border-bottom: 1px solid #314258; }
+    .eyebrow { color: #a5c9e5; text-transform: uppercase; letter-spacing: .16em; font-size: 11px; }
+    h1 { margin: 7px 0; font-size: clamp(24px, 4vw, 38px); line-height: 1.15; }
+    header p { color: #b5c3d2; max-width: 750px; margin: 10px 0 0; }
+    nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; padding: 10px max(24px, calc((100vw - 1120px)/2)); background: #101723ee; border-bottom: 1px solid #314258; backdrop-filter: blur(12px); }
+    nav a { color: #c4d8e9; text-decoration: none; white-space: nowrap; border: 1px solid #43576d; border-radius: 999px; padding: 7px 12px; font-size: 12px; }
+    nav a:hover, nav a:focus-visible { color: #fff; border-color: #91c8ee; outline: none; }
+    main { max-width: 1168px; margin: auto; padding: 28px 24px 56px; }
+    .intro { color: #aebccc; margin: 0 0 26px; }
+    section { scroll-margin-top: 76px; margin: 0 0 34px; border: 1px solid #344358; border-radius: 18px; overflow: hidden; background: #151f2c; box-shadow: 0 16px 38px #0003; }
+    .section-head { padding: 18px 20px; display: flex; justify-content: space-between; align-items: start; gap: 20px; border-bottom: 1px solid #344358; }
+    h2 { font-size: 18px; margin: 0; }
+    .section-head p { color: #aebccc; font-size: 13px; max-width: 650px; margin: 5px 0 0; }
+    .open { color: #9bd4fa; white-space: nowrap; font-size: 12px; }
+    .frame { background: #101723; }
+    iframe { display: block; width: 100%; border: 0; min-height: 1500px; background: #101723; }
+    #r02b iframe { min-height: 0; height: min(900px, 110vw); }
+    #r03 iframe { min-height: 2100px; }
+    #r04 iframe { min-height: 1900px; }
+    #r05 img { display: block; width: min(100%, 900px); height: auto; margin: auto; }
+    .note { color: #93a5b7; font-size: 12px; padding: 0 20px 16px; margin: 0; }
+    @media (max-width: 700px) {
+      header { padding-top: 26px; padding-bottom: 26px; }
+      main { padding-inline: 14px; }
+      section { border-radius: 12px; }
+      .section-head { display: block; padding: 15px; }
+      .open { display: inline-block; margin-top: 8px; }
+      iframe { min-height: 2100px; }
+      #r02b iframe { height: 112vw; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Sorane · Roadmap #57 · Design review</div>
+    <h1>Open Sky screen concepts</h1>
+    <p>One review gallery for R02b through R05. These are visual mockups grounded in current diskOS screens and navigation; sample track names, artwork and counts are illustrative. They do not change the native UI. Original themes and existing behaviors remain the baseline.</p>
+  </header>
+  <nav aria-label="Mockup sections">
+    <a href="#r02b">R02b · Screensaver</a>
+    <a href="#r03">R03 · Library and Search</a>
+    <a href="#r04">R04 · Queue and Collections</a>
+    <a href="#r05-song-info">R05 · Song Info</a>
+    <a href="#issue61">#61 · Artwork and Lyrics (deferred)</a>
+  </nav>
+  <main>
+    <p class="intro">Review each lane in context. The HTML library and collections mockups include a Daylight/Night toggle; SVG sheets show both variants side by side. Empty or missing-content states are included where relevant.</p>
+
+    <section id="r02b">
+      <div class="section-head"><div><h2>R02b · Screensaver</h2><p>Clock and date remain primary. Track identity appears only when available; the no-track concepts keep the screen quiet.</p></div><a class="open" href="r02b-screensaver/open-sky-screensaver-mockups.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
+      <div class="frame"><img src="r02b-screensaver/open-sky-screensaver-mockups.svg" alt="Open Sky screensaver: Daylight and Night, each with track and no-track states" style="display:block;width:min(100%,900px);height:auto;margin:auto"></div>
+      <p class="note">Uses the accepted Home gradients and existing saver clock/date/track data.</p>
+    </section>
+
+    <section id="r03">
+      <div class="section-head"><div><h2>R03 · Library and Search</h2><p>Library, Albums, Artists, Songs, Cover Flow, folders and Search, with illustrative catalog data and empty states.</p></div><a class="open" href="r03-library-search/mockups.html" target="_blank" rel="noreferrer">Open mockup ↗</a></div>
+      <div class="frame"><iframe src="r03-library-search/mockups.html" title="R03 Library and Search mockups" loading="lazy"></iframe></div>
+    </section>
+
+    <section id="r04">
+      <div class="section-head"><div><h2>R04 · Queue and Collections</h2><p>Up Next, Favourites, Playlists, History and playlist detail, including empty collection states.</p></div><a class="open" href="r04-queue-collections/mockups.html" target="_blank" rel="noreferrer">Open mockup ↗</a></div>
+      <div class="frame"><iframe src="r04-queue-collections/mockups.html" title="R04 Queue and Collections mockups" loading="lazy"></iframe></div>
+    </section>
+
+    <section id="r05-song-info">
+      <div class="section-head"><div><h2>R05 · Song Info</h2><p>Refined Daylight and Night concepts use Open Sky sans-serif typography, 13–14px metadata, a safe Back target, and vertical scrolling. Long values wrap; missing values remain explicit. This mockup is for music; Book Details and Chapters remain unchanged.</p></div><a class="open" href="r05-song-info/open-sky-song-info-mockups.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
+      <div class="frame"><img src="r05-song-info/open-sky-song-info-mockups.svg" alt="Daylight and Night Song Info mockups with safe Back targets, compact identity, readable grouped metadata, and scrollable file details" loading="lazy"></div>
+    </section>
+
+    <section id="issue61">
+      <div class="section-head"><div><h2>Issue #61 · Artwork and Lyrics · approved, deferred</h2><p>Approved reference retained unchanged: full-bleed artwork, synchronized lyrics, Lyrics Focus, missing-art fallback, and no-lyrics behavior. Without lyrics, artwork opens directly; the unavailable message appears only in Lyrics Focus. Screen text stays inside the circular safe area.</p></div><a class="open" href="r05-artwork-lyrics/open-sky-artwork-lyrics-mockups.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
+      <div class="frame"><img src="r05-artwork-lyrics/open-sky-artwork-lyrics-mockups.svg" alt="Issue 61 Open Sky immersive full-screen artwork and lyrics mockups with Daylight and Night variants" loading="lazy"></div>
+    </section>
+  </main>
+</body>
+</html>

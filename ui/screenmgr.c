@@ -163,6 +163,7 @@ static void screen_leave(int from, int to)
     if (from == SCR_CUSTOM_PREVIEW && to != from) custom_preview_leave();   /* every way off the Preview: STOP */
     if (from == SCR_CUSTOM_PICKER && to != from) custom_picker_leave();   /* every way off the image list: timer and scan end */
     if (from == SCR_SAVER && to != SCR_SAVER) saver_leave();   /* every way off the saver: wake, screen off, Back, a screen_show; deletes Custom (slice 14) */
+    if (from == SCR_SEARCH && to != SCR_SEARCH) search_leave();
 
     if (from == SCR_CASTPICK && to != from) cast_ui_leave();   /* 17a: every exit stops discovery */
     if(from == SCR_NPHUB && to != from) nphub_poll_sync(0);
@@ -180,6 +181,7 @@ static void transition(int from, int to, int dir)
      * routes through here - screen_show alone missed the back case, leaving stale labels
      * e.g. after editing Custom EQ / a setting detail page). */
     if (to == SCR_CASTPICK && to != from) cast_ui_enter();
+    if (to == SCR_SONGINFO && to != from) songinfo_enter();
     if (to == SCR_SETTINGS) settings_refresh_list();
     else if (to == SCR_SETLIST) setlist_refresh();          /* one category's rows, rebuilt per entry */
     else if (to == SCR_SETTING_DETAIL) setting_detail_refresh();  /* stay live if changed elsewhere (e.g. drawer EQ) */

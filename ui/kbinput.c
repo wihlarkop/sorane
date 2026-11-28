@@ -20,6 +20,11 @@
 #define SKB_ROW_H 32
 #define SKB_MAX_KEYS 31
 
+static int skb_is_opensky(void){
+    const theme_kit_t *kit=theme_kit();
+    return kit && kit->id && !strcmp(kit->id,"Open Sky");
+}
+
 typedef enum { SKB_LOWER, SKB_UPPER, SKB_NUM, SKB_SYM } skb_mode_t;
 typedef enum { SKB_CHAR, SKB_SHIFT, SKB_MODE, SKB_SPACE, SKB_BKSP, SKB_OK } skb_kind_t;
 
@@ -84,6 +89,8 @@ static void skb_refresh(skb_t *c){
         case SKB_BKSP:  lv_label_set_text(k->label,LV_SYMBOL_BACKSPACE); break;
         case SKB_OK:    lv_label_set_text(k->label,LV_SYMBOL_OK); break;
         }
+        if(skb_is_opensky())
+            lv_obj_set_style_text_color(k->label,lv_obj_has_state(k->btn,LV_STATE_CHECKED)?TC(ON_ACCENT):TC(KEY_TEXT),0);
         lv_obj_center(k->label);
     }
 }
@@ -113,6 +120,12 @@ static void skb_key_cb(lv_event_t *e){
     case SKB_OK:    if(c->submit) c->submit(); break;
     }
 }
+static void skb_key_visual_cb(lv_event_t *e){
+    lv_event_code_t code=lv_event_get_code(e);
+    skb_key_t *k=lv_event_get_user_data(e);
+    int active=code==LV_EVENT_PRESSED || (code==LV_EVENT_RELEASED && lv_obj_has_state(k->btn,LV_STATE_CHECKED));
+    lv_obj_set_style_text_color(k->label,active?TC(ON_ACCENT):TC(KEY_TEXT),0);
+}
 static void skb_del_cb(lv_event_t *e){ lv_free(lv_event_get_user_data(e)); }
 static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
                     int16_t x, int16_t y, int16_t w){
@@ -121,22 +134,30 @@ static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
     memset(k,0,sizeof *k);
     k->ctx=c; k->kind=kind; k->row=row; k->col=col;
     k->btn=lv_button_create(c->kb);
+    /* Virtual-key taps must not steal focus from the edited textarea. */
+    lv_obj_remove_flag(k->btn, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_set_pos(k->btn,x,y);
     lv_obj_set_size(k->btn,w,SKB_ROW_H);
     lv_obj_set_ext_click_area(k->btn,1);   /* easier taps; 1px keeps zero overlap inside the 3-4px row gaps */
     lv_obj_remove_flag(k->btn,LV_OBJ_FLAG_SCROLLABLE);
     ui_on(k->btn, skb_key_cb, LV_EVENT_CLICKED, k, "kbinput.skb_key", UI_CORE);
+    if(skb_is_opensky()){
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_PRESSED, k, "kbinput.skb_key.pressed", UI_CORE);
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_RELEASED, k, "kbinput.skb_key.released", UI_CORE);
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_PRESS_LOST, k, "kbinput.skb_key.press_lost", UI_CORE);
+    }
     if(kind==SKB_BKSP) ui_on(k->btn, skb_key_cb, LV_EVENT_LONG_PRESSED, k, "kbinput.skb_key.long", UI_CORE);   /* hold to clear all */
     lv_obj_set_style_radius(k->btn,7,0);
     lv_obj_set_style_border_width(k->btn,1,0);
-    lv_obj_set_style_border_color(k->btn,TC(BORDER_STRONG),0);
-    lv_obj_set_style_bg_color(k->btn,TC(KEY_SURFACE),0);
-    lv_obj_set_style_bg_color(k->btn,TC(KEY_PRESSED),LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(k->btn,TC(KEY_SELECTED),LV_STATE_CHECKED);
+    int sky=skb_is_opensky();
+    lv_obj_set_style_border_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(BORDER_STRONG),0);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(SURFACE_STRONG):TC(KEY_SURFACE),0);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(KEY_PRESSED),LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(KEY_SELECTED),LV_STATE_CHECKED);
     lv_obj_set_style_pad_all(k->btn,0,0);
     k->label=lv_label_create(k->btn);
     lv_obj_set_style_text_font(k->label,TF(UI_16),0);
-    lv_obj_set_style_text_color(k->label,TC(KEY_TEXT),0);
+    lv_obj_set_style_text_color(k->label,sky && lv_obj_has_state(k->btn,LV_STATE_CHECKED)?TC(ON_ACCENT):TC(KEY_TEXT),0);
 }
 static lv_obj_t *skb_create(lv_obj_t *parent, lv_obj_t *ta, void (*submit)(void)){
     skb_t *c=lv_malloc(sizeof *c);
@@ -225,6 +246,7 @@ static void clear_reason(lv_event_t *e){
 
 static void pill(lv_obj_t *parent, int x, int y, const char *sym, lv_color_t col, lv_event_cb_t cb){
     lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, 60, 36);
     lv_obj_align(b, LV_ALIGN_TOP_MID, x, y);
@@ -261,6 +283,8 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
     lv_obj_clear_flag(g_modal, LV_OBJ_FLAG_SCROLLABLE);
 
     g_ta = lv_textarea_create(g_modal);
+    /* Keep the cursor style visible while the on-screen keys are tapped. */
+    lv_obj_add_state(g_ta, LV_STATE_FOCUSED);
     lv_textarea_set_one_line(g_ta, true);
     lv_obj_set_scroll_dir(g_ta, LV_DIR_HOR);   /* one line: allow only the cursor-follow HORIZONTAL scroll - no vertical jitter */
     lv_obj_set_scrollbar_mode(g_ta, LV_SCROLLBAR_MODE_OFF);
@@ -276,7 +300,13 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
      * data: route both parts through the chain so Cyrillic/CJK don't tofu (issue #3). */
     lv_obj_set_style_text_font(g_ta, TF(USER_16), 0);
     lv_obj_set_style_text_font(g_ta, TF(USER_16), LV_PART_TEXTAREA_PLACEHOLDER);
-    lv_obj_set_style_border_width(g_ta, 0, 0);
+    int sky_input=skb_is_opensky();
+    lv_obj_set_style_border_width(g_ta, sky_input?1:0, 0);
+    if(sky_input){
+        lv_obj_set_style_border_color(g_ta, TC(ACCENT_PRIMARY), 0);
+        lv_obj_set_style_radius(g_ta, 14, 0);
+        lv_obj_set_style_border_color(g_ta, TC(ACCENT_PRIMARY), LV_PART_CURSOR | LV_STATE_FOCUSED);
+    }
     /* Pin the internal label to a FIXED one-line height so the textarea's vertical centering can't drift
      * as the measured text extent (ascenders/descenders/cursor) changes per keystroke -> no vertical bounce. */
     lv_obj_set_style_pad_top(g_ta, 8, 0); lv_obj_set_style_pad_bottom(g_ta, 8, 0);   /* 40 - 24 line = 16 -> 8/8 centres one full line */
