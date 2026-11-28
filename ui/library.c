@@ -58,6 +58,33 @@ static int  g_first_cap = 0;
 static char *g_first = NULL;            /* per-row first letter for the A-Z scrubber */
 static int  g_count;
 
+static int library_is_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
+/* Library rows use Open Sky glass without changing their hit areas or other themes. */
+static void library_opensky_row(lv_obj_t *row){
+    if(!library_is_opensky()) return;
+    lv_obj_set_style_bg_color(row, TC(SURFACE), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(row, LV_OPA_70, LV_PART_MAIN);
+    lv_obj_set_style_border_color(row, TC(OUTLINE_BRIGHT), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(row, LV_OPA_20, LV_PART_MAIN);
+    lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
+    lv_obj_set_style_radius(row, 14, LV_PART_MAIN);
+}
+
+static void library_opensky_backdrop(lv_obj_t *root){
+    if(!library_is_opensky()) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
+
 /* group scratch (album/artist/genre views) */
 static char (*g_gnames)[MDB_STR]  = NULL;
 static char (*g_gartists)[MDB_STR] = NULL;
@@ -452,6 +479,7 @@ static void bind_row(row_slot_t *slot, int fresh){
     if(has_right) kit_row_value(r,t,has_sub?a:NULL,d,kind);
     else lv_obj_add_flag(d,LV_OBJ_FLAG_HIDDEN);
     theme_list_row(r);
+    library_opensky_row(r);
 }
 static void fill_stop(void){ g_jump_idx = -1; row_pool_clear(&g_rows); }
 static void jump_finish(void){
@@ -488,7 +516,7 @@ static void fill_start(int n){
             kit_row_layout(r,KIT_ROW_SYMBOL);
             ui_on(r,pl_new_cb,LV_EVENT_CLICKED,NULL,"library.pl_new",UI_CORE);
         } else ui_on(r,scope_all_cb,LV_EVENT_SHORT_CLICKED,NULL,"library.scope_all",UI_CORE);
-        row_two(r,top,NULL,right,kind); theme_list_row(r);
+        row_two(r,top,NULL,right,kind); theme_list_row(r); library_opensky_row(r);
     }
     int x = 9;
     if(!row_pool_start(&g_rows,g_list,n-prefix,ROW_H,4,g_hdr_extra_px+(g_has_header+prefix)*(ROW_H+4),x,
@@ -784,6 +812,7 @@ static void library_reload_read(void){
             lv_obj_set_pos(ch, 240, 17);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
             theme_list_row(r);
+            library_opensky_row(r);
         }
         static const char *CATS[] = { "Songs","Albums","Artists","Genres","Playlists","Favourites","Folders","Books","History" };
         static const int   CATV[] = { VIEW_SONGS,VIEW_ALBUMS,VIEW_ARTISTS,VIEW_GENRES,VIEW_PLAYLISTS,VIEW_FAVS,CAT_FOLDERS,CAT_BOOKS,VIEW_HISTORY };
@@ -797,6 +826,7 @@ static void library_reload_read(void){
             lv_obj_set_pos(ch, 240, 17);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
             theme_list_row(r);
+            library_opensky_row(r);
         }
         return;
     }
@@ -812,6 +842,7 @@ static void library_reload_read(void){
             lv_obj_set_pos(ch, 240, 17);
             lv_obj_set_style_text_color(ch, TC(TEXT_DISABLED), 0);
             theme_list_row(r);
+            library_opensky_row(r);
         }
         return;
     }
@@ -1212,6 +1243,7 @@ void library_create(lv_obj_t *root){
     if(theme_screen_plain(THEME_PLAIN_LIBRARY)) theme_screen_solid(root);   /* the theme draws Library plain */
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    library_opensky_backdrop(root);
 
     g_title = ui_header_cb(root, "Library", back_cb);   /* shared header; back_cb pops the internal view stack */
 
