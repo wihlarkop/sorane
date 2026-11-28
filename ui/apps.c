@@ -87,13 +87,14 @@ void apps_reload(void){
     if(!g_list) return;
     lv_obj_clean(g_list);
     scan_apps();
+    int opensky = theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky");
     /* Weather is not a tile here anymore - it opens by tapping the home weather glance (glance->detail). */
     /* built-in: Last.fm scrobbling (the FA lastfm brand glyph) */
     make_tile(LFM_ICON, TF(ICON_28), "Last.fm", lastfm_row_cb, NULL);
     /* homebrew apps from /usr/data/apps */
     for(int i=0;i<g_napps;i++) make_tile(LV_SYMBOL_FILE, TF(ICON_28), g_apps[i].name, app_row_cb, (void*)(uintptr_t)i);
-    /* built-in: Settings */
-    make_tile(LV_SYMBOL_SETTINGS, TF(ICON_28), "Settings", settings_row_cb, NULL);
+    /* Settings is available from the Open Sky Home carousel; retain its Apps tile in other themes. */
+    if(!opensky) make_tile(LV_SYMBOL_SETTINGS, TF(ICON_28), "Settings", settings_row_cb, NULL);
 }
 
 void apps_create(lv_obj_t *root){
