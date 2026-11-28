@@ -37,6 +37,9 @@ static uint32_t  g_lhint_tick = 0;
 static lv_timer_t *g_lhint_timer;
 static char      g_lhint_ch = 0;
 static int g_view = VIEW_MENU;
+/* A Home carousel category opens directly at a Library root. Its first Back
+ * should return to Home; drills still unwind inside Library before that. */
+static int g_home_category_root = 0;
 static int g_drill_kind = 0;  /* 1 album, 2 artist, 3 genre */
 /* Artist / Genre drills open on their ALBUMS (parity L23): level 1 = the album list (an "All Songs" row first), level 2 =
  * one album's songs by that artist / in that genre, level 0 = the flat all-songs drill (the old view; also a deep link). */
@@ -325,6 +328,7 @@ static void menu_cb(lv_event_t *e){
         if(theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky")) screen_show(SCR_SEARCH);
         return;
     } /* Search remains reachable from Open Sky Library */
+    g_home_category_root=0;  /* choices opened from the Library menu retain ordinary category-menu Back */
     if(v==VIEW_ALBUMS && cfg_get_int("album_view", 0)==1){ screen_show(SCR_ALBUMWALL); return; }  /* cover flow */
     g_view=v;
     g_drill_kind=0; library_reload();
@@ -346,6 +350,10 @@ int library_back(void){
         g_deeplink=0; g_view=VIEW_MENU; g_drill_kind=0; place_forget(); library_reload(); return 0;
     }
     if(g_view==VIEW_MOSTPLAYED || g_view==VIEW_RECENT){ g_view=VIEW_HISTORY; library_reload(); return 1; }  /* stats -> History */
+    if(g_home_category_root && (g_view==VIEW_ALBUMS || g_view==VIEW_FAVS || g_view==VIEW_PLAYLISTS)){
+        g_home_category_root=0;
+        return 0;   /* direct Home shortcut: pop the screen instead of visiting Library's category menu */
+    }
     if(g_view!=VIEW_MENU){ g_view=VIEW_MENU; library_reload(); return 1; }
     return 0;
 }
@@ -548,9 +556,11 @@ static void az_btn_cb(lv_event_t *e){
 static void az_show(int on){
     if(on) lv_obj_clear_flag(g_az_btn, LV_OBJ_FLAG_HIDDEN);
     else { lv_obj_add_flag(g_az_btn, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(g_grid, LV_OBJ_FLAG_HIDDEN); }
-    /* the list sits on the centre line, except when the A-Z button needs the right edge: then it steps left for it */
+    /* Keep the row hitboxes and the A-Z target separate. The list container
+     * also narrows by 8px so its scroll target does not sit under the button. */
     if(g_list){
         lv_obj_set_x(g_list, on ? 30 : 37);
+        lv_obj_set_width(g_list, on ? 278 : 286);
         g_rows.x = 9;
         for(int j=0;j<g_rows.capacity;j++) if(g_rows.slots[j].row)
             lv_obj_set_x(g_rows.slots[j].row,g_rows.x);
@@ -1109,12 +1119,13 @@ void library_refresh(void){ if(g_list) library_reload(); }
  * entry, not now: when Library itself is the screen leaving, its rows stay as they were while it slides away. A deep
  * link (library_open_album / _artist) sets its own view and drops the pending reset. */
 static int g_reset_top = 0;
-void library_reset_top(void){ g_reset_top = 1; }
+void library_reset_top(void){ g_home_category_root=0; g_reset_top = 1; }
 /* Home carousel shortcuts reuse the current Library views and screen destinations. The numeric categories are
  * 1=Albums, 2=Favourites, 3=Playlists; Albums still honors the existing cover-flow preference. */
 void library_open_category(int category){
-    if(category == 1 && cfg_get_int("album_view", 0) == 1){ screen_show(SCR_ALBUMWALL); return; }
+    if(category == 1 && cfg_get_int("album_view", 0) == 1){ g_home_category_root=0; screen_show(SCR_ALBUMWALL); return; }
     int view = category == 1 ? VIEW_ALBUMS : category == 2 ? VIEW_FAVS : category == 3 ? VIEW_PLAYLISTS : VIEW_MENU;
+    g_home_category_root = view==VIEW_ALBUMS || view==VIEW_FAVS || view==VIEW_PLAYLISTS;
     g_reset_top = 0;
     g_view = view; g_drill_kind = 0; g_scope_lvl = 0; g_scope_from_albums = 0; g_deeplink = 0;
     g_drill[0] = 0; g_scope_album[0] = 0;
@@ -1170,9 +1181,11 @@ int library_drill_context(int *list_type, char *name, int cap){
 
 /* deep-link from the Now Playing 3-dot menu: jump straight to an album/artist */
 void library_open_album(const char *name){
+    g_home_category_root=0;
     g_reset_top=0; g_view=VIEW_GROUP; g_drill_kind=1; g_scope_lvl=0; g_scope_from_albums=0; g_deeplink=1; snprintf(g_drill, MDB_STR, "%s", name); place_forget(); library_reload();
 }
 void library_open_artist(const char *name){
+    g_home_category_root=0;
     g_reset_top=0; g_view=VIEW_GROUP; g_drill_kind=2; g_scope_lvl=0; g_scope_from_albums=0; g_deeplink=1; snprintf(g_drill, MDB_STR, "%s", name); place_forget(); library_reload();
 }
 
@@ -1263,7 +1276,7 @@ void library_create(lv_obj_t *root){
     /* "A-Z" button (bottom-right) opens the alphabet grid */
     g_az_btn = lv_button_create(root);
     lv_obj_remove_style_all(g_az_btn);
-    lv_obj_set_pos(g_az_btn, 302, 158); lv_obj_set_size(g_az_btn, 44, 44);
+    lv_obj_set_pos(g_az_btn, 316, 158); lv_obj_set_size(g_az_btn, 38, 44);
     lv_obj_set_style_radius(g_az_btn, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(g_az_btn, TC(SURFACE_RAISED), 0);
     lv_obj_set_style_bg_opa(g_az_btn, LV_OPA_90, 0);
