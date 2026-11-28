@@ -505,8 +505,8 @@ void songinfo_set(const track_state_t *st)
         for(size_t i=0;i<sizeof optional/sizeof *optional;i++) si_show(g_cell[optional[i]], g_si_open_sky_music == 1);
         if(g_si_open_sky_music == 1){
             ui_label_set_changed(g_os_title, "No track selected");
-            ui_label_set_changed(g_os_artist, "—");
-            ui_label_set_changed(g_os_album, "—");
+            ui_label_set_changed(g_os_artist, "-");
+            ui_label_set_changed(g_os_album, "-");
         }
         return;
     }
@@ -540,7 +540,6 @@ void songinfo_set(const track_state_t *st)
     if(have) cur = tech;
 
     char fmt[16]; si_fmt_format(fmt, sizeof fmt, st->path, st->is_dsd, cur.dsd_hz, st->sample_rate);
-    if(open_sky_music && !strcmp(fmt, "-")) snprintf(fmt, sizeof fmt, "—");
     ui_label_set_changed(g_val[F_FORMAT], fmt);
 
     /* Sample Rate is the LOCAL player's own output rate (a2 frame). A Cast track is decoded by the receiver, which reports no rate, and the
@@ -549,24 +548,23 @@ void songinfo_set(const track_state_t *st)
     int casting = playback_source() != PB_SRC_LOCAL;
     char rate[24];
     si_fmt_rate(rate, sizeof rate, (st->is_dsd && cur.dsd_hz > 0) ? cur.dsd_hz : st->sample_rate);
-    if(open_sky_music && !strcmp(rate, "-")) snprintf(rate, sizeof rate, "—");
     ui_label_set_changed(g_val[F_RATE], rate);
     si_show(g_cell[F_RATE], !casting || open_sky_music);
 
     char vb[24];
     if(cur.genre[0]){ ui_label_set_changed(g_val[F_GENRE], cur.genre); si_show(g_cell[F_GENRE], 1); }
-    else { ui_label_set_changed(g_val[F_GENRE], "—"); si_show(g_cell[F_GENRE], open_sky_music); }
+    else { ui_label_set_changed(g_val[F_GENRE], "-"); si_show(g_cell[F_GENRE], open_sky_music); }
     si_fmt_bits(vb, sizeof vb, cur.bits);
-    if(cur.bits > 0){ ui_label_set_changed(g_val[F_DEPTH], vb); si_show(g_cell[F_DEPTH], 1); } else { ui_label_set_changed(g_val[F_DEPTH], "—"); si_show(g_cell[F_DEPTH], open_sky_music); }
+    if(cur.bits > 0){ ui_label_set_changed(g_val[F_DEPTH], vb); si_show(g_cell[F_DEPTH], 1); } else { ui_label_set_changed(g_val[F_DEPTH], "-"); si_show(g_cell[F_DEPTH], open_sky_music); }
     si_fmt_kbps(vb, sizeof vb, cur.kbps);
-    if(cur.kbps > 0){ ui_label_set_changed(g_val[F_BITRATE], vb); si_show(g_cell[F_BITRATE], 1); } else { ui_label_set_changed(g_val[F_BITRATE], "—"); si_show(g_cell[F_BITRATE], open_sky_music); }
+    if(cur.kbps > 0){ ui_label_set_changed(g_val[F_BITRATE], vb); si_show(g_cell[F_BITRATE], 1); } else { ui_label_set_changed(g_val[F_BITRATE], "-"); si_show(g_cell[F_BITRATE], open_sky_music); }
     si_fmt_channels(vb, sizeof vb, cur.channels);
-    if(cur.channels > 0){ ui_label_set_changed(g_val[F_CHANNELS], vb); si_show(g_cell[F_CHANNELS], 1); } else { ui_label_set_changed(g_val[F_CHANNELS], "—"); si_show(g_cell[F_CHANNELS], open_sky_music); }
+    if(cur.channels > 0){ ui_label_set_changed(g_val[F_CHANNELS], vb); si_show(g_cell[F_CHANNELS], 1); } else { ui_label_set_changed(g_val[F_CHANNELS], "-"); si_show(g_cell[F_CHANNELS], open_sky_music); }
     si_fmt_size(vb, sizeof vb, cur.size);
-    if(cur.size > 0){ ui_label_set_changed(g_val[F_SIZE], vb); si_show(g_cell[F_SIZE], 1); } else { ui_label_set_changed(g_val[F_SIZE], "—"); si_show(g_cell[F_SIZE], open_sky_music); }
+    if(cur.size > 0){ ui_label_set_changed(g_val[F_SIZE], vb); si_show(g_cell[F_SIZE], 1); } else { ui_label_set_changed(g_val[F_SIZE], "-"); si_show(g_cell[F_SIZE], open_sky_music); }
     char folder[TRACK_PATH_MAX]; si_fmt_folder(folder, sizeof folder, st->path);
     if(folder[0]){ ui_label_set_changed(g_val[F_FOLDER], folder); si_show(g_cell[F_FOLDER], 1); }
-    else { ui_label_set_changed(g_val[F_FOLDER], "—"); si_show(g_cell[F_FOLDER], open_sky_music); }
+    else { ui_label_set_changed(g_val[F_FOLDER], "-"); si_show(g_cell[F_FOLDER], open_sky_music); }
 
     char dur[20]="-";
     if(st->duration_ms>0){
@@ -574,13 +572,11 @@ void songinfo_set(const track_state_t *st)
         if(h>0) snprintf(dur,sizeof dur,"%ld:%02ld:%02ld", h, m, s);   /* long books: H:MM:SS */
         else    snprintf(dur,sizeof dur,"%ld:%02ld", m, s);
     }
-    if(open_sky_music && !strcmp(dur, "-")) snprintf(dur, sizeof dur, "—");
     ui_label_set_changed(g_val[F_DURATION], dur);
 
     /* file basename */
     const char *base=strrchr(st->path,'/'); base = base?base+1:st->path;
     ui_label_set_changed(g_val[F_FILE], base[0]?base:"-");
-    if(open_sky_music && !base[0]) ui_label_set_changed(g_val[F_FILE], "—");
 
     /* Audiobook: relabel to "Book details" and turn the Album slot into reading progress. */
     if(ui_label_input_changed(g_header, book ? "Book details" : "Song Info")) theme_title_text(g_header, book ? "Book details" : "Song Info");
