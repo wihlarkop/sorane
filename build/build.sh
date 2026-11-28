@@ -13,9 +13,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."          # installer/
 
-VENV=build/venv
-[ -d "$VENV" ] || python3 -m venv "$VENV"
-"$VENV/bin/pip" install --quiet --upgrade pip pyinstaller -r requirements.txt
+UV=$(command -v uv || true)
+[ -n "$UV" ] || { echo "ERROR: uv is required for the locked build environment." >&2; exit 2; }
+"$UV" sync --locked --python python3 --extra gui --extra tui --group build
+VENV=.venv
 
 # sanity: the vendor dir for this host must exist
 tag=$("$VENV/bin/python" - <<'PY'
@@ -28,7 +29,7 @@ PY
 )
 [ -d "vendor/$tag" ] || { echo "ERROR: vendor/$tag missing - add native tools for this host first." >&2; exit 2; }
 
-"$VENV/bin/pyinstaller" --clean --noconfirm \
+"$UV" run --project . --locked --no-sync --extra gui --extra tui --group build -- python -m PyInstaller --clean --noconfirm \
   --distpath build/dist --workpath build/work \
   build/diskos-installer.spec
 

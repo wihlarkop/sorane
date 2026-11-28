@@ -272,6 +272,17 @@ def cmd_restore_stock(args):
     return 0 if r.get("ok") else (3 if r.get("aborted") else 1)
 
 
+def cmd_tui(args):
+    """Launch the interactive terminal frontend; it locks only real operations."""
+    from diskos_installer import tui
+    return tui.main()
+
+
+def tui_main():
+    """Console-script entry point for the optional Textual frontend."""
+    return main(["tui"])
+
+
 def cmd_dry_run(args):
     """Run a deterministic simulation without a lock, device probe, or production effects."""
     result = service.run_simulation(args.scenario, CLIReporter())
@@ -309,6 +320,7 @@ def build_parser():
     sub = p.add_subparsers(dest="cmd", required=False)
 
     sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    sub.add_parser("tui", help="launch the interactive terminal installer")
     dry = sub.add_parser("dry-run", help="simulate an installer workflow offline; never accesses a device")
     dry.add_argument("--scenario", choices=[scenario.key for scenario in SCENARIOS],
                      default="install-success", help="deterministic fixture scenario")
@@ -374,7 +386,7 @@ def _main(argv=None):
         return firmware_fetch.helper_main(child_args)
     args = build_parser().parse_args(argv)
     # Simulation intentionally bypasses the device lock and all production probes.
-    if getattr(args, "cmd", None) == "dry-run":
+    if getattr(args, "cmd", None) in ("dry-run", "tui"):
         return args.func(args)
     # no subcommand, or 'gui' -> launch the graphical installer (under the lock)
     if getattr(args, "cmd", None) in (None, "gui"):

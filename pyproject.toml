@@ -1,4 +1,4 @@
-﻿[project]
+[project]
 name = "sorane-installer"
 version = "0.1.0"
 description = "Cross-platform installer for diskOS on the FiiO SNOWSKY DISC"
@@ -18,11 +18,13 @@ gui = ["ttkbootstrap==2.2.7"]
 tui = ["textual==8.2.8"]
 
 [project.scripts]
+diskos-installer = "diskos_installer.__main__:main"
 sorane-installer = "diskos_installer.__main__:main"
-sorane-installer-tui = "diskos_installer.tui:main"
+sorane-installer-tui = "diskos_installer.__main__:tui_main"
 
 [dependency-groups]
 dev = ["pytest==8.4.2"]
+build = ["pyinstaller==6.16.0"]
 
 [build-system]
 requires = ["hatchling==1.28.0"]

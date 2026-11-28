@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 diskOS contributors
 """Offline, fixture-backed installer workflow simulation.
 
@@ -80,6 +80,11 @@ def run_simulation(key, rep, *, cancel=None):
                 rep.warning("Recovery required: the simulated write result is unknown.")
                 rep.error(selected.detail)
                 return {"ok": False, "recovery_required": True, "simulated": True,
+                        "scenario": selected.key, "action": selected.action}
+            if selected.outcome == "cancelled":
+                rep.warning(selected.detail)
+                rep.status("Simulation cancelled. No device was accessed or changed.")
+                return {"ok": False, "aborted": True, "simulated": True,
                         "scenario": selected.key, "action": selected.action}
             rep.warning(selected.detail)
             rep.error("Simulated workflow stopped before the device write.")
