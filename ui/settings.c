@@ -691,7 +691,7 @@ static const char *const OPT_NPSTYLE[] = { "Cover", "Vinyl" };
 static const char *const OPT_APPEARANCE[] = { "Dark", "Light" };
 static const char *const OPT_FONTSIZE[] = { "Small", "Medium", "Large" };
 static const char *const OPT_ALBUMVIEW[] = { "List", "Cover Flow" };
-static const char *const OPT_SAVERSTYLE[] = { "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Custom" };
+static const char *const OPT_SAVERSTYLE[] = { "Cover", "Analog", "Minimal", "Digital", "Vinyl", "Custom", "Open Sky" };
 static const char *const OPT_OLDTAGS[] = { "Auto", "Western", "Cyrillic" };
 static const char *const OPT_BOOTDEF[] = { "diskOS", "Stock" };
 static const char *const OPT_ARTCACHE[] = { "Covers only","When Idle","Idle & Charging" };
@@ -753,7 +753,7 @@ static const setting_t TABLE[] = {
     { "Display", "Music and Home", "Now Playing", ST_CYCLER, "np_style",   0,0,0, OPT_NPSTYLE, 2, NULL, apply_np_style, 0 },
     { "Display", "Music and Home", "Weather on Home", ST_TOGGLE, "weather_on", 0,1,1, NULL, 0, NULL, apply_weather, 1 },
     { "Display", "Screensaver", "Screensaver", ST_CYCLER, "saver_idx",  0,0,0, OPT_POWER, 5, NULL, NULL, 2 },
-    { "Display", "Screensaver", "Saver Style", ST_CHOICE, "saver_style", 0,0,0, OPT_SAVERSTYLE, 6, NULL, NULL, 0 },
+    { "Display", "Screensaver", "Saver Style", ST_CHOICE, "saver_style", 0,0,0, OPT_SAVERSTYLE, 7, NULL, NULL, 0 },
     { "Display", "Screensaver", "Screen Off",  ST_CYCLER, "screenoff_idx", 0,0,0, OPT_POWER, 5, NULL, NULL, 3 },
     /* ---- Library ---- */
     { "Library", "Browsing", "Artists",     ST_CYCLER, "artist_class", 0,0,0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0 },
@@ -1000,7 +1000,7 @@ static void detail_cycle_cb(lv_event_t *e){
 static lv_obj_t *make_list(lv_obj_t *root);
 static lv_obj_t *setting_card(lv_obj_t *list);
 static void detail_choice_async(void *u){ (void)u; setting_detail_refresh(); }
-/* ---- Saver Style page (slice 17a): six choices, the sixth is Custom (saver.c SAVER_STYLE_CUSTOM) ---- */
+/* ---- Saver Style page: existing indices stay fixed; Custom is 5 and Open Sky is the additive style at 6. ---- */
 #define SS_CUSTOM 5
 static int is_saver_row(const setting_t *s){ return s && s->cfg_key && !strcmp(s->cfg_key, "saver_style"); }
 /* The one writer of the Custom selection: this page, and a successful Use Image (decision 80). */

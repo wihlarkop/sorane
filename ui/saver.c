@@ -24,6 +24,7 @@
  *   1 Analog  - round analog clock face (hour/minute hands) + date
  *   2 Minimal - just the big time, centered, black
  *   3 Digital - big clock + date + weather, no art, no track (clean info)
+ *   6 Open Sky - role-based day/night sky, clock/date, and an optional compact track card
  * Any touch wakes (handled in main.c). Kept cheap: static blit + labels;
  * analog hands recompute only on the ~10s clock tick. */
 
@@ -35,6 +36,9 @@ static lv_font_t s_swfont;   /* montserrat_16 + weather-icon fallback */
 
 static lv_timer_t *g_analog_timer;
 static lv_obj_t *g_bg;
+static lv_obj_t *g_sky_card;
+static lv_obj_t *g_sky_empty;
+static lv_obj_t *g_sky_empty_mark;
 static lv_obj_t *g_clock;
 static void saver_clock_style_cb(lv_event_t *e);   /* refits the time when the theme changes its face */
 static void saver_clock_fit(void);                  /* lays out the time (+ AM/PM beside it, hidden with the clock) */
@@ -51,6 +55,7 @@ static lv_obj_t *g_root;   /* the saver's screen root */
  * saver_dark): the GIF object (its destructor closes the decoder and the file and deletes its timer), the overlay
  * group, the decode-cache entry of a still, and the weather hold. Hiding it would leave all of those running. ---- */
 #define SAVER_STYLE_CUSTOM   5
+#define SAVER_STYLE_OPENSKY  6
 #define SAVER_STYLE_FALLBACK 2   /* Minimal: what a missing or corrupt image shows */
 typedef struct {
     lv_obj_t *box, *img;
@@ -88,6 +93,7 @@ static int g_have_track = 0; /* is a track currently loaded? The art savers (Cov
 static int g_style = -1;   /* currently-applied style */
 static int g_song_dirty = 1;  /* an input of the tick's layout changed (a text, the style): run it on the next tick */
 static int blue_saver(void){ return !strcmp(theme_kit()->id, "blueprint"); }
+static int opensky_saver(void){ return !strcmp(theme_kit()->id, "Open Sky"); }
 static void blue_song_layout(void){
     if(!blue_saver() || !g_clock || !theme_kit()->saver) return;
     saver_parts_t sp = { lv_obj_get_parent(g_clock), g_clock, g_date, g_weather, g_track, g_artist, g_face, g_style };
@@ -440,6 +446,7 @@ static int term_saver(void){ return !strcmp(theme_kit()->id, "terminal"); }
 static int bauh_saver(void){ return !strcmp(theme_kit()->id, "bauhaus"); }
 static int stone_saver(void){ return !strcmp(theme_kit()->id, "stone"); }
 static int zine_saver(void){ return !strcmp(theme_kit()->id, "zine"); }
+static int sky_style(void){ return g_style == SAVER_STYLE_OPENSKY && opensky_saver(); }
 static int analog_y(void){ return default_saver() || something_saver() || hifi_saver() || term_saver() || bauh_saver() || blue_saver() || stone_saver() || zine_saver() ? 138 : CY; }
 
 static lv_obj_t *mk(lv_obj_t *p, const lv_font_t *font, lv_color_t c, int y)
@@ -546,13 +553,16 @@ void saver_vinyl_spin(int want)
 static void song_visibility(void){
     if(cu_on()) return;   /* Custom keeps its own container: the built-in song labels stay hidden */
     int hifi = hifi_saver();
-    int show = default_saver() || something_saver() || hifi || term_saver() || bauh_saver() || blue_saver() || stone_saver() || zine_saver()
+    int show = sky_style() ? g_have_track :
+               default_saver() || something_saver() || hifi || term_saver() || bauh_saver() || blue_saver() || stone_saver() || zine_saver()
                ? g_playing && g_have_track : cfg_get_int("saver_style", 0) == 0;
     /* Vinyl is the cover alone (owner 2026-10-07: no song label on the spinning saver); with no cover to spin the
      * label stays, so the saver never goes blank */
     if (g_style == 4 && g_vinyl && !lv_obj_has_flag(g_vinyl, LV_OBJ_FLAG_HIDDEN)) show = 0;
     if(g_track){ if(show) lv_obj_remove_flag(g_track, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_track, LV_OBJ_FLAG_HIDDEN); }
     if(g_artist){ if(show) lv_obj_remove_flag(g_artist, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_artist, LV_OBJ_FLAG_HIDDEN); }
+    if(g_sky_card){ if(sky_style() && g_have_track) lv_obj_remove_flag(g_sky_card, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_sky_card, LV_OBJ_FLAG_HIDDEN); }
+    if(g_sky_empty){ if(sky_style() && !g_have_track) lv_obj_remove_flag(g_sky_empty, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_sky_empty, LV_OBJ_FLAG_HIDDEN); }
     if(zine_saver()){
         extern void kit_zine_song_visibility(int show);
         kit_zine_song_visibility(show);
@@ -727,6 +737,7 @@ int saver_custom_preview_on(void){ return g_cp.box != NULL; }
 static int saver_resolve_style(int want)
 {
     g_cfg_style = want;
+    if(want == SAVER_STYLE_OPENSKY && !opensky_saver()) return 3;  /* Other kits retain Digital. */
     if(want != SAVER_STYLE_CUSTOM){ cu_stop(&g_cu); return want; }
     if(cu_on()) return SAVER_STYLE_CUSTOM;
     if(screen_current() != SCR_SAVER || !ui_screen_backlight_on()) return SAVER_STYLE_FALLBACK;
@@ -751,6 +762,7 @@ static void relayout(int style)
     int cover  = (style == 0);
     int minim  = (style == 2);
     int vinyl  = (style == 4);
+    int sky    = (style == SAVER_STYLE_OPENSKY && opensky_saver());
     /* a unique theme's clock + date block sits on the round screen's optical centre (Default keeps its layout) */
     int theme_dy = (theme_def() && style == 3) ? 24 : 0;   /* Cover keeps its stack: with a track it is centred */
 
@@ -758,6 +770,51 @@ static void relayout(int style)
      * idle player when the style changes or the saver is entered manually) */
     if (g_bg) { if (cover && g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
                 else                        lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN); }
+
+    /* The Open Sky option uses the active Open Sky day/night palette roles. */
+    if(g_root){
+        if(sky){
+            lv_obj_set_style_bg_color(g_root, TC(DECOR_1), 0);
+            lv_obj_set_style_bg_grad_color(g_root, TC(CANVAS), 0);
+            lv_obj_set_style_bg_grad_dir(g_root, LV_GRAD_DIR_VER, 0);
+            lv_obj_set_style_bg_main_stop(g_root, 0, 0);
+            lv_obj_set_style_bg_grad_stop(g_root, 255, 0);
+            lv_obj_set_style_bg_grad_opa(g_root, LV_OPA_COVER, 0);
+        }else{
+            lv_obj_set_style_bg_color(g_root, TC(CANVAS), 0);
+            lv_obj_set_style_bg_grad_opa(g_root, LV_OPA_TRANSP, 0);
+        }
+    }
+    if(g_sky_card){
+        lv_obj_set_size(g_sky_card, 220, 76);
+        lv_obj_set_pos(g_sky_card, 70, 211);
+        lv_obj_set_style_radius(g_sky_card, 22, 0);
+        lv_obj_set_style_bg_color(g_sky_card, TC(SURFACE_RAISED), 0);
+        lv_obj_set_style_bg_opa(g_sky_card, theme_variant() ? LV_OPA_60 : LV_OPA_20, 0);
+        lv_obj_set_style_border_color(g_sky_card, TC(OUTLINE_BRIGHT), 0);
+        lv_obj_set_style_border_opa(g_sky_card, theme_variant() ? LV_OPA_70 : LV_OPA_20, 0);
+        lv_obj_set_style_border_width(g_sky_card, 1, 0);
+    }
+    if(g_bg && sky){
+        lv_obj_set_size(g_bg, 52, 52);
+        lv_obj_set_pos(g_bg, 82, 223);
+        lv_image_set_scale(g_bg, 37);  /* 360 px source cover to the 52 px card thumbnail */
+        lv_obj_set_style_image_recolor_opa(g_bg, 0, 0);
+        lv_obj_set_style_image_opa(g_bg, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(g_bg, 12, 0);
+        lv_obj_set_style_clip_corner(g_bg, true, 0);
+        if(g_have_track) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(g_bg);
+    }else if(g_bg){
+        lv_obj_set_size(g_bg, 360, 360);
+        lv_obj_align(g_bg, LV_ALIGN_CENTER, 0, 0);
+        lv_image_set_scale(g_bg, 256);
+        lv_obj_set_style_image_recolor(g_bg, TC(IMAGE_TINT), 0);
+        lv_obj_set_style_image_recolor_opa(g_bg, 185, 0);
+        lv_obj_set_style_image_opa(g_bg, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(g_bg, 0, 0);
+        lv_obj_set_style_clip_corner(g_bg, false, 0);
+    }
 
     /* vinyl: just the spinning square cover (shown only in vinyl style + when a cover
      * has been decoded; saver_show_sync/saver_set_track drive the decode + visibility) */
@@ -787,7 +844,7 @@ static void relayout(int style)
     if (g_clock) {
         if (analog || vinyl) lv_obj_add_flag(g_clock, LV_OBJ_FLAG_HIDDEN);
         else { lv_obj_remove_flag(g_clock, LV_OBJ_FLAG_HIDDEN);
-               lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, minim ? 150 : 110 + theme_dy); }
+               lv_obj_align(g_clock, LV_ALIGN_TOP_MID, 0, sky ? 48 : minim ? 150 : 110 + theme_dy); }
         saver_clock_fit();   /* a style without a clock (Analog, Vinyl) must hide the AM/PM beside it too, now */
     }
     /* date: every style except vinyl, position varies */
@@ -797,12 +854,53 @@ static void relayout(int style)
                /* under the clock with room for the theme's clock face (Default's 40 px face: 170 / 206 as before) */
                int lh = lv_font_get_line_height(TF(SAVER_CLOCK));
                int below = minim ? 56 : 60; if (lh + 12 > below) below = lh + 12;
-               lv_obj_align(g_date, LV_ALIGN_TOP_MID, 0, analog ? 250 : (minim ? 150 : 110 + theme_dy) + below); }
+               lv_obj_align(g_date, LV_ALIGN_TOP_MID, 0, sky ? 126 : analog ? 250 : (minim ? 150 : 110 + theme_dy) + below); }
     }
     /* weather: Cover + Digital, 30 px under the date (Default: y 200 as before) */
     if (g_weather) { if (cover || style == 3){ lv_obj_remove_flag(g_weather, LV_OBJ_FLAG_HIDDEN);
                          if (g_date){ lv_obj_update_layout(g_date); lv_obj_align(g_weather, LV_ALIGN_TOP_MID, 0, lv_obj_get_y(g_date) + 30); } }
                      else lv_obj_add_flag(g_weather, LV_OBJ_FLAG_HIDDEN); }
+    if(g_sky_empty){
+        lv_obj_set_size(g_sky_empty, 36, 36);
+        lv_obj_set_style_radius(g_sky_empty, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(g_sky_empty, TC(SURFACE_RAISED), 0);
+        lv_obj_set_style_bg_opa(g_sky_empty, theme_variant() ? LV_OPA_30 : LV_OPA_10, 0);
+        lv_obj_set_style_border_width(g_sky_empty, 0, 0);
+        lv_obj_set_pos(g_sky_empty, 162, 224);
+    }
+    if(g_sky_empty_mark){
+        lv_obj_set_style_text_color(g_sky_empty_mark, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_text_font(g_sky_empty_mark, TF(UI_24), 0);
+        lv_obj_center(g_sky_empty_mark);
+    }
+    if(g_track && sky){
+        lv_obj_set_width(g_track, 142);
+        lv_obj_set_style_text_align(g_track, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_font(g_track, TF(USER_16), 0);
+        lv_obj_set_style_text_color(g_track, TC(TEXT_PRIMARY), 0);
+        lv_obj_set_pos(g_track, 145, 228);
+        lv_obj_move_foreground(g_track);
+    }else if(g_track){
+        lv_obj_set_width(g_track, 320);
+        lv_obj_set_style_text_align(g_track, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(g_track, default_saver() ? TF(UI_18) : TF(UI_16), 0);
+        lv_obj_set_style_text_color(g_track, TC(TEXT_PRIMARY), 0);
+        lv_obj_align(g_track, LV_ALIGN_TOP_MID, 0, 254);
+    }
+    if(g_artist && sky){
+        lv_obj_set_width(g_artist, 142);
+        lv_obj_set_style_text_align(g_artist, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_font(g_artist, TF(USER_14), 0);
+        lv_obj_set_style_text_color(g_artist, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_pos(g_artist, 145, 251);
+        lv_obj_move_foreground(g_artist);
+    }else if(g_artist){
+        lv_obj_set_width(g_artist, 320);
+        lv_obj_set_style_text_align(g_artist, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(g_artist, default_saver() ? TF(UI_16) : TF(UI_14), 0);
+        lv_obj_set_style_text_color(g_artist, TC(TEXT_MUTED), 0);
+        lv_obj_align(g_artist, LV_ALIGN_TOP_MID, 0, 278);
+    }
     if (theme_kit()->saver) {                         /* the active theme's touches on this style */
         saver_parts_t sp = { lv_obj_get_parent(g_clock), g_clock, g_date, g_weather, g_track, g_artist, g_face, style };
         theme_kit()->saver(&sp);
@@ -824,6 +922,20 @@ void saver_create(lv_obj_t *root)
     lv_obj_set_style_image_recolor(g_bg, TC(IMAGE_TINT), 0);
     lv_obj_set_style_image_recolor_opa(g_bg, 185, 0);
     lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+
+    g_sky_card = lv_obj_create(root);
+    kit_keep(g_sky_card);
+    lv_obj_remove_style_all(g_sky_card);
+    lv_obj_clear_flag(g_sky_card, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(g_sky_card, LV_OBJ_FLAG_HIDDEN);
+    g_sky_empty = lv_obj_create(root);
+    kit_keep(g_sky_empty);
+    lv_obj_remove_style_all(g_sky_empty);
+    lv_obj_clear_flag(g_sky_empty, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    g_sky_empty_mark = lv_label_create(g_sky_empty);
+    kit_keep(g_sky_empty_mark);
+    lv_label_set_text(g_sky_empty_mark, "+");
+    lv_obj_add_flag(g_sky_empty, LV_OBJ_FLAG_HIDDEN);
 
     /* analog face: 12 hour ticks around a circle + hands + hub */
     for (int i = 0; i < 12; i++) {
@@ -1116,8 +1228,9 @@ void saver_set_track(const char *title, const char *artist, const void *backdrop
     if (g_bg) {
         if (g_have_track && backdrop_src) {
             lv_image_set_src(g_bg, backdrop_src);
-            if (g_style == 0) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_move_background(g_bg);
+            if (g_style == 0 || sky_style()) lv_obj_remove_flag(g_bg, LV_OBJ_FLAG_HIDDEN);
+            if(sky_style()) lv_obj_move_foreground(g_bg);
+            else lv_obj_move_background(g_bg);
         } else {
             lv_obj_add_flag(g_bg, LV_OBJ_FLAG_HIDDEN);   /* no track -> no backdrop art */
         }
