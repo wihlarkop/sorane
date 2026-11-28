@@ -2,6 +2,8 @@
 
 **A calmer, more personal listening experience for the FiiO SNOWSKY DISC.**
 
+Powered by [diskOS](https://github.com/b0hemia/diskOS).
+
 Sorane is a GPL-licensed, native music-player interface for the Disc's 360 × 360 round touchscreen. It brings original visual themes, a focused listening experience, and practical UX improvements to the device while retaining its existing audio engine, library, controls, and recovery mechanisms.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-459BD5?style=flat-square)](LICENSE) [![Status: In development](https://img.shields.io/badge/status-in%20development-4576B8?style=flat-square)](https://github.com/wihlarkop/sorane/issues/57)
