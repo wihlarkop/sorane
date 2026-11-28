@@ -43,6 +43,21 @@ static cw_view     g_un_view;
 static int         g_un_source; static unsigned g_un_attempt;
 static int         g_un_cast;          /* the list shows the Cast queue */
 
+static int un_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
+static void un_sky_backdrop(lv_obj_t *root){
+    if(!un_opensky()) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
+
 static void un_rebuild(void);
 
 static void un_fmt_dur(int ms, char *out, size_t n){
@@ -62,7 +77,19 @@ static lv_obj_t *un_note(const char *msg){
 }
 
 static void un_empty(const char *msg){
-    theme_kit()->empty_state(KIT_EMPTY_UPNEXT, un_note(msg));
+    lv_obj_t *note = un_note(msg);
+    theme_kit()->empty_state(KIT_EMPTY_UPNEXT, note);
+    if(un_opensky()){
+        lv_obj_set_width(note, 260);
+        lv_obj_set_style_pad_hor(note, 12, 0);
+        lv_obj_set_style_pad_ver(note, 14, 0);
+        lv_obj_set_style_radius(note, 16, 0);
+        lv_obj_set_style_bg_color(note, TC(SURFACE_RAISED), 0);
+        lv_obj_set_style_bg_opa(note, LV_OPA_70, 0);
+        lv_obj_set_style_border_width(note, 1, 0);
+        lv_obj_set_style_border_color(note, TC(BORDER), 0);
+        lv_obj_set_style_border_opa(note, LV_OPA_70, 0);
+    }
 }
 
 /* The list must still describe what is playing: same track (identity epoch), same queue row (an unknown pos_id on
@@ -163,8 +190,14 @@ static void un_add_row(int i){
     lv_obj_set_size(r, 268, 52);
     lv_obj_set_style_radius(r, 10, 0);
     lv_obj_set_style_bg_color(r, (cur ? TC(SURFACE_RAISED) : TC(SURFACE)), 0);
-    lv_obj_set_style_bg_opa(r, cur ? LV_OPA_COVER : LV_OPA_50, 0);
+    lv_obj_set_style_bg_opa(r, un_opensky() ? (cur ? LV_OPA_90 : LV_OPA_60) : (cur ? LV_OPA_COVER : LV_OPA_50), 0);
     lv_obj_set_style_bg_color(r, TC(RAISED_PRESSED), LV_STATE_PRESSED);
+    if(un_opensky()){
+        lv_obj_set_style_radius(r, 13, 0);
+        lv_obj_set_style_border_width(r, 1, 0);
+        lv_obj_set_style_border_color(r, cur ? TC(ACCENT_PRIMARY) : TC(BORDER), 0);
+        lv_obj_set_style_border_opa(r, cur ? LV_OPA_70 : LV_OPA_50, 0);
+    }
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     ui_on(r, un_edit_open, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i, "upnext.edit", UI_CORE);
     ui_on(r, un_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i, "upnext.un_row", UI_CORE);
@@ -307,6 +340,7 @@ static void un_watch_cb(lv_timer_t *t){
 void upnext_create(lv_obj_t *root){
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    un_sky_backdrop(root);
     ui_header(root, "Up Next");
 
     g_un_list = lv_obj_create(root);

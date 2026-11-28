@@ -20,8 +20,24 @@
 static long g_pid;
 static char g_name[160];
 static lv_obj_t *g_title_lbl, *g_song_list;
+static lv_obj_t *g_summary_lbl;
 static lv_obj_t *g_play_btn, *g_shuffle_btn;   /* LV_STATE_DISABLED when the playlist is empty */
 static lv_obj_t *g_menu, *g_dialog;   /* transient popups on lv_layer_top */
+
+static int plv_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
+static void plv_sky_backdrop(lv_obj_t *root){
+    if(!plv_opensky()) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
 
 /* Deletes async: callers run inside LV_EVENT_CLICKED handlers on descendants of *p, so a
  * synchronous lv_obj_del here would free the very button whose click is still being
@@ -99,6 +115,15 @@ static void plv_bind(row_slot_t *s, int fresh){
         kit_row_value(r,t,a,d,KIT_VALUE_DURATION);
     } else lv_obj_add_flag(d,LV_OBJ_FLAG_HIDDEN);
     indic_row_fit(r,t,a); theme_list_row(r);
+    if(plv_opensky()){
+        lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(r, LV_OPA_60, 0);
+        lv_obj_set_style_border_width(r, 1, 0);
+        lv_obj_set_style_border_color(r, TC(BORDER), 0);
+        lv_obj_set_style_border_opa(r, LV_OPA_60, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(r, LV_OPA_90, LV_STATE_PRESSED);
+    }
 }
 static int plv_reload_read(void){
     if(!g_song_list) return 0;
@@ -110,6 +135,14 @@ static int plv_reload_read(void){
     lv_obj_clean(g_song_list); lv_obj_scroll_to_y(g_song_list,0,LV_ANIM_OFF);
     theme_title_text(g_title_lbl,g_name);
     g_fill_n=n; g_two_line=0; g_row_height=46;
+    if(g_summary_lbl && plv_opensky()){
+        long long total_ms=0;
+        for(int i=0;i<n;i++) if(songs[i].dur_ms>0) total_ms+=songs[i].dur_ms;
+        char summary[64];
+        if(n==1) snprintf(summary,sizeof summary,"1 song  /  %lld min",(total_ms+30000)/60000);
+        else snprintf(summary,sizeof summary,"%d songs  /  %lld min",n,(total_ms+30000)/60000);
+        lv_label_set_text(g_summary_lbl,summary);
+    }
     pl_set_transport_enabled(n>0);
     if(!n){
         lv_obj_t *l=indic_label_create(g_song_list);
@@ -313,8 +346,14 @@ static lv_obj_t *icon_btn(lv_obj_t *root, int x, int y, int w, const char *sym,
     lv_obj_set_ext_click_area(b, 6);   /* easier hit, esp. the 36px menu button */
     lv_obj_set_style_radius(b, 14, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(b, plv_opensky() ? LV_OPA_70 : LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(b, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    if(plv_opensky()){
+        lv_obj_set_style_radius(b, 15, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_color(b, TC(BORDER), 0);
+        lv_obj_set_style_border_opa(b, LV_OPA_70, 0);
+    }
     ui_on(b, cb, LV_EVENT_CLICKED, NULL, "playlistview.cb", UI_CORE);
     lv_obj_t *l = indic_label_create(b);
     lv_label_set_text(l, sym);
@@ -328,16 +367,45 @@ static lv_obj_t *icon_btn(lv_obj_t *root, int x, int y, int w, const char *sym,
 void plview_create(lv_obj_t *root){
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    plv_sky_backdrop(root);
 
     g_title_lbl = ui_header_cb(root, "Playlist", back_cb);   /* shared header; dynamic title = playlist name */
     lv_obj_set_style_text_align(g_title_lbl, LV_TEXT_ALIGN_CENTER, 0);
     if(!ui_edge_nav()) lv_obj_align(g_title_lbl, LV_ALIGN_TOP_MID, 0, 30);   /* edge-nav themes place their own */
 
+    if(plv_opensky()){
+        lv_obj_t *cover = lv_obj_create(root);
+        lv_obj_remove_style_all(cover);
+        lv_obj_set_pos(cover, 53, 65);
+        lv_obj_set_size(cover, 46, 46);
+        lv_obj_set_style_radius(cover, 12, 0);
+        lv_obj_set_style_bg_color(cover, TC(SURFACE_RAISED), 0);
+        lv_obj_set_style_bg_opa(cover, LV_OPA_80, 0);
+        lv_obj_set_style_border_width(cover, 1, 0);
+        lv_obj_set_style_border_color(cover, TC(BORDER), 0);
+        lv_obj_set_style_border_opa(cover, LV_OPA_70, 0);
+        lv_obj_t *glyph = indic_label_create(cover);
+        lv_label_set_text(glyph, LV_SYMBOL_AUDIO);
+        lv_obj_set_style_text_font(glyph, TF(UI_20), 0);
+        lv_obj_set_style_text_color(glyph, TC(ACCENT_PRIMARY), 0);
+        lv_obj_center(glyph);
+
+        g_summary_lbl = indic_label_create(root);
+        lv_label_set_text(g_summary_lbl, "0 songs");
+        lv_obj_set_pos(g_summary_lbl, 108, 70);
+        lv_obj_set_size(g_summary_lbl, 196, 36);
+        lv_label_set_long_mode(g_summary_lbl, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_font(g_summary_lbl, TF(UI_14), 0);
+        lv_obj_set_style_text_color(g_summary_lbl, TC(TEXT_SECONDARY), 0);
+        lv_obj_set_style_text_align(g_summary_lbl, LV_TEXT_ALIGN_LEFT, 0);
+    } else g_summary_lbl = NULL;
+
     /* Play / Shuffle / 3-dots row */
     /* 84 + 6 + 108 + 6 + 36 = 240, centred (60..300): Shuffle is the longer word, and holds it in a monospace face */
     /* Play is the go colour: Default's green, a unique theme's own accent */
-    g_play_btn    = icon_btn(root, 60,  68, 84,  tr_sym(LV_SYMBOL_PLAY, "Play"),   theme_def() ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS), play_cb);
-    g_shuffle_btn = icon_btn(root, 150, 68, 108, tr_sym(LV_SYMBOL_SHUFFLE, "Shuffle"), TC(TEXT_PRIMARY), shuffle_cb);
+    int action_y = plv_opensky() ? 119 : 68;
+    g_play_btn    = icon_btn(root, 60,  action_y, 84,  tr_sym(LV_SYMBOL_PLAY, "Play"),   theme_def() ? TC(ACCENT_PRIMARY) : TC(STATUS_SUCCESS), play_cb);
+    g_shuffle_btn = icon_btn(root, 150, action_y, 108, tr_sym(LV_SYMBOL_SHUFFLE, "Shuffle"), TC(TEXT_PRIMARY), shuffle_cb);
     /* disabled (empty playlist): one neutral colour for both - 40% of a dark accent read as dead while
      * 40% of white still read as live, so the pair looked mismatched */
     lv_obj_t *tb[2] = { g_play_btn, g_shuffle_btn };
@@ -347,7 +415,7 @@ void plview_create(lv_obj_t *root){
     }
     /* "more/options" (edit/rename/delete). Drawn "three dots" - Apple-Music-style More - because the
      * bullet glyph isn't in this tree's montserrat; LV_SYMBOL_LIST misread as a track list. */
-    lv_obj_t *menu_btn = icon_btn(root, 264, 68, 36, "", TC(TEXT_SECONDARY), open_menu_cb);
+    lv_obj_t *menu_btn = icon_btn(root, 264, action_y, 36, "", TC(TEXT_SECONDARY), open_menu_cb);
     for(int i=0;i<3;i++){
         lv_obj_t *d = lv_obj_create(menu_btn);
         lv_obj_remove_style_all(d);
@@ -361,8 +429,8 @@ void plview_create(lv_obj_t *root){
 
     g_song_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_song_list);
-    lv_obj_set_pos(g_song_list, 41, 118);   /* its 268 px rows (5 px in) land centred on the screen */
-    lv_obj_set_size(g_song_list, 290, 226);
+    lv_obj_set_pos(g_song_list, 41, plv_opensky() ? 168 : 118);   /* its 268 px rows (5 px in) land centred on the screen */
+    lv_obj_set_size(g_song_list, 290, plv_opensky() ? 176 : 226);
     lv_obj_set_style_pad_bottom(g_song_list, 44, 0);   /* last row scrolls clear of the round bottom bezel */
     lv_obj_set_style_bg_opa(g_song_list, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(g_song_list, LV_FLEX_FLOW_COLUMN);
