@@ -72,16 +72,17 @@ static void opensky_home(const home_parts_t *p){
     lv_obj_clear_flag(p->nav_next, LV_OBJ_FLAG_HIDDEN);
 
     /* The mini-player is Home's sole glass card. Its 42px source artwork remains live and is shown 1:1. */
-    lv_obj_set_pos(p->np, 40, 255);
-    lv_obj_set_size(p->np, 280, 76);
+    /* Keep the full rounded card inside the 360px circular panel safe area. */
+    lv_obj_set_pos(p->np, 70, 234);
+    lv_obj_set_size(p->np, 220, 76);
     lv_obj_set_style_radius(p->np, 22, 0);
     lv_obj_set_style_bg_color(p->np, theme_variant() ? TC(SURFACE_RAISED) : TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(p->np, theme_variant() ? LV_OPA_70 : LV_OPA_60, 0);
     lv_obj_set_style_border_color(p->np, TC(OUTLINE_BRIGHT), 0);
     lv_obj_set_style_border_opa(p->np, LV_OPA_20, 0);
     lv_obj_set_style_border_width(p->np, 1, 0);
-    lv_obj_set_pos(p->np_thumb, 12, 10);
-    lv_obj_set_size(p->np_thumb, 52, 52);
+    lv_obj_set_pos(p->np_thumb, 10, 10);
+    lv_obj_set_size(p->np_thumb, 48, 48);
     lv_obj_set_style_radius(p->np_thumb, 12, 0);
     lv_obj_set_style_clip_corner(p->np_thumb, true, 0);
     lv_obj_set_style_bg_color(p->np_thumb, TC(ART_PLACEHOLDER), 0);
@@ -91,17 +92,17 @@ static void opensky_home(const home_parts_t *p){
     lv_obj_set_style_text_font(p->np_glyph, TF(UI_20), 0);
     lv_obj_set_style_text_color(p->np_glyph, TC(TEXT_PRIMARY), 0);
     lv_obj_center(p->np_glyph);
-    lv_obj_set_pos(p->np_title, 76, 15);
-    lv_obj_set_size(p->np_title, 146, 24);
+    lv_obj_set_pos(p->np_title, 68, 13);
+    lv_obj_set_size(p->np_title, 92, 24);
     lv_label_set_long_mode(p->np_title, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(p->np_title, TF(USER_16), 0);
     lv_obj_set_style_text_color(p->np_title, TC(TEXT_PRIMARY), 0);
-    lv_obj_set_pos(p->np_artist, 76, 40);
-    lv_obj_set_size(p->np_artist, 146, 20);
+    lv_obj_set_pos(p->np_artist, 68, 38);
+    lv_obj_set_size(p->np_artist, 92, 20);
     lv_label_set_long_mode(p->np_artist, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(p->np_artist, TF(USER_14), 0);
     lv_obj_set_style_text_color(p->np_artist, TC(TEXT_SECONDARY), 0);
-    lv_obj_set_pos(p->pp, 226, 13);
+    lv_obj_set_pos(p->pp, 164, 13);
     lv_obj_set_size(p->pp, 42, 42);
     lv_obj_set_style_radius(p->pp, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(p->pp, TC(ACCENT_PRIMARY), LV_STATE_PRESSED);
@@ -109,8 +110,8 @@ static void opensky_home(const home_parts_t *p){
     lv_obj_set_style_text_color(p->pp_label, TC(TEXT_PRIMARY), 0);
     lv_obj_set_style_text_font(p->pp_label, TF(UI_20), 0);
     lv_obj_center(p->pp_label);
-    lv_obj_set_pos(p->np_progress, 18, 68);
-    lv_obj_set_size(p->np_progress, 244, 2);
+    lv_obj_set_pos(p->np_progress, 12, 68);
+    lv_obj_set_size(p->np_progress, 196, 2);
     lv_obj_set_style_radius(p->np_progress, 1, LV_PART_MAIN);
     lv_obj_set_style_bg_color(p->np_progress, TC(CONTROL_TRACK), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(p->np_progress, LV_OPA_70, LV_PART_MAIN);

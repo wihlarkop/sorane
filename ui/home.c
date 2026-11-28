@@ -670,6 +670,10 @@ void home_create(lv_obj_t *root)
     lv_obj_t *nav_label = make_label(nav_content, tr("Library"), TF(UI_14), TC(TEXT_PRIMARY));
     lv_obj_set_width(nav_label, 130);
     lv_obj_align(nav_label, LV_ALIGN_BOTTOM_MID, 0, 0);
+    /* Carousel handlers use these bindings to update the active destination before opening it. */
+    g_home_nav_content = nav_content;
+    g_home_nav_icon = nav_icon;
+    g_home_nav_label = nav_label;
     lv_obj_t *nav_prev = lv_button_create(root);
     lv_obj_remove_style_all(nav_prev);
     lv_obj_set_pos(nav_prev, 68, 164);
