@@ -5,7 +5,7 @@
 Every visual decision lives here so every screen (Welcome, confirm, flashing, result) shares it:
   * tokens: colours, spacing scale, type scale (px at 100%)
   * STYLES: one table with the colours of every ttk style in every state (the tests read it too)
-  * apply(): turns the table into ttk styles; buttons are drawn pills (rose primary with a soft glow,
+  * apply(): turns the table into ttk styles; buttons are drawn pills (sage primary with a soft glow,
     hairline secondary), quiet text links, drawn radio/checkbox indicators
   * helpers: rule() hairlines, kicker() section labels, set_display() image titles, set_status() status dots,
     disclosure()/set_disclosure() chevrons, hero_disc() the pressed-disc image, wordmark()
@@ -14,25 +14,83 @@ Every visual decision lives here so every screen (Welcome, confirm, flashing, re
     image has a text or drawn fallback: a missing or broken file never stops the window.
 """
 
-BG = "#050506"
-SURFACE = "#121216"
-HOVER = "#1c1c20"
-PRESSED = "#242428"
-TEXT = "#f5f5f7"
-SECONDARY = "#b9b8b4"
-KICKER = "#908f8b"          # site --ink-3: section kickers, host line, quiet meta text
-DIVIDER = "#29292f"         # hairline rules between sections
-LINE = "#5f5f68"            # interactive outlines (entry, secondary buttons)
-ACCENT = "#ff375f"
-ACCENT_HOVER = "#ff6482"
-ACCENT_PRESSED = "#f02f58"
-FOCUS = "#ffb0c0"
-ON_ACCENT = "#0a0a0b"
-WARN = "#ffcc00"
-ERR = "#ff453a"
-OK = "#34c759"
-DISABLED = "#85858d"        # disabled text: dimmer, still legible
-PANEL = BG                  # sections sit on the ground, split by hairlines (no filled boxes)
+BG = "#111714"
+SURFACE = "#202824"
+HOVER = "#26312b"
+PRESSED = "#303832"
+TEXT = "#e9efe8"
+SECONDARY = "#aab6ac"
+KICKER = "#96a699"
+DIVIDER = "#35423a"
+LINE = "#59675d"
+ACCENT = "#a9d66a"
+ACCENT_HOVER = "#bce783"
+ACCENT_PRESSED = "#8fbd54"
+FOCUS = "#d8efb2"
+ON_ACCENT = "#172018"
+WARN = "#e9bd68"
+ERR = "#ef9687"
+OK = "#a9d66a"
+DISABLED = "#708077"
+PANEL = "#171f1b"
+THEME_MODE = "dark"
+_PALETTES = {
+    "dark": {"BG": "#111714", "SURFACE": "#202824", "HOVER": "#26312b", "PRESSED": "#303832",
+             "TEXT": "#e9efe8", "SECONDARY": "#aab6ac", "KICKER": "#96a699", "DIVIDER": "#35423a",
+             "LINE": "#59675d", "ACCENT": "#a9d66a", "ACCENT_HOVER": "#bce783", "ACCENT_PRESSED": "#8fbd54",
+             "FOCUS": "#d8efb2", "ON_ACCENT": "#172018", "WARN": "#e9bd68", "ERR": "#ef9687",
+             "OK": "#a9d66a", "DISABLED": "#708077", "PANEL": "#171f1b"},
+    "light": {"BG": "#f4f6f1", "SURFACE": "#ffffff", "HOVER": "#e9eee7", "PRESSED": "#dce4d9",
+              "TEXT": "#202a23", "SECONDARY": "#59675d", "KICKER": "#68766b", "DIVIDER": "#d8e0d6",
+              "LINE": "#9eac9f", "ACCENT": "#628a3b", "ACCENT_HOVER": "#52782f", "ACCENT_PRESSED": "#456928",
+              "FOCUS": "#3e681e", "ON_ACCENT": "#ffffff", "WARN": "#8a5b00", "ERR": "#b84334",
+              "OK": "#527a34", "DISABLED": "#7c887e", "PANEL": "#ffffff"},
+}
+
+def system_mode():
+    """Resolve Follow System conservatively without introducing a platform dependency."""
+    import sys
+    if sys.platform.startswith("win"):
+        try:
+            import winreg
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                 r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            return "light" if value else "dark"
+        except Exception:
+            pass
+    return "light"
+
+
+def set_mode(mode):
+    """Switch the palette tokens while retaining the approved Sorane identity."""
+    global THEME_MODE, BG, SURFACE, HOVER, PRESSED, TEXT, SECONDARY, KICKER, DIVIDER, LINE
+    global ACCENT, ACCENT_HOVER, ACCENT_PRESSED, FOCUS, ON_ACCENT, WARN, ERR, OK, DISABLED, PANEL, LOG
+    key = "light" if str(mode).lower() == "light" else "dark"
+    THEME_MODE = key
+    values = _PALETTES[key]
+    globals().update(values)
+    LOG = (SECONDARY, SURFACE)
+    _CHOICE.update({state: (TEXT if state != "disabled" else DISABLED, PANEL)
+                    for state in _CHOICE})
+    for name, states in {
+        "TButton": {"normal": (TEXT, BG), "hover": (TEXT, HOVER), "pressed": (TEXT, PRESSED), "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
+        "Accent.TButton": {"normal": (ON_ACCENT, ACCENT), "hover": (ON_ACCENT, ACCENT_HOVER), "pressed": (ON_ACCENT, ACCENT_PRESSED), "disabled": (DISABLED, PRESSED), "focus": (ON_ACCENT, ACCENT)},
+        "Link.TButton": {"normal": (SECONDARY, BG), "hover": (TEXT, BG), "pressed": (TEXT, BG), "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
+        "TEntry": {"normal": (TEXT, BG), "hover": (TEXT, BG), "disabled": (DISABLED, SURFACE), "focus": (TEXT, BG), "selected": (TEXT, BG)},
+        "TLabel": {"normal": (TEXT, BG)}, "Sub.TLabel": {"normal": (SECONDARY, BG)},
+        "Lede.TLabel": {"normal": (SECONDARY, BG)}, "Meta.TLabel": {"normal": (KICKER, BG)},
+        "Kicker.TLabel": {"normal": (KICKER, BG)}, "H.TLabel": {"normal": (TEXT, BG)},
+        "Title.TLabel": {"normal": (TEXT, BG)}, "Panel.TLabel": {"normal": (TEXT, PANEL)},
+        "PanelSub.TLabel": {"normal": (SECONDARY, PANEL)}, "Brand.TLabel": {"normal": (SECONDARY, BG)},
+        "TFrame": {"normal": (TEXT, BG)}, "Panel.TFrame": {"normal": (TEXT, PANEL)},
+    }.items():
+        if name in STYLES:
+            STYLES[name].update(states)
+    for name in ("TRadiobutton", "Panel.TRadiobutton", "TCheckbutton", "Panel.TCheckbutton"):
+        if name in STYLES:
+            STYLES[name].update(_CHOICE)
+    return key
 
 # vertical rhythm (px at 100% scaling): one place to tighten or loosen the window
 SP = {"xs": 2, "s": 4, "m": 8, "l": 12, "xl": 20, "xxl": 28}
@@ -62,7 +120,7 @@ STYLES = {
     # secondary: hairline pill on the ground
     "TButton": {"normal": (TEXT, BG), "hover": (TEXT, HOVER), "pressed": (TEXT, PRESSED),
                 "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
-    # primary: rose pill
+    # primary: sage pill
     "Accent.TButton": {"normal": (ON_ACCENT, ACCENT), "hover": (ON_ACCENT, ACCENT_HOVER),
                        "pressed": (ON_ACCENT, ACCENT_PRESSED), "disabled": (DISABLED, PRESSED),
                        "focus": (ON_ACCENT, ACCENT)},
@@ -216,7 +274,7 @@ def _radio_image(root, size, bg, ring, dot):
 
 def _pill_skin(root, w, h, m, fill, border, glow, ring, bg):
     """Button skin: a pill of height h - m[1] - m[3] inside margins m=(l, t, r, b), with an optional 1px border,
-    a soft glow cast below it (site .btn: rose light under the button) and an optional focus ring."""
+    a soft glow cast below it (site .btn: soft sage light under the button) and an optional focus ring."""
     ml, mt, mr, mb = m
     ph = h - mt - mb
     rad = ph / 2
@@ -363,7 +421,7 @@ def checkbox_style(root, st, fonts):
 
 
 def radio_style(root, st):
-    """Drawn radio indicators: hairline ring, rose ring + dot when selected, pink ring on focus."""
+    """Drawn radio indicators: hairline ring, sage ring + dot when selected, pale sage ring on focus."""
     size = indicator_size(root)
     gap = hang(root) - size
     keep = root._diskos_radio_imgs = []
@@ -431,15 +489,23 @@ def _button_skins(root, st, fonts):
         st.configure(name, padding=(pad_x, pad_t, pad_x, pad_b), anchor="center", width=0)
 
 
-def apply(root, fonts):
-    """Configure ttk (clam) for every widget class the installer uses, in every state."""
+def apply(root, fonts, preference=None):
+    """Apply ttkbootstrap base themes and the Sorane component palette."""
     from tkinter import ttk
+    if preference is not None:
+        set_mode(preference)
     _FONTS["f"] = fonts
-    st = ttk.Style(root)
     try:
-        st.theme_use("clam")
-    except Exception:
-        pass
+        from ttkbootstrap import Style as BootstrapStyle
+        root._diskos_bootstrap_style = BootstrapStyle(theme="darkly" if THEME_MODE == "dark" else "flatly")
+    except ImportError:
+        root._diskos_bootstrap_style = None
+    st = ttk.Style(root)
+    if root._diskos_bootstrap_style is None:
+        try:
+            st.theme_use("clam")
+        except Exception:
+            pass
     root.configure(bg=BG)
     root._diskos_fonts = fonts
     # buttons: colours from STYLES; shape from the drawn skins (flat clam boxes if drawing fails)
@@ -761,7 +827,7 @@ KV_LABEL_W = 200            # confirm summary: kicker column
 MAX_WINDOW_H = 700          # the whole window must fit a 1366x768 laptop; taller content scrolls
 
 BORDER = {"quiet": DIVIDER, "line": LINE, "warn": WARN, "err": ERR}
-STATUS_COLOUR = {"ok": OK, "err": ERR}
+STATUS_COLOUR = {"ok": OK, "warn": WARN, "err": ERR}
 
 
 def title(parent, text="", level="h", wrap=None):

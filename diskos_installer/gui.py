@@ -21,6 +21,7 @@ import time
 
 from diskos_installer import (__version__, bundle, errors, firmware_catalogue, firmware_download, firmware_resolve,
                               gui_theme, imagebuild, platform_probe, readiness, service, state, windows_usb)
+from diskos_installer.application.simulation import SCENARIOS
 from diskos_installer.reporter import QueueReporter
 
 ACCENT, BG, FG, SUBFG = gui_theme.ACCENT, gui_theme.BG, gui_theme.TEXT, gui_theme.SECONDARY
@@ -37,9 +38,9 @@ MB = 10 ** 6
 
 # mode -> (title, one-line intro, primary button label)
 MODE_TEXT = {
-    "install": ("Install diskOS",
-                "Uses the official FiiO firmware for your Disc, builds diskOS from it and flashes it over USB.",
-                "Install diskOS..."),
+    "install": ("Device Overview",
+                "Review your Disc, firmware and recovery status before you install or update Sorane.",
+                "Install Sorane"),
     "restore": ("Restore stock firmware",
                 "Reflashes bone-stock firmware and removes diskOS from the Disc.",
                 "Restore stock firmware..."),
@@ -55,7 +56,7 @@ WRAP = gui_theme.WRAP
 # confirmation dialog
 ACK_TEXT = "I understand and will keep the USB cable connected until it finishes."
 BEGIN_TEXT = "Begin flash (~20 min)"
-CONFIRM_TITLE = {"install": "Install diskOS", "restore-stock": "Restore stock firmware",
+CONFIRM_TITLE = {"install": "Install Sorane", "restore-stock": "Restore stock firmware",
                  "remove-tool": "Remove installer data"}
 DEV_CONFIRM_NOTE = ("Dev build: an always-on passwordless root shell over USB. "
                     "Development devices only, never an everyday one.")
@@ -66,7 +67,7 @@ FLASH_LOCK_NOTE = ("Closing this window is blocked until the flash finishes. "
 # Wording is based on the engine: service.py do_install rep.ok (L230), do_restore rep.ok (L319), do_remove (L328, L347),
 # docs/INSTALL.md L85-86 and INSTALL.md L123/L132 for first boot. Sources per sentence: merge/HANDOFF.md.
 SUCCESS_TEXT = {
-    "install": ("diskOS is installed", "diskOS was written to the Disc and checked.",
+    "install": ("Sorane is installed", "Sorane was written to the Disc and checked.",
                 "Turn the Disc off and on again. On the first start it finishes setting up diskOS by itself."),
     "restore": ("Stock firmware restored", "The Disc has FiiO's stock firmware again.",
                 "Turn the Disc off and on again to start the stock firmware."),
@@ -193,13 +194,17 @@ class App:
         self._saved_pack = []
         self._stage_start = self._flash_start = self._expect_secs = self._progress = None
 
-        root.title("diskOS Installer")
-        root.minsize(620, 360)
+        self._simulation_mode = False
+        self._special_saved_pack = None
+        self.theme_preference = "Dark"
+        root.title("Sorane Installer")
+        root.minsize(820, 520)
         root.protocol("WM_DELETE_WINDOW", self._on_close)
         root.bind("<Destroy>", self._on_destroy, add="+")
 
         self._build_style()
         self._build_widgets()
+        self._applied_theme_mode = "dark"
         self._refresh_state_labels()
         self.root.after(80, self._drain)
         self.root.after(1000, self._tick_elapsed)
@@ -213,7 +218,7 @@ class App:
         self.fonts = fonts              # keep every Font (incl. brand): Tk fonts die with their Python object
         self.f_title, self.f_h, self.f_b = fonts["title"], fonts["h"], fonts["b"]
         self.f_sub, self.f_btn, self.f_mono = fonts["sub"], fonts["btn"], fonts["mono"]
-        gui_theme.apply(self.root, fonts)
+        gui_theme.apply(self.root, fonts, self.theme_preference)
 
     # ---- layout ------------------------------------------------------------
     def _make_body(self):
@@ -221,8 +226,29 @@ class App:
         taller than the screen allows (small laptops, 125% scaling). Otherwise the window fits the content."""
         import tkinter as tk
         ttk = self.ttk
-        self._canvas = tk.Canvas(self.root, bg=BG, highlightthickness=0, bd=0, height=1)
-        self._vbar = ttk.Scrollbar(self._canvas.master, orient="vertical", command=self._canvas.yview)
+        self.shell = ttk.Frame(self.root)
+        self.shell.pack(fill="both", expand=True)
+        self.sidebar = ttk.Frame(self.shell, style="TFrame", width=166)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
+        self.content = ttk.Frame(self.shell, style="TFrame")
+        self.content.pack(side="left", fill="both", expand=True)
+        ttk.Label(self.sidebar, text="SORANE", style="Brand.TLabel").pack(anchor="w", padx=16, pady=(22, 0))
+        ttk.Label(self.sidebar, text="INSTALLER", style="Sub.TLabel").pack(anchor="w", padx=16, pady=(1, 20))
+        self.mode_badge = ttk.Label(self.sidebar, text="REAL DEVICE MODE", style="Kicker.TLabel")
+        self.mode_badge.pack(fill="x", padx=12, pady=(0, 14))
+        self.nav_buttons = []
+        for title, section in (("Overview", "overview"), ("Install / Update", "install"),
+                               ("Backup & Restore", "restore"), ("Diagnostics", "diagnostics"),
+                               ("Settings", "settings"), ("Dry Run", "dry-run")):
+            button = ttk.Button(self.sidebar, text=title, style="Nav.TButton",
+                                command=lambda value=section: self._show_section(value))
+            button.pack(fill="x", padx=10, pady=2)
+            self.nav_buttons.append(button)
+        ttk.Label(self.sidebar, text="Powered by diskOS", style="Sub.TLabel").pack(
+            side="bottom", anchor="w", padx=16, pady=16)
+        self._canvas = tk.Canvas(self.content, bg=BG, highlightthickness=0, bd=0, height=1)
+        self._vbar = ttk.Scrollbar(self.content, orient="vertical", command=self._canvas.yview)
         self._canvas.configure(yscrollcommand=self._vbar.set)
         self._canvas.pack(side="left", fill="both", expand=True)
         self.body = ttk.Frame(self._canvas)
@@ -310,11 +336,8 @@ class App:
         brand = ttk.Frame(self.body)
         brand.pack(fill="x", pady=(sp["xl"], 0), **pad)
         self._brand = brand
-        self._wordmark = gui_theme.wordmark(self.root)      # kept: Tk drops unreferenced images
-        if self._wordmark is not None:
-            ttk.Label(brand, image=self._wordmark, style="Brand.TLabel").pack(side="left")
-        else:
-            ttk.Label(brand, text="diskOS", style="Brand.TLabel").pack(side="left")
+        self._wordmark = gui_theme.wordmark(self.root)      # retain upstream brand asset for existing integrations
+        ttk.Label(brand, text="Sorane Installer", style="Brand.TLabel").pack(side="left")
         hero = ttk.Frame(self.body)
         hero.pack(fill="x", pady=(sp["s"], sec), **pad)
         gui_theme.hero_bleed(self.body, hero, brand)
@@ -363,7 +386,7 @@ class App:
         gui_theme.rule(self.page_foot).pack(fill="x")
         frow = ttk.Frame(self.page_foot)
         frow.pack(fill="x", pady=(sec - 2, 0))
-        self.action_btn = ttk.Button(frow, text="Install diskOS...",
+        self.action_btn = ttk.Button(frow, text="Install Sorane",
                                       style="Accent.TButton", command=self._on_action)
         self.action_btn.pack(side="right", anchor="center")
         self.mode_frame = ttk.Frame(frow)
@@ -397,7 +420,7 @@ class App:
         self.lock_lbl = ttk.Label(prog, text=FLASH_LOCK_NOTE, style="Sub.TLabel", wraplength=WRAP, justify="left")
         self.result_box = ttk.Frame(prog)           # success card / error text and recovery panel
         # Close/Back live outside the scrolling page so they never scroll away
-        self.foot = ttk.Frame(self.root)
+        self.foot = ttk.Frame(self.content)
 
         # log behind a Details toggle: it still receives every line while hidden
         self.logwrap = ttk.Frame(prog)
@@ -416,8 +439,150 @@ class App:
         self.log.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self._details_open = False
+        self.settings_frame = self._build_settings_page(ttk, tk)
+        self.simulation_frame = self._build_simulation_page(ttk, tk)
         self._on_mode()
         self._sync_progress()
+
+    def _build_settings_page(self, ttk, tk):
+        frame = ttk.Frame(self.body, style="Panel.TFrame")
+        pad = gui_theme.GUTTER
+        ttk.Label(frame, text="Settings", style="Title.TLabel").pack(anchor="w", padx=pad, pady=(22, 4))
+        ttk.Label(frame, text="Appearance", style="Sub.TLabel").pack(anchor="w", padx=pad, pady=(0, 10))
+        card = ttk.Frame(frame, style="Panel.TFrame")
+        card.pack(fill="x", padx=pad, pady=(4, 16))
+        ttk.Label(card, text="Theme", style="Panel.TLabel").pack(anchor="w", padx=16, pady=(16, 6))
+        self.theme_choice = tk.StringVar(value="Dark")
+        choices = ttk.Frame(card, style="Panel.TFrame")
+        choices.pack(fill="x", padx=16, pady=(2, 16))
+        for title in ("Light", "Dark", "Follow System"):
+            ttk.Radiobutton(choices, text=title, value=title, variable=self.theme_choice,
+                            style="Panel.TRadiobutton", command=self._apply_theme_preference).pack(
+                                side="left", padx=(0, 22))
+        ttk.Label(frame, text="Simulation is a separate offline mode. It never uses connected hardware.",
+                  style="Sub.TLabel", wraplength=520, justify="left").pack(anchor="w", padx=pad, pady=(0, 24))
+        return frame
+
+    def _build_simulation_page(self, ttk, tk):
+        frame = ttk.Frame(self.body, style="Panel.TFrame")
+        pad = gui_theme.GUTTER
+        ttk.Label(frame, text="Dry Run", style="Title.TLabel").pack(anchor="w", padx=pad, pady=(22, 5))
+        ttk.Label(frame, text="Explore deterministic installer outcomes without a Disc, USB, network, elevation or real writes.",
+                  style="Sub.TLabel", wraplength=560, justify="left").pack(anchor="w", padx=pad, pady=(0, 16))
+        self.sim_notice = gui_theme.banner(frame, 560)
+        self.sim_notice.config(text="SIMULATION - OFFLINE - NO USB - NO NETWORK - NO REAL WRITES")
+        self.sim_notice.pack(fill="x", padx=pad, pady=(0, 18))
+        card = ttk.Frame(frame, style="Panel.TFrame")
+        card.pack(fill="x", padx=pad, pady=(0, 18))
+        ttk.Label(card, text="SCENARIO", style="Kicker.TLabel").pack(anchor="w", padx=16, pady=(16, 8))
+        self._scenario_labels = {f"{item.label} ({item.key})": item.key for item in SCENARIOS}
+        self.sim_scenario_var = tk.StringVar(value=next(iter(self._scenario_labels)))
+        self.sim_scenario = ttk.Combobox(card, textvariable=self.sim_scenario_var, state="readonly",
+                                           values=tuple(self._scenario_labels), width=42)
+        self.sim_scenario.pack(anchor="w", padx=16, pady=(0, 10))
+        ttk.Label(card, text="Success, validation refusals, disconnects, cancellation and recovery-required results are simulated.",
+                  style="PanelSub.TLabel", wraplength=520, justify="left").pack(anchor="w", padx=16, pady=(0, 16))
+        ttk.Button(frame, text="Run Dry Run", style="Accent.TButton",
+                   command=self._run_selected_simulation).pack(anchor="e", padx=pad, pady=(0, 22))
+        return frame
+
+    def _show_section(self, section):
+        if self.state == RUNNING or self._driver_running:
+            return
+        if section in ("settings", "dry-run"):
+            if self._special_saved_pack is None:
+                self._special_saved_pack = []
+                keep = (self._brand, self.prog)
+                for widget in self.body.pack_slaves():
+                    if widget in keep:
+                        continue
+                    info = widget.pack_info()
+                    info.pop("in", None)
+                    info.pop("before", None)
+                    self._special_saved_pack.append((widget, info))
+                    widget.pack_forget()
+            self.settings_frame.pack_forget()
+            self.simulation_frame.pack_forget()
+            if section == "dry-run":
+                self._fw_stop()
+                if self._ready_cancel is not None:
+                    self._ready_cancel.set()
+                self._ready_gen += 1
+                self._ready_running = self._inventory_running = False
+                self._simulation_mode = True
+                self.mode_badge.configure(text="SIMULATION MODE", style="Kicker.TLabel", foreground=WARN)
+                self.simulation_frame.pack(fill="x", before=self.prog)
+            else:
+                self._simulation_mode = False
+                self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
+                self.settings_frame.pack(fill="x", before=self.prog)
+            self._active_section = section
+            self._scroll_top()
+            return
+        if self._special_saved_pack is not None:
+            self.settings_frame.pack_forget()
+            self.simulation_frame.pack_forget()
+            for widget, info in self._special_saved_pack:
+                widget.pack(before=self.prog, **info)
+            self._special_saved_pack = None
+        self._simulation_mode = False
+        self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
+        self._active_section = section
+        if section == "restore":
+            self._set_mode("restore")
+        else:
+            self._set_mode("install")
+        if section == "diagnostics":
+            self._on_ready_refresh()
+        else:
+            self._refresh_state_labels()
+        self._scroll_top()
+
+    def _apply_theme_preference(self):
+        old_mode = getattr(self, "_applied_theme_mode", "dark")
+        preference = self.theme_choice.get()
+        new_mode = gui_theme.system_mode() if preference == "Follow System" else preference.lower()
+        old = gui_theme._PALETTES[old_mode]
+        new = gui_theme._PALETTES[new_mode]
+        gui_theme.apply(self.root, self.fonts, new_mode)
+        replacements = {old[key]: new[key] for key in new if old[key] != new[key]}
+        def recolour(widget):
+            for option in ("background", "bg", "foreground", "fg", "insertbackground",
+                           "selectbackground", "selectforeground", "highlightbackground", "highlightcolor"):
+                try:
+                    value = str(widget.cget(option))
+                    if value in replacements:
+                        widget.configure(**{option: replacements[value]})
+                except Exception:
+                    pass
+            for child in widget.winfo_children():
+                recolour(child)
+        recolour(self.root)
+        self._applied_theme_mode = new_mode
+        global ACCENT, BG, FG, SUBFG, PANEL, WARN, OKC, ERRC
+        ACCENT, BG, FG, SUBFG = gui_theme.ACCENT, gui_theme.BG, gui_theme.TEXT, gui_theme.SECONDARY
+        PANEL, WARN, OKC, ERRC = gui_theme.PANEL, gui_theme.WARN, gui_theme.OK, gui_theme.ERR
+        if self._simulation_mode:
+            self.mode_badge.configure(foreground=WARN)
+        else:
+            self.mode_badge.configure(foreground=ACCENT)
+
+    def _run_selected_simulation(self):
+        if self.state == RUNNING:
+            return
+        key = self._scenario_labels.get(self.sim_scenario_var.get())
+        if key is None:
+            return
+        self._simulation_mode = True
+        self.mode_badge.configure(text="SIMULATION MODE", style="Kicker.TLabel", foreground=WARN)
+        def run(_params, reporter, _confirm):
+            class SimulationReporter:
+                def phase(self, name, destructive=False):
+                    reporter.phase(name, destructive=False)
+                def __getattr__(self, name):
+                    return getattr(reporter, name)
+            return service.run_simulation(key, SimulationReporter())
+        self._launch(run, {})
 
     def _sync_progress(self):
         """Idle and nothing to say: hide the phase/bar block (the checklist already says Ready)."""
@@ -997,7 +1162,7 @@ class App:
 
     def _ready_start(self):
         """One background job; Windows inventory and readiness share the existing worker."""
-        if (getattr(self, "ready_frame", None) is None or self._closing
+        if (getattr(self, "_simulation_mode", False) or getattr(self, "ready_frame", None) is None or self._closing
                 or self.state == RUNNING or self._ready_running):
             return
         windows = platform_probe.host()[0] == "windows"
@@ -1046,7 +1211,7 @@ class App:
         self._ready_render()
 
     def _on_ready_refresh(self):
-        if self.state == RUNNING:
+        if self.state == RUNNING or self._simulation_mode:
             return
         gui_theme.set_status(self.ready_title, "Checking...", SUBFG)
         self._refresh_state_labels()
@@ -1064,6 +1229,9 @@ class App:
             lbl.grid_remove()
 
     def _refresh_state_labels(self):
+        if getattr(self, "_simulation_mode", False):
+            self.host_lbl.config(text="offline simulation - no device probes")
+            return
         o, a = platform_probe.host()
         if o == "windows":
             self.host_lbl.config(text=f"{o}-{a} - v{__version__} - {platform_probe.host_status()}")
@@ -1093,7 +1261,12 @@ class App:
 
     def _log(self, line, color=None):
         self.log.config(state="normal")
-        self.log.insert("end", line + "\n")
+        if color:
+            tag = "status_" + color.lstrip("#")
+            self.log.tag_configure(tag, foreground=color)
+            self.log.insert("end", line + "\n", (tag,))
+        else:
+            self.log.insert("end", line + "\n")
         # cap the log so it can't grow unbounded
         if int(self.log.index("end-1c").split(".")[0]) > 500:
             self.log.delete("1.0", "100.0")
@@ -1225,6 +1398,7 @@ class App:
                 walk(c)
         walk(self.mode_frame)
         walk(self.cfg)
+        walk(self.sidebar)
         if getattr(self, "ready_frame", None) is not None:
             walk(self.ready_frame)
         cb = getattr(self, "ota_cb", None)
@@ -1527,11 +1701,11 @@ class App:
             else:
                 self.bar.stop(); self.bar.config(mode="determinate")
         elif kind == "warning":
-            self._log("! " + p["message"])
+            self._log("! " + p["message"], WARN)
         elif kind == "ok":
             self._log("OK " + p["message"])
         elif kind == "error":
-            self._log("ERROR " + p["message"])
+            self._log("ERROR " + p["message"], ERRC)
         elif kind == "confirm":
             self._show_confirm_dialog(p)
         elif kind == "done":
@@ -1674,6 +1848,24 @@ class App:
         self._hide_flash_ui()
         self._set_controls(True)
         mode = self.mode.get()
+        if r.get("simulated"):
+            self.state = SUCCESS if r.get("ok") else FAILED
+            if r.get("ok"):
+                self.bar.config(mode="determinate", maximum=100, value=100)
+                self._present("ok", "Simulation complete", "Dry Run completed",
+                              body="The selected installer workflow completed using fixtures only. No Disc was accessed or changed.",
+                              card=("Simulation", "This outcome is not evidence about a real device."))
+            elif r.get("recovery_required"):
+                self._toggle_details(True)
+                self._present("err", "Recovery required", "Simulated recovery-required state",
+                              body="The fixture represents an unknown write result. This is a simulation only.",
+                              panel=("Recovery guidance", "Do not retry an unknown write outcome. Follow the real recovery guide for a real device.", "err"),
+                              back=True)
+            else:
+                self._present("warn", "Simulation stopped", "Simulated workflow stopped",
+                              body="The selected fixture represents a refusal, disconnect or cancellation before a real write.",
+                              card=("No device changes", "No hardware was accessed; no real writes were possible."), back=True)
+            return
         if r.get("aborted"):
             self.state = IDLE
             self.bar.config(mode="determinate", value=0)
@@ -1725,7 +1917,7 @@ class App:
         if e["nothing_written"]:
             note = NOTHING_WRITTEN
         self._toggle_details(True)
-        self._log("ERROR " + msg)
+        self._log("ERROR " + msg, ERRC)
         self._present("err", f"Error {code}" if code else "Error", title, body=display_sentence(e["message"]), panel=panel,
                       note=note, back=not e["unknown"])
 
@@ -1735,8 +1927,8 @@ class App:
         self.root.after(1000, self._tick_elapsed)
 
     def _tick_device(self):
-        # keep the device-status line fresh, but never scan USB mid-operation
-        if self.state != RUNNING:
+        # Simulation mode is an isolation boundary: no readiness or USB probes run here.
+        if not self._simulation_mode and self.state != RUNNING:
             self._refresh_state_labels()
         self.root.after(4000, self._tick_device)
 
@@ -1768,7 +1960,7 @@ def main(run_lock=None):
     try:
         import tkinter as tk
     except Exception as e:
-        sys.stderr.write(f"diskOS Installer: Tkinter unavailable ({e}). Use the CLI: "
+        sys.stderr.write(f"Sorane Installer: Tkinter unavailable ({e}). Use the CLI: "
                          "diskos-installer --help\n")
         return 2
     try:
@@ -1790,11 +1982,11 @@ def main(run_lock=None):
                 f.write(traceback.format_exc())
         except OSError:
             logp = "(could not write a log file)"
-        sys.stderr.write(f"diskOS Installer failed to start: {e}\n(log: {logp})\n"
+        sys.stderr.write(f"Sorane Installer failed to start: {e}\n(log: {logp})\n"
                          "Try the CLI: diskos-installer doctor\n")
         try:
             import tkinter.messagebox as mb
-            mb.showerror("diskOS Installer",
+            mb.showerror("Sorane Installer",
                          f"Failed to start:\n{e}\n\nDetails: {logp}\n"
                          "You can still use the command line: diskos-installer doctor")
         except Exception:
