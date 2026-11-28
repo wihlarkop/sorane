@@ -90,7 +90,7 @@ static void skb_refresh(skb_t *c){
         case SKB_OK:    lv_label_set_text(k->label,LV_SYMBOL_OK); break;
         }
         if(skb_is_opensky())
-            lv_obj_set_style_text_color(k->label,TC(lv_obj_has_state(k->btn,LV_STATE_CHECKED)?ON_ACCENT:KEY_TEXT),0);
+            lv_obj_set_style_text_color(k->label,lv_obj_has_state(k->btn,LV_STATE_CHECKED)?TC(ON_ACCENT):TC(KEY_TEXT),0);
         lv_obj_center(k->label);
     }
 }
@@ -124,7 +124,7 @@ static void skb_key_visual_cb(lv_event_t *e){
     lv_event_code_t code=lv_event_get_code(e);
     skb_key_t *k=lv_event_get_user_data(e);
     int active=code==LV_EVENT_PRESSED || (code==LV_EVENT_RELEASED && lv_obj_has_state(k->btn,LV_STATE_CHECKED));
-    lv_obj_set_style_text_color(k->label,TC(active?ON_ACCENT:KEY_TEXT),0);
+    lv_obj_set_style_text_color(k->label,active?TC(ON_ACCENT):TC(KEY_TEXT),0);
 }
 static void skb_del_cb(lv_event_t *e){ lv_free(lv_event_get_user_data(e)); }
 static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
@@ -148,14 +148,14 @@ static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
     lv_obj_set_style_radius(k->btn,7,0);
     lv_obj_set_style_border_width(k->btn,1,0);
     int sky=skb_is_opensky();
-    lv_obj_set_style_border_color(k->btn,TC(sky?ACCENT_PRIMARY:BORDER_STRONG),0);
-    lv_obj_set_style_bg_color(k->btn,TC(sky?SURFACE_STRONG:KEY_SURFACE),0);
-    lv_obj_set_style_bg_color(k->btn,TC(sky?ACCENT_PRIMARY:KEY_PRESSED),LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(k->btn,TC(sky?ACCENT_PRIMARY:KEY_SELECTED),LV_STATE_CHECKED);
+    lv_obj_set_style_border_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(BORDER_STRONG),0);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(SURFACE_STRONG):TC(KEY_SURFACE),0);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(KEY_PRESSED),LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(k->btn,sky?TC(ACCENT_PRIMARY):TC(KEY_SELECTED),LV_STATE_CHECKED);
     lv_obj_set_style_pad_all(k->btn,0,0);
     k->label=lv_label_create(k->btn);
     lv_obj_set_style_text_font(k->label,TF(UI_16),0);
-    lv_obj_set_style_text_color(k->label,TC(sky && lv_obj_has_state(k->btn,LV_STATE_CHECKED)?ON_ACCENT:KEY_TEXT),0);
+    lv_obj_set_style_text_color(k->label,sky && lv_obj_has_state(k->btn,LV_STATE_CHECKED)?TC(ON_ACCENT):TC(KEY_TEXT),0);
 }
 static lv_obj_t *skb_create(lv_obj_t *parent, lv_obj_t *ta, void (*submit)(void)){
     skb_t *c=lv_malloc(sizeof *c);
