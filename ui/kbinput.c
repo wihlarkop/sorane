@@ -97,11 +97,6 @@ static void skb_refresh(skb_t *c){
 static void skb_key_cb(lv_event_t *e){
     lv_event_code_t code = lv_event_get_code(e);
     skb_key_t *k=lv_event_get_user_data(e); skb_t *c=k->ctx;
-    if(skb_is_opensky() && (code==LV_EVENT_PRESSED || code==LV_EVENT_RELEASED || code==LV_EVENT_PRESS_LOST)){
-        int active=code==LV_EVENT_PRESSED || (code==LV_EVENT_RELEASED && lv_obj_has_state(k->btn,LV_STATE_CHECKED));
-        lv_obj_set_style_text_color(k->label,TC(active?ON_ACCENT:KEY_TEXT),0);
-        return;
-    }
     if(code == LV_EVENT_LONG_PRESSED){
         if(k->kind == SKB_BKSP) lv_textarea_set_text(c->ta, "");   /* hold backspace = clear the whole field */
         return;
@@ -125,6 +120,12 @@ static void skb_key_cb(lv_event_t *e){
     case SKB_OK:    if(c->submit) c->submit(); break;
     }
 }
+static void skb_key_visual_cb(lv_event_t *e){
+    lv_event_code_t code=lv_event_get_code(e);
+    skb_key_t *k=lv_event_get_user_data(e);
+    int active=code==LV_EVENT_PRESSED || (code==LV_EVENT_RELEASED && lv_obj_has_state(k->btn,LV_STATE_CHECKED));
+    lv_obj_set_style_text_color(k->label,TC(active?ON_ACCENT:KEY_TEXT),0);
+}
 static void skb_del_cb(lv_event_t *e){ lv_free(lv_event_get_user_data(e)); }
 static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
                     int16_t x, int16_t y, int16_t w){
@@ -139,9 +140,9 @@ static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
     lv_obj_remove_flag(k->btn,LV_OBJ_FLAG_SCROLLABLE);
     ui_on(k->btn, skb_key_cb, LV_EVENT_CLICKED, k, "kbinput.skb_key", UI_CORE);
     if(skb_is_opensky()){
-        ui_on(k->btn, skb_key_cb, LV_EVENT_PRESSED, k, "kbinput.skb_key.pressed", UI_CORE);
-        ui_on(k->btn, skb_key_cb, LV_EVENT_RELEASED, k, "kbinput.skb_key.released", UI_CORE);
-        ui_on(k->btn, skb_key_cb, LV_EVENT_PRESS_LOST, k, "kbinput.skb_key.press_lost", UI_CORE);
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_PRESSED, k, "kbinput.skb_key.pressed", UI_CORE);
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_RELEASED, k, "kbinput.skb_key.released", UI_CORE);
+        ui_on(k->btn, skb_key_visual_cb, LV_EVENT_PRESS_LOST, k, "kbinput.skb_key.press_lost", UI_CORE);
     }
     if(kind==SKB_BKSP) ui_on(k->btn, skb_key_cb, LV_EVENT_LONG_PRESSED, k, "kbinput.skb_key.long", UI_CORE);   /* hold to clear all */
     lv_obj_set_style_radius(k->btn,7,0);
