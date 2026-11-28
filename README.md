@@ -1,83 +1,99 @@
 # Sorane
 
-A customizable, round-screen music interface for the **FiiO SNOWSKY DISC**, built on [diskOS](https://github.com/b0hemia/diskOS) by [b0hemia](https://github.com/b0hemia) and its contributors.
+**A calmer, more personal listening experience for the FiiO SNOWSKY DISC.**
 
-[![GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-8EAF93?style=flat-square)](LICENSE) [![Roadmap](https://img.shields.io/badge/roadmap-active-459BD5?style=flat-square)](https://github.com/wihlarkop/sorane/issues/57)
+Sorane is a GPL-licensed, native music-player interface for the Disc's 360 × 360 round touchscreen. It brings original visual themes, a focused listening experience, and practical UX improvements to the device while retaining its existing audio engine, library, controls, and recovery mechanisms.
 
-## What is Sorane?
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-459BD5?style=flat-square)](LICENSE) [![Status: In development](https://img.shields.io/badge/status-in%20development-4576B8?style=flat-square)](https://github.com/wihlarkop/sorane/issues/57)
 
-Sorane extends diskOS with original, selectable themes and focused improvements to the user experience. The existing player, library, hardware controls, installer and recovery remain the foundation. Themes are developed a screen at a time and tested on a physical Disc.
+[Open Sky](#open-sky) · [Development status](#development-status) · [Getting started](#getting-started) · [Documentation](#documentation)
 
-- **Base:** diskOS v1.2.3 ([pinned upstream source](https://github.com/b0hemia/diskOS/tree/4f04976248dcd73c78d77a3d5b3c73307e6a3c51)).
-- **Display:** 360 × 360 round touchscreen.
-- **Device development:** FiiO SNOWSKY DISC with stock firmware V2.57.
-- **Status:** active development; no independent Sorane firmware release yet.
+## Open Sky
 
-## Themes
-
-The eight original diskOS themes — Halo, Something, Hi-Fi, Terminal, Bauhaus, Blueprint, Stone and Zine — are retained.
+Our first original theme takes its cues from clear skies and the sea: atmospheric gradients, quiet translucent surfaces, and album artwork at the center of the listening experience. Daylight and Night appearances are designed for the round display.
 
 <p align="center">
-  <img src="docs/assets/themes-home.png" alt="The eight original diskOS themes (upstream reference)" width="100%">
+  <img src="docs/design/r02/open-sky-home-mockups.svg" width="420" alt="Open Sky Home design reference in Daylight and Night, with playing and idle states">
 </p>
 
-*Original diskOS themes, courtesy of the upstream project.*
+*Approved Home design reference (mockup, not a device photograph). Explore the [Open Sky design gallery](docs/design/roadmap57/index.html).*
 
-| Sorane theme | Direction | Status |
-| --- | --- | --- |
-| Open Sky | Clear daylight and deep-blue night, with atmospheric gradients and translucent controls | Now Playing and Floating Player accepted on device ([PR #58](https://github.com/wihlarkop/sorane/pull/58), [PR #59](https://github.com/wihlarkop/sorane/pull/59)); Home design next |
+- **Floating Player:** artwork-focused Now Playing, accessible playback controls, and smooth progress.
+- **Home:** fixed clock, rotating shortcut selection, and a floating mini-player.
+- **Music browsing:** Library, Search, Cover Flow, collections, and grouped Song Info.
+- **Screensavers:** an Open Sky appearance alongside the existing styles.
+- **Themes:** Open Sky coexists with the eight inherited classic themes; more original themes are planned.
 
-The existing theme selector and appearance settings are reused; original themes remain available alongside Sorane themes. See the [development roadmap](https://github.com/wihlarkop/sorane/issues/57).
+## Development status
 
-## Installation and development
+Sorane is in active development. The current hardware development target is **FiiO SNOWSKY DISC, firmware V2.57**. The following milestones describe development progress, not public release availability.
 
-Sorane is currently being developed on top of the installed diskOS baseline. To prepare a Disc, use the official [diskOS v1.2.3 release](https://github.com/b0hemia/diskOS/releases/tag/v1.2.3) and read the [installation guide](docs/INSTALL.md). The installer replaces the Disc's system software; back up your music and keep a copy of the saved stock image. Keep USB connected and the computer awake until verification completes.
-
-For **theme development on an already installed Disc**, there is no need to flash firmware for every change:
-
-1. Build the native `mq_ui` in Linux/WSL using the [UI build instructions](ui/README.md) and [development workflow](docs/DEV_WORKFLOW.md).
-2. Enable Debug Mode on the Disc and connect it to a reachable local network.
-3. Hot-reload your built UI using [`tools/diskos-deploy.sh`](tools/diskos-deploy.sh). Follow its documented IP/password setup; do not commit credentials.
-4. Validate appearance, controls and theme switching on the physical device. Reboot to return to the flashed build after temporary testing.
-
-Read [RECOVERY.txt](RECOVERY.txt) and [restore and recovery](docs/INSTALL.md#restore-stock-and-recover) before any firmware operation. If a flash result is unknown or timed out, leave the Disc powered and connected for at least 25 minutes after the error and follow the recovery guide.
-
-## Project resources
-
-| Resource | Link |
+| Milestone | Status |
 | --- | --- |
-| Sorane roadmap | [Issue #57](https://github.com/wihlarkop/sorane/issues/57) |
-| Original diskOS guide and features | [Upstream README, v1.2.3](https://github.com/b0hemia/diskOS/blob/4f04976248dcd73c78d77a3d5b3c73307e6a3c51/README.md) |
-| Screen and feature tour | [docs/TOUR.md](docs/TOUR.md) |
-| Installation and recovery | [docs/INSTALL.md](docs/INSTALL.md) |
-| Native development | [ui/README.md](ui/README.md) · [AGENTS.md](AGENTS.md) |
-| All upstream documentation | [docs/README.md](docs/README.md) |
-| Contributing and security | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) |
+| Open Sky Now Playing and Floating Player | Owner-tested on Disc; merged ([#58](https://github.com/wihlarkop/sorane/pull/58), [#59](https://github.com/wihlarkop/sorane/pull/59)) |
+| Open Sky Home | Owner-tested; merged ([#60](https://github.com/wihlarkop/sorane/pull/60)) |
+| Screensaver, Library, Search, Collections and music Song Info | Reviewed batch and fixes accepted; merged ([#62](https://github.com/wihlarkop/sorane/pull/62)); remaining subview regression coverage is tracked separately |
+| Immersive Artwork & Lyrics | Approved design; next implementation ([#61](https://github.com/wihlarkop/sorane/issues/61)) |
+| Settings, Apps, connectivity, and remaining surfaces | Planned |
+| Battery and unexpected startup selection | Investigations ([#63](https://github.com/wihlarkop/sorane/issues/63), [#64](https://github.com/wihlarkop/sorane/issues/64)) |
+| Custom startup and shutdown animations | Planned ([#65](https://github.com/wihlarkop/sorane/issues/65)) |
 
-Sorane is an independent community modification, not affiliated with or endorsed by FiiO, Snowsky or Ingenic. Original development, documentation and artwork credits remain with diskOS and its respective contributors and rights holders.
+Follow the [roadmap and detailed acceptance tracker](https://github.com/wihlarkop/sorane/issues/57), [Sorane changelog](docs/SORANE_CHANGELOG.md), and [proposed release plan](docs/RELEASING.md). A merged UI batch is not a public firmware release.
 
-## License and support
+## Getting started
 
-diskOS is free software under the GNU GPL v3.0 or later; see [LICENSE](LICENSE). This covers the
-installer, scripts, documentation, the on-device UI in [ui/](ui/) and the website in [site/](site/).
-Third-party components keep their own licences (see [NOTICE.md](NOTICE.md)). Releases up to 1.2.2
-published the installer and tools under the MIT licence; see [NOTICE.md](NOTICE.md).
-The website grant covers only rights held by diskOS contributors; third-party artwork and
-trademarks remain with their respective owners.
-Website fonts retain their own licences; see [licenses/README.md](licenses/README.md#website-fonts).
-Third-party license details and corresponding source are listed in [NOTICE.md](NOTICE.md),
-[SPL_SOURCE.md](SPL_SOURCE.md), and [licenses/](licenses/).
+> [!IMPORTANT]
+> This is a development repository, not a ready-to-flash Sorane release. The bundled upstream payload is not necessarily the latest Sorane UI. Do not use a stale payload or source checkout as a verified release.
 
-DiskOS is an open-source hobby project maintained by b0hemia, with community contributions.
-Tips are optional, but they help keep testing, reverse-engineering, documentation, and release
-work moving.
+### Developer testing
 
-<p align="center">
-  <a href="https://ko-fi.com/b0hemia">
-    <img alt="Support diskOS on Ko-fi" src="https://img.shields.io/badge/Support%20diskOS%20on%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white">
-  </a>
-</p>
+The current workflow uses the native C/LVGL UI on an already installed diskOS baseline. Start with the [upstream installation guide](docs/INSTALL.md) and [official diskOS v1.2.3 release](https://github.com/b0hemia/diskOS/releases/tag/v1.2.3) if you need to prepare a supported Disc.
 
-> [!WARNING]
-> Do not redistribute generated `diskos_*.bin` images. They contain FiiO's root filesystem.
-> Build them locally from firmware you obtained from FiiO and share the installer instead.
+1. Build the native MIPS `mq_ui` in Linux or WSL using the [UI build guide](ui/README.md) and [development workflow](docs/DEV_WORKFLOW.md).
+2. Verify the source-matching output at `ui/mq_ui`, including its ELF architecture and SHA-256.
+3. Enable Debug Mode on the Disc, set the documented local IP and one-time password, and use [the hot-reload script](tools/diskos-deploy.sh):
+
+   ```bash
+   ./tools/diskos-deploy.sh ui/mq_ui
+   ```
+
+4. Test on the physical device. Hot-reload is temporary; reboot returns to the installed firmware's configured UI. Do not commit credentials or use a flash for ordinary theme iteration.
+
+### Installation and recovery
+
+A permanent install replaces system software. Read the [installation guide](docs/INSTALL.md), [restore and recovery](docs/INSTALL.md#restore-stock-and-recover), and [RECOVERY.txt](RECOVERY.txt) first. Back up the music card and retain the verified stock backup. Keep the device powered and connected while flashing; when the flash result is unknown, follow the documented minimum 25-minute wait before recovery.
+
+Do not distribute generated firmware images or stock root filesystems. They contain FiiO's software and must be constructed locally from the user's official firmware archive.
+
+## Documentation
+
+| I want to… | Start here |
+| --- | --- |
+| Understand the project | [Roadmap](https://github.com/wihlarkop/sorane/issues/57) · [Changelog](docs/SORANE_CHANGELOG.md) · [Release plan](docs/RELEASING.md) |
+| See the designs | [Open Sky design gallery](docs/design/roadmap57/index.html) |
+| Build and develop | [Development workflow](docs/DEV_WORKFLOW.md) · [Native UI](ui/README.md) · [Contributor instructions](AGENTS.md) |
+| Install, restore, or recover | [Installation guide](docs/INSTALL.md) · [Recovery](RECOVERY.txt) |
+| Explore device features | [Screen tour](docs/TOUR.md) |
+| Find technical references | [Documentation index](docs/README.md) |
+| Contribute or report a problem | [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/wihlarkop/sorane/issues) · [Security](SECURITY.md) |
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `ui/` | Native C/LVGL interface, theme kits, player IPC, and screen logic |
+| `diskos_installer/` | Inherited Python installer and image preparation |
+| `payload/` | Inherited boot hook and bundled UI payload; not the canonical development binary |
+| `tools/` | Developer deployment and device diagnostic utilities |
+| `docs/` | Project documentation, approved design references, and hardware notes |
+| `flash/`, `spl-src/`, `src/usbboot/` | Existing low-level installation and recovery components |
+| `licenses/`, `NOTICE.md` | Third-party licensing and attribution |
+
+## Acknowledgements and license
+
+Sorane is an independent community project, not affiliated with or endorsed by FiiO, SNOWSKY, or Ingenic.
+
+- **[diskOS](https://github.com/b0hemia/diskOS)** by [b0hemia](https://github.com/b0hemia) and contributors is Sorane's technical foundation. The pinned baseline is [v1.2.3, commit 4f04976](https://github.com/b0hemia/diskOS/tree/4f04976248dcd73c78d77a3d5b3c73307e6a3c51). Its original themes, hardware integration, installer, recovery, documentation, and attribution are retained. [Support upstream development](https://ko-fi.com/b0hemia).
+- **[discfw](https://github.com/olegantonyan/discfw)** is an independent community firmware project and a reference for future reliability research. It is not a runtime dependency or an integrated firmware backend of Sorane.
+
+Sorane and its diskOS-derived code are licensed under **GNU GPL v3.0 or later**. See [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), [licenses/](licenses/), and [SPL_SOURCE.md](SPL_SOURCE.md) for licensing, attribution, and corresponding source. Bundled third-party components and artwork retain their respective licenses and rights. The preserved upstream [release history](CHANGELOG.md) is distinct from Sorane's version history.

@@ -1,27 +1,33 @@
-# diskOS documentation
+# Sorane documentation
 
-[Back to the diskOS README](../README.md)
+[Back to Sorane](../README.md)
 
-## Install
+## Sorane
 
-- [Install, upgrade, restore, and recover](INSTALL.md) - host setup, flashing steps, and error codes.
-- [1.2.2 release notes](RELEASE_NOTES_1.2.2.md) - additions, changes, and fixes.
-- [Release history](../CHANGELOG.md) - changes by version.
-- [Privacy and network use](PRIVACY.md) - device and installer network behavior.
+- [Development roadmap and acceptance tracker](https://github.com/wihlarkop/sorane/issues/57)
+- [Sorane changelog](SORANE_CHANGELOG.md)
+- [Proposed release plan and gates](RELEASING.md)
+- [Open Sky design gallery](design/roadmap57/index.html)
+- [Contributor instructions](../AGENTS.md)
 
-## Explore
+## Use and install
 
-- [A tour of diskOS](TOUR.md) - screens, controls, settings, and limitations.
-- [Design system](DESIGN_SYSTEM.md) - round-screen layout and visual choices.
+The following guides are inherited from the diskOS foundation. They document existing behavior and the original installer, not an independently released Sorane package.
+
+- [Install, upgrade, restore, and recover](INSTALL.md) — host setup, flashing steps, and error codes.
+- [Screen and feature tour](TOUR.md) — screens, controls, settings, and limitations.
+- [Privacy and network use](PRIVACY.md) — device and installer network behavior.
+- [Upstream 1.2.2 release notes](RELEASE_NOTES_1.2.2.md) and [upstream release history](../CHANGELOG.md).
+- [Upstream design system](DESIGN_SYSTEM.md) — round-screen layout and visual choices.
 
 ## Develop
 
-- [Contributing](../CONTRIBUTING.md) - project and patch guidance.
-- [UI development workflow](DEV_WORKFLOW.md) and [UI source](../ui/README.md).
+- [Development workflow](DEV_WORKFLOW.md) and [native UI source](../ui/README.md).
+- [Contributing](../CONTRIBUTING.md) — safety and patch guidance.
 - [Native flash tools](../build/NATIVE_TOOLS.md) and [tool scripts](../tools/README.md).
 - [Hardware](HARDWARE.md), [command map](COMMAND_MAP.md), and [reverse-engineering catalogue](RE_CATALOGUE.md).
 
-## Legal
+## Legal and security
 
 - [License](../LICENSE), [UI license](../ui/COPYING), [third-party notice](../NOTICE.md), and [license texts](../licenses/README.md).
 - [SPL source and DDR parameter provenance](../SPL_SOURCE.md).
