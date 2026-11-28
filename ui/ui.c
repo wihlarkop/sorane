@@ -63,10 +63,11 @@ static lv_obj_t *cover;
 static lv_obj_t *cover_img;
 static lv_obj_t *cover_note;
 static lv_obj_t *spindle;       /* vinyl-style centre label (hidden in Cover mode) */
-/* full-screen album-art view - reuses the stock player's /usr/data/fiio/cover.png (364px sharp,
- * incl. its online-fetched art). Tap the cover to open, tap again to close. Overlay on the NP root. */
-static lv_obj_t *fsart, *fsart_img, *fsart_title, *fsart_artist;
-static int fsart_on;
+/* Full-screen album art reuses the current track's sharp cover and remains on the NP root.
+ * Original themes keep tap-to-close; Open Sky uses taps for lyric visibility and vertical swipes for navigation. */
+static lv_obj_t *fsart, *fsart_img, *fsart_title, *fsart_artist, *fsart_fallback, *fsart_missing, *fsart_focus_tint, *fsart_lyrics_scrim;
+static int fsart_on, fsart_lyrics_session, fsart_lyrics_visible = 1, fsart_lyrics_focus;
+static int fsart_press_x, fsart_press_y;
 static lv_obj_t *title;
 static lv_obj_t *artist;
 static lv_obj_t *album;   /* also hosts the track position: "N / M" or "Album [U+00B7] N/M" */
@@ -679,16 +680,28 @@ static void np_button_feedback(lv_event_t *e){
 /* ---- full-screen album art (image choice: fsart_reload_img, below the art state) ---- */
 static char fsart_path[TRACK_PATH_MAX];
 static pb_source fsart_source;
+static lv_color_t fsart_lyric_color(uint32_t rgb){ return theme_color_from_rgb(rgb); }
 static void fsart_reload_img(void);
 static int fsart_local(void);
 static void fsart_refresh_text(void){
-    if(fsart_title)  ui_label_set_changed(fsart_title,  label_full_source(title));
-    if(fsart_artist) ui_label_set_changed(fsart_artist, label_full_source(artist));
+    if(fsart_title){
+        ui_label_set_changed(fsart_title, label_full_source(title));
+        lv_obj_set_style_text_color(fsart_title, opensky_active() ? fsart_lyric_color(0xFFFFFFu) : TC(TEXT_PRIMARY), 0);
+    }
+    if(fsart_artist){
+        ui_label_set_changed(fsart_artist, label_full_source(artist));
+        lv_obj_set_style_text_color(fsart_artist, opensky_active() ? fsart_lyric_color(0xFFFFFFu) : TC(TEXT_SECONDARY), 0);
+    }
 }
 void ui_np_fsart_open(void){
     if(!fsart || fsart_on || !g_np_have) return;       /* nothing to show if no track */
     if(screen_current() != SCR_NOWPLAYING || !ui_screen_backlight_on()) return;   /* a deferred open after leaving NP */
     fsart_on = 1;                                      /* first: while open, the sharp cover is kept (saver.c sharp_retained) */
+    if(opensky_active()){
+        fsart_lyrics_session = 1;
+        fsart_lyrics_visible = 1; fsart_lyrics_focus = 0;
+        lyrics_immersive_open(); lyrics_immersive_visible(1);
+    }
     fsart_path[0] = '\0';
     fsart_reload_img();
     if(fsart_local()) sharp_cover_request();           /* no-op when it is ready, already asked for, or there is no track */
@@ -703,15 +716,54 @@ static void fsart_hidden_cb(lv_anim_t *a){ (void)a; if(fsart) lv_obj_add_flag(fs
 void ui_np_fsart_close(void){
     if(!fsart || !fsart_on) return;
     fsart_on = 0;
+    if(fsart_lyrics_session){ lyrics_immersive_close(); fsart_lyrics_session = 0; }
+    if(fsart_lyrics_scrim) lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
+    if(fsart_focus_tint) lv_obj_add_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN);
     if(!opensky_active() || screen_anim_on()) anim_fade(fsart, LV_OPA_COVER, LV_OPA_TRANSP, opensky_active() ? 160 : 200, fsart_hidden_cb);
     else lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN);
 }
 int ui_np_fsart_active(void){ return fsart_on; }
+int ui_np_fsart_gesture(int dx, int dy){
+    if(!fsart_on || !opensky_active() || abs(dy) < 40 || abs(dy) <= abs(dx)*2) return 0;
+    if(dy < 0){
+        fsart_lyrics_focus = 1;
+        fsart_lyrics_visible = 1; lyrics_immersive_visible(1); lyrics_immersive_focus(1);
+    }
+    else ui_np_fsart_close();
+    return 1;
+}
 static void fsart_click_cb(lv_event_t *e){
-    /* LVGL is the sole closer. The opening tap's CLICKED targets the cover (the press
-     * target), not this overlay, so raising fsart mid-click can't retarget it here -
-     * no timing guard needed. main.c only swallows the raw gesture; it never mutates fsart. */
-    if(lv_event_get_code(e)==LV_EVENT_CLICKED) ui_np_fsart_close();
+    /* The open gesture's CLICKED remains targeted at the cover. Overlay taps toggle Open Sky lyrics;
+     * the raw touch loop owns vertical swipes and filters their synthetic CLICKED event here. */
+    lv_event_code_t code = lv_event_get_code(e);
+    if(code == LV_EVENT_CLICKED && !opensky_active()){ ui_np_fsart_close(); return; }
+    if(code == LV_EVENT_PRESSED){
+        lv_indev_t *id = lv_indev_active();
+        if(id){ lv_point_t p; lv_indev_get_point(id, &p); fsart_press_x = p.x; fsart_press_y = p.y; }
+    } else if(code == LV_EVENT_CLICKED){
+        lv_indev_t *id = lv_indev_active();
+        if(id){
+            lv_point_t p; lv_indev_get_point(id, &p);
+            int dx = p.x-fsart_press_x, dy = p.y-fsart_press_y;
+            if(abs(dx) > 18 || abs(dy) > 18) return;
+        }
+        if(opensky_active()){
+            fsart_lyrics_visible = !fsart_lyrics_visible;
+            lyrics_immersive_visible(fsart_lyrics_visible);
+        }
+    }
+}
+
+void ui_np_fsart_lyrics_readability(int available){
+    int show = available && fsart_on && opensky_active() && fsart_lyrics_visible;
+    if(fsart_lyrics_scrim){
+        if(show) lv_obj_remove_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
+    }
+    if(fsart_focus_tint){
+        if(show && fsart_lyrics_focus) lv_obj_remove_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 static void cover_click_cb(lv_event_t *e)
@@ -1662,7 +1714,7 @@ static void fsart_reload_img(void){
         lv_image_set_scale(fsart_img, 256);
         lv_obj_center(fsart_img);
         if(cover_img) lv_image_set_src(fsart_img, lv_image_get_src(cover_img));
-        return;
+        goto fsart_source_ready;
     }
     const lv_image_dsc_t *sharp = sharp_cover_get();
     if(sharp){
@@ -1674,6 +1726,20 @@ static void fsart_reload_img(void){
     } else if(g_np_small_valid && cover_valid){
         fsart_geometry(COVER_D, 256);                  /* a file BMP is not transformed: shown at its own size */
         lv_image_set_src(fsart_img, cover_src);
+    }
+fsart_source_ready:
+    {
+        int have_art = lv_image_get_src(fsart_img) != NULL;
+        if(have_art) lv_obj_remove_flag(fsart_img, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(fsart_img, LV_OBJ_FLAG_HIDDEN);
+        if(fsart_fallback) {
+            if(opensky_active() && !have_art) lv_obj_remove_flag(fsart_fallback, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(fsart_fallback, LV_OBJ_FLAG_HIDDEN);
+        }
+        if(fsart_missing){
+            if(opensky_active() && !have_art) lv_obj_remove_flag(fsart_missing, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(fsart_missing, LV_OBJ_FLAG_HIDDEN);
+        }
     }
 }
 
@@ -3588,17 +3654,62 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_pos(fsart, 0, 0);
     lv_obj_set_style_bg_color(fsart, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(fsart, LV_OPA_COVER, 0);
-    lv_obj_add_flag(fsart, LV_OBJ_FLAG_CLICKABLE);          /* tap anywhere -> close */
+    lv_obj_add_flag(fsart, LV_OBJ_FLAG_CLICKABLE);          /* overlay taps toggle Open Sky lyrics or close legacy art */
     lv_obj_clear_flag(fsart, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(fsart, fsart_click_cb, LV_EVENT_PRESSED, NULL);
     ui_on(fsart, fsart_click_cb, LV_EVENT_CLICKED, NULL, "ui.fsart", UI_CORE);
     lv_obj_add_flag(fsart, LV_OBJ_FLAG_HIDDEN);
     /* the theme pass must not restyle the overlay: a theme's container border (1 px Terminal, 2 px Zine) inset the
      * picture and drew a line where the square meets the round glass */
     kit_isolate(fsart);
 
+    fsart_fallback = lv_obj_create(fsart);
+    lv_obj_remove_style_all(fsart_fallback);
+    lv_obj_set_size(fsart_fallback, 360, 360); lv_obj_set_pos(fsart_fallback, 0, 0);
+    lv_obj_set_style_bg_color(fsart_fallback, TC(DECOR_1), 0);
+    lv_obj_set_style_bg_grad_color(fsart_fallback, TC(CANVAS), 0);
+    lv_obj_set_style_bg_grad_dir(fsart_fallback, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_grad_opa(fsart_fallback, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(fsart_fallback, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(fsart_fallback, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *fallback_sun = lv_obj_create(fsart_fallback);
+    lv_obj_remove_style_all(fallback_sun); lv_obj_set_size(fallback_sun, 70, 70);
+    lv_obj_set_style_radius(fallback_sun, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(fallback_sun, TC(DECOR_2), 0);
+    lv_obj_set_style_bg_opa(fallback_sun, LV_OPA_60, 0); lv_obj_set_pos(fallback_sun, 220, 104);
+    lv_obj_t *fallback_sea = lv_obj_create(fsart_fallback);
+    lv_obj_remove_style_all(fallback_sea); lv_obj_set_size(fallback_sea, 360, 142); lv_obj_set_pos(fallback_sea, 0, 218);
+    lv_obj_set_style_bg_color(fallback_sea, TC(DECOR_1), 0);
+    lv_obj_set_style_bg_grad_color(fallback_sea, TC(CANVAS), 0);
+    lv_obj_set_style_bg_grad_dir(fallback_sea, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_grad_opa(fallback_sea, LV_OPA_70, 0);
+    lv_obj_set_style_bg_opa(fallback_sea, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(fallback_sea, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(fsart_fallback, LV_OBJ_FLAG_HIDDEN);
+
     fsart_img = lv_image_create(fsart);                    /* the 364px stock cover, centred (bezel crops) */
     lv_obj_center(fsart_img);
     lv_obj_clear_flag(fsart_img, LV_OBJ_FLAG_CLICKABLE);
+
+    fsart_focus_tint = lv_obj_create(fsart);
+    lv_obj_remove_style_all(fsart_focus_tint);
+    lv_obj_set_size(fsart_focus_tint, 360, 360); lv_obj_set_pos(fsart_focus_tint, 0, 0);
+    lv_obj_set_style_bg_color(fsart_focus_tint, TC(SCRIM), 0);
+    lv_obj_set_style_bg_opa(fsart_focus_tint, LV_OPA_40, 0);
+    lv_obj_clear_flag(fsart_focus_tint, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(fsart_focus_tint, LV_OBJ_FLAG_HIDDEN);
+
+    fsart_lyrics_scrim = lv_obj_create(fsart);
+    lv_obj_remove_style_all(fsart_lyrics_scrim);
+    lv_obj_set_size(fsart_lyrics_scrim, 360, 360); lv_obj_set_pos(fsart_lyrics_scrim, 0, 0);
+    lv_obj_set_style_bg_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
+    lv_obj_set_style_bg_grad_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
+    lv_obj_set_style_bg_grad_dir(fsart_lyrics_scrim, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_20, 0);
+    lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_50, 0);
+    lv_obj_set_style_bg_opa(fsart_lyrics_scrim, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
 
     /* bottom scrim so title/artist stay legible over any cover */
     lv_obj_t *scrim = lv_obj_create(fsart);
@@ -3612,6 +3723,15 @@ void ui_create(lv_obj_t *root)
     lv_obj_set_style_bg_grad_opa(scrim, LV_OPA_80, 0);      /* darker at the bottom */
     lv_obj_set_style_bg_opa(scrim, LV_OPA_COVER, 0);
     lv_obj_clear_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
+
+    lyrics_immersive_create(fsart);
+    fsart_missing = indic_label_create(fsart);
+    lv_obj_set_width(fsart_missing, 250); style_text(fsart_missing, TF(USER_14), TC(TEXT_PRIMARY));
+    lv_obj_set_style_text_align(fsart_missing, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text(fsart_missing, "ARTWORK UNAVAILABLE");
+    lv_obj_align(fsart_missing, LV_ALIGN_TOP_MID, 0, 77);
+    lv_obj_add_flag(fsart_missing, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(fsart_missing, LV_OBJ_FLAG_CLICKABLE);
 
     fsart_title = indic_label_create(fsart);
     lv_obj_set_width(fsart_title, 240);   /* round-screen chord at y~310 is ~249px wide; 300 overran the bezel */
@@ -3711,7 +3831,7 @@ void ui_update(const track_state_t *st)
         g_np_curpath[0] = '\0'; g_favp_active = 0;   /* no track -> drop any optimistic-favourite hold */
         fav_refresh(0, 0);
         if(btn_sleep) lv_obj_add_flag(btn_sleep, LV_OBJ_FLAG_HIDDEN);   /* no track -> hide the sleep moon too */
-        ui_np_close_overlays();   /* no track -> dismiss any open sleep popover */
+        ui_np_close_overlays(); if(opensky_active()) ui_np_fsart_close();   /* Open Sky dismisses its transient artwork view */
         g_track_dur = 0;
         set_progress_changed(0, 0);
         return;
