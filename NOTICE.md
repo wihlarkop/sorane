@@ -412,3 +412,7 @@ and licences. The Unicode 17.0.0 bidi conformance data in `tools/hbcanary/bidi/`
 (test fixtures, not shipped to the device) is under the Unicode License v3;
 see `licenses/Unicode-License-v3.txt`. See `licenses/README.md` for the
 component mapping.
+
+## Sorane Installer desktop and terminal clients
+
+The Sorane Installer desktop client uses ttkbootstrap 2.2.7 (MIT); its terminal client uses Textual 8.2.8 (MIT). Runtime dependency license texts and notices, including the Textual rendering dependencies and ttkbootstrap icon attribution, are retained in licenses/python/. The Windows frozen build also bundles these files under licenses/python/. Existing diskOS firmware, backup, restore, and recovery code remains under the repository GPL-3.0-or-later terms.

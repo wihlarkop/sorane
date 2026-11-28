@@ -119,7 +119,8 @@ class SoraneInstallerTUI(App[None]):
         self._reporter = QueueReporter(self._events)
         self._operation_running = False
         self._real_workflow_active = False
-        self._system_dark = True
+        from diskos_installer.gui_theme import system_mode
+        self._system_dark = system_mode() == "dark"
         self._current_page = "overview"
         self._mode = "real"
         self._readiness = None

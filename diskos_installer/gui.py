@@ -166,7 +166,7 @@ class App:
     fw_get = fw_browse = fw_entry = fw_combo = fw_state = None
     _fw_bar = _fw_cap = None
 
-    def __init__(self, root, run_lock=None):
+    def __init__(self, root, run_lock=None, initial_section=None):
         self.root = root
         self.run_lock = run_lock           # the held installer run lock (firmware acquisition borrows it)
         self._fr = firmware_resolve        # seam: resolve / identify / check_downloads / plan_restore / browser
@@ -194,7 +194,8 @@ class App:
         self._saved_pack = []
         self._stage_start = self._flash_start = self._expect_secs = self._progress = None
 
-        self._simulation_mode = False
+        self._simulation_mode = initial_section == "dry-run"
+        self._initial_section = initial_section
         self._special_saved_pack = None
         self.theme_preference = "Dark"
         root.title("Sorane Installer")
@@ -204,8 +205,11 @@ class App:
 
         self._build_style()
         self._build_widgets()
-        self._applied_theme_mode = "dark"
-        self._refresh_state_labels()
+        self._applied_theme_mode = gui_theme.THEME_MODE
+        if initial_section == "dry-run":
+            self._show_section("dry-run")
+        else:
+            self._refresh_state_labels()
         self.root.after(80, self._drain)
         self.root.after(1000, self._tick_elapsed)
         self.root.after(4000, self._tick_device)
@@ -1257,7 +1261,8 @@ class App:
             btn.pack_forget()
             if key != m:
                 btn.pack(side="left", padx=(0, gui_theme.SP["xl"]))
-        self._ready_render()
+        if not self._simulation_mode:
+            self._ready_render()
 
     def _log(self, line, color=None):
         self.log.config(state="normal")
@@ -1956,7 +1961,7 @@ class App:
         self.root.destroy()
 
 
-def main(run_lock=None):
+def main(run_lock=None, initial_section=None):
     try:
         import tkinter as tk
     except Exception as e:
@@ -1965,7 +1970,7 @@ def main(run_lock=None):
         return 2
     try:
         root = tk.Tk()
-        App(root, run_lock)
+        App(root, run_lock, initial_section)
         root.mainloop()
         return 0
     except Exception as e:

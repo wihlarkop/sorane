@@ -18,11 +18,7 @@ CHOICES = ("TRadiobutton", "Panel.TRadiobutton", "TCheckbutton", "Panel.TCheckbu
 
 class ThemeTables(unittest.TestCase):
     def test_tokens(self):
-        for name, val in (("BG", "#050506"), ("SURFACE", "#121216"), ("HOVER", "#1c1c20"),
-                          ("PRESSED", "#242428"), ("TEXT", "#f5f5f7"), ("SECONDARY", "#b9b8b4"),
-                          ("DIVIDER", "#29292f"), ("LINE", "#5f5f68"), ("ACCENT", "#ff375f"),
-                          ("FOCUS", "#ffb0c0"), ("WARN", "#ffcc00"), ("ERR", "#ff453a"), ("OK", "#34c759"),
-                          ("KICKER", "#908f8b"), ("PANEL", "#050506")):
+        for name, val in t._PALETTES["dark"].items():
             self.assertEqual(getattr(t, name), val)
 
     def test_every_state_has_explicit_colours(self):
@@ -56,6 +52,20 @@ class ThemeTables(unittest.TestCase):
         self.assertGreaterEqual(t.contrast(t.LINE, t.BG), 3.0)       # interactive outline
         self.assertGreaterEqual(t.contrast(t.FOCUS, t.BG), 3.0)      # focus ring
         self.assertGreaterEqual(t.contrast(t.ACCENT, t.SURFACE), 3.0)  # selected indicator
+
+    def test_light_palette_status_and_controls_remain_legible(self):
+        try:
+            t.set_mode("light")
+            for name in BUTTONS + CHOICES:
+                fg, bg = t.STYLES[name]["disabled"]
+                self.assertGreaterEqual(t.contrast(fg, bg), 3.0, name)
+            self.assertGreaterEqual(t.contrast(t.LINE, t.BG), 3.0)
+            self.assertGreaterEqual(t.contrast(t.FOCUS, t.BG), 3.0)
+            self.assertGreaterEqual(t.contrast(t.ACCENT, t.SURFACE), 3.0)
+            self.assertGreaterEqual(t.contrast(t.WARN, t.PANEL), 4.5)
+            self.assertGreaterEqual(t.contrast(t.ERR, t.PANEL), 4.5)
+        finally:
+            t.set_mode("dark")
 
 
 class NoLiteralLook(unittest.TestCase):

@@ -51,3 +51,5 @@ release recipes retain their native-runtime and integrity gates; those
 platform-specific packages must update their authenticated dependency inputs
 when the frontend stack changes. Physical Disc install and restore acceptance is
 a separate owner-run step.
+
+Rendered mockup screenshots are in screenshots/. They are captured from the approved SVG design references and do not claim native GUI runtime acceptance.

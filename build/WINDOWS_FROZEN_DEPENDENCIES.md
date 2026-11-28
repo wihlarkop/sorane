@@ -455,3 +455,9 @@ Notice copies, source archives and signatures must travel with their components.
 | Dynamic libusb | Use exactly the pinned official DLL and ship matching source, signature and LGPL text. |
 | MSYS runtime | Preserve both DLL locations with the complete five-file notice set and authenticated source/signature sidecars. |
 | Artifact inventory | Require canonical notice bytes, exactly one pinned libusb DLL, Tk data exclusions and the GUI/CLI procedure in windows-qualification.md. |
+
+## Sorane Installer GUI/TUI runtime closure
+
+The optional GUI and TUI are part of the same frozen application. The Windows lock now includes ttkbootstrap==2.2.7 and textual==8.2.8 runtime closures exported from uv.lock, with wheel hashes required by pip --require-hashes --only-binary=:all:. The generated closure includes Pillow, Rich, Pygments, markdown-it-py and its plugins, mdurl, linkify-it-py, typing-extensions and Windows colorama. Project and dependency terms ship in licenses/python/. The PyInstaller spec collects UI package modules and data assets explicitly.
+
+This source update does not qualify native Windows or macOS freeze outputs. Windows still requires the documented native x64 build inputs and manual acceptance; macOS requires regenerating its external hash lock for this source revision, interpreter and dependency closure.

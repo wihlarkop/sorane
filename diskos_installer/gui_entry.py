@@ -441,6 +441,9 @@ def main(argv=None):
                         streams = [stack.enter_context(_child_stream(n, n == -10)) for n in (-10, -11, -12)]
                         sys.stdin, sys.stdout, sys.stderr = streams
                     return _run_fetch_helper(argv)
+                if not child and argv and argv[0] == "gui" and "--dry-run" in argv:
+                    # Offline simulation must not create the GUI's persistent diagnostic log.
+                    return _run_installer(argv)
                 if child:
                     streams = [stack.enter_context(_child_stream(n, n == -10)) for n in (-10, -11, -12)]
                     sys.stdin, sys.stdout, sys.stderr = streams

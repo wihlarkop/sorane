@@ -315,3 +315,9 @@ Special Elite's embedded copyright notice reads: Copyright (c) 2010 by Brian J.
 Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache
 2.0 licence. The font retains that notice in its name table; the full Apache-2.0
 text is shipped alongside it. These font licences do not change the website's GPL grant.
+| ttkbootstrap 2.2.7 | MIT | python/ contains the verbatim package license and its separately bundled icon notice |
+| Textual 8.2.8 | MIT | python/ contains the verbatim package license |
+| Pillow 13.0.0 | HPND | python/ contains the verbatim package license |
+| Rich 15.0.0 and Pygments 2.21.0 | MIT / BSD-2-Clause | Their verbatim package license files are under python/ |
+| markdown-it-py 4.3.0, mdit-py-plugins 0.7.0, mdurl 0.1.2, linkify-it-py 2.2.0 | MIT | Their verbatim package and plugin license files are under python/ |
+| typing-extensions 4.16.0 and colorama 0.4.6 | PSF-2.0 / BSD-3-Clause | Their verbatim package license files are under python/ |

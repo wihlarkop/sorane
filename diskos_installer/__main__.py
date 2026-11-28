@@ -314,12 +314,14 @@ def cmd_remove(args):
 
 def build_parser():
     p = argparse.ArgumentParser(prog="diskos-installer",
-                                description="Standalone diskOS installer for the FiiO Snowsky Disc.")
+                                description="Sorane Installer for the FiiO SNOWSKY DISC (powered by diskOS).")
     p.add_argument("--version", action="version", version=f"diskos-installer {__version__}")
     # no subcommand -> GUI (running ./diskos-installer with no arguments); subcommands = CLI
     sub = p.add_subparsers(dest="cmd", required=False)
 
-    sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    gui_cmd = sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    gui_cmd.add_argument("--dry-run", action="store_true",
+                         help="start directly in offline simulation; no lock, device probe, or user-state log")
     sub.add_parser("tui", help="launch the interactive terminal installer")
     dry = sub.add_parser("dry-run", help="simulate an installer workflow offline; never accesses a device")
     dry.add_argument("--scenario", choices=[scenario.key for scenario in SCENARIOS],
@@ -388,6 +390,9 @@ def _main(argv=None):
     # Simulation intentionally bypasses the device lock and all production probes.
     if getattr(args, "cmd", None) in ("dry-run", "tui"):
         return args.func(args)
+    if getattr(args, "cmd", None) == "gui" and args.dry_run:
+        from diskos_installer import gui
+        return gui.main(initial_section="dry-run")
     # no subcommand, or 'gui' -> launch the graphical installer (under the lock)
     if getattr(args, "cmd", None) in (None, "gui"):
         from diskos_installer import gui

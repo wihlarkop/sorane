@@ -31,7 +31,7 @@ ON_ACCENT = "#172018"
 WARN = "#e9bd68"
 ERR = "#ef9687"
 OK = "#a9d66a"
-DISABLED = "#708077"
+DISABLED = "#8d9a90"
 PANEL = "#171f1b"
 THEME_MODE = "dark"
 _PALETTES = {
@@ -39,12 +39,12 @@ _PALETTES = {
              "TEXT": "#e9efe8", "SECONDARY": "#aab6ac", "KICKER": "#96a699", "DIVIDER": "#35423a",
              "LINE": "#59675d", "ACCENT": "#a9d66a", "ACCENT_HOVER": "#bce783", "ACCENT_PRESSED": "#8fbd54",
              "FOCUS": "#d8efb2", "ON_ACCENT": "#172018", "WARN": "#e9bd68", "ERR": "#ef9687",
-             "OK": "#a9d66a", "DISABLED": "#708077", "PANEL": "#171f1b"},
+             "OK": "#a9d66a", "DISABLED": "#8d9a90", "PANEL": "#171f1b"},
     "light": {"BG": "#f4f6f1", "SURFACE": "#ffffff", "HOVER": "#e9eee7", "PRESSED": "#dce4d9",
               "TEXT": "#202a23", "SECONDARY": "#59675d", "KICKER": "#68766b", "DIVIDER": "#d8e0d6",
-              "LINE": "#9eac9f", "ACCENT": "#628a3b", "ACCENT_HOVER": "#52782f", "ACCENT_PRESSED": "#456928",
+              "LINE": "#7a887b", "ACCENT": "#628a3b", "ACCENT_HOVER": "#52782f", "ACCENT_PRESSED": "#456928",
               "FOCUS": "#3e681e", "ON_ACCENT": "#ffffff", "WARN": "#8a5b00", "ERR": "#b84334",
-              "OK": "#527a34", "DISABLED": "#7c887e", "PANEL": "#ffffff"},
+              "OK": "#527a34", "DISABLED": "#707c72", "PANEL": "#ffffff"},
 }
 
 def system_mode():
@@ -58,8 +58,19 @@ def system_mode():
             value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
             return "light" if value else "dark"
         except Exception:
+            return "light"
+    if sys.platform == "darwin":
+        import subprocess
+        try:
+            result = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"],
+                                    capture_output=True, text=True, timeout=1, check=False)
+            if result.returncode == 0 and result.stdout.strip().lower() == "dark":
+                return "dark"
+        except (OSError, subprocess.TimeoutExpired):
             pass
-    return "light"
+        return "light"
+    gtk_theme = __import__("os").environ.get("GTK_THEME", "").lower()
+    return "dark" if "dark" in gtk_theme else "light"
 
 
 def set_mode(mode):
