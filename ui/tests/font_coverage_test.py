@@ -8,12 +8,14 @@ app = Path(__file__).resolve().parents[1]
 # vendored beside the sources (public ui/ tree) or one level up (dev tree)
 lvgl = next(c for c in (app/'lvgl', app.parent/'lvgl') if (c/'src/font/lv_font.c').exists())
 source = (app/'ui.c').read_text()
-a=source.index('static lv_font_t s_cjk;'); b=source.index('/* Shared CJK-capable',a)
+a=source.index('static lv_font_t s_cjk;'); b=source.index('/* Receiver presentation owns a separate Default composition.',a)
 chain=source[a:b]
 points=sorted(set(map(ord,'世界贈予我的妖精帝國曼衍珠汝華Nada Upasana PundarikaLudwig GöranssonZeus’s Law‘’ЛенинградΑθήνα'))- {32})
 header=r'''
 #include "lvgl/lvgl.h"
 #include "fonts_intl.h"
+#include "fontft.h"
+#include "indic.h"
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
@@ -28,7 +30,20 @@ uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t cf){
 #define lv_font_montserrat_UI_16_font lv_font_montserrat_16
 #define lv_font_montserrat_UI_18_font lv_font_montserrat_18
 #define lv_font_montserrat_UI_20_font lv_font_montserrat_20
-#define theme_font_base(px) (&lv_font_montserrat_##px)   /* the chain base: always Montserrat n */
+static const lv_font_t *theme_font_base_host(int px){
+    switch(px){
+    case 14: return &lv_font_montserrat_14;
+    case 16: return &lv_font_montserrat_16;
+    case 18: return &lv_font_montserrat_18;
+    case 20: return &lv_font_montserrat_20;
+    default: return &lv_font_montserrat_16;
+    }
+}
+#define theme_font_base(px) theme_font_base_host(px)
+const lv_font_t *ui_font_cjk(int size);
+/* The host harness covers the embedded intl/CJK chain; stock TTC fallback and Indic shaping are outside it. */
+const lv_font_t *fontft_font(int px){ (void)px; return NULL; }
+void indic_font_register(const lv_font_t *font, int px){ (void)font; (void)px; }
 '''
 test=r'''
 int main(void){
