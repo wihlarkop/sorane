@@ -26,6 +26,10 @@
 static lv_obj_t *g_scroll;
 static lv_obj_t *g_text;           /* plain lyrics / status messages */
 static lv_obj_t *g_lines_box;      /* timed lyrics: one label per line (hidden otherwise) */
+static lv_obj_t *g_imm_box, *g_imm_plain, *g_imm_status, *g_imm_active;
+static lv_obj_t *g_imm_line[7];
+static int g_immersive, g_imm_focus, g_imm_visible, g_imm_available, g_imm_loading;
+static int g_imm_first = -99, g_imm_count = -1, g_imm_active_index = -99, g_imm_layout_focus = -1;
 
 #define LY_MAXL 400
 static lrc_line_t g_ll[LY_MAXL];   /* the timed lines on screen (main thread only) */
@@ -285,7 +289,7 @@ static void show_status(const char *txt)
 }
 /* Claim the single fetch slot and launch a worker with a snapshot of the current
  * request (req + query + path), all read on the main thread before pthread_create. */
-static void start_fetch(void)
+static int start_fetch(void)
 {
     int start = 0, online_only = 0;
     pthread_mutex_lock(&g_ly_mu);
@@ -296,12 +300,12 @@ static void start_fetch(void)
         g_linflight = 1; g_lready = 0; g_lphase = online_only ? 1 : 0; start = 1;
     }
     pthread_mutex_unlock(&g_ly_mu);
-    if(!start) return;
+    if(!start) return 1;
     ly_job_t *job = malloc(sizeof *job);
     if(!job){
         pthread_mutex_lock(&g_ly_mu); g_linflight = 0; pthread_mutex_unlock(&g_ly_mu);
         show_status("Lyrics unavailable.");   /* don't leave "Fetching..." stuck */
-        return;
+        return 0;
     }
     job->req = g_req;
     job->online_only = online_only;
@@ -310,11 +314,12 @@ static void start_fetch(void)
     snprintf(job->artist, sizeof job->artist, "%s", g_q_artist);
     snprintf(job->path,   sizeof job->path,   "%s", g_path);
     pthread_t th;
-    if(pthread_create(&th, NULL, lyrics_thread, job) == 0) pthread_detach(th);
+    if(pthread_create(&th, NULL, lyrics_thread, job) == 0){ pthread_detach(th); return 1; }
     else {
         free(job);
         pthread_mutex_lock(&g_ly_mu); g_linflight = 0; pthread_mutex_unlock(&g_ly_mu);
         show_status("Lyrics unavailable.");
+        return 0;
     }
 }
 
@@ -341,14 +346,17 @@ void lyrics_host_show_plain(const char *txt){ show_text(txt, 0); }
 #endif
 
 /* timed mode: one label per line in g_ll; returns 0 (and leaves the view alone) if the text isn't timed */
-static int show_timed(const char *lrc)
+static int show_timed(const char *lrc, int render_page)
 {
     int synced = 0;
     int n = lrc_parse(lrc, g_ll, LY_MAXL, g_ltext, sizeof g_ltext, g_lplain, sizeof g_lplain, &synced);
-    if(!synced || !g_lines_box){
-        show_text(g_lplain[0] ? g_lplain : "No lyrics found.", !g_lplain[0]);
+    if(!synced || !n || !g_lines_box){
+        g_nll = 0;
+        if(render_page) show_text(g_lplain[0] ? g_lplain : "No lyrics found.", !g_lplain[0]);
         return 0;
     }
+    g_nll = n; g_lcur = -2; g_holding = 0; g_scroll_target = -1;
+    if(!render_page){ if(g_lines_box) lv_obj_add_flag(g_lines_box, LV_OBJ_FLAG_HIDDEN); return 1; }
     lv_obj_clean(g_lines_box);
     for(int i = 0; i < n; i++){
         lv_obj_t *l = lv_label_create(g_lines_box);
@@ -359,7 +367,6 @@ static int show_timed(const char *lrc)
         lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
         lv_label_set_text(l, g_ltext[g_ll[i].text] ? g_ltext + g_ll[i].text : " ");   /* an empty timed line is a pause */
     }
-    g_nll = n; g_lcur = -2; g_holding = 0; g_scroll_target = -1;
     if(g_text) lv_obj_add_flag(g_text, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(g_lines_box, LV_OBJ_FLAG_HIDDEN);
     lv_obj_update_layout(g_scroll);
@@ -405,6 +412,79 @@ static void lyrics_follow(void)
     int32_t y = lv_obj_get_scroll_y(g_scroll) + (la.y1 + la.y2) / 2 - (sa.y1 + sa.y2) / 2;
     if(y < 0) y = 0;
     if(y != g_scroll_target){ g_scroll_target = y; lv_obj_scroll_to_y(g_scroll, y, LV_ANIM_ON); }
+}
+
+/* Compact artwork overlay. It reads the same parsed lyric buffer and playback clock as the full Lyrics page. */
+static void immersive_status(const char *msg);
+static void immersive_render(void)
+{
+    if(!g_imm_box || !g_imm_visible) return;
+    int timed = g_nll > 0;
+    int focus_changed = g_imm_layout_focus != g_imm_focus;
+    if(focus_changed){
+        g_imm_layout_focus = g_imm_focus;
+        lv_obj_set_size(g_imm_box, 240, g_imm_focus ? 188 : 180);
+        lv_obj_set_pos(g_imm_box, 60, g_imm_focus ? 96 : 102);
+    }
+    if(!g_imm_available){
+        lv_obj_add_flag(g_imm_plain, LV_OBJ_FLAG_HIDDEN);
+        if(g_imm_focus && !g_imm_loading) immersive_status("No synchronized lyrics\nfor this track");
+        else if(g_imm_focus && g_imm_loading && g_imm_visible) immersive_status("Checking lyrics...");
+        else lv_obj_add_flag(g_imm_status, LV_OBJ_FLAG_HIDDEN);
+        if(g_imm_active) lv_obj_add_flag(g_imm_active, LV_OBJ_FLAG_HIDDEN);
+        for(int i=0;i<7;i++) lv_obj_add_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    if(!timed){
+        lv_obj_add_flag(g_imm_status, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_imm_active, LV_OBJ_FLAG_HIDDEN);
+        for(int i=0;i<7;i++) lv_obj_add_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(g_imm_plain, LV_OBJ_FLAG_HIDDEN);
+        if(lv_obj_get_height(g_imm_plain) != (g_imm_focus ? 180 : 160)) lv_obj_set_size(g_imm_plain, 240, g_imm_focus ? 180 : 160);
+        if(strcmp(lv_label_get_text(g_imm_plain), g_lplain)) lv_label_set_text(g_imm_plain, g_lplain);
+        return;
+    }
+    lv_obj_add_flag(g_imm_plain, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(g_imm_status, LV_OBJ_FLAG_HIDDEN);
+    int active = lrc_index_at(g_ll, g_nll, lyrics_position());
+    int count = g_imm_focus ? 5 : 3;
+    int first = active - count / 2;
+    if(first < 0) first = 0;
+    if(first + count > g_nll) first = g_nll > count ? g_nll - count : 0;
+    int layout_changed = first != g_imm_first || count != g_imm_count;
+    int active_changed = active != g_imm_active_index;
+    if(layout_changed){
+        g_imm_first = first; g_imm_count = count;
+        for(int i=0;i<7;i++){
+            if(i >= count || first+i >= g_nll){ lv_obj_add_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            lv_obj_remove_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN);
+            const char *line = g_ltext[g_ll[first+i].text] ? g_ltext + g_ll[first+i].text : " ";
+            lv_label_set_text(g_imm_line[i], line);
+        }
+    }
+    if(layout_changed || active_changed){
+        for(int i=0;i<count && first+i<g_nll;i++){
+            int idx = first + i;
+            lv_obj_set_style_text_color(g_imm_line[i], idx == active ? TC(TEXT_LYRICS) : TC(TEXT_MUTED), 0);
+            lv_obj_set_style_text_opa(g_imm_line[i], idx == active ? LV_OPA_COVER : LV_OPA_70, 0);
+            const lv_font_t *font = idx == active ? TF(USER_16) : TF(USER_14);
+            lv_obj_set_style_text_font(g_imm_line[i], font, 0);
+            if(layout_changed) lv_obj_set_style_translate_y(g_imm_line[i], (i - count/2) * (g_imm_focus ? 42 : 48), 0);
+        }
+        if(layout_changed) lv_obj_remove_flag(g_imm_active, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_translate_y(g_imm_active, (active - first - count/2) * (g_imm_focus ? 42 : 48), 0);
+        g_imm_active_index = active;
+    }
+}
+
+static void immersive_status(const char *msg)
+{
+    if(!g_imm_status) return;
+    if(strcmp(lv_label_get_text(g_imm_status), msg)) lv_label_set_text(g_imm_status, msg);
+    lv_obj_remove_flag(g_imm_status, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(g_imm_plain, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(g_imm_active, LV_OBJ_FLAG_HIDDEN);
+    for(int i=0;i<7;i++) lv_obj_add_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN);
 }
 
 static void scroll_cb(lv_event_t *e)
@@ -457,22 +537,52 @@ static void lyrics_query(const track_state_t *st)
     urlenc(artist, g_q_artist, sizeof g_q_artist);
 }
 
-void lyrics_open(void)
+static void lyrics_begin(int immersive)
 {
     track_state_t st; ly_state(&st);
     int needs_db=playback_source()==PB_SRC_LOCAL && (!st.have_track || st.title_ready) && !st.title[0];
     if(needs_db && !mdb_ui_read_begin()){ ui_toast("Library busy - try again"); return; }
     g_req++;   /* path/view request supersedes any in-flight fetch */
+    g_immersive = immersive;
     g_local_done = g_local_found = 0;
+    g_imm_available = 0; g_imm_loading = 0; g_imm_first = -99; g_imm_count = -1; g_imm_active_index = -99;
     g_title_pending = st.have_track && !st.title_ready;
     g_token = st.playback_token; g_generation = st.player_generation;
     snprintf(g_path, sizeof g_path, "%s", st.path);
     lyrics_query(&st);
     if(needs_db) mdb_ui_read_end();
-    show_text("Checking SD card...", 1);
-    screen_show(SCR_LYRICS);
-    if(g_q_title[0] || (g_title_pending && g_path[0])) start_fetch();
-    else show_text("No track playing.", 1);
+    if(!immersive){
+        show_text("Checking SD card...", 1);
+        screen_show(SCR_LYRICS);
+    }
+    if(g_q_title[0] || (g_title_pending && g_path[0])){
+        g_imm_loading = immersive;
+        if(!start_fetch()){
+            g_imm_loading = 0; g_local_done = 1;
+            if(immersive && g_imm_focus && g_imm_visible) immersive_render();
+        }
+    } else {
+        g_local_done = 1;
+        if(!immersive) show_text("No track playing.", 1);
+        else if(g_imm_focus && g_imm_visible) immersive_render();
+    }
+}
+
+void lyrics_open(void){ lyrics_begin(0); }
+void lyrics_immersive_open(void){ lyrics_begin(1); }
+void lyrics_immersive_close(void){
+    g_immersive = 0; g_imm_visible = 0; g_imm_focus = 0;
+    if(g_imm_box) lv_obj_add_flag(g_imm_box, LV_OBJ_FLAG_HIDDEN);
+}
+void lyrics_immersive_focus(int focus){
+    g_imm_focus = !!focus;
+    g_imm_first = -99; g_imm_count = -1; g_imm_active_index = -99;
+    immersive_render();
+}
+void lyrics_immersive_visible(int visible){
+    g_imm_visible = !!visible;
+    if(g_imm_box){ if(g_imm_visible) lv_obj_remove_flag(g_imm_box, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_imm_box, LV_OBJ_FLAG_HIDDEN); }
+    if(g_imm_visible) immersive_render();
 }
 
 /* MAIN thread only. Local work is consumed before submitting online-only work. */
@@ -494,7 +604,10 @@ static void lyrics_commit_title(const track_state_t *st)
     lyrics_query(st);
     if(needs_db) mdb_ui_read_end();
     g_title_pending=0;
-    if(g_q_title[0] && cfg_get_int("online_lyrics", 1)) start_fetch();
+    if(g_q_title[0] && cfg_get_int("online_lyrics", 1)){
+        if(g_immersive) g_imm_loading = 1;
+        if(!start_fetch() && g_immersive){ g_imm_loading = 0; g_local_done = 1; immersive_render(); }
+    }
 }
 
 void lyrics_poll(lv_timer_t *t)
@@ -504,14 +617,17 @@ void lyrics_poll(lv_timer_t *t)
      * (g_path is the track we last fetched for). lyrics_open() re-resolves the live
      * track, bumps g_req to supersede any in-flight fetch, and updates g_path so this
      * fires once per change. Only while SCR_LYRICS is visible - no wasted fetches. */
-    if(screen_current() == SCR_LYRICS){
+    int on = screen_current() == SCR_LYRICS;
+    int immersive = g_immersive && ui_np_fsart_active();
+    if(on || immersive){
         track_state_t st; ly_state(&st);
-        if(st.path[0] && strcmp(st.path, g_path)){ lyrics_open(); return; }
+        if(st.path[0] && strcmp(st.path, g_path)){ if(immersive) lyrics_immersive_open(); else lyrics_open(); return; }
         lyrics_commit_title(&st);
     }
-    int on = screen_current() == SCR_LYRICS;
-    if(t) lv_timer_set_period(t, (on && g_nll) ? 200 : 500);   /* follow timed lines closely only while they show */
+    immersive = g_immersive && ui_np_fsart_active();
+    if(t) lv_timer_set_period(t, ((on || immersive) && g_nll) ? 200 : 500);   /* follow timed lines closely only while they show */
     if(on) lyrics_follow();
+    if(immersive) immersive_render();
     int ready = 0, inflight, phase; unsigned done = 0;
     pthread_mutex_lock(&g_ly_mu);
     if(g_lready){ g_lready = 0; ready = 1; done = g_done_req; }
@@ -519,17 +635,31 @@ void lyrics_poll(lv_timer_t *t)
     pthread_mutex_unlock(&g_ly_mu);
     if(!ready){
         /* still fetching: reflect the phase so the wait isn't a silent "Checking SD card..." */
-        if(inflight && g_text && !lv_obj_has_flag(g_text, LV_OBJ_FLAG_HIDDEN))
-            show_status(phase ? "Searching online..." : "Checking SD card...");
+        if(inflight){
+            if(immersive) g_imm_loading = 1;
+            if(on && g_text && !lv_obj_has_flag(g_text, LV_OBJ_FLAG_HIDDEN)) show_status(phase ? "Searching online..." : "Checking SD card...");
+            if(immersive && g_imm_focus && !g_imm_available) immersive_status(phase ? "Searching online..." : "Checking lyrics...");
+        }
         return;
     }
     if(done == g_req){
+        if(immersive) g_imm_loading = 0;
         g_local_done = 1; g_local_found = phase == 2;
         /* result is for the current track; g_lbuf is visible (published under the lock)
          * and no worker is running, so reading it here is race-free. */
-        if(g_lkind == 2){ if(show_timed(g_lbuf) && on) lyrics_follow(); }
-        else show_text(g_lbuf, g_lkind == 0);
-    } else if(on && (g_q_title[0] || (g_title_pending && g_path[0]))){
+        g_nll = 0; g_lplain[0] = 0;
+        if(g_lkind == 2){ if(show_timed(g_lbuf, on) && on) lyrics_follow(); }
+        else {
+            if(g_lkind == 1) snprintf(g_lplain, sizeof g_lplain, "%s", g_lbuf);
+            if(on) show_text(g_lbuf, g_lkind == 0);
+        }
+        g_imm_available = g_lkind != 0 && (g_lkind == 1 ? g_lplain[0] != 0 : (g_nll > 0 || g_lplain[0] != 0));
+        if(immersive){
+            if(g_imm_available) immersive_render();
+            else if(g_imm_focus) immersive_status("No synchronized lyrics\nfor this track");
+            else immersive_render();
+        }
+    } else if((on || immersive) && (g_q_title[0] || (g_title_pending && g_path[0]))){
         /* finished fetch was for a superseded track - fetch the current one
          * (start_fetch no-ops if a newer fetch is already running). */
         (void)inflight;
@@ -573,4 +703,43 @@ void lyrics_create(lv_obj_t *root)
     g_nll = 0; g_lcur = -2;
     lv_obj_add_event_cb(g_scroll, scroll_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(g_scroll, scroll_cb, LV_EVENT_SCROLL_BEGIN, NULL);
+}
+
+void lyrics_immersive_create(lv_obj_t *parent)
+{
+    g_imm_box = lv_obj_create(parent);
+    lv_obj_remove_style_all(g_imm_box);
+    lv_obj_set_size(g_imm_box, 280, 180); lv_obj_set_pos(g_imm_box, 40, 112);
+    lv_obj_set_style_bg_opa(g_imm_box, LV_OPA_TRANSP, 0);
+    lv_obj_clear_flag(g_imm_box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    g_imm_plain = lv_label_create(g_imm_box);
+    lv_obj_set_width(g_imm_plain, 280); lv_label_set_long_mode(g_imm_plain, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(g_imm_plain, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_imm_plain, TF(USER_16), 0);
+    lv_obj_set_style_text_color(g_imm_plain, TC(TEXT_LYRICS), 0);
+    lv_obj_center(g_imm_plain); lv_obj_add_flag(g_imm_plain, LV_OBJ_FLAG_HIDDEN);
+    g_imm_status = lv_label_create(g_imm_box);
+    lv_obj_set_width(g_imm_status, 240); lv_label_set_long_mode(g_imm_status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(g_imm_status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_imm_status, TF(USER_16), 0);
+    lv_obj_set_style_text_color(g_imm_status, TC(TEXT_PRIMARY), 0);
+    lv_obj_center(g_imm_status); lv_obj_add_flag(g_imm_status, LV_OBJ_FLAG_HIDDEN);
+    g_imm_active = lv_obj_create(g_imm_box);
+    lv_obj_remove_style_all(g_imm_active); lv_obj_set_size(g_imm_active, 240, 36);
+    lv_obj_set_style_radius(g_imm_active, 18, 0);
+    lv_obj_set_style_bg_color(g_imm_active, TC(DECOR_2), 0);
+    lv_obj_set_style_bg_opa(g_imm_active, LV_OPA_20, 0);
+    lv_obj_align(g_imm_active, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_clear_flag(g_imm_active, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(g_imm_active, LV_OBJ_FLAG_HIDDEN);
+    for(int i=0;i<7;i++){
+        g_imm_line[i] = lv_label_create(g_imm_box);
+        lv_obj_set_width(g_imm_line[i], 240); lv_label_set_long_mode(g_imm_line[i], LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(g_imm_line[i], LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(g_imm_line[i], TF(USER_14), 0);
+        lv_obj_set_style_text_color(g_imm_line[i], TC(TEXT_MUTED), 0);
+        lv_obj_align(g_imm_line[i], LV_ALIGN_CENTER, 0, 0);
+        lv_obj_add_flag(g_imm_line[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_add_flag(g_imm_box, LV_OBJ_FLAG_HIDDEN);
 }

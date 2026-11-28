@@ -5329,6 +5329,9 @@ int main(int argc, char **argv){
                     int adx=dx<0?-dx:dx, ady=dy<0?-dy:dy;
                     uint32_t dt=lv_tick_elaps(sms);
                     int cur=screen_current();
+                    int vert = ady > adx*2, horiz = adx > ady*2;
+                    if(fsart_touch && cur==SCR_NOWPLAYING && vert && ady>=g_swipe_thresh && dt<900)
+                        (void)ui_np_fsart_gesture(dx, dy);
                     /* fsart is owned entirely by LVGL (cover click opens, overlay click closes).
                      * Swallow (never open/close/seek/nav) when the overlay is up / the press began
                      * on it (fsart_touch), or when this is a genuine TAP that began on the cover
@@ -5346,7 +5349,6 @@ int main(int argc, char **argv){
                         ui_np_seek_move(lastx, lasty);
                         seek_consumed = ui_np_seek_release(lastx, lasty);
                     }
-                    int vert = ady > adx*2, horiz = adx > ady*2;
                     if(lvgl_owned || ui_np_fsart_active()){
                         /* swallow - LVGL handled (or will handle) the open/close */
                     } else if(!seek_consumed && !screen_modal_open()){

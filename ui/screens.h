@@ -342,6 +342,7 @@ void ui_np_seek_cancel(void);
 void ui_np_fsart_open(void);
 void ui_np_fsart_close(void);
 int  ui_np_fsart_active(void);   /* 1 while the full-screen art is up (suppress NP seek/nav) */
+int  ui_np_fsart_gesture(int dx, int dy); /* Open Sky vertical gestures; returns 1 if consumed */
 const char *ui_current_cover_src(void);
 const void *ui_current_cover_dsc(void);   /* rotatable cover for vinyl saver */
 void saver_vinyl_spin(int want);          /* drive saver vinyl spin (from main loop) */
@@ -400,6 +401,11 @@ void custom_ov_feed_playing(int playing);
 /* lyrics.c */
 void lyrics_create(lv_obj_t *root);
 void lyrics_open(void);                     /* fetch current track lyrics + show */
+void lyrics_immersive_create(lv_obj_t *parent);
+void lyrics_immersive_open(void);
+void lyrics_immersive_close(void);
+void lyrics_immersive_focus(int focus);
+void lyrics_immersive_visible(int visible);
 void lyrics_poll(lv_timer_t *t);            /* apply a finished fetch (main thread) */
 void home_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void home_set_receiver(const char *title, const char *artist, lv_color_t accent, bool playing);   /* the receiver owns the capsule */
