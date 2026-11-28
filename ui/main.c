@@ -5258,6 +5258,7 @@ int main(int argc, char **argv){
                     s_press_scr=screen_current();   /* a gesture belongs to the screen it STARTED on */
                     cover_tap = 0;
                     fsart_touch = ui_np_fsart_active();   /* latch: overlay owns this whole gesture */
+                    if(fsart_touch) lyrics_immersive_scroll_start(sx, sy);
                     sleep_touch = ui_np_overlay_active(); /* latch: the sleep popover owns this whole gesture */
                     /* latch: a dialog (or a press on the volume overlay) owns this whole gesture. g_touch_modal_press keeps
                      * a dialog LVGL saw at the press even if a timer removed it before this check */
@@ -5331,7 +5332,8 @@ int main(int argc, char **argv){
                     int cur=screen_current();
                     int vert = ady > adx*2, horiz = adx > ady*2;
                     if(fsart_touch && !modal_touch && !screen_dialog_open() && !screen_modal_open() && !ui_volume_hit(lastx, lasty) &&
-                       cur==SCR_NOWPLAYING && vert && ady>=g_swipe_thresh && dt<900)
+                       cur==SCR_NOWPLAYING && vert && ady>=g_swipe_thresh && dt<900 &&
+                       !lyrics_immersive_scrolls(sx, sy, dy))
                         (void)ui_np_fsart_gesture(dx, dy);
                     /* fsart is owned entirely by LVGL (cover click opens, overlay click closes).
                      * Swallow (never open/close/seek/nav) when the overlay is up / the press began

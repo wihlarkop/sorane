@@ -72,8 +72,32 @@ def test_overlay_contrast_wrapping_and_artwork_only_cleanup() -> None:
     ui = read("ui.c")
     click = body(ui, "fsart_click_cb")
     assert "fsart_lyrics_visible && fsart_lyrics_focus" in click
-    assert "lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_70" in ui
-    assert "lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_80" in ui
+    assert "lv_obj_set_size(fsart_lyrics_scrim, 360, 360)" in ui
+    assert "lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_20" in ui
+    assert "lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_50" in ui
+    assert not re.search(r"\bg_imm_active\b", lyrics)
+    assert "idx == active ? TF(USER_20) : TF(USER_14)" in render
+    refresh = body(ui, "fsart_refresh_text")
+    assert "opensky_active() ? fsart_lyric_color(0xFFFFFFu)" in refresh
+    assert "LV_ALIGN_BOTTOM_MID, 0, -50" in ui and "LV_ALIGN_BOTTOM_MID, 0, -26" in ui
+
+
+def test_lyrics_focus_manual_scroll_and_follow_arbitration() -> None:
+    lyrics = read("lyrics.c")
+    build = body(lyrics, "immersive_focus_build")
+    render = body(lyrics, "immersive_render")
+    scroll = body(lyrics, "lyrics_immersive_scrolls")
+    start = body(lyrics, "lyrics_immersive_scroll_start")
+    assert "i<g_nll && i<LY_MAXL" in build
+    assert "LV_LABEL_LONG_WRAP" in build and "lv_obj_set_width(line, 240)" in build
+    assert "lv_obj_scroll_to_y(g_imm_box" in render
+    assert "g_imm_hold_until = lv_tick_get() + 5000" in body(lyrics, "immersive_scroll_cb")
+    assert "g_imm_touch_bottom > 1" in scroll and "g_imm_touch_top > 1" in scroll
+    assert "lv_obj_get_scroll_bottom(g_imm_box)" in start and "lv_obj_get_scroll_top(g_imm_box)" in start
+    main = read("main.c")
+    assert "lyrics_immersive_scroll_start(sx, sy)" in main
+    assert "!lyrics_immersive_scrolls(sx, sy, dy)" in main
+    assert "lv_obj_set_size(g_imm_plain, 240, LV_SIZE_CONTENT)" in render
 
 
 def test_lyrics_identity_retries_and_hidden_polling() -> None:
@@ -106,6 +130,7 @@ if __name__ == "__main__":
         test_lyrics_reuse_player_clock_and_handle_late_results_and_track_changes,
         test_missing_lyrics_feedback_requires_explicit_focus_and_fits_round_safe_area,
         test_overlay_contrast_wrapping_and_artwork_only_cleanup,
+        test_lyrics_focus_manual_scroll_and_follow_arbitration,
         test_lyrics_identity_retries_and_hidden_polling,
         test_overlay_swipes_preserve_modal_ownership_and_original_theme_tap,
     ):

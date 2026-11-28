@@ -406,6 +406,8 @@ void lyrics_immersive_open(void);
 void lyrics_immersive_close(void);
 void lyrics_immersive_focus(int focus);
 void lyrics_immersive_visible(int visible);
+void lyrics_immersive_scroll_start(int x, int y); /* snapshot scroll edges at touch-down for gesture arbitration */
+int lyrics_immersive_scrolls(int x, int y, int dy); /* Lyrics Focus viewport can consume this vertical swipe */
 void lyrics_poll(lv_timer_t *t);            /* apply a finished fetch (main thread) */
 void home_set_now_playing(const char *title, const char *artist, lv_color_t accent, bool playing);
 void home_set_receiver(const char *title, const char *artist, lv_color_t accent, bool playing);   /* the receiver owns the capsule */

@@ -684,8 +684,14 @@ static lv_color_t fsart_lyric_color(uint32_t rgb){ return theme_color_from_rgb(r
 static void fsart_reload_img(void);
 static int fsart_local(void);
 static void fsart_refresh_text(void){
-    if(fsart_title)  ui_label_set_changed(fsart_title,  label_full_source(title));
-    if(fsart_artist) ui_label_set_changed(fsart_artist, label_full_source(artist));
+    if(fsart_title){
+        ui_label_set_changed(fsart_title, label_full_source(title));
+        lv_obj_set_style_text_color(fsart_title, opensky_active() ? fsart_lyric_color(0xFFFFFFu) : TC(TEXT_PRIMARY), 0);
+    }
+    if(fsart_artist){
+        ui_label_set_changed(fsart_artist, label_full_source(artist));
+        lv_obj_set_style_text_color(fsart_artist, opensky_active() ? fsart_lyric_color(0xFFFFFFu) : TC(TEXT_SECONDARY), 0);
+    }
 }
 void ui_np_fsart_open(void){
     if(!fsart || fsart_on || !g_np_have) return;       /* nothing to show if no track */
@@ -3687,12 +3693,12 @@ void ui_create(lv_obj_t *root)
 
     fsart_lyrics_scrim = lv_obj_create(fsart);
     lv_obj_remove_style_all(fsart_lyrics_scrim);
-    lv_obj_set_size(fsart_lyrics_scrim, 360, 220); lv_obj_set_pos(fsart_lyrics_scrim, 0, 70);
+    lv_obj_set_size(fsart_lyrics_scrim, 360, 360); lv_obj_set_pos(fsart_lyrics_scrim, 0, 0);
     lv_obj_set_style_bg_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
     lv_obj_set_style_bg_grad_color(fsart_lyrics_scrim, fsart_lyric_color(0x000000u), 0);
     lv_obj_set_style_bg_grad_dir(fsart_lyrics_scrim, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_70, 0);
-    lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_80, 0);
+    lv_obj_set_style_bg_main_opa(fsart_lyrics_scrim, LV_OPA_20, 0);
+    lv_obj_set_style_bg_grad_opa(fsart_lyrics_scrim, LV_OPA_50, 0);
     lv_obj_set_style_bg_opa(fsart_lyrics_scrim, LV_OPA_COVER, 0);
     lv_obj_clear_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(fsart_lyrics_scrim, LV_OBJ_FLAG_HIDDEN);
