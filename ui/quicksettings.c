@@ -86,9 +86,9 @@ static int is_opensky_theme(void){ const char *id = theme_kit()->id; return id &
 
 static const char *tile_caption(int id){
     if(is_opensky_theme()){
-        if(id == QT_EQ) return "Equalizer";
-        if(id == QT_MODE) return "Audio Source";
-        if(id == QT_TIMER) return "Sleep timer";
+        if(id == QT_EQ) return "EQ";
+        if(id == QT_MODE) return "Source";
+        if(id == QT_TIMER) return "Timer";
     }
     return QTILES[id].cap;
 }
@@ -100,8 +100,8 @@ static lv_obj_t *g_prev_glyph, *g_next_glyph;
 static lv_obj_t *g_pp_glyph;                 /* transport play/pause glyph (NULL when transport is off) */
 static lv_obj_t *g_tile_dot[QT_COUNT];       /* the circle per shown tile, recoloured on refresh */
 static lv_obj_t *g_tile_lbl[QT_COUNT];       /* its caption (the ring style colours it too) */
-static lv_obj_t *g_tile_sub[QT_COUNT];       /* compact live values on the Open Sky icon-first drawer */
 static lv_obj_t *dim_tile, *dim_cap;         /* the Favourite tile (circle, caption) currently dimmed while casting (cleared when the tiles are rebuilt) */
+static int g_bright_dragging;
 
 /* the drawer shows at most this many tiles - one fewer with the transport row, so the second row never
  * pushes its outer captions off the round bezel. */
@@ -141,22 +141,38 @@ static int qtile_is_on(int id){
     }
 }
 
+static int qtile_is_toggle(int id){
+    return id == QT_WIFI || id == QT_BT || id == QT_EQ || id == QT_SHUFFLE || id == QT_FAV ||
+           id == QT_GAPLESS || id == QT_GAIN || id == QT_DRE || id == QT_OUTDOOR || id == QT_BEAM;
+}
+
 static void tile_paint(int id, int on);
 /* paint a tile, then centre its icon by INK (after the theme's final font: icon glyphs sit high or low in their line, so
  * centring the line box left them 2 px low in some themes); word tiles (terminal) keep their baseline */
 static void tile_recolor(int id, int on){
     tile_paint(id, on);
     if(g_tile_dot[id]) ui_glyph_center_ink(lv_obj_get_child(g_tile_dot[id], 0));
-    if(g_tile_sub[id]) lv_obj_set_style_text_color(g_tile_sub[id], on ? TC(ACCENT_PRIMARY) : TC(TEXT_MUTED), 0);
 }
 static void tile_paint(int id, int on){
     if(!g_tile_dot[id]) return;
     lv_obj_t *c = g_tile_dot[id], *g = lv_obj_get_child(c, 0);
     if(theme_kit()->qs_tile){                         /* the theme's own tile */
-        int toggle = id == QT_WIFI || id == QT_BT || id == QT_EQ || id == QT_SHUFFLE || id == QT_FAV || id == QT_GAPLESS
-                  || id == QT_GAIN || id == QT_DRE || id == QT_OUTDOOR || id == QT_BEAM;   /* the tiles qtile_is_on() can light */
         kit_keep(c);                                  /* the theme painted it: the styling pass leaves it */
-        theme_kit()->qs_tile(c, g, g_tile_lbl[id], on, toggle); return;
+        theme_kit()->qs_tile(c, g, g_tile_lbl[id], on, qtile_is_toggle(id)); return;
+    }
+    if(is_opensky_theme()){
+        if(qtile_is_toggle(id)){
+            lv_obj_set_style_bg_color(c, on ? ui_current_accent() : TC(CONTROL_OFF), 0);
+            lv_obj_set_style_border_width(c, 0, 0);
+            if(g) lv_obj_set_style_text_color(g, on ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);
+        }else{
+            /* The outline keeps one-shot actions distinct from inactive controls. */
+            lv_obj_set_style_bg_color(c, TC(SURFACE), 0);
+            lv_obj_set_style_border_width(c, 1, 0);
+            lv_obj_set_style_border_color(c, TC(SURFACE_RAISED), 0);
+            if(g) lv_obj_set_style_text_color(g, TC(ACCENT_PRIMARY), 0);
+        }
+        return;
     }
     if(theme_trait(THEME_TRAIT_QS_RING)){
         /* lit = accent ring + a faint accent halo (a wide translucent outline: no blur, cheap on this CPU) with an
@@ -173,37 +189,6 @@ static void tile_paint(int id, int on){
     }
     lv_obj_set_style_bg_color(c, on ? ui_current_accent() : TC(CONTROL_OFF), 0);
     if(g) lv_obj_set_style_text_color(g, on ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);   /* on the accent fill when lit */
-}
-
-/* Concise, truthful detail below the icon-first Open Sky tile captions. State comes from the same
- * sources that drive the existing tile actions and selected states; no connection is inferred from intent. */
-static const char *tile_value(int id, char *buf, size_t n){
-    switch(id){
-        case QT_WIFI: return tr(wifi_power_pending() ? "Starting" : (wifi_control_on() ? "On" : "Off"));
-        case QT_BT: return tr(bt_power_pending() ? "Starting" : (bt_radio_on() ? "On" : "Off"));
-        case QT_EQ: return tr(ui_eq_name(cfg_get_int("eq_preset", 0)));
-        case QT_MODE: {
-            if(ui_source_switch_pending()) return tr("Switching");
-            if(ui_source_switch_failed()) return tr("Unavailable");
-            int mode = ui_get_source_mode();
-            if(mode == SOURCE_AIRPLAY) return tr("AirPlay");
-            if(mode == 2) return tr("Bluetooth");
-            if(mode == 1) return tr("USB DAC");
-            if(mode == 3) return tr("USB Storage");
-            if(mode == 0) return tr("Local");
-            return tr("Unavailable");
-        }
-        case QT_TIMER: {
-            int seconds = 0, state = ui_sleep_state(&seconds);
-            if(state == 2) return tr("Track end");
-            if(state != 1) return tr("Off");
-            if(seconds < 0) seconds = 0;
-            lv_snprintf(buf, n, "%d:%02d", seconds / 60, seconds % 60);
-            return buf;
-        }
-        case QT_OUTDOOR: return tr(theme_outdoor() ? "On" : "Off");
-        default: return "";
-    }
 }
 
 /* ---- EQ A/B toggle (drawer): flip Off <-> the last-used preset, all persisted centrally --------- */
@@ -326,6 +311,11 @@ static void build_tile(lv_obj_t *root, int id, int x, int y){
     lv_obj_t *lb = lv_label_create(root);
     lv_obj_clear_flag(lb, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(lb, tr(tile_caption(id)));
+    if(opensky){
+        lv_obj_set_width(lb, 78);   /* leave a 6 px gap in the 84 px tile pitch */
+        lv_label_set_long_mode(lb, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(lb, LV_TEXT_ALIGN_CENTER, 0);
+    }
     lv_obj_set_style_text_font(lb, TF(UI_14), 0);
     lv_obj_set_style_text_color(lb, TC(TEXT_MUTED), 0);
     lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + (opensky ? 52 : 62));
@@ -339,20 +329,7 @@ static void build_tile(lv_obj_t *root, int id, int x, int y){
         lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 64);
         tile_recolor(id, qtile_is_on(id));
     }
-    if(opensky){
-        char value[32];
-        lv_obj_t *sub = lv_label_create(root);
-        lv_obj_clear_flag(sub, LV_OBJ_FLAG_CLICKABLE);
-        lv_label_set_text(sub, tile_value(id, value, sizeof value));
-        lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(sub, 76);
-        lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(sub, TF(UI_12), 0);
-        lv_obj_set_style_text_color(sub, TC(TEXT_MUTED), 0);
-        lv_obj_align(sub, LV_ALIGN_TOP_MID, x, y + 66);
-        g_tile_sub[id] = sub;
-    }
-    if(theme_kit()->qs_tile) tile_recolor(id, qtile_is_on(id));
+    if(theme_kit()->qs_tile || opensky) tile_recolor(id, qtile_is_on(id));
 }
 
 /* ---- Beam tile caption + live state (Cast 21) -------------------------------------------------------
@@ -437,11 +414,37 @@ static void build_transport(lv_obj_t *root, int y){
 }
 
 /* ---- brightness bar ---------------------------------------------------------------------------- */
-static void bright_change_cb(lv_event_t *e){ if(!theme_outdoor()) ui_backlight(lv_slider_get_value(lv_event_get_target(e))); }
-static void bright_release_cb(lv_event_t *e){ if(!theme_outdoor()) ui_set_brightness(lv_slider_get_value(lv_event_get_target(e))); }
+static void bright_value_show(int value){
+    if(!g_bright_value) return;
+    char text[8];
+    lv_snprintf(text, sizeof text, "%d%%", value * 100 / 40);
+    lv_label_set_text(g_bright_value, text);
+}
+static void bright_press_cb(lv_event_t *e){
+    (void)e;
+    if(!theme_outdoor()) g_bright_dragging = 1;
+}
+static void bright_change_cb(lv_event_t *e){
+    if(theme_outdoor()) return;
+    int value = lv_slider_get_value(lv_event_get_target(e));
+    g_bright_dragging = 1;
+    ui_backlight(value);           /* live only; persist once the drag ends */
+    bright_value_show(value);
+}
+static void bright_release_cb(lv_event_t *e){
+    if(!g_bright_dragging) return;
+    g_bright_dragging = 0;         /* RELEASED and PRESS_LOST can both be delivered */
+    if(theme_outdoor()) return;
+    int value = lv_slider_get_value(lv_event_get_target(e));
+    ui_set_brightness(value);
+    bright_value_show(value);
+}
 static void build_brightness(lv_obj_t *root, int y){
     g_bright = lv_slider_create(root);
     lv_obj_set_size(g_bright, 216, 34);
+    /* Keep pointer capture during a drag; LVGL's slider hit test follows the knob,
+     * so without press lock it can lose the pointer as the knob moves away. */
+    lv_obj_add_flag(g_bright, LV_OBJ_FLAG_PRESS_LOCK);
     lv_obj_set_ext_click_area(g_bright, 8);
     lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 0, y);
     lv_slider_set_range(g_bright, 4, 40);
@@ -466,7 +469,7 @@ static void build_brightness(lv_obj_t *root, int y){
         /* a thin bar with the sun beside it (the whole old height stays touchable) */
         lv_obj_set_size(g_bright, 196, 6);
         lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 14, y + 14);
-        lv_obj_set_ext_click_area(g_bright, 16);
+        lv_obj_set_ext_click_area(g_bright, 20);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_MAIN);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_INDICATOR);
         lv_obj_set_parent(sun, root);
@@ -481,8 +484,10 @@ static void build_brightness(lv_obj_t *root, int y){
             lv_obj_set_style_text_font(g_bright_value, TF(UI_12), 0);
             lv_obj_set_style_text_color(g_bright_value, TC(TEXT_SECONDARY), 0);
             lv_obj_align_to(g_bright_value, g_bright, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
+            bright_value_show(ui_effective_brightness());
         }
     }
+    lv_obj_add_event_cb(g_bright, bright_press_cb, LV_EVENT_PRESSED, NULL);
 }
 
 /* ---- build / refresh --------------------------------------------------------------------------- */
@@ -493,7 +498,8 @@ void quicksettings_build(void){
     if(!g_qs_root) return;
     lv_obj_clean(g_qs_root);
     g_bright = NULL; g_bright_value = NULL; g_pp_glyph = NULL; g_prev_glyph = NULL; g_next_glyph = NULL;
-    for(int i=0;i<QT_COUNT;i++){ g_tile_dot[i] = NULL; g_tile_lbl[i] = NULL; g_tile_sub[i] = NULL; }
+    g_bright_dragging = 0;
+    for(int i=0;i<QT_COUNT;i++){ g_tile_dot[i] = NULL; g_tile_lbl[i] = NULL; }
     dim_tile = dim_cap = NULL;
     g_beam_raw[0] = 0; g_beam_on = -1;
 
@@ -544,9 +550,15 @@ void quicksettings_build(void){
 
 /* light update while the panel is open (playstate ticks, radio/EQ state changes) - no rebuild */
 void quicksettings_refresh(int playing){
-    if(g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED))
-        lv_slider_set_value(g_bright, ui_effective_brightness(), LV_ANIM_OFF);
-    if(g_bright_value){ char value[8]; lv_snprintf(value, sizeof value, "%d%%", ui_effective_brightness() * 100 / 40); lv_label_set_text(g_bright_value, value); }
+    if(g_bright){
+        if(g_bright_dragging || lv_obj_has_state(g_bright, LV_STATE_PRESSED))
+            bright_value_show(lv_slider_get_value(g_bright));
+        else {
+            int value = ui_effective_brightness();
+            lv_slider_set_value(g_bright, value, LV_ANIM_OFF);
+            bright_value_show(value);
+        }
+    }
     if(ui_receiver_active()) playing = ui_transport_playing();   /* main.c passes the frozen local state */
     if(g_pp_glyph) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(playing));
     int book = ui_book_active() && !ui_receiver_active() && playback_source() == PB_SRC_LOCAL;   /* a retained book session does not turn receiver skips into +30/-15; a Cast track has no -15/+30 either */
@@ -566,10 +578,6 @@ void quicksettings_refresh(int playing){
         else
             lv_obj_remove_state(g_tile_dot[i], LV_STATE_DISABLED);
         tile_recolor(i, qtile_is_on(i));
-        if(g_tile_sub[i]){
-            char value[32];
-            lv_label_set_text(g_tile_sub[i], tile_value(i, value, sizeof value));
-        }
     }
     beam_poll_sync();
     /* Favourite is refused while casting: the tile is shown dimmed (a tap says why) instead of looking available. Only a change touches it. */
