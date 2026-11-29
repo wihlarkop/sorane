@@ -603,7 +603,10 @@ class App(_LegacyApp):
             except Exception: self._restore_backup_exists = False
             if self._restore_why:
                 self._text(self.cfg, "The saved backup could not be verified. Choose official firmware instead.", "Warning.TLabel", pady=(0, 9))
-            use_backup = self._restore_backup_exists if self._restore_from_backup is None else (self._restore_backup_exists and self._restore_from_backup)
+            use_backup = self._restore_backup_exists if self._restore_from_backup is None else bool(self._restore_from_backup)
+            if not self._restore_backup_exists:
+                use_backup = False
+            self._restore_from_backup = use_backup
             self._restore_use_backup = tk.BooleanVar(master=self.root, value=use_backup)
             if self._restore_backup_exists:
                 ttk.Radiobutton(self.cfg, text="Use saved stock backup (Sorane verifies it first)",
@@ -615,7 +618,7 @@ class App(_LegacyApp):
             self.restore_fw_var.trace_add("write", lambda *args: self._fw_changed())
             self.fw_options = ttk.Frame(self.cfg, style="Panel.TFrame", padding=(12, 10))
             self._build_fw_section(self.fw_options, self.restore_fw_var, 0)
-            if self._restore_backup_exists: self.fw_options.pack_forget()
+            if use_backup: self.fw_options.pack_forget()
             else: self.fw_options.pack(fill="x")
         self.cfg.columnconfigure(0, weight=1)
 
@@ -1043,13 +1046,34 @@ class App(_LegacyApp):
         self._maintenance_result_active = False
         self._show_settings()
 
+    def _invalidate_after_maintenance(self):
+        """Discard production verification that local installer data may have changed."""
+        self._pending_operation = None
+        self._pending_review = None
+        self._fw_install_ticket = None
+        self._fw_verified = self._fw_filled = None
+        self._restore_backup_exists = False
+        self._restore_from_backup = None
+        self._restore_why = None
+        self._firmware_selection = self._restore_firmware_selection = ""
+        if self._ready_cancel is not None:
+            self._ready_cancel.set()
+        self._ready_gen += 1
+        self._ready_probe = None
+        self._ready_return_diagnostics = False
+        self._ready_running = self._inventory_running = False
+        self._result = None
+        self._failure_context = None
+
     def _finish_clear_data(self):
         if self.state == RUNNING:
             return
         self._maintenance = None
         self._maintenance_result_active = False
         self.state = IDLE
-        self._show_settings()
+        self._utility_origin = "connect"
+        self._utility_return = "connect"
+        self._show_connect()
 
     def _show_diagnostics(self):
         if self._simulation_entering:
@@ -1083,7 +1107,7 @@ class App(_LegacyApp):
             return
         if self._simulation_mode or self._simulation_only:
             self._utility_history.clear()
-            self._show_dry_run_selector()
+            self._render_route(self._utility_origin)
             return
         self._utility_history.clear()
         self._render_route(self._utility_origin)
@@ -1467,6 +1491,7 @@ class App(_LegacyApp):
             self._set_controls(True)
             self._maintenance["running"] = False
             self._maintenance_result_active = True
+            self._invalidate_after_maintenance()
             if outcome.get("aborted"):
                 self.state = IDLE
                 self._present("warn", "Cancelled", "Local data removal was cancelled",
@@ -1565,6 +1590,7 @@ class App(_LegacyApp):
             self._set_controls(True)
             self._maintenance["running"] = False
             self._maintenance_result_active = True
+            self._invalidate_after_maintenance()
             self._log("ERROR " + message, gui_theme.ERR)
             self._present("err", "Needs attention", "Local data removal could not finish",
                 body="Some selected local files may already have been removed. Review Details before retrying. The Disc was not changed.",
