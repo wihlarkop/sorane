@@ -965,7 +965,7 @@ static const char *group_hint(int group, char *buf, size_t n){
     };
     if(group == 2){
         int v = cfg_get_int("theme_variant", 1);
-        return tr(theme_outdoor() ? "Daylight" : (v ? "Daylight" : "Night"));
+        return tr(v ? "Daylight" : "Night");
     }
     if(group == 3){
         lv_snprintf(buf, n, "Wi-Fi %s", tr(wifi_control_on() ? "On" : "Off"));

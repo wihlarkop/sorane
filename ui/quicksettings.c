@@ -55,15 +55,15 @@ static const qtile_t QTILES[QT_COUNT] = {
     [QT_WIFI]      = { "qs_t_wifi",      "Wi-Fi",      LV_SYMBOL_WIFI,      THEME_FONT_UI_20, 1, 1 },
     [QT_BT]        = { "qs_t_bt",        "Bluetooth",  LV_SYMBOL_BLUETOOTH, THEME_FONT_UI_20, 1, 1 },
     [QT_EQ]        = { "qs_t_eq",        "EQ",         WI_EQ,               THEME_FONT_ICON_20,         1, 1 },
-    [QT_SEARCH]    = { "qs_t_search",    "Search",     WI_SEARCH,           THEME_FONT_ICON_20,         0, 0 },
-    [QT_RESCAN]    = { "qs_t_rescan",    "Rescan",     LV_SYMBOL_REFRESH,   THEME_FONT_UI_20, 0, 0 },
+    [QT_SEARCH]    = { "qs_t_search",    "Search",     WI_SEARCH,           THEME_FONT_ICON_20,         1, 0 },
+    [QT_RESCAN]    = { "qs_t_rescan",    "Rescan",     LV_SYMBOL_REFRESH,   THEME_FONT_UI_20, 1, 0 },
     [QT_MODE]      = { "qs_t_mode",      "Source",     LV_SYMBOL_AUDIO,     THEME_FONT_UI_20, 1, 0 },
     [QT_SCREENOFF] = { "qs_t_screenoff", "Screen off", LV_SYMBOL_EYE_CLOSE, THEME_FONT_UI_20, 0, 0 },
     /* opt-in audio/playback tiles (default off; enable in Settings > Controls > Quick Settings) */
     [QT_SHUFFLE]   = { "qs_t_shuffle",   "Shuffle",    LV_SYMBOL_SHUFFLE,   THEME_FONT_UI_20, 0, 1 },
     [QT_FAV]       = { "qs_t_fav",       "Favourite",  WI_HEART,            THEME_FONT_ICON_20,         0, 0 },
     [QT_LYRICS]    = { "qs_t_lyrics",    "Lyrics",     WI_MIC,              THEME_FONT_ICON_20,         0, 0 },
-    [QT_TIMER]     = { "qs_t_timer",     "Sleep Timer",WI_CLOCK,            THEME_FONT_ICON_20,         0, 0 },
+    [QT_TIMER]     = { "qs_t_timer",     "Timer",      WI_CLOCK,            THEME_FONT_ICON_20,         0, 0 },
     [QT_GAPLESS]   = { "qs_t_gapless",   "Gapless",    WI_LINK,             THEME_FONT_ICON_20,         0, 1 },
     [QT_GAIN]      = { "qs_t_gain",      "High Gain",  LV_SYMBOL_VOLUME_MAX,THEME_FONT_UI_20, 0, 1 },
     [QT_DRE]       = { "qs_t_dre",       "DRE",        WI_HP,               THEME_FONT_ICON_20,         0, 1 },
@@ -81,7 +81,11 @@ static int tile_local_blocked(int id){
 }
 
 static const char *tile_caption(int id){
-    if(theme_trait(THEME_TRAIT_QS_RING) && id == QT_EQ) return "Equalizer";
+    if(theme_trait(THEME_TRAIT_QS_RING)){
+        if(id == QT_EQ) return "Equalizer";
+        if(id == QT_MODE) return "Audio Source";
+        if(id == QT_TIMER) return "Sleep timer";
+    }
     return QTILES[id].cap;
 }
 
@@ -99,7 +103,10 @@ static lv_obj_t *dim_tile, *dim_cap;         /* the Favourite tile (circle, capt
  * pushes its outer captions off the round bezel. */
 static int qs_cap(void){ return cfg_get_int("qs_transport", 0) ? QS_MAX_TILES - 1 : QS_MAX_TILES; }
 static int qtile_default(int id){
-    if(theme_trait(THEME_TRAIT_QS_RING) && (id == QT_TIMER || id == QT_OUTDOOR)) return 1;
+    if(theme_trait(THEME_TRAIT_QS_RING)){
+        if(id == QT_TIMER || id == QT_OUTDOOR) return 1;
+        if(id == QT_SEARCH || id == QT_RESCAN) return 0;
+    }
     return QTILES[id].def_on;
 }
 
@@ -716,12 +723,11 @@ void qsconfig_refresh(void){
         unsigned char shown[QT_COUNT] = {0};
         for(unsigned i=0;i<sizeof PRIMARY/sizeof PRIMARY[0];i++){
             int id = PRIMARY[i]; shown[id] = 1;
-            qscfg_row(list, (id == QT_EQ || id == QT_MODE) ? (id == QT_EQ ? "Equalizer" : "Audio Source") : QTILES[id].cap,
-                      id, cfg_get_int(QTILES[id].cfg, qtile_default(id)));
+            qscfg_row(list, tile_caption(id), id, cfg_get_int(QTILES[id].cfg, qtile_default(id)));
         }
         qscfg_heading(list, "More shortcuts", 0);
         for(int i=0;i<QT_COUNT;i++) if(!shown[i])
-            qscfg_row(list, QTILES[i].cap, i, cfg_get_int(QTILES[i].cfg, qtile_default(i)));
+            qscfg_row(list, tile_caption(i), i, cfg_get_int(QTILES[i].cfg, qtile_default(i)));
     }else{
         qscfg_row(list, "Playback controls", -1, cfg_get_int("qs_transport", 0));
         for(int i=0;i<QT_COUNT;i++)
