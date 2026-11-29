@@ -56,3 +56,15 @@ No unit or integration tests were added or run, per owner direction. GUI runtime
 ## Packaging
 
 Build PyInstaller artifacts on their target OS with the locked GUI and build dependencies. Keep the native-tool, payload, asset, and license allowlists. Platform packaging and physical install/restore acceptance remain separate owner-run checks.
+
+## GUI repair runtime captures
+
+The following are actual stable Windows runtime screenshots from the focused GUI repair. They show the persistent header/footer, constrained task column, fixture-driven journeys, and both themes. They do not represent physical Disc operations. The full manual walkthrough and source-level isolation review are in [manual-walkthrough.md](screenshots/gui-repair/manual-walkthrough.md).
+
+- [Welcome, Light, 1280 × 800](screenshots/gui-repair/welcome-1280x800-light.png), [Welcome, Dark, 1280 × 800](screenshots/gui-repair/welcome-1280x800-dark.png), [Welcome, Light, 800 × 600](screenshots/gui-repair/welcome-800x600-light.png), [Welcome, Light, 1024 × 768](screenshots/gui-repair/welcome-1024x768-light.png)
+- [Direct offline Dry Run startup](screenshots/gui-repair/direct-cli-dry-run-1280x800.png), [Dry Run scenarios, Light, 800 × 600](screenshots/gui-repair/dry-run-scenarios-800x600-light.png), [Dry Run scenarios, Dark, 1280 × 800](screenshots/gui-repair/dry-run-scenarios-1280x800-dark.png)
+- [Action selection, Light, 1024 × 768](screenshots/gui-repair/install-action-1024x768-light.png), [Restore selection](screenshots/gui-repair/action-selection-restore-1024x768-light.png), [Preparation footer, 1280 × 800](screenshots/gui-repair/install-prepare-1280x800-light-footer.png), [Advanced Options, 800 × 600](screenshots/gui-repair/install-prepare-800x600-light-advanced-expanded.png)
+- [Settings, Light](screenshots/gui-repair/settings-light.png), [Settings, Dark](screenshots/gui-repair/settings-dark.png), [Diagnostics, Light](screenshots/gui-repair/diagnostics-light.png), [Diagnostics, Dark](screenshots/gui-repair/diagnostics-dark.png), [Settings in simulation](screenshots/gui-repair/settings-simulation-light.png)
+- [Installation progress with expanded details, Dark, 800 × 600](screenshots/gui-repair/install-progress-800x600-dark-details.png), [Firmware error with expanded details, Dark, 800 × 600](screenshots/gui-repair/firmware-error-800x600-dark-details.png), [Simulated recovery-required state, Dark](screenshots/gui-repair/simulated-recovery-required-1280x800-dark-details.png)
+- [Install completion, Dark](screenshots/gui-repair/install-complete-1280x800-dark.png), [Update completion, Dark](screenshots/gui-repair/update-complete-1280x800-dark.png), [Restore completion, Dark](screenshots/gui-repair/restore-complete-1280x800-dark.png)
+- [Clear Installer Data preparation](screenshots/gui-repair/clear-data-prepare-1280x800-light.png) and [review](screenshots/gui-repair/clear-data-review-1280x800-light.png); removal was not confirmed or executed.

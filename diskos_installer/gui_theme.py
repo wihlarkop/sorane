@@ -395,44 +395,49 @@ def checkbox_style(root, st, fonts):
     """Replace clam's X indicator with a tick for Checkbutton and Panel.TCheckbutton."""
     size = indicator_size(root)
     gap = hang(root) - size
-    keep = root._diskos_check_imgs = []
+    keep = getattr(root, "_diskos_check_imgs", [])
     for style, bg in (("TCheckbutton", BG), ("Panel.TCheckbutton", PANEL)):
-        el = style.replace(".", "_") + ".indicator"
+        el = "Sorane." + THEME_MODE + "." + style.replace(".", "_") + ".indicator"
         make = lambda fill, border, tick: keep.append(
             _pad_right(root, _check_image(root, size, bg, fill, border, tick), gap, bg)) or keep[-1]
         off, on = make(BG, LINE, None), make(ACCENT, ACCENT, ON_ACCENT)
         foff, fon = make(BG, FOCUS, None), make(ACCENT, FOCUS, ON_ACCENT)
         doff, don = make(PRESSED, DIVIDER, None), make(PRESSED, DIVIDER, DISABLED)
-        st.element_create(el, "image", off,
-                          ("disabled", "selected", don), ("disabled", doff),
-                          ("focus", "selected", fon), ("focus", foff), ("selected", on),
-                          width=size + gap, height=size, sticky="")
+        if el not in st.element_names():
+            st.element_create(el, "image", off,
+                              ("disabled", "selected", don), ("disabled", doff),
+                              ("focus", "selected", fon), ("focus", foff), ("selected", on),
+                              width=size + gap, height=size, sticky="")
         st.layout(style, [("Checkbutton.padding", {"sticky": "nswe", "children": [
             (el, {"side": "left", "sticky": ""}),
             ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
                 ("Checkbutton.label", {"sticky": "nswe"})]})]})])
+    root._diskos_check_imgs = keep
 
 
 def radio_style(root, st):
     """Drawn radio indicators: hairline ring, sage ring + dot when selected, pale sage ring on focus."""
     size = indicator_size(root)
     gap = hang(root) - size
-    keep = root._diskos_radio_imgs = []
-    for style, bg in (("TRadiobutton", BG), ("Panel.TRadiobutton", PANEL)):
-        el = style.replace(".", "_") + ".indicator"
+    keep = getattr(root, "_diskos_radio_imgs", [])
+    for style, bg in (("TRadiobutton", BG), ("Panel.TRadiobutton", PANEL),
+                      ("Choice.TRadiobutton", SURFACE), ("ChoiceSelected.TRadiobutton", HOVER)):
+        el = "Sorane." + THEME_MODE + "." + style.replace(".", "_") + ".indicator"
         make = lambda ring, dot_: keep.append(
             _pad_right(root, _radio_image(root, size, bg, ring, dot_), gap, bg)) or keep[-1]
         off, on = make(LINE, None), make(ACCENT, ACCENT)
         foff, fon = make(FOCUS, None), make(FOCUS, ACCENT)
         doff, don = make(DIVIDER, None), make(DIVIDER, DISABLED)
-        st.element_create(el, "image", off,
-                          ("disabled", "selected", don), ("disabled", doff),
-                          ("focus", "selected", fon), ("focus", foff), ("selected", on),
-                          width=size + gap, height=size, sticky="")
+        if el not in st.element_names():
+            st.element_create(el, "image", off,
+                              ("disabled", "selected", don), ("disabled", doff),
+                              ("focus", "selected", fon), ("focus", foff), ("selected", on),
+                              width=size + gap, height=size, sticky="")
         st.layout(style, [("Radiobutton.padding", {"sticky": "nswe", "children": [
             (el, {"side": "left", "sticky": ""}),
             ("Radiobutton.focus", {"side": "left", "sticky": "w", "children": [
                 ("Radiobutton.label", {"sticky": "nswe"})]})]})])
+    root._diskos_radio_imgs = keep
 
 
 # button geometry: pill height = linespace * k; margins hold the glow and focus ring
@@ -502,6 +507,9 @@ def apply(root, fonts, preference=None):
     st.configure("TFrame", background=BG)
     st.configure("Panel.TFrame", background=PANEL)
     st.configure("Choice.TFrame", background=SURFACE, borderwidth=1, relief="solid")
+    st.configure("ChoiceSelected.TFrame", background=HOVER, borderwidth=1, relief="solid")
+    st.configure("ChoiceSelected.TRadiobutton", background=HOVER, foreground=TEXT, font=fonts["h"], padding=(3, 3), focuscolor=FOCUS)
+    st.configure("ChoiceSelectedSub.TLabel", background=HOVER, foreground=SECONDARY, font=fonts["sub"])
     st.configure("TLabel", background=BG, foreground=TEXT, font=fonts["b"])
     st.configure("Sub.TLabel", background=BG, foreground=SECONDARY, font=fonts["sub"])
     st.configure("Lede.TLabel", background=BG, foreground=SECONDARY, font=fonts["b"])
@@ -535,10 +543,14 @@ def apply(root, fonts, preference=None):
     st.map("Link.TButton", foreground=[(("disabled",), DISABLED), (("active",), ACCENT_HOVER)])
     st.configure("TRadiobutton", background=BG, foreground=TEXT, font=fonts["b"], padding=(4, 5), focuscolor=FOCUS)
     st.configure("Action.TRadiobutton", background=BG, foreground=TEXT, font=fonts["h"], padding=(3, 3), focuscolor=FOCUS)
+    st.configure("Choice.TRadiobutton", background=SURFACE, foreground=TEXT, font=fonts["h"], padding=(3, 3), focuscolor=FOCUS)
+    st.configure("ChoiceSub.TLabel", background=SURFACE, foreground=SECONDARY, font=fonts["sub"])
     st.configure("TCheckbutton", background=BG, foreground=TEXT, font=fonts["b"], padding=(4, 5), focuscolor=FOCUS)
     st.map("TRadiobutton", foreground=[(("disabled",), DISABLED)])
     st.map("Action.TRadiobutton", foreground=[(("disabled",), DISABLED)])
     st.map("TCheckbutton", foreground=[(("disabled",), DISABLED)])
+    checkbox_style(root, st, fonts)
+    radio_style(root, st)
     st.configure("TEntry", font=fonts["b"], foreground=TEXT, fieldbackground=SURFACE, insertcolor=TEXT,
                  bordercolor=LINE, lightcolor=SURFACE, darkcolor=SURFACE, padding=(9, 7),
                  selectbackground=ACCENT, selectforeground=ON_ACCENT)

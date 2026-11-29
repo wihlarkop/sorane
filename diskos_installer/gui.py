@@ -967,7 +967,9 @@ class App:
                         else "cancel" if isinstance(exc, firmware_download.Cancelled) else "other")
                 self._fw_post(tok, "error", kind=kind, ver=ver, exc=exc,
                               scan=self._fw_scan_now(ver, ctx) if kind == "other" else None)
-        threading.Thread(target=run, daemon=True).start()
+        worker = threading.Thread(target=run, daemon=True)
+        ctx["worker"] = worker
+        worker.start()
 
     def _fw_scan_now(self, ver, ctx):
         try:
@@ -981,8 +983,10 @@ class App:
         ver = self._fw_version()
         tok, ctx = self._fw_begin("scan", [("Checking Downloads for %s firmware..." % self._fw_name(ver), "text")],
                                   ("ind", ""))
-        threading.Thread(target=lambda: self._fw_post(tok, "scan", ver=ver, scan=self._fw_scan_now(ver, ctx)),
-                         daemon=True).start()
+        worker = threading.Thread(target=lambda: self._fw_post(tok, "scan", ver=ver, scan=self._fw_scan_now(ver, ctx)),
+                                  daemon=True)
+        ctx["worker"] = worker
+        worker.start()
 
     def _fw_manual(self, then_install=False):
         """Verify the path in the field (typed or from Browse) against the dropdown's version."""
@@ -995,7 +999,9 @@ class App:
                 self._fw_post(tok, "verified", path=path, how="manual", ver=ver, then=then_install)
             except Exception as exc:
                 self._fw_post(tok, "rejected", ver=ver, exc=exc)
-        threading.Thread(target=run, daemon=True).start()
+        worker = threading.Thread(target=run, daemon=True)
+        ctx["worker"] = worker
+        worker.start()
 
     def _fw_cancel(self):
         kind = self._fw_ctx["kind"] if self._fw_ctx else "get"
@@ -1295,6 +1301,7 @@ class App:
                 self.q.put(("ready", {"gen": gen, "probe": None if cancel.is_set() else p}))
 
         worker = threading.Thread(target=run, daemon=True)
+        self._ready_worker = worker
         if windows:
             self._inventory_worker = worker
         worker.start()
@@ -2079,7 +2086,25 @@ class App:
         self._fw_stop()
         if self._ready_cancel is not None:
             self._ready_cancel.set()
+        # after() callbacks are Tcl commands registered for this interpreter. Cancel them
+        # before destroy so a queued drain/tick cannot call back into a destroyed root.
+        self._cancel_after_callbacks()
         self.root.destroy()
+
+    def _cancel_after_callbacks(self):
+        """Cancel this app's Tk timers before destroying its Tcl interpreter."""
+        try:
+            self.root.update_idletasks()
+            pending = self.root.tk.call("after", "info")
+            if isinstance(pending, str):
+                pending = (pending,) if pending else ()
+            for callback_id in pending:
+                try:
+                    self.root.after_cancel(callback_id)
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
 
 _LegacyApp = App
