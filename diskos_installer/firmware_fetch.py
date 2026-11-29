@@ -242,6 +242,13 @@ class Acquisition:
             raise self._error
         return self._path
 
+    def is_terminated(self):
+        """Report whether the supervisor, reader and helper process have all stopped."""
+        proc = getattr(self, "_proc", None)
+        return (not self._thread.is_alive()
+                and not self._reader.is_alive()
+                and (proc is None or proc.poll() is not None))
+
     # -- internals
     def _read(self):
         stream = self._proc.stdout

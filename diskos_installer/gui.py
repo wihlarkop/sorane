@@ -173,6 +173,10 @@ class App:
         self.q = queue.Queue()
         self.reporter = QueueReporter(self.q)
         self.worker = None
+        self._firmware_versions = {key: FW_CHOICES[0][0] for key in ("install", "update", "restore")}
+        self._production_activity_lock = threading.RLock()
+        self._production_workers = {}
+        self._production_handles = set()
         self.state = IDLE
         self.flashing = False              # True only during the destructive phase
         self._driver_running = False
@@ -213,6 +217,70 @@ class App:
             self._show_connection_start()
         self.root.after(80, self._drain)
         self.root.after(1000, self._tick_elapsed)
+
+    def _start_production_worker(self, worker, cancel_event=None):
+        """Register production workers before they can outlive the current UI context."""
+        with self._production_activity_lock:
+            self._production_workers[worker] = cancel_event
+        try:
+            worker.start()
+        except Exception:
+            with self._production_activity_lock:
+                self._production_workers.pop(worker, None)
+            raise
+        return worker
+
+    def _track_production_handle(self, handle):
+        if handle is not None:
+            with self._production_activity_lock:
+                self._production_handles.add(handle)
+        return handle
+
+    @staticmethod
+    def _production_handle_active(handle):
+        terminated = getattr(handle, "is_terminated", None)
+        if terminated is not None:
+            try:
+                return not terminated()
+            except Exception:
+                return True
+        wait = getattr(handle, "wait", None)
+        if wait is None:
+            return True
+        try:
+            wait(0)
+            return False
+        except TimeoutError:
+            return True
+        except Exception:
+            return True
+
+    def _production_activity_snapshot(self):
+        """Cancellation and token invalidation are not treated as worker termination."""
+        with self._production_activity_lock:
+            self._production_workers = {
+                worker: cancel for worker, cancel in self._production_workers.items()
+                if worker.is_alive()
+            }
+            self._production_handles = {
+                handle for handle in self._production_handles
+                if self._production_handle_active(handle)
+            }
+            return tuple(self._production_workers), tuple(self._production_handles)
+
+    def _cancel_production_activity(self):
+        workers, handles = self._production_activity_snapshot()
+        with self._production_activity_lock:
+            cancel_events = tuple(self._production_workers.values())
+        for cancel in cancel_events:
+            if cancel is not None:
+                cancel.set()
+        for handle in handles:
+            try:
+                handle.cancel()
+            except Exception:
+                pass
+        return workers, handles
 
     # ---- styling -----------------------------------------------------------
     def _build_style(self):
@@ -798,7 +866,9 @@ class App:
             row=row, column=0, columnspan=2, sticky="w")
         top = ttk.Frame(inner, style="Panel.TFrame")
         top.grid(row=row + 1, column=0, columnspan=2, sticky="w", pady=(sp["s"], 0))
-        self.fw_ver_var = tk.StringVar(value=FW_CHOICES[0][1])
+        selected_version = self._firmware_versions.get(self._fw_selection_key(), FW_CHOICES[0][0])
+        selected_label = next((label for version, label in FW_CHOICES if version == selected_version), FW_CHOICES[0][1])
+        self.fw_ver_var = tk.StringVar(master=self.root, value=selected_label)
         self.fw_combo = ttk.Combobox(top, textvariable=self.fw_ver_var, state="readonly", width=14,
                                      values=[label for _, label in FW_CHOICES])
         self.fw_combo.pack(side="left")
@@ -819,8 +889,23 @@ class App:
         self._fw_idle()
 
     def _fw_version(self):
-        label = self.fw_ver_var.get() if self.fw_combo is not None else None
-        return next((v for v, text in FW_CHOICES if text == label), FW_CHOICES[0][0])
+        key = self._fw_selection_key()
+        label = getattr(self, "fw_ver_var", None)
+        if self.fw_combo is not None and label is not None:
+            selected = next((v for v, text in FW_CHOICES if text == label.get()), None)
+            if selected is not None:
+                self._firmware_versions[key] = selected
+        return self._firmware_versions.get(key, FW_CHOICES[0][0])
+
+    def _fw_selection_key(self):
+        action = getattr(self, "_selected_action", None)
+        if action in ("install", "update", "restore"):
+            return action
+        mode = getattr(self, "mode", None)
+        try:
+            return "restore" if mode is not None and mode.get() == "restore" else "install"
+        except Exception:
+            return "install"
 
     def _fw_name(self, ver):
         return firmware_catalogue.CATALOGUE[ver].name
@@ -908,12 +993,25 @@ class App:
 
     def _fw_changed(self):
         self._fw_error("")
+        if not self._fw_setting:
+            invalidate = getattr(self, "_invalidate_review_inputs", None)
+            if invalidate is not None:
+                invalidate(clear_firmware=True)
         if self._fw_setting or self.fw_state is None:
             return self._ready_render()
         self._fw_stop()                    # a typed or browsed path invalidates the old verification
         self._fw_idle()
 
     def _fw_dropdown(self):
+        key = self._fw_selection_key()
+        previous = self._firmware_versions.get(key)
+        selected = next((v for v, text in FW_CHOICES if text == self.fw_ver_var.get()), None)
+        if selected is not None:
+            self._firmware_versions[key] = selected
+        if selected != previous:
+            invalidate = getattr(self, "_invalidate_review_inputs", None)
+            if invalidate is not None:
+                invalidate(clear_firmware=True)
         if self._fw_filled is not None and self._active_fw_var().get() == self._fw_filled:
             self._fw_set_path("")                  # the verified file belonged to the old choice
         self._fw_stop()
@@ -957,10 +1055,16 @@ class App:
                 res = self._fr.resolve_firmware(ver, self.run_lock, post)
                 if res.kind == "cached":
                     return self._fw_post(tok, "verified", path=res.path, how="cache", ver=ver)
-                ctx["handle"] = res.handle
+                handle = self._track_production_handle(res.handle)
+                ctx["handle"] = handle
                 if ctx["cancel"].is_set():
-                    return res.handle.cancel()
-                self._fw_post(tok, "verified", path=res.handle.wait(), how="download", ver=ver)
+                    handle.cancel()
+                    try:
+                        handle.wait()
+                    except Exception:
+                        pass
+                    return
+                self._fw_post(tok, "verified", path=handle.wait(), how="download", ver=ver)
             except Exception as exc:
                 kind = ("tls" if isinstance(exc, firmware_download.TlsError)
                         else "space" if isinstance(exc, (firmware_download.DiskFull, firmware_resolve.InsufficientSpace))
@@ -969,7 +1073,7 @@ class App:
                               scan=self._fw_scan_now(ver, ctx) if kind == "other" else None)
         worker = threading.Thread(target=run, daemon=True)
         ctx["worker"] = worker
-        worker.start()
+        self._start_production_worker(worker, ctx["cancel"])
 
     def _fw_scan_now(self, ver, ctx):
         try:
@@ -986,7 +1090,7 @@ class App:
         worker = threading.Thread(target=lambda: self._fw_post(tok, "scan", ver=ver, scan=self._fw_scan_now(ver, ctx)),
                                   daemon=True)
         ctx["worker"] = worker
-        worker.start()
+        self._start_production_worker(worker, ctx["cancel"])
 
     def _fw_manual(self, then_install=False):
         """Verify the path in the field (typed or from Browse) against the dropdown's version."""
@@ -1001,7 +1105,7 @@ class App:
                 self._fw_post(tok, "rejected", ver=ver, exc=exc)
         worker = threading.Thread(target=run, daemon=True)
         ctx["worker"] = worker
-        worker.start()
+        self._start_production_worker(worker, ctx["cancel"])
 
     def _fw_cancel(self):
         kind = self._fw_ctx["kind"] if self._fw_ctx else "get"
@@ -1304,7 +1408,7 @@ class App:
         self._ready_worker = worker
         if windows:
             self._inventory_worker = worker
-        worker.start()
+        self._start_production_worker(worker, cancel)
 
     def _ready_apply(self, p):
         if p["gen"] != self._ready_gen:
@@ -1425,7 +1529,7 @@ class App:
             except Exception as e:
                 self.q.put(("failed", {"error": str(e)}))
         self.worker = threading.Thread(target=run, daemon=True)
-        self.worker.start()
+        self._start_production_worker(self.worker)
 
     def _fw_gate(self, fw):
         """Install/Restore never runs on an unverified path: verify first (then continue), and check space."""
@@ -1471,7 +1575,7 @@ class App:
                         why = str(getattr(exc, "message", exc))
                         self._fw_post(tok, "plan", ok=False,
                                       why=why[len("Cannot restore: "):] if why.startswith("Cannot restore: ") else why)
-                threading.Thread(target=plan, daemon=True).start()
+                self._start_production_worker(threading.Thread(target=plan, daemon=True), self._fw_ctx["cancel"])
                 return
             if not self._fw_gate(fw.get().strip()):
                 return
@@ -1508,7 +1612,7 @@ class App:
                                        "pre_launch": bool(getattr(e, "pre_launch", False))}))
 
         self.worker = threading.Thread(target=run, daemon=True)
-        self.worker.start()
+        self._start_production_worker(self.worker)
 
     def _set_controls(self, enabled):
         """Enable/disable all pre-flight controls (mode + config + action) so nothing
@@ -2084,6 +2188,7 @@ class App:
                 return
         self._closing = True
         self._fw_stop()
+        self._cancel_production_activity()
         if self._ready_cancel is not None:
             self._ready_cancel.set()
         # after() callbacks are Tcl commands registered for this interpreter. Cancel them

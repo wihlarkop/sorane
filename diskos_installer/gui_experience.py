@@ -79,6 +79,8 @@ class App(_LegacyApp):
         self._page_generation = 0
         self._ready_worker = None
         self._simulation_entering = False
+        self._maintenance = None
+        self._maintenance_result_active = False
         self._simulation_scenario = ("install-success", "install", "Install Sorane successfully")
         self._firmware_selection = ""
         self._restore_firmware_selection = ""
@@ -163,11 +165,16 @@ class App(_LegacyApp):
     def _update_mode_badge(self):
         if not getattr(self, "mode_badge", None):
             return
-        simulated = bool(self._simulation_mode or self._simulation_only)
-        self.mode_badge.configure(text="SIMULATION ONLY | NO DEVICE ACCESS" if simulated else "REAL DEVICE MODE | DEVICE CHECKS ACTIVE",
-                                  style="SimulationMode.TLabel" if simulated else "RealMode.TLabel")
+        if self._simulation_entering:
+            self.mode_badge.configure(text="DRY RUN REQUESTED | WAITING FOR ACTIVE CHECKS",
+                                      style="Warning.TLabel")
+        else:
+            simulated = bool(self._simulation_mode or self._simulation_only)
+            self.mode_badge.configure(text="SIMULATION ONLY | NO DEVICE ACCESS" if simulated else "REAL DEVICE MODE | DEVICE CHECKS ACTIVE",
+                                      style="SimulationMode.TLabel" if simulated else "RealMode.TLabel")
         for button in getattr(self, "nav_buttons", ()):
-            button.configure(state="disabled" if self.state == RUNNING or self.flashing or self._recovery_locked else "normal")
+            button.configure(state="disabled" if self._simulation_entering or self.state == RUNNING
+                             or self.flashing or self._recovery_locked else "normal")
 
     def _update_stepper(self, page):
         order = {"welcome": 0, "connect": 1, "readiness": 2, "action": 3, "prepare": 4,
@@ -285,6 +292,8 @@ class App(_LegacyApp):
         if self._simulation_mode or self._simulation_only:
             return
         try:
+            if getattr(self, "fw_combo", None) is not None:
+                self._fw_version()
             if getattr(self, "fw_var", None) is not None: self._firmware_selection = self.fw_var.get()
             if getattr(self, "restore_fw_var", None) is not None: self._restore_firmware_selection = self.restore_fw_var.get()
             if getattr(self, "_restore_use_backup", None) is not None: self._restore_from_backup = self._restore_use_backup.get()
@@ -336,6 +345,8 @@ class App(_LegacyApp):
         self._render_welcome()
 
     def _render_welcome(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("welcome", "Welcome to Sorane Installer",
             "A clear, guided way to install or update Sorane, or restore your Disc to stock firmware.")
         ttk.Label(c, text="What to expect", style="Section.TLabel").pack(anchor="w", pady=(18, 14))
@@ -349,6 +360,8 @@ class App(_LegacyApp):
         self._set_footer(primary=("Start setup", self._show_connect))
 
     def _show_connect(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("connect", "Connect your Disc",
             "Follow these steps. The screen should stay black while the Disc is in recovery mode.")
         compact = self.root.winfo_height() <= 640
@@ -388,6 +401,8 @@ class App(_LegacyApp):
         canvas.create_text(width-20, y, text="USB", fill=gui_theme.ACCENT, font=self.fonts["sub"], anchor="e")
 
     def _begin_connection_check(self):
+        if self._simulation_entering:
+            return
         if self._simulation_mode or self._simulation_only:
             self._show_simulated_readiness()
             return
@@ -395,6 +410,8 @@ class App(_LegacyApp):
         self._ready_start()
 
     def _show_readiness(self, checking=False):
+        if self._simulation_entering:
+            return
         c = self._page_heading("readiness", "Checking readiness" if checking else "Readiness check",
             "This check looks for the Disc and the files needed to prepare the installation. It does not write to the Disc.")
         if checking:
@@ -434,6 +451,8 @@ class App(_LegacyApp):
             self.driver_btn.pack(side="right", anchor="n")
 
     def _show_actions(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("action", "What would you like to do?",
             "Choose one task. Sorane will explain what it needs before asking you to continue.")
         if self._simulation_mode:
@@ -480,6 +499,8 @@ class App(_LegacyApp):
             except tk.TclError: pass
 
     def _action_changed(self):
+        if self._simulation_entering:
+            return
         if self._simulation_mode or self._simulation_only:
             scenario = self._scenario_info()
             if scenario:
@@ -491,8 +512,7 @@ class App(_LegacyApp):
         if getattr(self, "action_choice", None) is None:
             return
         if self.action_choice.get() != self._selected_action:
-            self._pending_operation = None
-            self._pending_review = None
+            self._invalidate_review_inputs(clear_firmware=True)
             self._fw_install_ticket = self._fw_verified = None
             if self._fw_busy: self._fw_stop()
         self._selected_action = self.action_choice.get()
@@ -500,14 +520,20 @@ class App(_LegacyApp):
         self._update_choice_rows()
 
     def _action_continue(self):
+        if self._simulation_entering:
+            return
         self._action_changed()
         self._show_prepare()
 
     def _action_title(self):
+        if self._maintenance is not None:
+            return "Clear Installer Data"
         return {"install": "Install Sorane", "update": "Update Sorane", "restore": "Restore stock firmware",
                 "remove": "Clear installer data"}.get(self._selected_action, "Install Sorane")
 
     def _prepare_description(self):
+        if self._maintenance is not None:
+            return "This host-only task removes selected installer files from this computer. It does not change the Disc."
         if self._simulation_mode:
             return "This guided run uses a fixed fixture. It cannot reach USB, the network, your files, or a real Disc."
         return {"install": "Choose official FiiO firmware. Sorane verifies the file and recovery safeguards before writing.",
@@ -516,6 +542,8 @@ class App(_LegacyApp):
                 "remove": "This clears installer files from this computer only. It does not change the Disc."}.get(self._selected_action, "")
 
     def _show_prepare(self):
+        if self._simulation_entering:
+            return
         self._pending_operation = None
         self._pending_review = None
         c = self._page_heading("prepare", self._action_title(), self._prepare_description())
@@ -553,6 +581,7 @@ class App(_LegacyApp):
             self._adv_btn.pack(anchor="w")
             self._adv = ttk.Frame(self.cfg, style="TFrame")
             self.variant = tk.StringVar(master=self.root, value=self._variant_selection)
+            self.variant.trace_add("write", lambda *_: self._invalidate_review_inputs())
             variants = ttk.Frame(self._adv, style="TFrame")
             variants.pack(anchor="w", pady=(10, 8))
             ttk.Radiobutton(variants, text="Public release (recommended)", value="public", variable=self.variant,
@@ -563,6 +592,7 @@ class App(_LegacyApp):
             self.variant_warn_lbl.pack(anchor="w", pady=(0, 7))
             self.ota_key = ota_key_available()
             self.ota_var = tk.BooleanVar(master=self.root, value=self.ota_key if self._ota_selection is None else self._ota_selection)
+            self.ota_var.trace_add("write", lambda *_: self._invalidate_review_inputs())
             self.ota_cb = ttk.Checkbutton(self._adv, text="Allow diskOS updates over Wi-Fi", variable=self.ota_var)
             self.ota_cb.pack(anchor="w", pady=(7, 0))
             if not self.ota_key: self.ota_cb.state(["disabled"])
@@ -590,7 +620,9 @@ class App(_LegacyApp):
         self.cfg.columnconfigure(0, weight=1)
 
     def _restore_source_changed(self):
-        if self._simulation_mode: return
+        if self._simulation_mode or self._simulation_entering: return
+        self._invalidate_review_inputs(clear_firmware=True)
+        self._restore_from_backup = self._restore_use_backup.get()
         self.fw_options.pack_forget() if self._restore_use_backup.get() else self.fw_options.pack(fill="x")
 
     def _toggle_advanced(self, show=None):
@@ -600,26 +632,58 @@ class App(_LegacyApp):
             self._adv_btn.configure(text="Hide advanced options" if self._advanced_open else "Advanced options")
         self._adv.pack(fill="x", pady=(4, 0)) if self._advanced_open else self._adv.pack_forget()
 
+    def _invalidate_review_inputs(self, clear_firmware=False):
+        self._pending_review = None
+        if self._maintenance is None:
+            self._pending_operation = None
+        if clear_firmware:
+            self._fw_install_ticket = None
+            self._fw_verified = None
+
+    def _set_reviewed_operation(self, function, params, *, source, version=None, options=None, action=None):
+        payload = {
+            "action": action or self._selected_action,
+            "operation": function,
+            "params": dict(params),
+            "source": dict(source),
+            "version": version,
+            "options": dict(options or {}),
+        }
+        self._pending_operation = (function, dict(params))
+        self._pending_review = payload
+        return payload
+
     def _on_action(self):
-        if self.state == RUNNING or self._fw_busy: return
+        if self._simulation_entering or self.state == RUNNING or self._fw_busy:
+            return
         if self._page != "prepare":
             self._show_prepare()
             return
         if self._simulation_mode:
             scenario = self._scenario_info()
             if not scenario: return
-            self._pending_operation = (_SIMULATION_OPERATION, {"fixture": scenario[0]})
+            self._set_reviewed_operation(
+                _SIMULATION_OPERATION, {"fixture": scenario[0]},
+                source={"kind": "deterministic fixture", "fixture": scenario[0], "label": scenario[2]},
+                options={}, action=self._selected_action)
             self._show_review()
             return
+        self._pending_operation = None
+        self._pending_review = None
         if self.mode.get() == "install":
             firmware = self.fw_var.get().strip()
             if not self._fw_gate(firmware): return
+            version = self._fw_version()
             params = {"firmware": firmware, "variant": self.variant.get()}
             params.update(ota_params(self.ota_var.get(), self.ota_key))
-            self._pending_operation = (service.do_install, params)
+            source = {"kind": "official-firmware", "path": firmware,
+                      "verified": self._fw_verified == firmware}
+            options = {key: value for key, value in params.items() if key != "firmware"}
+            self._set_reviewed_operation(service.do_install, params, source=source,
+                                         version=version, options=options)
         elif self.mode.get() == "restore":
             if self._restore_backup_exists and self._restore_use_backup.get():
-                token, _ = self._fw_begin("plan", [("Checking the saved stock backup...", "text")], None)
+                token, ctx = self._fw_begin("plan", [("Checking the saved stock backup...", "text")], None)
                 def plan_restore():
                     try:
                         self._fr.plan_restore(None)
@@ -628,24 +692,35 @@ class App(_LegacyApp):
                         why = str(getattr(exc, "message", exc))
                         self._fw_post(token, "plan", ok=False, why=why.removeprefix("Cannot restore: "))
                 worker = threading.Thread(target=plan_restore, daemon=True)
-                self._fw_ctx["worker"] = worker
-                worker.start()
+                ctx["worker"] = worker
+                self._start_production_worker(worker, ctx["cancel"])
                 return
             firmware = self.restore_fw_var.get().strip()
             if not self._fw_gate(firmware): return
-            self._pending_operation = (service.do_restore, {"firmware": firmware})
+            version = self._fw_version()
+            self._set_reviewed_operation(
+                service.do_restore, {"firmware": firmware},
+                source={"kind": "official-firmware", "path": firmware,
+                        "verified": self._fw_verified == firmware},
+                version=version)
         else:
-            self._pending_operation = (service.do_remove, {"force": False})
+            params = {"force": False}
+            self._set_reviewed_operation(
+                service.do_remove, params,
+                source={"kind": "installer-host-data", "verified": True}, action="remove")
         self._show_review()
 
     def _fw_event(self, event):
-        if self._simulation_mode or self._simulation_only:
+        if self._simulation_entering or self._simulation_mode or self._simulation_only:
             return
         if event.get("ev") == "plan" and event.get("tok") == self._fw_tok:
             self._fw_busy, self._fw_ctx = False, None
             self._fw_lock(False)
             if event.get("ok"):
-                self._pending_operation = (service.do_restore, {"firmware": None})
+                self._set_reviewed_operation(
+                    service.do_restore, {"firmware": None},
+                    source={"kind": "saved-stock-backup", "path": None, "verified": True},
+                    action="restore")
                 self._show_review()
             else:
                 self._restore_why = event.get("why", "The saved backup could not be verified.")
@@ -654,38 +729,85 @@ class App(_LegacyApp):
         return super()._fw_event(event)
 
     def _show_review(self):
+        if self._simulation_entering:
+            return
+        if self._maintenance is not None:
+            return self._show_clear_data_review()
+        payload = self._pending_review
+        if not isinstance(payload, dict):
+            self._show_prepare()
+            return
+        action = payload["action"]
+        title = {"install": "Install Sorane", "update": "Update Sorane",
+                 "restore": "Restore stock firmware", "remove": "Clear Installer Data"}.get(action, "Review action")
         c = self._page_heading("review", "Review before continuing",
             "Check the task and source. The Disc will not be changed until the installer's final safety confirmation.")
-        ttk.Label(c, text=self._action_title(), style="Section.TLabel").pack(anchor="w", pady=(0, 12))
-        if self._simulation_mode:
-            scenario = self._scenario_info()
+        ttk.Label(c, text=title, style="Section.TLabel").pack(anchor="w", pady=(0, 12))
+        if payload["operation"] is _SIMULATION_OPERATION:
+            source = payload["source"]
             ttk.Label(c, text="Scenario", style="Section.TLabel").pack(anchor="w", pady=(0, 4))
-            self._text(c, scenario[2] if scenario else "Deterministic fixture", "TLabel", pady=(0, 12))
+            self._text(c, source.get("label", "Deterministic fixture"), "TLabel", pady=(0, 12))
             self._text(c, "Simulation only: no Disc, USB, network, elevation, production files, or real writes are available.", "SimulationMode.TLabel")
-        elif self._selected_action in ("install", "update"):
+        elif action in ("install", "update"):
+            source = payload["source"]
             ttk.Label(c, text="Firmware", style="Section.TLabel").pack(anchor="w", pady=(0, 4))
-            firmware = self.fw_var.get().strip() if self.fw_var else ""
-            self._text(c, f"{self._fw_name(self._fw_version())} - {os.path.basename(firmware) or 'verified firmware'}", "TLabel", pady=(0, 12))
+            display = "{} firmware\n{}".format(self._fw_name(payload["version"]), source["path"])
+            self._text(c, display, "TLabel", pady=(0, 12))
+            options = payload["options"]
+            self._text(c, "Build: {} | Wi-Fi updates: {}".format(
+                "Public release" if options.get("variant") == "public" else "Developer build",
+                "allowed" if not options.get("no_ota", True) else "not allowed"), "Sub.TLabel", pady=(0, 8))
             self._text(c, "No device changes have been made. Recovery safeguards are checked before writing.", "Sub.TLabel")
-        elif self._selected_action == "restore":
-            source = "Saved stock backup (verified)" if self._restore_use_backup.get() else f"Official FiiO firmware - {self._fw_name(self._fw_version())}"
+        elif action == "restore":
+            source = payload["source"]
+            if source["kind"] == "saved-stock-backup":
+                display = "Saved stock backup (verified)"
+            else:
+                display = "Official FiiO firmware - {}\n{}".format(
+                    self._fw_name(payload["version"]), source["path"])
             ttk.Label(c, text="Restore source", style="Section.TLabel").pack(anchor="w", pady=(0, 4))
-            self._text(c, source, "TLabel", pady=(0, 12))
-            self._text(c, "Sorane checks the backup or firmware before you confirm the restore.", "Sub.TLabel")
-        else:
-            self._text(c, "Only local installer files will be removed. The Disc will not be changed.", "TLabel")
+            self._text(c, display, "TLabel", pady=(0, 12))
+            self._text(c, "Sorane checks the backup or firmware again before you confirm the restore.", "Sub.TLabel")
         self._set_footer(back=("Back", self._show_prepare), primary=(
-            "Run this simulation" if self._simulation_mode else "Continue to confirmation", self._start_reviewed_operation))
+            "Run this simulation" if payload["operation"] is _SIMULATION_OPERATION else "Continue to confirmation",
+            self._start_reviewed_operation))
+
+    def _review_matches_pending_operation(self, payload):
+        pending = self._pending_operation
+        return (isinstance(payload, dict) and isinstance(pending, tuple) and len(pending) == 2
+                and payload.get("operation") is pending[0]
+                and payload.get("params") == pending[1])
 
     def _start_reviewed_operation(self):
-        if self.state == RUNNING or self._pending_operation is None: return
-        function, params = self._pending_operation
+        if self.state == RUNNING:
+            return
+        if self._maintenance is not None:
+            payload = self._maintenance.get("review")
+            pending = self._maintenance.get("operation")
+            if (not isinstance(payload, dict) or not isinstance(pending, tuple) or len(pending) != 2
+                    or payload.get("operation") is not pending[0] or payload.get("params") != pending[1]):
+                return
+            self._maintenance["running"] = True
+            self._maintenance_result_active = False
+            self._launch(payload["operation"], dict(payload["params"]))
+            return
+        payload = self._pending_review
+        if not self._review_matches_pending_operation(payload) or self._simulation_entering:
+            self._pending_operation = None
+            self._pending_review = None
+            return
+        function, params = payload["operation"], dict(payload["params"])
+        if payload["action"] != self._selected_action:
+            self._invalidate_review_inputs(clear_firmware=True)
+            self._show_prepare()
+            return
         if self._simulation_mode or self._simulation_only:
             selected = self._scenario_info()
             if (function is not _SIMULATION_OPERATION or not isinstance(params, dict)
-                    or params.get("fixture") not in {s[1] for s in self.SCENARIOS}
+                    or params.get("fixture") not in {scenario[1] for scenario in self.SCENARIOS}
                     or selected is None or params.get("fixture") != selected[0]):
                 self._pending_operation = None
+                self._pending_review = None
                 self._present("err", "Simulation blocked", "This operation is unavailable in Dry Run",
                     body="Only the selected offline fixture can run in a simulation session. No device operation was started.",
                     note="No Disc was accessed or changed.")
@@ -694,14 +816,23 @@ class App(_LegacyApp):
             return
         if function is _SIMULATION_OPERATION:
             self._pending_operation = None
+            self._pending_review = None
             return
-        if function not in (service.do_install, service.do_restore, service.do_remove):
+        if function not in (service.do_install, service.do_restore):
             self._pending_operation = None
+            self._pending_review = None
             self._present("err", "Operation blocked", "Sorane could not verify this action",
-                body="The requested operation is not a supported installer action. No operation was started.")
+                body="The reviewed operation is not a supported device installation or restore. No operation was started.")
             return
+        source = payload["source"]
+        if source.get("kind") == "official-firmware":
+            if (not source.get("verified") or source.get("path") != params.get("firmware")
+                    or self._fw_verified != source.get("path")
+                    or self._fw_version() != payload.get("version")):
+                self._invalidate_review_inputs(clear_firmware=True)
+                self._show_prepare()
+                return
         self._launch(function, params)
-
 
     def _scenario_info(self):
         var = getattr(self, "sim_scenario_var", None)
@@ -710,6 +841,12 @@ class App(_LegacyApp):
         return (selected[0], selected[1], var.get()) if selected else self._simulation_scenario
 
     def _show_section(self, section):
+        if self._simulation_entering:
+            return
+        if self._maintenance is not None and not self._maintenance.get("running"):
+            self._cancel_clear_data()
+        elif self._maintenance_result_active:
+            self._finish_clear_data()
         if section == self._page or self._page == f"utility-{section}": return
         if self.state == RUNNING or self.flashing or self._driver_running or self._recovery_locked:
             return
@@ -726,14 +863,17 @@ class App(_LegacyApp):
         elif section == "diagnostics": self._show_diagnostics()
 
     def _enter_simulation_mode(self):
-        if self._simulation_mode and not self._simulation_entering:
+        if self._simulation_entering:
+            return
+        if self._simulation_mode and not self._simulation_only:
+            self._show_dry_run_selector()
+            return
+        if self._simulation_mode and self._simulation_only:
             self._show_dry_run_selector()
             return
         if self.state == RUNNING or self.flashing or self._driver_running:
             self._simulation_blocked("Finish the current device operation before starting Dry Run.")
             return
-        # Close the production boundary before asking outstanding workers to stop.
-        self._simulation_mode = self._simulation_only = True
         self._simulation_entering = True
         self._pending_operation = None
         self._pending_review = None
@@ -756,34 +896,40 @@ class App(_LegacyApp):
         self._utility_origin = "utility-dry-run"
         self._utility_history.clear()
         self._utility_return = "utility-dry-run"
-        fw_ctx = getattr(self, "_fw_ctx", None)
-        fw_worker = fw_ctx.get("worker") if fw_ctx else None
-        if self._fw_busy: self._fw_stop()
-        ready_worker = getattr(self, "_ready_worker", None)
-        if self._ready_cancel is not None: self._ready_cancel.set()
+        self._fw_stop()
+        if self._ready_cancel is not None:
+            self._ready_cancel.set()
         self._ready_gen += 1
-        if self._ready_worker is not None and self._ready_cancel is not None:
-            # Token invalidation drops its result; the worker is allowed to finish before the
-            # simulation-only session is shown, so no physical probe overlaps that session.
-            pass
+        self._cancel_production_activity()
         self._ready_probe = None
         self._ready_return_diagnostics = False
         self._pending_section = None
-        self._simulation_wait_workers = tuple(w for w in (fw_worker, ready_worker) if w is not None and w.is_alive())
+        column = self._page_heading("utility-dry-run", "Preparing an isolated Dry Run",
+            "Sorane is waiting for earlier production activity to stop. Simulation has not started yet.")
+        self._simulation_wait_status = self._text(
+            column, "Closing active firmware, readiness, or other installer work safely...",
+            "Warning.TLabel", pady=(8, 0))
+        self._set_footer()
+        self._set_controls(False)
         self._wait_for_production_workers()
 
     def _wait_for_production_workers(self):
-        self._simulation_wait_workers = tuple(w for w in self._simulation_wait_workers if w.is_alive())
-        if self._simulation_wait_workers:
-            self._page_heading("utility-dry-run", "Finishing the current check",
-                "Sorane is safely closing the previous device or firmware check before opening an isolated simulation.")
-            self._set_footer()
+        if not self._simulation_entering or self._closing:
+            return
+        workers, handles = self._production_activity_snapshot()
+        if workers or handles:
+            self._simulation_wait_status.configure(
+                text="Waiting for {} production worker(s) and {} download handle(s) to terminate. "
+                     "Cancellation is requested; this wait has no timeout.".format(len(workers), len(handles)))
             self.root.after(60, self._wait_for_production_workers)
             return
+        self._simulation_mode = self._simulation_only = True
         self._simulation_entering = False
         self._ready_running = self._inventory_running = False
         self._ready_cancel = None
+        self._simulation_wait_status = None
         self._update_mode_badge()
+        self._set_controls(True)
         self._show_dry_run_selector()
 
     def _start_simulation_mode(self):
@@ -791,6 +937,8 @@ class App(_LegacyApp):
         self._enter_simulation_mode()
 
     def _show_dry_run_selector(self):
+        if self._simulation_entering or not (self._simulation_mode or self._simulation_only):
+            return
         c = self._page_heading("utility-dry-run", "Dry Run",
             "Walk through the installer with deterministic fixtures. No Disc or device files are used.")
         self._text(c, "SIMULATION ONLY | OFFLINE | NO USB | NO NETWORK | NO REAL WRITES",
@@ -806,6 +954,8 @@ class App(_LegacyApp):
         self._set_footer(back=("Back", self._return_from_utility), primary=("Start guided Dry Run", self._run_selected_simulation))
 
     def _scenario_changed(self, _event=None):
+        if self._simulation_entering:
+            return
         scenario = self._scenario_info()
         if scenario:
             if scenario != self._simulation_scenario:
@@ -817,13 +967,15 @@ class App(_LegacyApp):
             self.mode.set("restore" if scenario[1] == "restore" else "install")
 
     def _run_selected_simulation(self):
-        if self.state == RUNNING: return
+        if self._simulation_entering or self.state == RUNNING: return
         self._start_simulation_mode()
         self._scenario_changed()
         self._render_welcome()
         self._set_footer(primary=("Start simulated setup", self._show_connect))
 
     def _show_settings(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("utility-settings", "Settings", "Choose the appearance that is easiest to read on this computer.")
         ttk.Label(c, text="Appearance", style="Section.TLabel").pack(anchor="w", pady=(2, 8))
         choices = ttk.Frame(c, style="TFrame")
@@ -842,20 +994,66 @@ class App(_LegacyApp):
         self._set_footer(back=("Back to installer", self._return_from_utility))
 
     def _prepare_clear_data(self):
-        if self._simulation_mode:
+        if self._simulation_mode or self._simulation_only:
             from tkinter import messagebox
             messagebox.showinfo("Unavailable in Dry Run",
                 "Clear Installer Data removes production installer files from this computer. It is disabled during simulation.")
             return
-        self.mode.set("remove")
-        self._selected_action = "remove"
-        self._pending_operation = (service.do_remove, {"force": False})
-        c = self._page_heading("prepare", "Clear installer data", "This host-only maintenance task removes local installer files. It does not change the Disc.")
-        self._text(c, "May remove: cached firmware, saved stock recovery images and their records, installer state, and installer-owned logs. The Sorane Installer application and unrelated files are kept.", "Warning.TLabel")
-        self._text(c, "Keep any recovery backup and logs you may need before continuing.", "Sub.TLabel", pady=(10, 0))
-        self._set_footer(back=("Cancel", self._show_settings), primary=("Review", self._on_action))
+        if self._simulation_entering or self.state == RUNNING or self._maintenance is not None:
+            return
+        self._maintenance = {"review": None, "operation": None, "running": False}
+        self._maintenance_result_active = False
+        c = self._page_heading("utility-maintenance-prepare", "Clear Installer Data",
+            "This host-only task removes local installer files. It does not change the Disc.")
+        self._text(c, "May remove: cached firmware and partial downloads, saved stock recovery images and their records, installer state, and installer-owned logs.", "Warning.TLabel")
+        self._text(c, "The Sorane Installer application and unrelated files are kept. Preserve any backup or logs you may need before continuing.", "Sub.TLabel", pady=(10, 0))
+        self._set_footer(back=("Cancel", self._cancel_clear_data),
+                         primary=("Review", self._review_clear_data))
+
+    def _review_clear_data(self):
+        if self._maintenance is None or self._simulation_entering:
+            return
+        params = {"force": False}
+        operation = service.do_remove
+        self._maintenance["operation"] = (operation, dict(params))
+        self._maintenance["review"] = {
+            "action": "remove", "operation": operation, "params": dict(params),
+            "source": {"kind": "installer-host-data", "verified": True},
+            "version": None, "options": {},
+        }
+        self._show_clear_data_review()
+
+    def _show_clear_data_review(self):
+        if self._maintenance is None:
+            return
+        payload = self._maintenance.get("review")
+        if not isinstance(payload, dict):
+            return self._prepare_clear_data()
+        c = self._page_heading("utility-maintenance-review", "Review local data removal",
+            "Only selected Sorane Installer files on this computer are affected. The Disc will not be changed.")
+        self._text(c, "May remove: cached firmware and partial downloads, saved stock recovery images and their records, installer state, and installer-owned logs.", "Warning.TLabel")
+        self._text(c, "The Sorane Installer application and unrelated files are kept. Review the selection before confirming.", "Sub.TLabel", pady=(10, 0))
+        self._set_footer(back=("Cancel", self._cancel_clear_data),
+                         primary=("Clear local installer data", self._start_reviewed_operation))
+
+    def _cancel_clear_data(self):
+        if self.state == RUNNING:
+            return
+        self._maintenance = None
+        self._maintenance_result_active = False
+        self._show_settings()
+
+    def _finish_clear_data(self):
+        if self.state == RUNNING:
+            return
+        self._maintenance = None
+        self._maintenance_result_active = False
+        self.state = IDLE
+        self._show_settings()
 
     def _show_diagnostics(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("utility-diagnostics", "Diagnostics", "Check whether this computer can see the Disc and has the installer tools it needs.")
         if self._simulation_mode:
             self._text(c, "Simulation-only session", "SimulationMode.TLabel", pady=(0, 8))
@@ -871,16 +1069,19 @@ class App(_LegacyApp):
         self._set_footer(back=("Back", self._return_from_utility), primary=("Run diagnostics", self._run_diagnostics))
 
     def _run_diagnostics(self):
+        if self._simulation_entering:
+            return
         if self._simulation_mode or self._simulation_only:
             self._show_diagnostics()
             return
-        self._pending_review = None
         self._ready_return_diagnostics = True
         self._show_readiness(checking=True)
         self._ready_start()
 
     def _return_from_utility(self):
-        if self._simulation_mode:
+        if self._simulation_entering:
+            return
+        if self._simulation_mode or self._simulation_only:
             self._utility_history.clear()
             self._show_dry_run_selector()
             return
@@ -888,11 +1089,15 @@ class App(_LegacyApp):
         self._render_route(self._utility_origin)
 
     def _render_readiness(self):
+        if self._simulation_entering:
+            return
         if self._simulation_mode or self._simulation_only:
             return self._show_simulated_readiness()
         return self._show_readiness(False)
 
     def _render_route(self, route):
+        if self._simulation_entering and route != "utility-dry-run":
+            return
         pages = {"welcome": self._render_welcome, "connect": self._show_connect,
                  "readiness": self._render_readiness, "action": self._show_actions,
                  "prepare": self._show_prepare, "review": self._show_review,
@@ -902,8 +1107,12 @@ class App(_LegacyApp):
         return pages.get(route, self._render_welcome)()
 
     def _go_back(self):
-        if self.state == RUNNING or self.flashing or self._recovery_locked: return
-        if self._page.startswith("utility-"): self._return_from_utility()
+        if self._simulation_entering or self.state == RUNNING or self.flashing or self._recovery_locked: return
+        if self._maintenance_result_active:
+            self._finish_clear_data()
+        elif self._maintenance is not None and self._page.startswith("utility-maintenance-"):
+            self._cancel_clear_data()
+        elif self._page.startswith("utility-"): self._return_from_utility()
         elif self._page == "connect": self._render_welcome()
         elif self._page == "readiness": self._show_connect()
         elif self._page == "action": self._render_readiness()
@@ -939,36 +1148,53 @@ class App(_LegacyApp):
         return
 
     def _ready_start(self):
-        if self._simulation_mode or self._simulation_only:
+        if self._simulation_entering or self._simulation_mode or self._simulation_only:
             return
         return super()._ready_start()
 
+    def _fw_cancel(self):
+        if self._simulation_entering:
+            return
+        if self._simulation_mode or self._simulation_only:
+            return self._simulation_blocked("Firmware work is unavailable in Dry Run.")
+        return super()._fw_cancel()
+
     def _fw_get_click(self):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             return self._simulation_blocked("Firmware downloads are unavailable in Dry Run.")
         return super()._fw_get_click()
 
     def _fw_scan_click(self):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             return self._simulation_blocked("Checking Downloads is unavailable in Dry Run.")
         return super()._fw_scan_click()
 
     def _fw_open_page(self):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             return self._simulation_blocked("Opening a firmware download page is unavailable in Dry Run.")
         return super()._fw_open_page()
 
     def _fw_manual(self, then_install=False):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             return self._simulation_blocked("Firmware file access is unavailable in Dry Run.")
         return super()._fw_manual(then_install)
 
     def _fw_scan_now(self, version, ctx):
-        if self._simulation_mode or self._simulation_only:
+        if self._simulation_entering or self._simulation_mode or self._simulation_only:
             return None
         return super()._fw_scan_now(version, ctx)
 
     def _pick_firmware(self):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             return self._simulation_blocked("Choosing a firmware file is unavailable in Dry Run.")
         return super()._pick_firmware()
@@ -979,7 +1205,7 @@ class App(_LegacyApp):
         return False
 
     def _ready_apply(self, payload):
-        if self._simulation_mode or self._simulation_only: return
+        if self._simulation_entering or self._simulation_mode or self._simulation_only: return
         if payload["gen"] != self._ready_gen: return
         cancelled = self._ready_cancel is not None and self._ready_cancel.is_set()
         self._ready_running = self._inventory_running = False
@@ -1022,6 +1248,8 @@ class App(_LegacyApp):
 
 
     def _show_simulated_readiness(self):
+        if self._simulation_entering:
+            return
         c = self._page_heading("readiness", "Readiness check", "This step uses fixture results only. It does not inspect your computer or connect to USB.")
         scenario = self._scenario_info()
         if scenario and scenario[0] == "disconnected":
@@ -1034,6 +1262,8 @@ class App(_LegacyApp):
         self._set_footer(back=("Back", self._show_connect), primary=("Choose an action", self._show_actions))
 
     def _launch(self, function, params):
+        if self._simulation_entering:
+            return False
         if self._simulation_mode or self._simulation_only:
             selected = self._scenario_info()
             if (function is not _run_simulation_operation or not isinstance(params, dict)
@@ -1076,8 +1306,11 @@ class App(_LegacyApp):
         self._render_route("action")
 
     def _render_progress(self):
-        operation = {"install": "Installing Sorane", "update": "Updating Sorane",
-                     "restore": "Restoring stock firmware"}.get(self._selected_action, "Preparing installation")
+        if self._simulation_entering:
+            return
+        operation = "Clearing local installer data" if self._maintenance is not None else {
+            "install": "Installing Sorane", "update": "Updating Sorane",
+            "restore": "Restoring stock firmware"}.get(self._selected_action, "Preparing installation")
         c = self._page_heading("progress", operation,
             "Sorane checks each step and tells you when it is safe to disconnect.")
         self._progress_title = self._progress_title or "Preparing installation"
@@ -1185,7 +1418,7 @@ class App(_LegacyApp):
         return super()._handle_event(kind, payload)
 
     def _on_driver_setup(self):
-        if self.state == RUNNING or self._simulation_mode: return
+        if self._simulation_entering or self.state == RUNNING or self._simulation_mode: return
         self._enter_run_view()
         return super()._on_driver_setup()
 
@@ -1211,7 +1444,9 @@ class App(_LegacyApp):
         self._build_details(c)
         back = None
         primary = None
-        if self._recovery_locked:
+        if self._maintenance_result_active:
+            back = ("Back to Settings", self._finish_clear_data)
+        elif self._recovery_locked:
             primary = ("Close Sorane - keep Disc connected", self._close_with_recovery_guidance)
         elif self._simulation_mode:
             back = ("Try another scenario", self._show_dry_run_selector)
@@ -1223,6 +1458,32 @@ class App(_LegacyApp):
         self._set_footer(back=back, primary=primary)
 
     def _finish(self, outcome):
+        if self._maintenance is not None and self._maintenance.get("running"):
+            self.flashing = False
+            try:
+                if self.bar is not None and str(self.bar["mode"]) == "indeterminate": self.bar.stop()
+            except Exception: pass
+            self._hide_flash_ui()
+            self._set_controls(True)
+            self._maintenance["running"] = False
+            self._maintenance_result_active = True
+            if outcome.get("aborted"):
+                self.state = IDLE
+                self._present("warn", "Cancelled", "Local data removal was cancelled",
+                    body="Some selected local files may already have been removed. The Disc was not changed.",
+                    card=("Next step", "Return to Settings and review the installer files before trying again."))
+            elif outcome.get("errors"):
+                self.state = FAILED
+                self._present("err", "Needs attention", "Some local data could not be removed",
+                    body="Review Details before deciding whether to retry. The Disc was not changed.",
+                    card=("Next step", "Return to Settings; do not delete unrelated files manually."))
+            else:
+                self.state = SUCCESS
+                self._present("ok", "Complete", "Installer data cleared",
+                    body="The selected local installer data was removed. The Disc was NOT changed.",
+                    card=("What was kept", "The Sorane Installer application and unrelated files remain on this computer."),
+                    note="This host-only maintenance task has no device disconnect step.")
+            return
         self.flashing = False
         try:
             if self.bar is not None and str(self.bar["mode"]) == "indeterminate": self.bar.stop()
@@ -1294,6 +1555,22 @@ class App(_LegacyApp):
         self._refresh_state_labels()
 
     def _fail(self, message, info=None):
+        if self._maintenance is not None and self._maintenance.get("running"):
+            self.flashing = False
+            try:
+                if self.bar is not None: self.bar.stop()
+            except Exception: pass
+            self._hide_flash_ui()
+            self.state = FAILED
+            self._set_controls(True)
+            self._maintenance["running"] = False
+            self._maintenance_result_active = True
+            self._log("ERROR " + message, gui_theme.ERR)
+            self._present("err", "Needs attention", "Local data removal could not finish",
+                body="Some selected local files may already have been removed. Review Details before retrying. The Disc was not changed.",
+                card=("Next step", "Return to Settings and keep any recovery backup or logs you may need."),
+                back=True)
+            return
         was_flashing = self.flashing
         self.flashing = False
         try:
@@ -1323,6 +1600,9 @@ class App(_LegacyApp):
 
     def _back_to_start(self):
         if self.state == RUNNING or self.flashing or self._recovery_locked: return
+        if self._maintenance_result_active:
+            self._finish_clear_data()
+            return
         self.state = IDLE
         self._pending_operation = None
         self._details_open = False
@@ -1337,6 +1617,10 @@ class App(_LegacyApp):
         self.root.after(1000, self._tick_elapsed)
 
     def _on_close(self):
+        if self._maintenance is not None and self._maintenance.get("running"):
+            from tkinter import messagebox
+            messagebox.showwarning("Clear Installer Data", "Wait for local installer data removal to finish before closing Sorane.")
+            return
         if self._recovery_locked:
             return self._close_with_recovery_guidance()
         return super()._on_close()
