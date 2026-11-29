@@ -538,3 +538,16 @@ Couldn't shut down - card busy, try again	无法关机，microSD 卡正忙，请
 Not available on this firmware	此固件不可用	此韌體不可用	このファームウェアでは使用できません	이 펌웨어에서는 사용할 수 없습니다	No disponible en este firmware	Não disponível neste firmware	Non disponibile su questo firmware	Mit dieser Firmware nicht verfügbar	Non disponible avec ce firmware	Недоступно в этой прошивке
 Temperature too high	温度过高	溫度過高	温度が高すぎます	온도가 너무 높습니다	Temperatura demasiado alta	Temperatura demasiado alta	Temperatura troppo alta	Temperatur zu hoch	Température trop élevée	Слишком высокая температура
 Temperature too low	温度过低	溫度過低	温度が低すぎます	온도가 너무 낮습니다	Temperatura demasiado baja	Temperatura demasiado baixa	Temperatura troppo bassa	Temperatur zu niedrig	Température trop basse	Слишком низкая температура
+%s - set by you										%s - set by you
+Automatic location - IP-based										Automatic location - IP-based
+Checking weather...										Checking weather...
+Choose where music comes from										Choose where music comes from
+Connected · %s										Connected · %s
+Local										Local
+Nearby networks										Nearby networks
+Not connected										Not connected
+Switching										Switching
+Track end										Track end
+Unavailable										Unavailable
+Updated %s										Updated %s
+Wi-Fi is off										Wi-Fi is off

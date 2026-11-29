@@ -519,7 +519,7 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    ui_header(root, tr("Weather"));   /* shared standard header */
+    ui_header(root, "Weather");   /* shared standard header translates the key */
 
     /* body: a centred column in the clear middle band; the last button scrolls clear of the round bezel */
     lv_obj_t *body = lv_obj_create(root);

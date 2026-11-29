@@ -160,7 +160,7 @@ static void refresh_cb(lv_timer_t *t){
 }
 
 void lastfm_create(lv_obj_t *root){
-    ui_header_cb(root, tr("Last.fm"), go_back);   /* shared header; go_back stops setup then pops */
+    ui_header_cb(root, "Last.fm", go_back);   /* shared header translates the key; go_back stops setup then pops */
     /* body: a centered vertical flex column in the clear middle band */
     g_body = lv_obj_create(root);
     lv_obj_remove_style_all(g_body);

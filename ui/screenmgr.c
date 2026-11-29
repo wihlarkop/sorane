@@ -205,8 +205,8 @@ static void transition(int from, int to, int dir)
     else if (to == SCR_LIBRARY) library_enter(); /* pick up playlists created (NP New Playlist) or imported
                                                     * (Settings) elsewhere, without needing a restart */
 
-    kit_screen_root(nw, to);  /* Open Sky owns only the approved R06b/c/d root backdrops. */
     kit_pass(nw);   /* the active theme styles anything new on the incoming screen (no-op for Default) */
+    kit_screen_root(nw, to);  /* Open Sky owns only the approved R06b/c/d root backdrops. */
     mclock_sync(ui_screen_backlight_on()); /* set the incoming colon before its root becomes visible */
     kit_cursor_sync(ui_screen_backlight_on());
 
