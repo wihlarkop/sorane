@@ -696,8 +696,17 @@ static const char *const OPT_OLDTAGS[] = { "Auto", "Western", "Cyrillic" };
 static const char *const OPT_BOOTDEF[] = { "diskOS", "Stock" };
 static const char *const OPT_ARTCACHE[] = { "Covers only","When Idle","Idle & Charging" };
 
-/* Public EQ preset name lookup (Quick Settings drawer toast, etc.); mirrors OPT_EQ indexing 0..20. */
-const char *ui_eq_name(int i){ return (i >= 0 && i < 21) ? OPT_EQ[i] : "Off"; }
+/* Public EQ preset name lookup (Settings, Tune and Quick Settings); USER names are
+ * user data in Sorane config, separate from stock STYLE_PRESET IDs and PEQ curves. */
+const char *ui_eq_name(int i){
+    if(i < 0 || i >= 21) return "Off";
+    if(i >= 11){
+        char key[20]; snprintf(key,sizeof key,"eq_name_%d",i-10);
+        const char *name=cfg_get_str(key,"");
+        if(name && name[0]) return name;
+    }
+    return OPT_EQ[i];
+}
 /* audio cluster cyclers - all use min=-1 so the value can be "System default" (unmanaged) */
 static const char *const OPT_DRE[]    = { "Off", "On" };
 static const char *const OPT_REPLAYGAIN[] = { "Off", "Track", "Album" };
@@ -878,6 +887,10 @@ static const char *val_text(const setting_t *s, char *buf, int n){
     int v = get_val(s);
     if(s->cfg_key && !strcmp(s->cfg_key, "theme_variant") && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"))
         return tr(v ? "Daylight" : "Night");
+    if(s->cfg_key && !strcmp(s->cfg_key,"eq_preset")){
+        const char *name=ui_eq_name(v);
+        return v>=11 && v<=20 && strcmp(name,OPT_EQ[v]) ? name : tr(name);
+    }
     switch(s->type){
         case ST_TOGGLE:   return tr(v?"On":"Off");
         case ST_SLIDER:   fmt_slider(s, v, buf, n); break;
@@ -1186,12 +1199,14 @@ void setting_detail_refresh(void){
                 x += 3 * 12 + 14;
             }
             lv_obj_t *lbl = lv_label_create(row);
-            const char *choice_label = s->opts[option];
+            int is_eq=s->cfg_key && !strcmp(s->cfg_key,"eq_preset");
+            const char *choice_label = is_eq ? ui_eq_name(option) : s->opts[option];
+            int translate_choice = !is_eq || !strcmp(choice_label,OPT_EQ[option]);
             if(s->cfg_key && !strcmp(s->cfg_key, "theme_variant") && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"))
                 choice_label = option ? "Daylight" : "Night";
-            lv_label_set_text(lbl, tr(choice_label));
+            lv_label_set_text(lbl, translate_choice ? tr(choice_label) : choice_label);
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
-            lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
+            lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names || (is_eq && option >= 11) ? TF(USER_16) : TF(UI_16), 0);   /* native/user names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
             int custom = is_saver && i == SS_CUSTOM;   /* Custom: check + chevron (it opens the Custom page) */
             if(cur){

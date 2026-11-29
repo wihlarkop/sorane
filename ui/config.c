@@ -23,7 +23,7 @@
 #define LEGACY_SWIPE "/usr/data/swipe_thresh"   /* pre-config single-value file */
 #endif
 /* Headroom for every key the app can persist: 10 EQ slots x 11 keys (eqN_b0..b9 + eqN_master)
- * = 110, plus the legacy flat eq_* keys (migrated once), plus ~30 general settings. 64 was far
+ * = 110, plus 10 display names, the legacy flat eq_* keys (migrated once), plus ~30 general settings. 64 was far
  * too small - once g_cfg filled, put() silently dropped new keys AND rewrite() flushed only the
  * first 64 entries back to diskos.conf, permanently deleting the rest. */
 #define CFG_MAX      256

@@ -7,6 +7,7 @@
 #include "musicdb.h"
 #include "fwcaps.h"
 #include "ipc.h"
+#include "ui_dialog.h"
 #include "i18n.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -46,6 +47,33 @@ static unsigned g_peq_gen;
 static uint32_t g_peq_started;
 static void peq_poll(lv_timer_t *t);
 static int g_peq_flat;   /* the pending edit is Flat: 0675 zeroes gains and master; the Disc keeps each band's Q */
+
+/* Display names live in Sorane config, separately from diskOS's fixed USER1..USER10
+ * PEQ rows. The stock database exposes no verified per-slot clear operation, so the
+ * manager only names/selects confirmed graphic rows and never calls a missing-row slot empty. */
+#define EQ_NAME_BYTES 40
+enum { EQ_ROW_READ_FAILED = -1, EQ_ROW_UNAVAILABLE = 0, EQ_ROW_GRAPHIC = 1, EQ_ROW_PROTECTED = 2, EQ_ROW_AVAILABLE = 3, EQ_ROW_LOCAL_MISSING = 4 };
+static lv_obj_t *g_manage_scrim;
+static lv_obj_t *g_name_scrim;
+static int g_manage_slot;
+static int g_row_state[10];
+static char g_name_initial[EQ_NAME_BYTES + 1];
+
+static void eq_name_key(char *key, size_t cap, int slot){
+    snprintf(key, cap, "eq_name_%d", slot - 10);
+}
+static const char *eq_custom_name(int slot){
+    char key[20]; eq_name_key(key, sizeof key, slot);
+    const char *name = cfg_get_str(key, "");
+    return name && name[0] ? name : NULL;
+}
+static void slot_label_refresh(void){
+    if(!g_slotlbl) return;
+    const char *name = eq_custom_name(g_slot);
+    char fallback[16];
+    if(name) lv_label_set_text(g_slotlbl, name);
+    else { snprintf(fallback, sizeof fallback, "USER%d", g_slot - 10); lv_label_set_text(g_slotlbl, fallback); }
+}
 
 /* U257@4717bc..4717d4 -> 48b680; 41a4e8 serializes a one-element array,
  * 48b700..48b724 formats tag + length + count(1) + JSON. P257@4ef774 ->
@@ -228,7 +256,7 @@ static void peq_poll(lv_timer_t *t){
     if(r == 1 && (g_peq_pending == 1 || (done && !peq_same(&row, &g_peq)))){
         if(g_peq_pending == 1){
             g_slot = g_peq_slot; cfg_set_int("eq_slot", g_slot);
-            if(g_slotlbl){ char b[16]; snprintf(b, sizeof b, "USER%d", g_slot-10); lv_label_set_text(g_slotlbl, b); }
+            slot_label_refresh();
         }
         g_peq = row; show_curve(row.gains, row.master); g_curve_known = 1; g_slot_parametric = 0;
     } else if(lv_tick_elaps(g_peq_started) < 2000 && g_peq_gen == ipc_generation()) return;
@@ -281,7 +309,7 @@ static void set_slot(int slot){
     if(!load_slot(slot)) return;
     g_slot = slot;
     cfg_set_int("eq_slot", g_slot);
-    if(g_slotlbl){ char b[16]; snprintf(b,sizeof b,"USER%d", g_slot-10); lv_label_set_text(g_slotlbl, b); }
+    slot_label_refresh();
     if(!fw_custom_peq_writable()) return;               /* view-only: show the slot's curve, select nothing */
     if(slot_has_cfg(g_slot) && !g_slot_foreign){
         if(!apply_now()) ui_toast("Couldn't apply EQ");   /* our curve, DB agrees -> write back + select */
@@ -298,7 +326,7 @@ static void peq_open(int slot){
     if(!g_curve_known){ ui_toast(tr("Couldn't apply EQ")); return; }
     g_slot = slot; g_peq_gen = ipc_generation();
     cfg_set_int("eq_slot", slot);
-    if(g_slotlbl){ char b[16]; snprintf(b, sizeof b, "USER%d", slot-10); lv_label_set_text(g_slotlbl, b); }
+    slot_label_refresh();
 }
 
 /* A press the input layer reset without a release must not block navigation forever. */
@@ -374,8 +402,166 @@ static void flat_cb(lv_event_t *e){
 }
 
 static void band_press_cb(lv_event_t *e){ (void)e; g_drag_slot = g_slot; }
+
+static int peq_row_state(int slot){
+    int master=0, gains[NBAND];
+    int found = mdb_get_peq(slot, &master, gains);
+    if(found < 0) return EQ_ROW_READ_FAILED;
+    if(!found){
+        /* A missing row with local curve/name data is protected, not an unsupported
+         * PEQ row and not reusable. Only explicit absence without local data, on a
+         * known legacy path whose editor uses mdb_set_peq UPDATE/INSERT, is reusable.
+         * V2.57 has no verified missing-row create contract. */
+        if(slot_has_cfg(slot) || eq_custom_name(slot)) return EQ_ROW_LOCAL_MISSING;
+        return fw_custom_peq_writable() && !fw_peq_band_edit() ? EQ_ROW_AVAILABLE : EQ_ROW_UNAVAILABLE;
+    }
+    int graphic;
+    if(fw_peq_band_edit()){
+        mdb_peq_snapshot row;
+        graphic = mdb_get_peq_snapshot(slot, &row);
+        if(graphic < 0) return EQ_ROW_READ_FAILED;
+        if(!graphic) return EQ_ROW_PROTECTED;
+        return EQ_ROW_GRAPHIC;
+    }
+    graphic = mdb_peq_is_graphic(slot);
+    if(graphic < 0) return EQ_ROW_READ_FAILED;
+    return graphic ? EQ_ROW_GRAPHIC : EQ_ROW_PROTECTED;
+}
+static int peq_row_state_fresh(int slot){
+    if(!mdb_ui_read_begin()) return EQ_ROW_READ_FAILED;
+    int state=peq_row_state(slot);
+    mdb_ui_read_end();
+    return state;
+}
+
+static void manage_dialog_deleted(lv_event_t *e){
+    if(g_manage_scrim == lv_event_get_target(e)) g_manage_scrim = NULL;
+    if(g_name_scrim == lv_event_get_target(e)) g_name_scrim = NULL;
+}
+static void manager_close(void){
+    if(g_manage_scrim){ lv_obj_delete_async(g_manage_scrim); g_manage_scrim = NULL; }
+}
+static void name_detail_close(void){
+    if(g_name_scrim){ lv_obj_delete_async(g_name_scrim); g_name_scrim = NULL; }
+}
+static void name_saved(const char *text){
+    if(!text) return;                         /* keyboard cancel preserves the existing name */
+    if(peq_row_state_fresh(g_manage_slot) != EQ_ROW_GRAPHIC){ ui_toast(tr("Preset changed or unavailable")); return; }
+    size_t n = strlen(text);
+    if(!n){ ui_toast(tr("Preset name cannot be empty")); return; }
+    if(n > EQ_NAME_BYTES){ ui_toast(tr("Preset name is too long")); return; }
+    char key[20]; eq_name_key(key, sizeof key, g_manage_slot);
+    cfg_begin();
+    int set_rc = cfg_set_str_deferred(key, text);
+    int save_rc = set_rc == 0 ? cfg_commit() : (cfg_commit(), -1);
+    if(save_rc == 0 || save_rc == -2){
+        slot_label_refresh();
+        ui_toast(tr(save_rc == 0 ? "Preset name saved" : "Saved - not confirmed yet"));
+    } else ui_toast(tr("Could not save preset name"));
+}
+static void manage_name_cb(lv_event_t *e){
+    (void)e;
+    if(peq_row_state_fresh(g_manage_slot) != EQ_ROW_GRAPHIC){ ui_toast(tr("Preset changed or unavailable")); return; }
+    manager_close(); name_detail_close();
+    const char *old = eq_custom_name(g_manage_slot);
+    snprintf(g_name_initial, sizeof g_name_initial, "%s", old ? old : "");
+    kbinput_open_limited(tr("Preset name"), g_name_initial, name_saved, EQ_NAME_BYTES);
+}
+static void manage_select_cb(lv_event_t *e){
+    (void)e;
+    if(peq_row_state_fresh(g_manage_slot) != EQ_ROW_GRAPHIC){ ui_toast(tr("Preset changed or unavailable")); return; }
+    int slot = g_manage_slot;
+    manager_close(); name_detail_close();
+    set_slot(slot);                           /* existing capability, generation and readback path */
+}
+static void manage_detail_close_cb(lv_event_t *e){ (void)e; name_detail_close(); }
+static void manage_row_cb(lv_event_t *e){
+    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+    int slot = (int)(intptr_t)lv_event_get_user_data(e);
+    if(slot < SLOT_MIN || slot > SLOT_MAX) return;
+    int state=g_row_state[slot-SLOT_MIN];
+    if(state==EQ_ROW_AVAILABLE){ manager_close(); set_slot(slot); return; }
+    if(state != EQ_ROW_GRAPHIC) return;
+    g_manage_slot = slot;
+    manager_close();
+    ui_dialog_cfg_t cfg={.width=292,.margin=8,.scrim=1,.actions=1,.fit_width=1};
+    ui_dialog_t d=ui_dialog_create(lv_layer_top(),&cfg); g_name_scrim=d.scrim;
+    lv_obj_add_event_cb(d.scrim,manage_dialog_deleted,LV_EVENT_DELETE,NULL);
+    const char *name=eq_custom_name(slot);
+    char label[EQ_NAME_BYTES+24];
+    snprintf(label,sizeof label,"%s  |  USER%d",name?name:tr("Unnamed preset"),slot-10);
+    lv_obj_t *title=ui_dialog_label(&d,tr("Manage preset"));
+    lv_obj_set_style_text_font(title,TF(UI_20),0); lv_obj_set_style_text_color(title,TC(TEXT_PRIMARY),0);
+    lv_obj_t *which=ui_dialog_label(&d,label);
+    lv_obj_set_style_text_font(which,TF(USER_16),0); lv_obj_set_style_text_color(which,TC(ACCENT_PRIMARY),0);
+    ui_dialog_label(&d,tr("Select applies this fixed USER slot. Naming changes only its saved display name."));
+    ui_dialog_button(&d,tr("Select"),THEME_CLR_ACCENT_PRIMARY,manage_select_cb,"eqcustom.manage.select");
+    ui_dialog_button(&d,tr(name?"Rename":"Name"),THEME_CLR_TEXT_SECONDARY,manage_name_cb,"eqcustom.manage.name");
+    ui_dialog_button(&d,tr("Close"),THEME_CLR_TEXT_SECONDARY,manage_detail_close_cb,"eqcustom.manage.close");
+    ui_dialog_finalize(&d);
+}
+static void manage_close_cb(lv_event_t *e){ (void)e; manager_close(); }
+static void make_manage_row(ui_dialog_t *d,int slot,int state){
+    const char *name=eq_custom_name(slot);
+    char text[EQ_NAME_BYTES+40];
+    if(state==EQ_ROW_GRAPHIC) snprintf(text,sizeof text,"%s  |  USER%d",name?name:tr("Unnamed preset"),slot-10);
+    else if(state==EQ_ROW_AVAILABLE) snprintf(text,sizeof text,"%s  |  USER%d",tr("Available for new curve"),slot-10);
+    else if(state==EQ_ROW_PROTECTED) snprintf(text,sizeof text,"USER%d  |  %s",slot-10,tr("Unsupported PEQ"));
+    else if(state==EQ_ROW_LOCAL_MISSING) snprintf(text,sizeof text,"USER%d  |  %s",slot-10,tr("Local data kept; PEQ row missing"));
+    else if(state==EQ_ROW_READ_FAILED) snprintf(text,sizeof text,"USER%d  |  %s",slot-10,tr("Read unavailable"));
+    else snprintf(text,sizeof text,"USER%d  |  %s",slot-10,tr("No verified row"));
+    lv_obj_t *row=lv_obj_create(d->content); lv_obj_remove_style_all(row);
+    lv_obj_set_size(row,252,40); lv_obj_clear_flag(row,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(row,12,0);
+    lv_obj_set_style_bg_color(row,theme_color(state==EQ_ROW_GRAPHIC||state==EQ_ROW_AVAILABLE ? THEME_CLR_SURFACE_RAISED : THEME_CLR_SURFACE),0);
+    lv_obj_set_style_bg_opa(row,LV_OPA_COVER,0);
+    if(state==EQ_ROW_GRAPHIC || state==EQ_ROW_AVAILABLE){
+        lv_obj_add_flag(row,LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(row,TC(SURFACE_PRESSED),LV_STATE_PRESSED);
+        ui_on(row,manage_row_cb,LV_EVENT_CLICKED,(void*)(intptr_t)slot,"eqcustom.manage.row",UI_CORE);
+    } else lv_obj_set_style_opa(row,LV_OPA_60,0);
+    lv_obj_t *l=lv_label_create(row); lv_label_set_text(l,text);
+    lv_label_set_long_mode(l,LV_LABEL_LONG_DOT); lv_obj_set_width(l,232); lv_obj_center(l);
+    lv_obj_set_style_text_font(l,TF(USER_14),0);
+    lv_obj_set_style_text_color(l,theme_color(state==EQ_ROW_GRAPHIC||state==EQ_ROW_AVAILABLE ? THEME_CLR_TEXT_PRIMARY : THEME_CLR_TEXT_MUTED),0);
+}
+static void manage_presets_open(void){
+    if(g_manage_scrim || g_name_scrim || g_peq_pending || g_drag_slot>=0) return;
+    if(!mdb_ui_read_begin()){ ui_toast(tr("EQ read failed, try again")); return; }
+    int graphic=0, available=0, named=0;
+    for(int i=0;i<10;i++){
+        int slot=SLOT_MIN+i;
+        g_row_state[i]=peq_row_state(slot);
+        if(g_row_state[i]==EQ_ROW_GRAPHIC) graphic++;
+        if(g_row_state[i]==EQ_ROW_AVAILABLE) available++;
+        if(eq_custom_name(slot)) named++;
+    }
+    mdb_ui_read_end();
+    ui_dialog_cfg_t cfg={.width=304,.margin=8,.scrim=1,.actions=1,.fit_width=1};
+    ui_dialog_t d=ui_dialog_create(lv_layer_top(),&cfg); g_manage_scrim=d.scrim;
+    lv_obj_add_event_cb(d.scrim,manage_dialog_deleted,LV_EVENT_DELETE,NULL);
+    lv_obj_t *title=ui_dialog_label(&d,tr("Manage Presets"));
+    lv_obj_set_style_text_font(title,TF(UI_20),0); lv_obj_set_style_text_color(title,TC(TEXT_PRIMARY),0);
+    char capacity[96]; snprintf(capacity,sizeof capacity,"%s %d / 10  |  %s %d  |  %s %d",tr("Named"),named,tr("Saved"),graphic,tr("Available"),available);
+    lv_obj_t *summary=ui_dialog_label(&d,capacity);
+    lv_obj_set_style_text_font(summary,TF(UI_14),0); lv_obj_set_style_text_color(summary,TC(ACCENT_PRIMARY),0);
+    if(!graphic && !available){
+        lv_obj_t *empty=ui_dialog_label(&d,tr("No verified graphic USER presets are readable. Existing slots may contain stock or unsupported data; nothing is changed."));
+        lv_obj_set_style_text_font(empty,TF(UI_14),0); lv_obj_set_style_text_color(empty,TC(TEXT_SECONDARY),0);
+    }
+    for(int i=0;i<10;i++) make_manage_row(&d,SLOT_MIN+i,g_row_state[i]);
+    lv_obj_t *limit=ui_dialog_label(&d,tr("Clear is unavailable: diskOS exposes no verified per-slot clear operation. Only an explicit missing row on supported legacy firmware is offered for reuse; unnamed or flat rows are not assumed empty."));
+    lv_obj_set_style_text_font(limit,TF(UI_14),0); lv_obj_set_style_text_color(limit,TC(TEXT_MUTED),0);
+    ui_dialog_button(&d,tr("Close"),THEME_CLR_TEXT_SECONDARY,manage_close_cb,"eqcustom.manage.close");
+    ui_dialog_finalize(&d);
+}
+static void manage_presets_cb(lv_event_t *e){
+    if(lv_event_get_code(e)==LV_EVENT_CLICKED) manage_presets_open();
+}
+
 static void peq_delete_cb(lv_event_t *e){
     (void)e;
+    manager_close(); name_detail_close();
     if(g_peq_timer){ lv_timer_del(g_peq_timer); g_peq_timer = NULL; }
     g_peq_pending = 0; g_curve_known = 0; g_drag_slot = -1; g_slotlbl = NULL;
 }
@@ -461,10 +647,11 @@ static void make_slot_selector(lv_obj_t *root){
 
     g_slotlbl = lv_label_create(sel);
     lv_obj_set_width(g_slotlbl, 80); lv_obj_align(g_slotlbl, LV_ALIGN_CENTER, 0, 0);
+    lv_label_set_long_mode(g_slotlbl,LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(g_slotlbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_slotlbl, TF(UI_16), 0);
+    lv_obj_set_style_text_font(g_slotlbl, TF(USER_14), 0);
     lv_obj_set_style_text_color(g_slotlbl, TC(ACCENT_PRIMARY), 0);
-    { char b[16]; snprintf(b,sizeof b,"USER%d", g_slot-10); lv_label_set_text(g_slotlbl, b); }
+    slot_label_refresh();
 
     lv_obj_t *rb = lv_button_create(sel); lv_obj_remove_style_all(rb);
     lv_obj_set_size(rb, 40, 30); lv_obj_align(rb, LV_ALIGN_RIGHT_MID, 0, 0);
@@ -487,7 +674,7 @@ void eqcustom_refresh(void){
     if(!load_slot(init)) return;
     g_slot = init;
     cfg_set_int("eq_slot", g_slot);
-    char b[16]; snprintf(b, sizeof b, "USER%d", g_slot-10); lv_label_set_text(g_slotlbl, b);
+    slot_label_refresh();
 }
 
 void eqcustom_create(lv_obj_t *root){
@@ -520,6 +707,15 @@ void eqcustom_create(lv_obj_t *root){
     }
 
     make_slot_selector(root);
+    if(g_eq_opensky){
+        lv_obj_t *manage=lv_button_create(root); lv_obj_remove_style_all(manage);
+        lv_obj_set_size(manage,70,34); lv_obj_set_pos(manage,263,47); lv_obj_set_ext_click_area(manage,5);
+        lv_obj_set_style_radius(manage,17,0); lv_obj_set_style_bg_color(manage,TC(SURFACE),0);
+        lv_obj_set_style_bg_opa(manage,LV_OPA_70,0); lv_obj_set_style_bg_color(manage,TC(SURFACE_PRESSED),LV_STATE_PRESSED);
+        ui_on(manage,manage_presets_cb,LV_EVENT_CLICKED,NULL,"eqcustom.manage.open",UI_CORE);
+        lv_obj_t *ml=lv_label_create(manage); lv_label_set_text(ml,tr("Manage"));
+        lv_obj_set_style_text_font(ml,TF(UI_14),0); lv_obj_set_style_text_color(ml,TC(TEXT_PRIMARY),0); lv_obj_center(ml);
+    }
 
     /* horizontally-scrollable row of EQ columns (master + 10 bands) */
     lv_obj_t *scr = lv_obj_create(root);

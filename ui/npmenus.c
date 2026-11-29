@@ -509,6 +509,10 @@ void nphub_create(lv_obj_t *root){
 static const char *const T_MODE[] = { "Sequential","Shuffle","Repeat One","Repeat All","Single" };
 static const char *const T_EQ[]   = { "Off","Jazz","Rock","R&B","Hip-Hop","Pop","Dance","Classical","Retro","Sibilance 1","Sibilance 2",
                                       "USER1","USER2","USER3","USER4","USER5","USER6","USER7","USER8","USER9","USER10" };  /* 11..20 = user PEQ slots */
+static const char *tune_eq_label(int q){
+    const char *name=ui_eq_name(q);
+    return q>=11 && q<=20 && strcmp(name,T_EQ[q]) ? name : tr(name);
+}
 
 static lv_obj_t *g_mode_val, *g_eq_val;
 static int g_tune_built = 0;
@@ -521,7 +525,7 @@ void tune_refresh(void){
     int m = cfg_get_int("work_mode", 0); if(m<0||m>4) m=0;
     int q = cfg_get_int("eq_preset", 0); if(q<0||q>20) q=0;
     if(g_mode_val) lv_label_set_text(g_mode_val, tr(T_MODE[m]));
-    if(g_eq_val)   lv_label_set_text(g_eq_val,   tr(T_EQ[q]));
+    if(g_eq_val)   lv_label_set_text(g_eq_val,   tune_eq_label(q));
 }
 
 static void cyc_apply(const char *key, const char *const *opts, int n, void *valobj, int dir){
@@ -532,7 +536,8 @@ static void cyc_apply(const char *key, const char *const *opts, int n, void *val
     if(strcmp(key,"eq_preset")) cfg_set_int(key, v);   /* EQ persists on a successful send via ui_eq_select */
     if(!strcmp(key,"work_mode")){ if(!ui_book_active()) ui_set_workmode(v); }   /* an active book stays in Single; cfg still updates so music later uses the chosen mode */
     else if(!strcmp(key,"eq_preset")){ if(ui_eq_select(v) < 0){ v = cfg_get_int("eq_preset", 0); if(v<0||v>=n) v=0; } }   /* failed send -> label keeps the real preset (clamped: a corrupt stored value must not index opts[] OOB) */
-    if(valobj) lv_label_set_text((lv_obj_t*)valobj, tr(opts[v]));
+    if(valobj) lv_label_set_text((lv_obj_t*)valobj,
+        !strcmp(key,"eq_preset") ? tune_eq_label(v) : tr(opts[v]));
 }
 static void mode_dir_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) cyc_apply("work_mode", T_MODE, 5, g_mode_val, (int)(intptr_t)lv_event_get_user_data(e)); }
 static void eq_dir_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) cyc_apply("eq_preset", T_EQ, 21, g_eq_val, (int)(intptr_t)lv_event_get_user_data(e)); }
@@ -592,7 +597,8 @@ void tune_create(lv_obj_t *root){
     int m = cfg_get_int("work_mode", 0); if(m<0||m>4) m=0;
     int q = cfg_get_int("eq_preset", 0); if(q<0||q>20) q=0;
     cyc_row(root, sky ? 88 : 84,  "PLAY MODE",  mode_dir_cb, &g_mode_val, T_MODE[m]);
-    cyc_row(root, sky ? 164 : 158, "EQUALIZER",  eq_dir_cb,   &g_eq_val,   T_EQ[q]);
+    cyc_row(root, sky ? 164 : 158, "EQUALIZER",  eq_dir_cb,   &g_eq_val,   tune_eq_label(q));
+    lv_obj_set_style_text_font(g_eq_val,theme_font(THEME_FONT_USER_18),0);  /* preset names are user text */
     g_tune_built = 1;
 
     lv_obj_t *cust = lv_button_create(root);

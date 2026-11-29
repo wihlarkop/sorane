@@ -201,7 +201,7 @@ static void eq_toggle(void){
     }else{                                        /* off -> on; restore last (Rock the first time) */
         int last = cfg_get_int("eq_last", 0);
         if(last <= 0 || last > 20) last = 2;      /* 2 = Rock: an audible default before any is chosen */
-        if(ui_eq_select(last) == 0){ tile_recolor(QT_EQ, 1); char m[40]; snprintf(m, sizeof m, "EQ: %s", ui_eq_name(last)); ui_toast(m); }
+        if(ui_eq_select(last) == 0){ tile_recolor(QT_EQ, 1); char m[64]; snprintf(m, sizeof m, "EQ: %s", ui_eq_name(last)); ui_toast(m); }
         else ui_toast("Couldn't apply EQ");
     }
 }
