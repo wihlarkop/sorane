@@ -1279,7 +1279,9 @@ static void add_net_row(const char *ssid, int signal, int secured, int connected
     if(opensky && connected){
         lv_obj_t *status = lv_label_create(r);
         char summary[72];
-        if(g_view.info[1][0]) snprintf(summary, sizeof summary, tr("Connected · %s"), g_view.info[1]);
+        /* A plain ASCII separator is present in every supported UI face; the previous middle dot
+         * was not in the active symbol subset and appeared as a missing-glyph box on device. */
+        if(g_view.info[1][0]) snprintf(summary, sizeof summary, "%s: %s", tr("Connected"), g_view.info[1]);
         else snprintf(summary, sizeof summary, "%s", tr("Connected"));
         lv_label_set_text(status, summary);
         lv_label_set_long_mode(status, LV_LABEL_LONG_DOT);

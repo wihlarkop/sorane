@@ -190,6 +190,7 @@ void apps_create(lv_obj_t *root);
 void apps_reload(void);
 void app_launch(const char *exec);
 void help_create(lv_obj_t *root);        /* SCR_HELP: static, scrollable first-use gesture guide */
+void help_open(void);                    /* reset the guide to its first section, then show SCR_HELP */
 /* settings (master list + drill-in detail) */
 void settings_create(lv_obj_t *root);      /* SCR_SETTINGS: the category list (Playback/Audio/...) */
 void settings_refresh_list(void);

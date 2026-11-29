@@ -469,6 +469,8 @@ Connection failed	无法连接	連線失敗	接続に失敗	연결 실패	Error 
 Audio route failed	无法设置音频输出	音訊路由失敗	音声出力の切替に失敗	오디오 출력 전환 실패	Error de ruta de audio	Falha na rota de áudio	Audio non instradato	Audioroute fehlgeschlagen	Échec du routage audio	Ошибка маршрута звука
 diskOS %s is available (you have %s). Download and install it now?										
 Device name										
+Network hostname (no spaces). Example: sorane-disc	网络主机名（不能有空格）。例如：sorane-disc	網路主機名稱（不能有空格）。例如：sorane-disc	ネットワーク名（空白不可）。例：sorane-disc	네트워크 호스트 이름(공백 없음). 예: sorane-disc	Nombre de red (sin espacios). Ejemplo: sorane-disc	Nome da rede (sem espaços). Exemplo: sorane-disc	Nome host di rete (senza spazi). Es.: sorane-disc	Netzwerkname (ohne Leerzeichen). Beispiel: sorane-disc	Nom d’hôte réseau (sans espaces). Exemple : sorane-disc	Имя сети (без пробелов). Например: sorane-disc
+Details unavailable	详细信息不可用	詳細資訊無法使用	詳細情報はありません	세부 정보를 사용할 수 없습니다	Detalles no disponibles	Detalhes indisponíveis	Dettagli non disponibili	Details nicht verfügbar	Détails indisponibles	Подробности недоступны
 Bluetooth name										
 Device nickname										
 Use original name										
