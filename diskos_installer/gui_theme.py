@@ -1,50 +1,44 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 diskOS contributors
-"""Colour tokens, type scale, ttk styling, drawn controls and display assets for the installer window.
+"""Shared color, spacing, typography, and ttk style tokens for the Sorane desktop installer.
 
-Every visual decision lives here so every screen (Welcome, confirm, flashing, result) shares it:
-  * tokens: colours, spacing scale, type scale (px at 100%)
-  * STYLES: one table with the colours of every ttk style in every state (the tests read it too)
-  * apply(): turns the table into ttk styles; buttons are drawn pills (sage primary with a soft glow,
-    hairline secondary), quiet text links, drawn radio/checkbox indicators
-  * helpers: rule() hairlines, kicker() section labels, set_display() image titles, set_status() status dots,
-    disclosure()/set_disclosure() chevrons, hero_disc() the pressed-disc image, wordmark()
-  * assets (diskos_installer/assets): display sheet (titles + kickers set in the site's Archivo/Michroma,
-    pre-rendered, so no font is installed on the user's machine), the hero disc, the wordmark. Every
-    image has a text or drawn fallback: a missing or broken file never stops the window.
+The guided desktop experience uses system typography, calm light and dark slate surfaces, restrained blue
+actions, and semantic success, warning, and error colors. Legacy installer dialogs continue to use the
+helpers below while the main workflow shares this palette.
 """
 
-BG = "#111714"
-SURFACE = "#202824"
-HOVER = "#26312b"
-PRESSED = "#303832"
-TEXT = "#e9efe8"
-SECONDARY = "#aab6ac"
-KICKER = "#96a699"
-DIVIDER = "#35423a"
-LINE = "#59675d"
-ACCENT = "#a9d66a"
-ACCENT_HOVER = "#bce783"
-ACCENT_PRESSED = "#8fbd54"
-FOCUS = "#d8efb2"
-ON_ACCENT = "#172018"
-WARN = "#e9bd68"
-ERR = "#ef9687"
-OK = "#a9d66a"
-DISABLED = "#8d9a90"
-PANEL = "#171f1b"
-THEME_MODE = "dark"
+BG = "#f4f7fa"
+SURFACE = "#ffffff"
+HOVER = "#edf3f8"
+PRESSED = "#dfeaf3"
+TEXT = "#213144"
+SECONDARY = "#526478"
+KICKER = "#64788c"
+DIVIDER = "#d6e0e9"
+LINE = "#a8b8c8"
+ACCENT = "#3f78a8"
+ACCENT_HOVER = "#346a98"
+ACCENT_PRESSED = "#285b88"
+FOCUS = "#2378ba"
+ON_ACCENT = "#ffffff"
+WARN = "#8a5b13"
+ERR = "#a93c3c"
+OK = "#286b50"
+DISABLED = "#748294"
+PANEL = BG
+SOFT = "#c8dced"
+THEME_MODE = "light"
 _PALETTES = {
-    "dark": {"BG": "#111714", "SURFACE": "#202824", "HOVER": "#26312b", "PRESSED": "#303832",
-             "TEXT": "#e9efe8", "SECONDARY": "#aab6ac", "KICKER": "#96a699", "DIVIDER": "#35423a",
-             "LINE": "#59675d", "ACCENT": "#a9d66a", "ACCENT_HOVER": "#bce783", "ACCENT_PRESSED": "#8fbd54",
-             "FOCUS": "#d8efb2", "ON_ACCENT": "#172018", "WARN": "#e9bd68", "ERR": "#ef9687",
-             "OK": "#a9d66a", "DISABLED": "#8d9a90", "PANEL": "#171f1b"},
-    "light": {"BG": "#f4f6f1", "SURFACE": "#ffffff", "HOVER": "#e9eee7", "PRESSED": "#dce4d9",
-              "TEXT": "#202a23", "SECONDARY": "#59675d", "KICKER": "#68766b", "DIVIDER": "#d8e0d6",
-              "LINE": "#7a887b", "ACCENT": "#628a3b", "ACCENT_HOVER": "#52782f", "ACCENT_PRESSED": "#456928",
-              "FOCUS": "#3e681e", "ON_ACCENT": "#ffffff", "WARN": "#8a5b00", "ERR": "#b84334",
-              "OK": "#527a34", "DISABLED": "#707c72", "PANEL": "#ffffff"},
+    "light": {"BG": "#f4f7fa", "SURFACE": "#ffffff", "HOVER": "#edf3f8", "PRESSED": "#dfeaf3",
+              "TEXT": "#213144", "SECONDARY": "#526478", "KICKER": "#64788c", "DIVIDER": "#d6e0e9",
+              "LINE": "#a8b8c8", "ACCENT": "#3f78a8", "ACCENT_HOVER": "#346a98", "ACCENT_PRESSED": "#285b88",
+              "FOCUS": "#2378ba", "ON_ACCENT": "#ffffff", "WARN": "#8a5b13", "ERR": "#a93c3c",
+              "OK": "#286b50", "DISABLED": "#748294", "PANEL": "#f4f7fa", "SOFT": "#c8dced"},
+    "dark": {"BG": "#18212c", "SURFACE": "#222f3d", "HOVER": "#2b3c4d", "PRESSED": "#35495c",
+             "TEXT": "#e9f0f6", "SECONDARY": "#bac8d6", "KICKER": "#a6b9ca", "DIVIDER": "#344657",
+             "LINE": "#61778b", "ACCENT": "#82b5df", "ACCENT_HOVER": "#a0c9eb", "ACCENT_PRESSED": "#6c9fc9",
+             "FOCUS": "#9ed1fa", "ON_ACCENT": "#142334", "WARN": "#e9bd73", "ERR": "#f09b9b",
+             "OK": "#86c7a8", "DISABLED": "#93a1ae", "PANEL": "#18212c", "SOFT": "#3b5369"},
 }
 
 def system_mode():
@@ -76,12 +70,14 @@ def system_mode():
 def set_mode(mode):
     """Switch the palette tokens while retaining the approved Sorane identity."""
     global THEME_MODE, BG, SURFACE, HOVER, PRESSED, TEXT, SECONDARY, KICKER, DIVIDER, LINE
-    global ACCENT, ACCENT_HOVER, ACCENT_PRESSED, FOCUS, ON_ACCENT, WARN, ERR, OK, DISABLED, PANEL, LOG
+    global ACCENT, ACCENT_HOVER, ACCENT_PRESSED, FOCUS, ON_ACCENT, WARN, ERR, OK, DISABLED, PANEL, SOFT, LOG
     key = "light" if str(mode).lower() == "light" else "dark"
     THEME_MODE = key
     values = _PALETTES[key]
     globals().update(values)
-    LOG = (SECONDARY, SURFACE)
+    LOG = (TEXT, SURFACE)
+    if "BORDER" in globals():
+        BORDER.update({"quiet": DIVIDER, "line": LINE, "warn": WARN, "err": ERR})
     _CHOICE.update({state: (TEXT if state != "disabled" else DISABLED, PANEL)
                     for state in _CHOICE})
     for name, states in {
@@ -116,7 +112,7 @@ HERO_RISE = 0               # the hero disc top lines up with the top of the bra
 HIDPI_FACTOR = 1.5          # dense(): 150% display scaling or more (Tk scaling / (96/72))
 
 # type scale in px at 100% (converted to points per platform in make_fonts)
-TYPE = {"title": 26, "h": 16, "b": 13, "sub": 12, "btn": 13, "brand": 15, "kicker": 10, "mono": 12}
+TYPE = {"title": 30, "h": 17, "b": 14, "sub": 13, "btn": 14, "brand": 16, "kicker": 11, "mono": 12}
 
 # states in ttk precedence order (first match wins)
 _STATE = {"disabled": ("disabled",), "pressed": ("pressed", "!disabled"),
@@ -128,39 +124,25 @@ _CHOICE = {"normal": (TEXT, PANEL), "hover": (TEXT, PANEL), "pressed": (TEXT, PA
 
 # style -> {state: (foreground, background)}; "normal" is the base
 STYLES = {
-    # secondary: hairline pill on the ground
-    "TButton": {"normal": (TEXT, BG), "hover": (TEXT, HOVER), "pressed": (TEXT, PRESSED),
-                "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
-    # primary: sage pill
-    "Accent.TButton": {"normal": (ON_ACCENT, ACCENT), "hover": (ON_ACCENT, ACCENT_HOVER),
-                       "pressed": (ON_ACCENT, ACCENT_PRESSED), "disabled": (DISABLED, PRESSED),
-                       "focus": (ON_ACCENT, ACCENT)},
-    # quiet text action (other actions, Refresh, disclosures)
-    "Link.TButton": {"normal": (SECONDARY, BG), "hover": (TEXT, BG), "pressed": (TEXT, BG),
-                     "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
-    "TRadiobutton": dict(_CHOICE),
-    "Panel.TRadiobutton": dict(_CHOICE),
-    "TCheckbutton": dict(_CHOICE),
-    "Panel.TCheckbutton": dict(_CHOICE),
-    "TEntry": {"normal": (TEXT, BG), "hover": (TEXT, BG), "disabled": (DISABLED, SURFACE),
-               "focus": (TEXT, BG), "selected": (TEXT, BG)},
-    "TLabel": {"normal": (TEXT, BG)},
-    "Sub.TLabel": {"normal": (SECONDARY, BG)},
-    "Lede.TLabel": {"normal": (SECONDARY, BG)},
-    "Meta.TLabel": {"normal": (KICKER, BG)},
-    "Kicker.TLabel": {"normal": (KICKER, BG)},
-    "H.TLabel": {"normal": (TEXT, BG)},
-    "Title.TLabel": {"normal": (TEXT, BG)},
-    "Panel.TLabel": {"normal": (TEXT, PANEL)},
-    "PanelSub.TLabel": {"normal": (SECONDARY, PANEL)},
-    "Brand.TLabel": {"normal": (SECONDARY, BG)},
-    "TFrame": {"normal": (TEXT, BG)},
-    "Panel.TFrame": {"normal": (TEXT, PANEL)},
+    "TButton": {"normal": (TEXT, SURFACE), "hover": (TEXT, HOVER), "pressed": (TEXT, PRESSED), "disabled": (DISABLED, BG), "focus": (TEXT, SURFACE)},
+    "Accent.TButton": {"normal": (ON_ACCENT, ACCENT), "hover": (ON_ACCENT, ACCENT_HOVER), "pressed": (ON_ACCENT, ACCENT_PRESSED), "disabled": (DISABLED, PRESSED), "focus": (ON_ACCENT, ACCENT)},
+    "Link.TButton": {"normal": (SECONDARY, BG), "hover": (TEXT, BG), "pressed": (TEXT, BG), "disabled": (DISABLED, BG), "focus": (TEXT, BG)},
+    "TRadiobutton": {"normal": (TEXT, BG), "hover": (TEXT, BG), "pressed": (TEXT, BG), "disabled": (DISABLED, BG), "focus": (TEXT, BG), "selected": (TEXT, BG)},
+    "Panel.TRadiobutton": {"normal": (TEXT, PANEL), "hover": (TEXT, PANEL), "pressed": (TEXT, PANEL), "disabled": (DISABLED, PANEL), "focus": (TEXT, PANEL), "selected": (TEXT, PANEL)},
+    "TCheckbutton": {"normal": (TEXT, BG), "hover": (TEXT, BG), "pressed": (TEXT, BG), "disabled": (DISABLED, BG), "focus": (TEXT, BG), "selected": (TEXT, BG)},
+    "Panel.TCheckbutton": {"normal": (TEXT, PANEL), "hover": (TEXT, PANEL), "pressed": (TEXT, PANEL), "disabled": (DISABLED, PANEL), "focus": (TEXT, PANEL), "selected": (TEXT, PANEL)},
+    "TEntry": {"normal": (TEXT, SURFACE), "hover": (TEXT, SURFACE), "disabled": (DISABLED, PANEL), "focus": (TEXT, SURFACE), "selected": (TEXT, SURFACE)},
+    "TLabel": {"normal": (TEXT, BG)}, "Sub.TLabel": {"normal": (SECONDARY, BG)},
+    "Lede.TLabel": {"normal": (SECONDARY, BG)}, "Meta.TLabel": {"normal": (KICKER, BG)},
+    "Kicker.TLabel": {"normal": (KICKER, BG)}, "H.TLabel": {"normal": (TEXT, BG)},
+    "Title.TLabel": {"normal": (TEXT, BG)}, "Panel.TLabel": {"normal": (TEXT, PANEL)},
+    "PanelSub.TLabel": {"normal": (SECONDARY, PANEL)}, "Brand.TLabel": {"normal": (TEXT, BG)},
+    "TFrame": {"normal": (TEXT, BG)}, "Panel.TFrame": {"normal": (TEXT, PANEL)},
 }
 _FONTS = {}                  # apply() keeps the fonts here for plain-tk widgets (banner)
 
 # the log Text widget and the plain-tk banners
-LOG = (SECONDARY, SURFACE)
+LOG = (TEXT, SURFACE)
 BANNER_WARN = (ON_ACCENT, WARN)
 BANNER_OK = (ON_ACCENT, OK)
 
@@ -501,102 +483,80 @@ def _button_skins(root, st, fonts):
 
 
 def apply(root, fonts, preference=None):
-    """Apply ttkbootstrap base themes and the Sorane component palette."""
+    """Apply Sorane's restrained native ttk styles over ttkbootstrap's base theme."""
     from tkinter import ttk
     if preference is not None:
-        set_mode(preference)
+        if str(preference).lower() == "follow system":
+            set_mode(system_mode())
+        else:
+            set_mode(preference)
     _FONTS["f"] = fonts
     try:
         from ttkbootstrap import Style as BootstrapStyle
-        root._diskos_bootstrap_style = BootstrapStyle(theme="darkly" if THEME_MODE == "dark" else "flatly")
+        root._diskos_bootstrap_style = BootstrapStyle(theme="superhero" if THEME_MODE == "dark" else "flatly")
     except ImportError:
         root._diskos_bootstrap_style = None
     st = ttk.Style(root)
-    if root._diskos_bootstrap_style is None:
-        try:
-            st.theme_use("clam")
-        except Exception:
-            pass
     root.configure(bg=BG)
     root._diskos_fonts = fonts
-    # buttons: colours from STYLES; shape from the drawn skins (flat clam boxes if drawing fails)
-    for name, font in (("TButton", fonts["b"]), ("Accent.TButton", fonts["btn"]), ("Small.TButton", fonts["sub"])):
-        s = STYLES["TButton" if name == "Small.TButton" else name]
-        st.configure(name, font=font, padding=(14, 5), foreground=s["normal"][0], background=s["normal"][1],
-                     bordercolor=ACCENT if name == "Accent.TButton" else LINE,
-                     lightcolor=s["normal"][1], darkcolor=s["normal"][1], focuscolor=FOCUS,
-                     focusthickness=1, relief="flat")
-        st.map(name,
-               foreground=[(_STATE[k], v[0]) for k, v in s.items() if k in ("disabled", "pressed")],
-               background=[(_STATE[k], s[k][1]) for k in ("disabled", "pressed", "hover") if k in s],
-               bordercolor=[(("disabled",), DIVIDER), (("focus", "!disabled"), FOCUS)],
-               lightcolor=[(_STATE[k], s[k][1]) for k in ("disabled", "pressed", "hover")],
-               darkcolor=[(_STATE[k], s[k][1]) for k in ("disabled", "pressed", "hover")])
-    try:
-        _button_skins(root, st, fonts)
-    except Exception:
-        pass                         # keep clam's flat buttons rather than fail to start
-    # quiet text action: no box; brighter and underlined on hover; a 1px focus ring for the keyboard
-    s = STYLES["Link.TButton"]
-    st.layout("Link.TButton", [("Button.padding", {"sticky": "nswe", "children": [
-        ("Button.focus", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
-    st.configure("Link.TButton", font=fonts["link"], foreground=s["normal"][0], background=BG,
-                 padding=(0, 2), focuscolor=FOCUS, focusthickness=1, relief="flat", anchor="w", width=0)
-    st.map("Link.TButton", foreground=[(("disabled",), DISABLED), (("pressed",), TEXT), (("active",), TEXT),
-                                       (("focus",), TEXT)],
-           background=[(("active",), BG), (("pressed",), BG)],
-           font=[(("active", "!disabled"), fonts["link_hover"])])
-    for name in ("TRadiobutton", "Panel.TRadiobutton", "TCheckbutton", "Panel.TCheckbutton"):
-        s = STYLES[name]
-        bg = s["normal"][1]
-        st.configure(name, font=fonts["b"], foreground=TEXT, background=bg, focuscolor=FOCUS,
-                     indicatorbackground=bg, indicatorforeground=TEXT,
-                     upperbordercolor=LINE, lowerbordercolor=LINE, indicatormargin=(0, 2, 8, 2), padding=(0, 2))
-        st.map(name,
-               foreground=[(("disabled",), DISABLED)],
-               background=[(("disabled",), bg), (("active",), bg)],
-               indicatorcolor=[(("disabled",), PRESSED), (("selected",), ACCENT), (("!selected",), BG)],
-               indicatorbackground=[(("disabled",), PRESSED), (("selected",), ACCENT), (("!selected",), BG)],
-               upperbordercolor=[(("disabled",), DIVIDER), (("focus", "!disabled"), FOCUS), (("selected",), ACCENT)],
-               lowerbordercolor=[(("disabled",), DIVIDER), (("focus", "!disabled"), FOCUS), (("selected",), ACCENT)])
-    try:
-        checkbox_style(root, st, fonts)
-    except Exception:
-        pass                         # keep clam's own indicator rather than fail to start
-    try:
-        radio_style(root, st)
-    except Exception:
-        pass
-    st.configure("TEntry", font=fonts["b"], foreground=TEXT, fieldbackground=BG, insertcolor=TEXT,
-                 bordercolor=LINE, lightcolor=BG, darkcolor=BG, padding=(8, 5),
-                 selectbackground=ACCENT, selectforeground=ON_ACCENT)
-    st.map("TEntry", fieldbackground=[(("disabled",), SURFACE)], foreground=[(("disabled",), DISABLED)],
-           bordercolor=[(("focus", "!disabled"), FOCUS), (("disabled",), DIVIDER)],
-           lightcolor=[(("focus", "!disabled"), BG)], darkcolor=[(("focus", "!disabled"), BG)])
-    st.configure("TCombobox", font=fonts["b"], foreground=TEXT, fieldbackground=BG, background=BG,
-                 arrowcolor=SECONDARY, bordercolor=LINE, lightcolor=BG, darkcolor=BG, padding=(8, 5),
-                 selectbackground=BG, selectforeground=TEXT)
-    st.map("TCombobox", fieldbackground=[(("disabled",), SURFACE), (("readonly",), BG)],
-           foreground=[(("disabled",), DISABLED)], arrowcolor=[(("disabled",), DISABLED)],
-           bordercolor=[(("focus", "!disabled"), FOCUS), (("disabled",), DIVIDER)],
-           selectbackground=[(("readonly",), BG)], selectforeground=[(("readonly",), TEXT)])
-    for opt, val in (("background", BG), ("foreground", TEXT), ("selectBackground", ACCENT),
-                     ("selectForeground", ON_ACCENT), ("font", fonts["b"])):
-        root.option_add("*TCombobox*Listbox." + opt, val)      # the drop-down list is a plain Tk listbox
     st.configure("TFrame", background=BG)
-    st.configure("Panel.TFrame", background=PANEL, bordercolor=DIVIDER, relief="flat")
-    for name, font in (("TLabel", "b"), ("Sub.TLabel", "sub"), ("Lede.TLabel", "b"), ("Meta.TLabel", "sub"), ("Kicker.TLabel", "kicker"),
-                       ("H.TLabel", "h"), ("Title.TLabel", "title"), ("Brand.TLabel", "brand"),
-                       ("Panel.TLabel", "b"), ("PanelSub.TLabel", "sub")):
-        fg, bg = STYLES[name]["normal"]
-        st.configure(name, foreground=fg, background=bg, font=fonts[font])
-    st.configure("diskos.Horizontal.TProgressbar", background=ACCENT, troughcolor=SURFACE,
-                 bordercolor=SURFACE, lightcolor=ACCENT, darkcolor=ACCENT, thickness=4)
-    st.configure("Vertical.TScrollbar", background=PRESSED, troughcolor=BG, bordercolor=BG,
-                 arrowcolor=SECONDARY, lightcolor=PRESSED, darkcolor=PRESSED, arrowsize=12)
-    st.map("Vertical.TScrollbar", background=[(("active",), LINE)], arrowcolor=[(("disabled",), DISABLED)])
+    st.configure("Panel.TFrame", background=PANEL)
+    st.configure("Choice.TFrame", background=SURFACE, borderwidth=1, relief="solid")
+    st.configure("TLabel", background=BG, foreground=TEXT, font=fonts["b"])
+    st.configure("Sub.TLabel", background=BG, foreground=SECONDARY, font=fonts["sub"])
+    st.configure("Lede.TLabel", background=BG, foreground=SECONDARY, font=fonts["b"])
+    st.configure("Meta.TLabel", background=BG, foreground=KICKER, font=fonts["sub"])
+    st.configure("Title.TLabel", background=BG, foreground=TEXT, font=fonts["title"])
+    st.configure("Section.TLabel", background=BG, foreground=TEXT, font=fonts["h"])
+    st.configure("H.TLabel", background=BG, foreground=TEXT, font=fonts["b"])
+    st.configure("Brand.TLabel", background=BG, foreground=TEXT, font=fonts["brand"])
+    st.configure("Panel.TLabel", background=PANEL, foreground=TEXT, font=fonts["b"])
+    st.configure("PanelSub.TLabel", background=PANEL, foreground=SECONDARY, font=fonts["sub"])
+    st.configure("Warning.TLabel", background=BG, foreground=WARN, font=fonts["b"])
+    st.configure("Error.TLabel", background=BG, foreground=ERR, font=fonts["b"])
+    st.configure("Success.TLabel", background=BG, foreground=OK, font=fonts["b"])
+    st.configure("RealMode.TLabel", background=PANEL, foreground=SECONDARY, font=fonts["sub"])
+    st.configure("SimulationMode.TLabel", background=PRESSED, foreground=TEXT, font=fonts["sub"])
+    st.configure("StepNumber.TLabel", background=BG, foreground=ACCENT, font=fonts["h"])
+    for name in ("TButton", "Secondary.TButton", "Utility.TButton", "Small.TButton"):
+        st.configure(name, font=fonts["btn"], padding=(12, 7), foreground=TEXT, background=SURFACE,
+                     bordercolor=LINE, focuscolor=FOCUS, focusthickness=2, relief="solid")
+        st.map(name, background=[(("disabled",), BG), (("pressed",), PRESSED), (("active",), HOVER)],
+               foreground=[(("disabled",), DISABLED)], bordercolor=[(("focus",), FOCUS)])
+    st.configure("Primary.TButton", font=fonts["btn"], padding=(16, 8), foreground=ON_ACCENT,
+                 background=ACCENT, bordercolor=ACCENT, focuscolor=FOCUS, focusthickness=2, relief="flat")
+    st.map("Primary.TButton", background=[(("disabled",), PRESSED), (("pressed",), ACCENT_PRESSED), (("active",), ACCENT_HOVER)],
+           foreground=[(("disabled",), DISABLED)], bordercolor=[(("focus",), FOCUS)])
+    st.configure("Accent.TButton", font=fonts["btn"], padding=(14, 7), foreground=ON_ACCENT,
+                 background=ACCENT, bordercolor=ACCENT, focuscolor=FOCUS, relief="flat")
+    st.map("Accent.TButton", background=[(("disabled",), PRESSED), (("pressed",), ACCENT_PRESSED), (("active",), ACCENT_HOVER)])
+    st.configure("Link.TButton", font=fonts["b"], padding=(4, 4), foreground=ACCENT,
+                 background=BG, borderwidth=0, focuscolor=FOCUS, anchor="w")
+    st.map("Link.TButton", foreground=[(("disabled",), DISABLED), (("active",), ACCENT_HOVER)])
+    st.configure("TRadiobutton", background=BG, foreground=TEXT, font=fonts["b"], padding=(4, 5), focuscolor=FOCUS)
+    st.configure("Action.TRadiobutton", background=BG, foreground=TEXT, font=fonts["h"], padding=(3, 3), focuscolor=FOCUS)
+    st.configure("TCheckbutton", background=BG, foreground=TEXT, font=fonts["b"], padding=(4, 5), focuscolor=FOCUS)
+    st.map("TRadiobutton", foreground=[(("disabled",), DISABLED)])
+    st.map("Action.TRadiobutton", foreground=[(("disabled",), DISABLED)])
+    st.map("TCheckbutton", foreground=[(("disabled",), DISABLED)])
+    st.configure("TEntry", font=fonts["b"], foreground=TEXT, fieldbackground=SURFACE, insertcolor=TEXT,
+                 bordercolor=LINE, lightcolor=SURFACE, darkcolor=SURFACE, padding=(9, 7),
+                 selectbackground=ACCENT, selectforeground=ON_ACCENT)
+    st.map("TEntry", fieldbackground=[(("disabled",), PANEL)], foreground=[(("disabled",), DISABLED)],
+           bordercolor=[(("focus",), FOCUS)])
+    st.configure("TCombobox", font=fonts["b"], foreground=TEXT, fieldbackground=SURFACE,
+                 background=SURFACE, arrowcolor=SECONDARY, bordercolor=LINE, padding=(8, 6))
+    st.map("TCombobox", fieldbackground=[(("disabled",), PANEL), (("readonly",), SURFACE)],
+           foreground=[(("disabled",), DISABLED)], bordercolor=[(("focus",), FOCUS)])
+    for opt, val in (("background", SURFACE), ("foreground", TEXT), ("selectBackground", ACCENT),
+                     ("selectForeground", ON_ACCENT), ("font", fonts["b"])):
+        root.option_add("*TCombobox*Listbox." + opt, val)
+    st.configure("Sorane.Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL,
+                 bordercolor=PANEL, lightcolor=ACCENT, darkcolor=ACCENT, thickness=5)
+    st.configure("diskos.Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL,
+                 bordercolor=PANEL, lightcolor=ACCENT, darkcolor=ACCENT, thickness=5)
+    st.configure("TSeparator", background=DIVIDER)
     return st
-
 
 def style_log(text):
     text.configure(bg=LOG[1], fg=LOG[0], insertbackground=TEXT, selectbackground=ACCENT,

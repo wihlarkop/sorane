@@ -2082,6 +2082,9 @@ class App:
         self.root.destroy()
 
 
+_LegacyApp = App
+from diskos_installer.gui_experience import App
+
 def main(run_lock=None, initial_section=None):
     try:
         import tkinter as tk
