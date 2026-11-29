@@ -4,6 +4,7 @@
 # were copied; only the language NAMES are stock's, as its picker lists them). Regenerate i18n_tables.c with
 # tools/generate_i18n.py after editing.
 en	zh	tw	ja	ko	es	pt	it	de	fr	ru
+Starting	正在启动	正在啟動	起動中	시작 중	Iniciando	A iniciar	Avvio in corso	Wird gestartet	Démarrage	Запуск
 Settings	设置	設定	設定	설정	Ajustes	Definições	Impostazioni	Einstellungen	Réglages	Настройки
 Playback	播放	播放	再生	재생	Reproducción	Reprodução	Riproduzione	Wiedergabe	Lecture	Воспроизведение
 Audio	音频	音訊	オーディオ	오디오	Audio	Áudio	Audio	Audio	Audio	Звук
