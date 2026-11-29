@@ -55,7 +55,9 @@ void help_create(lv_obj_t *root){
     lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_OFF);
 
     help_heading(body, "Quick gestures");
-    help_gesture(body, LV_SYMBOL_LEFT, "Swipe left from Home", "Open Apps");
+    help_gesture(body, LV_SYMBOL_LEFT " " LV_SYMBOL_RIGHT,
+                 "Swipe left or right on Home", "Browse Home shortcuts");
+    help_gesture(body, LV_SYMBOL_BARS, "Tap Apps in the Home carousel", "Open Apps");
     help_gesture(body, LV_SYMBOL_DOWN, "Swipe down from the top edge", "Open Quick Settings");
     help_gesture(body, LV_SYMBOL_RIGHT, "Swipe right from the left edge", "Go back one page");
     help_gesture(body, LV_SYMBOL_UP, "Swipe up from the bottom edge", "Go to Home");

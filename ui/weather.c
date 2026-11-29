@@ -353,21 +353,27 @@ static lv_obj_t *g_app_loc;  /* current location line */
 static lv_obj_t *g_app_status;
 static lv_obj_t *g_app_refresh_btn;
 static lv_obj_t *g_app_refresh_label;
+static int weather_is_opensky(void){ return theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"); }
 
 /* "Updated 7:42". weather.c keeps only the monotonic age; the clock code turns it into a time of day,
  * so a clock set or corrected after the fetch still shows the right time. */
 static void wx_updated_text(char *out, int cap)
 {
-    if (g_wasked) { snprintf(out, cap, "%s", tr("Checking weather...")); return; }
+    if (g_wasked) {
+        snprintf(out, cap, "%s", weather_is_opensky() ? tr("Checking weather...") : "Updating...");
+        return;
+    }
     uint64_t now = wx_now_ms_locked();
     if (!g_upd_at || now == UINT64_MAX || now < g_upd_at) { out[0] = 0; return; }
     char when[24];
     ui_clock_text_ago(now - g_upd_at, when, sizeof when);
-    snprintf(out, cap, tr("Updated %s"), when);
+    if(weather_is_opensky()) snprintf(out, cap, tr("Updated %s"), when);
+    else snprintf(out, cap, "Updated %s", when);
 }
 
 static void weather_app_refresh(void)
 {
+    int opensky = weather_is_opensky();
     int enabled = cfg_get_int("weather_on", 1);
     int wifi = wifi_connectivity();
     int inflight, wfail;
@@ -382,30 +388,39 @@ static void weather_app_refresh(void)
         pthread_mutex_lock(&g_wx_mu);
         snprintf(snap, sizeof snap, "%s", g_wbuf);
         pthread_mutex_unlock(&g_wx_mu);
-        const char *reading = !enabled ? "Weather is off" : g_have ? snap :
-            (enabled && (g_wasked || inflight) && !wfail ? "Checking weather..." : "Weather unavailable");
-        lv_label_set_text(g_app_w, tr(reading));
+        if(opensky){
+            const char *reading = !enabled ? "Weather is off" : g_have ? snap :
+                (enabled && (g_wasked || inflight) && !wfail ? "Checking weather..." : "Weather unavailable");
+            lv_label_set_text(g_app_w, g_have && enabled ? snap : tr(reading));
+        } else {
+            lv_label_set_text(g_app_w, g_have ? snap : (wfail ? "Weather unavailable" : "Fetching..."));
+        }
     }
     if (g_app_loc) {
         const char *l = cfg_get_str("weather_loc", "");
         char b[128];
-        if(l && l[0]) snprintf(b, sizeof b, tr("%s - set by you"), l);
-        else snprintf(b, sizeof b, "%s", tr("Automatic location - IP-based"));
-        lv_label_set_text(g_app_loc, tr(b));
+        if(opensky){
+            if(l && l[0]) snprintf(b, sizeof b, tr("%s - set by you"), l);
+            else snprintf(b, sizeof b, "%s", tr("Automatic location - IP-based"));
+            lv_label_set_text(g_app_loc, b);
+        } else {
+            snprintf(b, sizeof b, "Location:  %s", (l && l[0]) ? l : "Auto (by IP)");
+            lv_label_set_text(g_app_loc, b);
+        }
     }
     if (g_app_upd) {
         char u[48];
         wx_updated_text(u, sizeof u);
-        lv_label_set_text(g_app_upd, tr(u));
+        lv_label_set_text(g_app_upd, u);
     }
-    if (g_app_status) {
+    if (g_app_status && opensky) {
         const char *status = !enabled ? "Weather is off in Settings" :
             (g_wasked || inflight) ? "Checking weather..." :
             wifi == 0 ? "Connect to Wi-Fi to update" :
             wfail ? "Couldn't update" : "Optional - uses Wi-Fi";
         lv_label_set_text(g_app_status, tr(status));
     }
-    if(g_app_refresh_btn){
+    if(g_app_refresh_btn && opensky){
         if(g_wasked){
             lv_obj_add_state(g_app_refresh_btn, LV_STATE_DISABLED);
             lv_obj_set_style_bg_opa(g_app_refresh_btn, LV_OPA_40, 0);
@@ -553,15 +568,19 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_text_font(g_app_loc, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_app_loc, TC(TEXT_MUTED), 0);
 
-    g_app_status = lv_label_create(body);
-    lv_obj_set_width(g_app_status, 280);
-    lv_obj_set_style_text_align(g_app_status, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_app_status, TF(UI_14), 0);
-    lv_obj_set_style_text_color(g_app_status, TC(TEXT_MUTED), 0);
+    int opensky = weather_is_opensky();
+    g_app_status = NULL;
+    if(opensky){
+        g_app_status = lv_label_create(body);
+        lv_obj_set_width(g_app_status, 280);
+        lv_obj_set_style_text_align(g_app_status, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(g_app_status, TF(UI_14), 0);
+        lv_obj_set_style_text_color(g_app_status, TC(TEXT_MUTED), 0);
+    }
 
     g_app_refresh_btn = wapp_btn(body, "Refresh", refresh_cb);
     wapp_btn(body, "Set Location", set_loc_cb);
-    wapp_btn(body, "Use automatic location", auto_loc_cb);
+    wapp_btn(body, opensky ? "Use automatic location" : "Auto (by IP)", auto_loc_cb);
     g_app_refresh_label = lv_obj_get_child(g_app_refresh_btn, 0);
 
     weather_app_refresh();

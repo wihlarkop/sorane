@@ -61,13 +61,15 @@ static void lastfm_row_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLIC
 static void weather_row_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) weather_app_open(); }
 static void help_row_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) screen_show(SCR_HELP); }
 static void settings_row_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) screen_show(SCR_SETTINGS); }
+static int apps_is_opensky(void){ return theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"); }
 
 /* one app tile in the 2-wide grid (g_list is ROW_WRAP): a big glyph over a small caption */
 static void make_tile(const char *icon, const lv_font_t *ifont, const char *name,
-                      const char *detail, lv_event_cb_t cb, void *ud){
+                      int opensky, int name_is_key, const char *detail,
+                      lv_event_cb_t cb, void *ud){
     lv_obj_t *r = lv_button_create(g_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 128, 120);
+    lv_obj_set_size(r, 128, opensky ? 120 : 108);
     lv_obj_set_style_radius(r, 18, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
@@ -79,15 +81,17 @@ static void make_tile(const char *icon, const lv_font_t *ifont, const char *name
     lv_label_set_text(ic, icon);
     lv_obj_set_style_text_font(ic, ifont, 0);
     lv_obj_set_style_text_color(ic, TC(TEXT_PRIMARY), 0);
-    lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, opensky ? 10 : 22);
     lv_obj_t *l = lv_label_create(r);
-    lv_label_set_text(l, tr(name));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(l, 116);
+    lv_label_set_text(l, name_is_key ? tr(name) : name);
+    if(opensky){
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(l, 116);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    }
     lv_obj_set_style_text_font(l, TF(UI_14), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, detail ? -23 : -9);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, opensky ? (detail ? -23 : -9) : -14);
     if(detail){
         lv_obj_t *d = lv_label_create(r);
         lv_label_set_text(d, tr(detail));
@@ -111,20 +115,21 @@ void apps_reload(void){
     if(!g_list) return;
     lv_obj_clean(g_list);
     scan_apps();
-    int opensky = theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky");
+    int opensky = apps_is_opensky();
     /* built-in: Last.fm scrobbling (the FA lastfm brand glyph) */
     if(opensky){
-        make_tile(LV_SYMBOL_TINT, TF(ICON_28), "Weather", "Optional", weather_row_cb, NULL);
-        make_tile(LFM_ICON, TF(ICON_28), "Last.fm", "Optional", lastfm_row_cb, NULL);
-        make_tile(LV_SYMBOL_LIST, TF(ICON_28), "Help & Gestures", NULL, help_row_cb, NULL);
+        make_tile(LV_SYMBOL_TINT, TF(ICON_28), "Weather", 1, 1, "Optional", weather_row_cb, NULL);
+        make_tile(LFM_ICON, TF(ICON_28), "Last.fm", 1, 1, "Optional", lastfm_row_cb, NULL);
+        make_tile(LV_SYMBOL_LIST, TF(ICON_28), "Help & Gestures", 1, 1, NULL, help_row_cb, NULL);
     } else {
-        make_tile(LFM_ICON, TF(ICON_28), "Last.fm", NULL, lastfm_row_cb, NULL);
+        make_tile(LFM_ICON, TF(ICON_28), "Last.fm", 0, 1, NULL, lastfm_row_cb, NULL);
     }
     /* homebrew apps from /usr/data/apps */
-    if(g_napps) make_group_label("Installed apps");
-    for(int i=0;i<g_napps;i++) make_tile(LV_SYMBOL_FILE, TF(ICON_28), g_apps[i].name, NULL, app_row_cb, (void*)(uintptr_t)i);
+    if(opensky && g_napps) make_group_label("Installed apps");
+    for(int i=0;i<g_napps;i++)
+        make_tile(LV_SYMBOL_FILE, TF(ICON_28), g_apps[i].name, opensky, 0, NULL, app_row_cb, (void*)(uintptr_t)i);
     /* Settings is available from the Open Sky Home carousel; retain its Apps tile in other themes. */
-    if(!opensky) make_tile(LV_SYMBOL_SETTINGS, TF(ICON_28), "Settings", NULL, settings_row_cb, NULL);
+    if(!opensky) make_tile(LV_SYMBOL_SETTINGS, TF(ICON_28), "Settings", 0, 1, NULL, settings_row_cb, NULL);
 }
 
 void apps_create(lv_obj_t *root){
