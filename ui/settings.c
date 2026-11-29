@@ -1780,6 +1780,77 @@ static void setlist_heading(lv_obj_t *list, const char *text, int first){
 static void setlist_battery_summary(lv_obj_t *list){
     char b[96], t[128];
     sys_battery_text(NULL, 1, b, sizeof b);
+    if(is_opensky_theme()){
+        char *details = strchr(b, ',');
+        if(details){
+            details++;
+            while(*details == ' ') details++;
+        }
+        lv_obj_t *card = lv_obj_create(list);
+        lv_obj_remove_style_all(card);
+        lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(card, 268, 68);
+        lv_obj_set_style_radius(card, 12, 0);
+        lv_obj_set_style_bg_color(card, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(card, LV_OPA_70, 0);
+
+        /* A tiny native battery outline keeps the status icon independent of
+         * optional icon-font glyph coverage. Fill only when the gauge reports
+         * a real percentage; "--" remains an empty outline. */
+        int percent = -1;
+        if(b[0] >= '0' && b[0] <= '9' && strchr(b, '%')) percent = atoi(b);
+        if(percent > 100) percent = 100;
+        lv_obj_t *battery = lv_obj_create(card);
+        lv_obj_remove_style_all(battery);
+        lv_obj_clear_flag(battery, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(battery, 14, 14);
+        lv_obj_set_size(battery, 19, 13);
+        lv_obj_set_style_radius(battery, 3, 0);
+        lv_obj_set_style_bg_opa(battery, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_color(battery, TC(ACCENT_EMPHASIS), 0);
+        lv_obj_set_style_border_opa(battery, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(battery, 2, 0);
+        lv_obj_t *terminal = lv_obj_create(card);
+        lv_obj_remove_style_all(terminal);
+        lv_obj_clear_flag(terminal, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(terminal, 33, 18);
+        lv_obj_set_size(terminal, 3, 5);
+        lv_obj_set_style_radius(terminal, 1, 0);
+        lv_obj_set_style_bg_color(terminal, TC(ACCENT_EMPHASIS), 0);
+        lv_obj_set_style_bg_opa(terminal, LV_OPA_COVER, 0);
+        if(percent >= 0){
+            lv_obj_t *fill = lv_obj_create(battery);
+            lv_obj_remove_style_all(fill);
+            lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_pos(fill, 2, 2);
+            lv_obj_set_size(fill, LV_MAX(1, 11 * percent / 100), 5);
+            lv_obj_set_style_radius(fill, 1, 0);
+            lv_obj_set_style_bg_color(fill, TC(ACCENT_EMPHASIS), 0);
+            lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
+        }
+
+        char *comma = strchr(b, ',');
+        if(comma) *comma = 0;
+        lv_obj_t *value = lv_label_create(card);
+        lv_label_set_text(value, b);
+        lv_obj_set_pos(value, 45, 5);
+        lv_obj_set_size(value, 205, 29);
+        lv_label_set_long_mode(value, LV_LABEL_LONG_CLIP);
+        lv_obj_set_style_text_font(value, TF(UI_20), 0);
+        lv_obj_set_style_text_color(value, TC(TEXT_PRIMARY), 0);
+
+        lv_obj_t *secondary = lv_label_create(card);
+        lv_label_set_text(secondary, details && *details ? details : tr("Details unavailable"));
+        lv_obj_set_pos(secondary, 45, 36);
+        lv_obj_set_size(secondary, 208, LV_SIZE_CONTENT);
+        lv_label_set_long_mode(secondary, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_font(secondary, TF(UI_12), 0);
+        lv_obj_set_style_text_color(secondary, TC(TEXT_SECONDARY), 0);
+        lv_obj_update_layout(card);
+        int card_height = lv_obj_get_y(secondary) + lv_obj_get_height(secondary) + 4;
+        if(card_height > 68) lv_obj_set_height(card, card_height);
+        return;
+    }
     /* Each comma-separated gauge item gets its own line. LVGL must never
      * split a number to squeeze the last item onto a preceding line. */
     for(char *item = b; (item = strstr(item, ", ")); item++){
