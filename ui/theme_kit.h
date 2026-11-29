@@ -52,6 +52,7 @@ typedef enum {
     KIT_OTHER,
 } kit_role_t;
 void kit_pass(lv_obj_t *root);          /* style root and everything under it not yet styled (no-op for Default) */
+void kit_screen_root(lv_obj_t *root, int screen); /* active kit's optional per-screen root backdrop */
 void kit_restyle(lv_obj_t *root);       /* style root's tree again (content rebuilt in place) */
 void kit_install(void);                 /* screens_init: start the per-redraw pass (styling; shared-dialog reflow) */
 #ifdef DISKOS_HOST
@@ -172,6 +173,7 @@ typedef struct theme_kit {
     int saver_mer_apart;                      /* the saver's AM/PM beside the digits instead of in the clock face: 1 = in a small
                                                * text face (hi-fi: its segment face has no letters), 2 = in the theme's date
                                                * face (bauhaus: as on its Home, and "5:53 PM" was too wide for the saver) */
+    void (*screen_root)(lv_obj_t *root, int screen); /* theme-owned root treatment after the screen refreshes */
 } theme_kit_t;
 
 const theme_kit_t *theme_kit(void);          /* the active theme's kit, entries already resolved (never NULL) */
