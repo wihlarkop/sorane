@@ -15,6 +15,7 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "lastfm.h"
+#include "i18n.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,7 +30,7 @@ static lv_obj_t *body_label(const char *txt, const lv_font_t *font, theme_color_
     lv_obj_t *l = lv_label_create(g_body);
     /* its line breaks suit a face that fits them; in a wider face it is wrapped again here, at spaces only, as full
      * lines (no word left alone, and "Last.fm" is never split at its dot as LVGL's own wrap would) */
-    char buf[192]; lv_snprintf(buf, sizeof buf, "%s", txt);
+    char buf[192]; lv_snprintf(buf, sizeof buf, "%s", tr(txt));
     lv_point_t sz; lv_text_get_size(&sz, buf, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if(sz.x > 250){
         for(char *c = buf; *c; c++) if(*c == '\n') *c = ' ';
@@ -62,7 +63,7 @@ static lv_obj_t *body_button(const char *txt, lv_event_cb_t cb){
     lv_obj_set_ext_click_area(b, 6);
     ui_on(b, cb, LV_EVENT_CLICKED, NULL, "lastfm_ui.cb", UI_CORE);
     lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, txt);
+    lv_label_set_text(l, tr(txt));
     lv_obj_set_style_text_font(l, TF(UI_18), 0);
     lv_obj_set_style_text_color(l, TC(FIXED_ON_LASTFM), 0);   /* brand red is fixed, so is its text */
     lv_obj_center(l);
@@ -92,7 +93,7 @@ static void rebuild(void){
     int st = lastfm_auth_state();
 
     if(lastfm_connected()){
-        char b[180]; snprintf(b, sizeof b, "Connected as\n%s", lastfm_username());
+        char b[180]; snprintf(b, sizeof b, tr("Connected as\n%s"), lastfm_username());
         body_label(b, TF(UI_20), THEME_CLR_TEXT_PRIMARY);
         /* Scrobbling on/off */
         lv_obj_t *row = lv_obj_create(g_body);
@@ -100,20 +101,22 @@ static void rebuild(void){
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *rl = lv_label_create(row);
-        lv_label_set_text(rl, "Scrobbling");
+        lv_label_set_text(rl, tr(lastfm_enabled() ? "Scrobbling on" : "Scrobbling off"));
         lv_obj_set_style_text_font(rl, TF(UI_18), 0);
         lv_obj_set_style_text_color(rl, TC(TEXT_SECONDARY), 0);
         lv_obj_t *sw = lv_switch_create(row);
         if(lastfm_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(sw, TC(FIXED_LASTFM), LV_PART_INDICATOR | LV_STATE_CHECKED);
         ui_on(sw, on_toggle, LV_EVENT_VALUE_CHANGED, NULL, "lastfm_ui.on_toggle.value", UI_CORE);
+        body_label("Local and Cast playback can scrobble.\nAirPlay playback is not scrobbled.",
+                   TF(UI_14), THEME_CLR_TEXT_MUTED);
         int q = lastfm_queue_count();
-        if(q > 0){ char qb[48]; snprintf(qb,sizeof qb,"%d scrobble%s queued", q, q==1?"":"s");
+        if(q > 0){ char qb[64]; snprintf(qb,sizeof qb,"%d %s", q, tr(q==1 ? "scrobble queued" : "scrobbles queued"));
                    body_label(qb, TF(UI_14), THEME_CLR_TEXT_MUTED); }
         body_button("Disconnect", on_disconnect);
     }
     else if(st==LFM_AUTH_WAIT && lastfm_auth_url()[0]){
-        body_label("Scan, then tap \"Allow\"\non last.fm", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
+        body_label("Scan, then tap Allow\non Last.fm", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_qr(lastfm_auth_url());
         body_label("Waiting for approval...", TF(UI_14), THEME_CLR_TEXT_MUTED);
     }
@@ -123,7 +126,7 @@ static void rebuild(void){
     else if(lastfm_setup_url()[0]){
         body_label("Scan with your phone\nto enter your Last.fm key", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_qr(lastfm_setup_url());
-        body_label("Same Wi-Fi as this player", TF(UI_14), THEME_CLR_TEXT_MUTED);
+        body_label("Use this player's local Wi-Fi page", TF(UI_14), THEME_CLR_TEXT_MUTED);
     }
     else if(st==LFM_AUTH_ERR){
         body_label("Couldn't connect.\nTry again.", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
@@ -135,9 +138,11 @@ static void rebuild(void){
         body_button("Re-enter keys", on_setup);
     }
     else {
-        body_label("Scrobble the songs you play\nto your Last.fm profile", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
+        body_label("Optional: share eligible playback\nwith your Last.fm profile", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_button("Set up", on_setup);
-        body_label("Beta: connect flow not fully\ntested yet. Key setup uses your\nlocal Wi-Fi (plain HTTP).",
+        body_label("Key setup uses your local Wi-Fi.\nYou can turn scrobbling off later.",
+                   TF(UI_14), THEME_CLR_TEXT_MUTED);
+        body_label("Local and Cast playback can scrobble.\nAirPlay playback is not scrobbled.",
                    TF(UI_14), THEME_CLR_TEXT_MUTED);
     }
 }
@@ -155,7 +160,7 @@ static void refresh_cb(lv_timer_t *t){
 }
 
 void lastfm_create(lv_obj_t *root){
-    ui_header_cb(root, "Last.fm (beta)", go_back);   /* shared header; go_back stops setup then pops */
+    ui_header_cb(root, tr("Last.fm"), go_back);   /* shared header; go_back stops setup then pops */
     /* body: a centered vertical flex column in the clear middle band */
     g_body = lv_obj_create(root);
     lv_obj_remove_style_all(g_body);

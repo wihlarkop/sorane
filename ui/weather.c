@@ -3,6 +3,7 @@
 #include "screens.h"
 #include "theme.h"
 #include "theme_kit.h"
+#include "i18n.h"
 #include "config.h"
 #include "wifi.h"
 #include <stdio.h>
@@ -349,42 +350,71 @@ void weather_poll(lv_timer_t *t)
 /* ---- Weather app: set the location used for home + screensaver weather ---- */
 static lv_obj_t *g_app_w;    /* current weather text */
 static lv_obj_t *g_app_loc;  /* current location line */
+static lv_obj_t *g_app_status;
+static lv_obj_t *g_app_refresh_btn;
+static lv_obj_t *g_app_refresh_label;
 
 /* "Updated 7:42". weather.c keeps only the monotonic age; the clock code turns it into a time of day,
  * so a clock set or corrected after the fetch still shows the right time. */
 static void wx_updated_text(char *out, int cap)
 {
-    if (g_wasked) { snprintf(out, cap, "Updating..."); return; }
+    if (g_wasked) { snprintf(out, cap, "%s", tr("Checking weather...")); return; }
     uint64_t now = wx_now_ms_locked();
     if (!g_upd_at || now == UINT64_MAX || now < g_upd_at) { out[0] = 0; return; }
     char when[24];
     ui_clock_text_ago(now - g_upd_at, when, sizeof when);
-    snprintf(out, cap, "Updated %s", when);
+    snprintf(out, cap, tr("Updated %s"), when);
 }
 
 static void weather_app_refresh(void)
 {
+    int enabled = cfg_get_int("weather_on", 1);
+    int wifi = wifi_connectivity();
+    int inflight, wfail;
+    pthread_mutex_lock(&g_wx_mu);
+    inflight = g_inflight;
+    wfail = g_wfail;
+    pthread_mutex_unlock(&g_wx_mu);
     if (g_app_w) {
         /* snapshot g_wbuf under the lock - the worker can be mid-write when the app screen
          * refreshes, which would otherwise show torn text */
-        char snap[160]; int wfail;
+        char snap[160];
         pthread_mutex_lock(&g_wx_mu);
         snprintf(snap, sizeof snap, "%s", g_wbuf);
-        wfail = g_wfail;   /* snapshot the guarded flag under the SAME lock (was an unlocked read) */
         pthread_mutex_unlock(&g_wx_mu);
-        lv_label_set_text(g_app_w, g_have ? snap
-                                          : (wfail ? "Weather unavailable" : "Fetching..."));
+        const char *reading = !enabled ? "Weather is off" : g_have ? snap :
+            (enabled && (g_wasked || inflight) && !wfail ? "Checking weather..." : "Weather unavailable");
+        lv_label_set_text(g_app_w, tr(reading));
     }
     if (g_app_loc) {
         const char *l = cfg_get_str("weather_loc", "");
         char b[128];
-        snprintf(b, sizeof b, "Location:  %s", (l && l[0]) ? l : "Auto (by IP)");
-        lv_label_set_text(g_app_loc, b);
+        if(l && l[0]) snprintf(b, sizeof b, tr("%s - set by you"), l);
+        else snprintf(b, sizeof b, "%s", tr("Automatic location - IP-based"));
+        lv_label_set_text(g_app_loc, tr(b));
     }
     if (g_app_upd) {
         char u[48];
         wx_updated_text(u, sizeof u);
-        lv_label_set_text(g_app_upd, u);
+        lv_label_set_text(g_app_upd, tr(u));
+    }
+    if (g_app_status) {
+        const char *status = !enabled ? "Weather is off in Settings" :
+            (g_wasked || inflight) ? "Checking weather..." :
+            wifi == 0 ? "Connect to Wi-Fi to update" :
+            wfail ? "Couldn't update" : "Optional - uses Wi-Fi";
+        lv_label_set_text(g_app_status, tr(status));
+    }
+    if(g_app_refresh_btn){
+        if(g_wasked){
+            lv_obj_add_state(g_app_refresh_btn, LV_STATE_DISABLED);
+            lv_obj_set_style_bg_opa(g_app_refresh_btn, LV_OPA_40, 0);
+            if(g_app_refresh_label) lv_obj_set_style_text_color(g_app_refresh_label, TC(TEXT_DISABLED), 0);
+        } else {
+            lv_obj_clear_state(g_app_refresh_btn, LV_STATE_DISABLED);
+            lv_obj_set_style_bg_opa(g_app_refresh_btn, LV_OPA_70, 0);
+            if(g_app_refresh_label) lv_obj_set_style_text_color(g_app_refresh_label, TC(TEXT_PRIMARY), 0);
+        }
     }
 }
 
@@ -477,7 +507,7 @@ static lv_obj_t *wapp_btn(lv_obj_t *root, const char *label, lv_event_cb_t cb)
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
     ui_on(b, cb, LV_EVENT_CLICKED, NULL, "weather.cb", UI_CORE);
     lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, label);
+    lv_label_set_text(l, tr(label));
     lv_obj_set_style_text_font(l, TF(UI_16), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_PRIMARY), 0);
     lv_obj_center(l);
@@ -489,7 +519,7 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    ui_header(root, "Weather");   /* shared standard header */
+    ui_header(root, tr("Weather"));   /* shared standard header */
 
     /* body: a centred column in the clear middle band; the last button scrolls clear of the round bezel */
     lv_obj_t *body = lv_obj_create(root);
@@ -523,9 +553,16 @@ void weather_app_create(lv_obj_t *root)
     lv_obj_set_style_text_font(g_app_loc, TF(UI_14), 0);
     lv_obj_set_style_text_color(g_app_loc, TC(TEXT_MUTED), 0);
 
-    wapp_btn(body, "Refresh", refresh_cb);
+    g_app_status = lv_label_create(body);
+    lv_obj_set_width(g_app_status, 280);
+    lv_obj_set_style_text_align(g_app_status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_app_status, TF(UI_14), 0);
+    lv_obj_set_style_text_color(g_app_status, TC(TEXT_MUTED), 0);
+
+    g_app_refresh_btn = wapp_btn(body, "Refresh", refresh_cb);
     wapp_btn(body, "Set Location", set_loc_cb);
-    wapp_btn(body, "Auto (by IP)", auto_loc_cb);
+    wapp_btn(body, "Use automatic location", auto_loc_cb);
+    g_app_refresh_label = lv_obj_get_child(g_app_refresh_btn, 0);
 
     weather_app_refresh();
 }
