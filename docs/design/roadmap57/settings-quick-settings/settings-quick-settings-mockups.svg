@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1550" height="2100" viewBox="0 0 1550 2100" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky Settings and Quick Settings mockups</title>
+  <desc id="desc">Settings and Quick Settings concepts for the 360 pixel circular Disc display, including the grouped theme picker at its initial and scrolled positions in Daylight and Night.</desc>
+  <defs>
+    <linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1689D5"/><stop offset=".48" stop-color="#79BCE4"/><stop offset="1" stop-color="#F8FCFF"/></linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#071B42"/><stop offset=".55" stop-color="#143C66"/><stop offset="1" stop-color="#1C5278"/></linearGradient>
+    <style>
+      text{font-family:Montserrat,'Source Han Sans',sans-serif;dominant-baseline:middle}
+      .light{--ink:#0b2540;--muted:#204b6b;--card:#ffffff;--line:#d7efff;--accent:#087dbd;--quiet:#e7f5ff;--ok:#147847;--warn:#a84120;
+        --sw-halo-canvas:#FFFFFF;--sw-halo-surface:#E5E5EA;--sw-halo-accent:#C8184A;
+        --sw-something-canvas:#F9F9F9;--sw-something-surface:#E8E8E8;--sw-something-accent:#E63224;
+        --sw-hifi-canvas:#E6E2DA;--sw-hifi-surface:#D3CEC4;--sw-hifi-accent:#854A07;
+        --sw-terminal-canvas:#F2EFE4;--sw-terminal-surface:#E6E2D4;--sw-terminal-accent:#1B1B1B;
+        --sw-bauhaus-canvas:#F3EEE2;--sw-bauhaus-surface:#E6DFD0;--sw-bauhaus-accent:#C8331F;
+        --sw-blueprint-canvas:#F4F8FC;--sw-blueprint-surface:#E2EBF5;--sw-blueprint-accent:#1565C0;
+        --sw-stone-canvas:#EFEDE8;--sw-stone-surface:#E4E1DA;--sw-stone-accent:#BA5538;
+        --sw-zine-canvas:#F1EDE2;--sw-zine-surface:#E6E1D3;--sw-zine-accent:#DD0079;
+        --sw-opensky-canvas:#F8FCFF;--sw-opensky-surface:#EAF6FC;--sw-opensky-accent:#06628E}
+      .dark{--ink:#f3f8ff;--muted:#b9d4ec;--card:#11345d;--line:#37719e;--accent:#50c8f2;--quiet:#092746;--ok:#65d69d;--warn:#ffac8c;
+        --sw-halo-canvas:#000000;--sw-halo-surface:#2C2C2E;--sw-halo-accent:#FF375F;
+        --sw-something-canvas:#000000;--sw-something-surface:#1F1F1F;--sw-something-accent:#E63224;
+        --sw-hifi-canvas:#15120E;--sw-hifi-surface:#26221D;--sw-hifi-accent:#FFA630;
+        --sw-terminal-canvas:#050A06;--sw-terminal-surface:#0C1A10;--sw-terminal-accent:#3DFF7A;
+        --sw-bauhaus-canvas:#111111;--sw-bauhaus-surface:#1E1E1E;--sw-bauhaus-accent:#D8412F;
+        --sw-blueprint-canvas:#0B1A2E;--sw-blueprint-surface:#11243F;--sw-blueprint-accent:#5CC8FF;
+        --sw-stone-canvas:#1C1F22;--sw-stone-surface:#353B41;--sw-stone-accent:#7FE0B0;
+        --sw-zine-canvas:#0E0E0E;--sw-zine-surface:#1B1B1B;--sw-zine-accent:#FF3DA5;
+        --sw-opensky-canvas:#1C5278;--sw-opensky-surface:#17476B;--sw-opensky-accent:#51CEE3}
+      .bg{fill:url(#day)} .dark .bg{fill:url(#night)}
+      .ink{fill:var(--ink)} .muted{fill:var(--muted)} .accent{fill:var(--accent)} .ok{fill:var(--ok)} .warn{fill:var(--warn)}
+      .card{fill:var(--card);fill-opacity:.56;stroke:var(--line);stroke-opacity:.72;stroke-width:1.4}
+      .quiet{fill:var(--quiet);fill-opacity:.72;stroke:var(--line);stroke-opacity:.55;stroke-width:1}
+      .title{font-size:19px;font-weight:650}.body{font-size:14px}.small{font-size:11px}.tiny{font-size:9px}.bold{font-weight:650}
+      .round{fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 7;opacity:.7}
+      .sel{fill:var(--accent);fill-opacity:.16;stroke:var(--accent);stroke-width:1.5}
+      .dot{fill:var(--accent)} .outline{fill:none;stroke:var(--accent);stroke-width:2}
+      .glyph{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .glyph.active{stroke:var(--accent)}
+      .tile-label{font-size:10px;font-weight:650;fill:var(--ink)}
+      .tile-value{font-size:9px;fill:var(--muted)}
+      .group{font-size:10px;font-weight:700;letter-spacing:.6px;fill:var(--muted)}
+      .swatch{stroke:var(--line);stroke-width:1}
+      .checkmark{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+    <clipPath id="clip"><circle cx="180" cy="180" r="180"/></clipPath>
+    <symbol id="glyph-brightness" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1m0-14.8-2.1 2.1M6.7 17.3l-2.1 2.1"/></symbol>
+    <symbol id="glyph-wifi" viewBox="0 0 24 24"><path d="M2.5 8.7a14.3 14.3 0 0 1 19 0M5.8 12a9.2 9.2 0 0 1 12.4 0M9.2 15.4a4.2 4.2 0 0 1 5.6 0M12 19.3h.01"/></symbol>
+    <symbol id="glyph-bluetooth" viewBox="0 0 24 24"><path d="M12 2.2v19.6l7-6.2-14-10 14 10-7 6.2"/></symbol>
+    <symbol id="glyph-equalizer" viewBox="0 0 24 24"><path d="M4 3v18M12 3v18M20 3v18M1.5 8h5M9.5 15h5M17.5 6h5"/><circle cx="4" cy="8" r="1.5"/><circle cx="12" cy="15" r="1.5"/><circle cx="20" cy="6" r="1.5"/></symbol>
+    <symbol id="glyph-source" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9.2a4 4 0 0 1 0 5.6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="glyph-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3.4 2M9 2.5h6M12 2.5V4"/></symbol>
+    <symbol id="glyph-outdoor" viewBox="0 0 24 24"><path d="M7 13a5 5 0 0 1 10 0M12 2v2M3.8 5.8l1.5 1.5M20.2 5.8l-1.5 1.5M2 17h20M5 20h14"/><circle cx="12" cy="11" r="1.5"/></symbol>
+    <symbol id="hub" viewBox="0 0 360 360">
+      <text x="180" y="59" text-anchor="middle" class="title ink">Settings</text><text x="180" y="83" text-anchor="middle" class="small muted">Choose a place to start</text>
+      <g class="card">
+        <rect x="45" y="101" width="270" height="42" rx="14"/><rect x="45" y="148" width="270" height="42" rx="14"/><rect x="45" y="195" width="270" height="42" rx="14"/><rect x="45" y="242" width="270" height="42" rx="14"/>
+      </g>
+      <g class="ink body"><text x="63" y="123">Playback</text><text x="296" y="123" text-anchor="end" class="muted small">Sleep timer</text><text x="63" y="170">Sound</text><text x="296" y="170" text-anchor="end" class="muted small">EQ · output</text><text x="63" y="217">Appearance</text><text x="296" y="217" text-anchor="end" class="muted small">Daylight</text><text x="63" y="264">Connectivity</text><text x="296" y="264" text-anchor="end" class="muted small">Wi-Fi · Local</text></g>
+      <text x="180" y="310" text-anchor="middle" class="small muted">Music Library · Controls · Battery &amp; Power · System</text><text x="180" y="333" text-anchor="middle" class="tiny muted">Scroll for the remaining destinations</text>
+      <circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="sound" viewBox="0 0 360 360">
+      <text x="180" y="56" text-anchor="middle" class="title ink">Sound</text><text x="180" y="79" text-anchor="middle" class="small muted">Tuning and output</text>
+      <rect x="48" y="97" width="264" height="54" rx="15" class="sel"/><text x="65" y="116" class="body ink bold">Equalizer</text><text x="65" y="137" class="small accent">Rock  ›</text>
+      <rect x="48" y="158" width="264" height="45" rx="13" class="card"/><text x="65" y="181" class="body ink">Custom EQ</text><text x="293" y="181" text-anchor="end" class="small muted">USER1  ›</text>
+      <rect x="48" y="210" width="264" height="45" rx="13" class="card"/><text x="65" y="233" class="body ink">Gain</text><text x="293" y="233" text-anchor="end" class="small muted">Low</text>
+      <rect x="48" y="262" width="264" height="45" rx="13" class="card"/><text x="65" y="285" class="body ink">DAC Filter</text><text x="293" y="285" text-anchor="end" class="small muted">Slow LL</text>
+      <text x="180" y="326" text-anchor="middle" class="tiny muted">ReplayGain · DRE · Gapless · limits below</text><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="appearance" viewBox="0 0 360 360">
+      <text x="180" y="56" text-anchor="middle" class="title ink">Appearance</text><text x="180" y="79" text-anchor="middle" class="small muted">Screen and idle</text>
+      <rect x="48" y="97" width="264" height="48" rx="14" class="sel"/><text x="65" y="121" class="body ink bold">Theme</text><text x="293" y="121" text-anchor="end" class="small accent">Open Sky  ›</text>
+      <rect x="48" y="152" width="264" height="46" rx="13" class="card"/><text x="65" y="175" class="body ink">Appearance</text><text x="293" y="175" text-anchor="end" class="small muted">Daylight</text>
+      <rect x="48" y="205" width="264" height="46" rx="13" class="card"/><text x="65" y="228" class="body ink">Accent Colour</text><text x="293" y="228" text-anchor="end" class="small muted">Cover  ›</text>
+      <rect x="48" y="258" width="264" height="46" rx="13" class="card"/><text x="65" y="281" class="body ink">Screensaver</text><text x="293" y="281" text-anchor="end" class="small muted">1 min  ›</text>
+      <text x="180" y="326" text-anchor="middle" class="tiny muted">Screen Off stays separate from saver delay</text><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="quick" viewBox="0 0 360 360">
+      <text x="180" y="39" text-anchor="middle" class="small ink bold">Quick Settings</text><text x="180" y="56" text-anchor="middle" class="tiny muted">Local · Wi-Fi connected · Bluetooth off</text>
+      <rect x="52" y="67" width="256" height="51" rx="15" class="card"/><use href="#glyph-brightness" x="64" y="80" width="24" height="24" class="glyph active"/><text x="96" y="84" class="small ink bold">Brightness</text><text x="96" y="103" class="tiny muted">65%</text><rect x="157" y="89" width="138" height="6" rx="3" class="quiet"/><rect x="157" y="89" width="90" height="6" rx="3" class="dot"/>
+      <g>
+        <rect x="52" y="128" width="78" height="80" rx="14" class="sel"/><use href="#glyph-wifi" x="79" y="135" width="24" height="24" class="glyph active"/><text x="91" y="172" text-anchor="middle" class="tile-label">Wi-Fi</text><text x="91" y="190" text-anchor="middle" class="tile-value ok">Connected</text>
+        <rect x="141" y="128" width="78" height="80" rx="14" class="card"/><use href="#glyph-bluetooth" x="168" y="135" width="24" height="24" class="glyph"/><text x="180" y="172" text-anchor="middle" class="tile-label">Bluetooth</text><text x="180" y="190" text-anchor="middle" class="tile-value">Off</text>
+        <rect x="230" y="128" width="78" height="80" rx="14" class="sel"/><use href="#glyph-equalizer" x="257" y="135" width="24" height="24" class="glyph active"/><text x="269" y="172" text-anchor="middle" class="tile-label">Equalizer</text><text x="269" y="190" text-anchor="middle" class="tile-value">Rock</text>
+        <rect x="52" y="216" width="78" height="80" rx="14" class="sel"/><use href="#glyph-source" x="79" y="223" width="24" height="24" class="glyph active"/><text x="91" y="260" text-anchor="middle" class="tile-label">Source</text><text x="91" y="278" text-anchor="middle" class="tile-value">Local</text>
+        <rect x="141" y="216" width="78" height="80" rx="14" class="sel"/><use href="#glyph-timer" x="168" y="223" width="24" height="24" class="glyph active"/><text x="180" y="260" text-anchor="middle" class="tile-label">Sleep Timer</text><text x="180" y="278" text-anchor="middle" class="tile-value">25 min</text>
+        <rect x="230" y="216" width="78" height="80" rx="14" class="card"/><use href="#glyph-outdoor" x="257" y="223" width="24" height="24" class="glyph"/><text x="269" y="260" text-anchor="middle" class="tile-label">Outdoor</text><text x="269" y="278" text-anchor="middle" class="tile-value">Off</text>
+      </g>
+      <rect x="145" y="326" width="70" height="4" rx="2" class="muted"/><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="picker" viewBox="0 0 360 360">
+      <text x="180" y="55" text-anchor="middle" class="title ink">Quick shortcuts</text><text x="180" y="80" text-anchor="middle" class="small muted">4 of 6 selected · 5 with controls</text>
+      <rect x="48" y="99" width="264" height="44" rx="13" class="sel"/><use href="#glyph-wifi" x="61" y="109" width="24" height="24" class="glyph active"/><text x="94" y="121" class="body ink">Wi-Fi</text><circle cx="288" cy="121" r="8" class="dot"/>
+      <rect x="48" y="149" width="264" height="44" rx="13" class="sel"/><use href="#glyph-bluetooth" x="61" y="159" width="24" height="24" class="glyph active"/><text x="94" y="171" class="body ink">Bluetooth</text><circle cx="288" cy="171" r="8" class="dot"/>
+      <rect x="48" y="199" width="264" height="44" rx="13" class="sel"/><use href="#glyph-source" x="61" y="209" width="24" height="24" class="glyph active"/><text x="94" y="221" class="body ink">Audio Source</text><circle cx="288" cy="221" r="8" class="dot"/>
+      <rect x="48" y="249" width="264" height="44" rx="13" class="card"/><use href="#glyph-timer" x="61" y="259" width="24" height="24" class="glyph"/><text x="94" y="271" class="body ink">Sleep Timer</text><circle cx="288" cy="271" r="8" class="outline"/>
+      <text x="180" y="319" text-anchor="middle" class="tiny muted">Brightness is always here · EQ · Outdoor</text><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="theme" viewBox="0 0 360 360">
+      <text x="180" y="29" text-anchor="middle" class="title ink">Themes</text><text x="180" y="47" text-anchor="middle" class="tiny muted">Daylight / Night is a separate setting</text>
+      <text x="63" y="65" class="group">Sorane</text>
+      <rect x="56" y="71" width="248" height="44" rx="12" class="sel"/><circle cx="74" cy="93" r="8" class="swatch" style="fill:var(--sw-opensky-canvas)"/><circle cx="86" cy="93" r="8" class="swatch" style="fill:var(--sw-opensky-surface)"/><circle cx="98" cy="93" r="8" class="swatch" style="fill:var(--sw-opensky-accent)"/><text x="112" y="93" class="small ink bold">Open Sky</text><path d="M278 93l5 5 10-11" class="checkmark"/>
+      <text x="63" y="157" class="group">diskOS</text>
+      <rect x="56" y="144" width="248" height="44" rx="12" class="card"/><circle cx="74" cy="166" r="8" class="swatch" style="fill:var(--sw-halo-canvas)"/><circle cx="86" cy="166" r="8" class="swatch" style="fill:var(--sw-halo-surface)"/><circle cx="98" cy="166" r="8" class="swatch" style="fill:var(--sw-halo-accent)"/><text x="112" y="166" class="body ink">halo</text>
+      <rect x="56" y="192" width="248" height="44" rx="12" class="card"/><circle cx="74" cy="214" r="8" class="swatch" style="fill:var(--sw-something-canvas)"/><circle cx="86" cy="214" r="8" class="swatch" style="fill:var(--sw-something-surface)"/><circle cx="98" cy="214" r="8" class="swatch" style="fill:var(--sw-something-accent)"/><text x="112" y="214" class="body ink">something</text>
+      <rect x="56" y="240" width="248" height="44" rx="12" class="card"/><circle cx="74" cy="262" r="8" class="swatch" style="fill:var(--sw-hifi-canvas)"/><circle cx="86" cy="262" r="8" class="swatch" style="fill:var(--sw-hifi-surface)"/><circle cx="98" cy="262" r="8" class="swatch" style="fill:var(--sw-hifi-accent)"/><text x="112" y="262" class="body ink">hi-fi</text>
+      <rect x="299" y="164" width="2" height="140" rx="1" class="quiet"/><rect x="298" y="164" width="4" height="70" rx="2" class="accent"/>
+      <circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="theme-rest" viewBox="0 0 360 360">
+      <text x="180" y="31" text-anchor="middle" class="title ink">Themes</text><circle cx="78" cy="52" r="4" class="dot"/><text x="90" y="52" class="tiny accent">Selected: Open Sky - scrolled</text>
+      <text x="58" y="72" class="group">diskOS</text>
+      <rect x="56" y="76" width="248" height="44" rx="10" class="card"/><circle cx="74" cy="98" r="8" class="swatch" style="fill:var(--sw-terminal-canvas)"/><circle cx="86" cy="98" r="8" class="swatch" style="fill:var(--sw-terminal-surface)"/><circle cx="98" cy="98" r="8" class="swatch" style="fill:var(--sw-terminal-accent)"/><text x="112" y="98" class="body ink">terminal</text>
+      <rect x="56" y="120" width="248" height="44" rx="10" class="card"/><circle cx="74" cy="142" r="8" class="swatch" style="fill:var(--sw-bauhaus-canvas)"/><circle cx="86" cy="142" r="8" class="swatch" style="fill:var(--sw-bauhaus-surface)"/><circle cx="98" cy="142" r="8" class="swatch" style="fill:var(--sw-bauhaus-accent)"/><text x="112" y="142" class="body ink">bauhaus</text>
+      <rect x="56" y="164" width="248" height="44" rx="10" class="card"/><circle cx="74" cy="186" r="8" class="swatch" style="fill:var(--sw-blueprint-canvas)"/><circle cx="86" cy="186" r="8" class="swatch" style="fill:var(--sw-blueprint-surface)"/><circle cx="98" cy="186" r="8" class="swatch" style="fill:var(--sw-blueprint-accent)"/><text x="112" y="186" class="body ink">blueprint</text>
+      <rect x="56" y="208" width="248" height="44" rx="10" class="card"/><circle cx="74" cy="230" r="8" class="swatch" style="fill:var(--sw-stone-canvas)"/><circle cx="86" cy="230" r="8" class="swatch" style="fill:var(--sw-stone-surface)"/><circle cx="98" cy="230" r="8" class="swatch" style="fill:var(--sw-stone-accent)"/><text x="112" y="230" class="body ink">stone</text>
+      <rect x="56" y="252" width="248" height="44" rx="10" class="card"/><circle cx="74" cy="274" r="8" class="swatch" style="fill:var(--sw-zine-canvas)"/><circle cx="86" cy="274" r="8" class="swatch" style="fill:var(--sw-zine-surface)"/><circle cx="98" cy="274" r="8" class="swatch" style="fill:var(--sw-zine-accent)"/><text x="112" y="274" class="body ink">zine</text>
+      <rect x="299" y="76" width="2" height="220" rx="1" class="quiet"/><rect x="298" y="230" width="4" height="66" rx="2" class="accent"/>
+      <circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="accent" viewBox="0 0 360 360">
+      <text x="180" y="55" text-anchor="middle" class="title ink">Accent Colour</text><text x="180" y="80" text-anchor="middle" class="small muted">Cover colour · current source</text>
+      <rect x="48" y="99" width="264" height="50" rx="15" class="sel"/><circle cx="75" cy="124" r="11" fill="#55aee6"/><text x="96" y="124" class="body ink bold">From album cover</text><text x="290" y="124" text-anchor="end" class="tiny accent">Selected</text>
+      <text x="180" y="177" text-anchor="middle" class="small muted">Or choose a fixed colour</text>
+      <g><circle cx="82" cy="220" r="20" fill="#36a9ef"/><circle cx="147" cy="220" r="20" fill="#29bfa9"/><circle cx="212" cy="220" r="20" fill="#8c83fa"/><circle cx="277" cy="220" r="20" fill="#e58c55"/><circle cx="82" cy="220" r="25" class="outline"/></g>
+      <rect x="74" y="274" width="212" height="44" rx="16" class="sel"/><text x="180" y="296" text-anchor="middle" class="body ink bold">Apply accent</text><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 360 360">
+      <text x="180" y="55" text-anchor="middle" class="title ink">System</text><text x="180" y="80" text-anchor="middle" class="small muted">Language · clock · device</text>
+      <rect x="48" y="99" width="264" height="46" rx="13" class="card"/><text x="65" y="122" class="body ink">Language</text><text x="293" y="122" text-anchor="end" class="small muted">English  ›</text>
+      <rect x="48" y="153" width="264" height="46" rx="13" class="sel"/><text x="65" y="176" class="body ink">Date &amp; Time</text><text x="293" y="176" text-anchor="end" class="small accent">Automatic  ›</text>
+      <rect x="48" y="207" width="264" height="46" rx="13" class="card"/><text x="65" y="230" class="body ink">Debug Mode</text><text x="293" y="230" text-anchor="end" class="small ok">Off</text>
+      <rect x="48" y="261" width="264" height="46" rx="13" class="quiet"/><text x="65" y="279" class="small ink bold">SSH unavailable</text><text x="65" y="296" class="tiny muted">Turn on Debug Mode to enable local access</text>
+      <text x="180" y="327" text-anchor="middle" class="tiny muted">Device info · updates · reset below</text><circle cx="180" cy="180" r="170" class="round"/>
+    </symbol>
+  </defs>
+  <text x="775" y="33" text-anchor="middle" font-size="24" font-weight="700" fill="#173c5b">Settings and Quick Settings · 360 × 360 circular display</text>
+  <text x="775" y="61" text-anchor="middle" font-size="14" fill="#456986">Open Sky Daylight · continuous clear-sky gradient</text>
+  <g class="light" transform="translate(0 72)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#hub" width="360" height="360"/></g>
+  <g class="light" transform="translate(370 72)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#sound" width="360" height="360"/></g>
+  <g class="light" transform="translate(740 72)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#appearance" width="360" height="360"/></g>
+  <g class="light" transform="translate(1110 72)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#quick" width="360" height="360"/></g>
+  <g class="light" transform="translate(0 442)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#picker" width="360" height="360"/></g>
+  <g class="light" transform="translate(370 442)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#theme" width="360" height="360"/></g>
+  <g class="light" transform="translate(740 442)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#accent" width="360" height="360"/></g>
+  <g class="light" transform="translate(1110 442)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#clock" width="360" height="360"/></g>
+  <text x="775" y="851" text-anchor="middle" font-size="14" fill="#3d5c79">Open Sky Night · same hierarchy, deep blue gradient, cool white text, cyan focus</text>
+  <g class="dark" transform="translate(0 865)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#hub" width="360" height="360"/></g>
+  <g class="dark" transform="translate(370 865)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#sound" width="360" height="360"/></g>
+  <g class="dark" transform="translate(740 865)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#appearance" width="360" height="360"/></g>
+  <g class="dark" transform="translate(1110 865)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#quick" width="360" height="360"/></g>
+  <g class="dark" transform="translate(0 1235)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#picker" width="360" height="360"/></g>
+  <g class="dark" transform="translate(370 1235)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#theme" width="360" height="360"/></g>
+  <g class="dark" transform="translate(740 1235)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#accent" width="360" height="360"/></g>
+  <g class="dark" transform="translate(1110 1235)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#clock" width="360" height="360"/></g>
+  <text x="775" y="1615" text-anchor="middle" font-size="14" fill="#456986">Theme picker · scroll continuation · Daylight and Night</text>
+  <g class="light" transform="translate(370 1635)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#theme-rest" width="360" height="360"/></g>
+  <g class="dark" transform="translate(740 1635)" clip-path="url(#clip)"><circle class="bg" cx="180" cy="180" r="180"/><use xlink:href="#theme-rest" width="360" height="360"/></g>
+  <text x="775" y="2023" text-anchor="middle" font-size="12" fill="#456986">Swatches left to right: Canvas · Surface Raised · Primary Accent · shown from each screen's actual palette</text>
+</svg>

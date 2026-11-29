@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1690" viewBox="0 0 800 1690" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky Apps, Weather, and Help mockup gallery</title>
+  <desc id="desc">Daylight and Night designs, four 360 by 360 circular screens each. Click each board to open the standalone mockup.</desc>
+  <rect width="800" height="1690" rx="22" fill="#101723"/>
+  <text x="28" y="34" font-family="Inter,Montserrat,Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="1" fill="#ECF5FB">OPEN SKY · APPS, WEATHER &amp; HELP · OWNER REVIEW</text>
+  <a href="daylight.svg" aria-label="Open Daylight mockups"><image href="daylight.svg" x="20" y="48" width="760" height="820"/></a>
+  <a href="night.svg" aria-label="Open Night mockups"><image href="night.svg" x="20" y="865" width="760" height="820"/></a>
+</svg>
