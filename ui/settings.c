@@ -939,6 +939,7 @@ static const char *const GROUPS_OPEN[] = { "Playback", "Sound", "Appearance", "C
 static const char *const GROUPS_DISKOS[] = { "Playback", "Audio", "Network", "Display", "Library", "Controls", "Battery & Power", "Device" };
 #define N_GROUPS ((int)(sizeof(GROUPS_OPEN)/sizeof(GROUPS_OPEN[0])))
 static int32_t g_group_scroll[N_GROUPS];     /* returning from a detail keeps each category's place */
+static lv_obj_t *g_group_hints[N_GROUPS];   /* live Open Sky summaries, refreshed whenever Settings is shown */
 
 static int is_opensky_theme(void);
 static const char *const *settings_groups(void){ return is_opensky_theme() ? GROUPS_OPEN : GROUPS_DISKOS; }
@@ -964,11 +965,12 @@ static const char *group_hint(int group, char *buf, size_t n){
         "Quick shortcuts", "Charging and idle", "Date and time"
     };
     if(group == 2){
-        int v = cfg_get_int("theme_variant", 1);
+        int v = theme_outdoor() ? 1 : cfg_get_int("theme_variant", 1);
         return tr(v ? "Daylight" : "Night");
     }
     if(group == 3){
-        lv_snprintf(buf, n, "Wi-Fi %s", tr(wifi_control_on() ? "On" : "Off"));
+        const char *state = wifi_power_pending() ? "Starting" : (wifi_control_on() ? "On" : "Off");
+        lv_snprintf(buf, n, "Wi-Fi %s", tr(state));
         return buf;
     }
     return tr(HINTS[group]);
@@ -1654,6 +1656,7 @@ void setlist_open(const char *group){
 }
 
 void settings_create(lv_obj_t *root){
+    for(int g=0; g<N_GROUPS; g++) g_group_hints[g] = NULL;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     ui_header_cb(root, "Settings", list_back_cb);   /* shared header */
@@ -1683,6 +1686,7 @@ void settings_create(lv_obj_t *root){
             lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_RIGHT, 0);
             lv_obj_set_style_text_font(hint, TF(UI_12), 0);
             lv_obj_set_style_text_color(hint, TC(TEXT_SECONDARY), 0);
+            g_group_hints[g] = hint;
         }
 
         lv_obj_t *ch = lv_label_create(row);   /* drill-down chevron */
@@ -1697,8 +1701,14 @@ void settings_create(lv_obj_t *root){
     }
 }
 
-/* Category list is static; nothing to re-sync when SCR_SETTINGS is (re)shown. */
-void settings_refresh_list(void){ }
+/* Keep summaries current after returning from settings that can change appearance or radio state. */
+void settings_refresh_list(void){
+    if(!is_opensky_theme()) return;
+    for(int g=0; g<N_GROUPS; g++) if(g_group_hints[g] && lv_obj_is_valid(g_group_hints[g])){
+        char summary[32];
+        lv_label_set_text(g_group_hints[g], group_hint(g, summary, sizeof summary));
+    }
+}
 void settings_row_values_refresh(void){
     ota_dot_refresh();
     char b[40];

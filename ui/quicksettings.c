@@ -80,8 +80,12 @@ static int tile_local_blocked(int id){
         (id == QT_SHUFFLE || id == QT_FAV || id == QT_LYRICS);
 }
 
+/* R06b presentation is specific to the additive Open Sky theme. The QS_RING trait
+ * remains assigned to the original `something` theme for its legacy appearance. */
+static int is_opensky_theme(void){ const char *id = theme_kit()->id; return id && !strcmp(id, "Open Sky"); }
+
 static const char *tile_caption(int id){
-    if(theme_trait(THEME_TRAIT_QS_RING)){
+    if(is_opensky_theme()){
         if(id == QT_EQ) return "Equalizer";
         if(id == QT_MODE) return "Audio Source";
         if(id == QT_TIMER) return "Sleep timer";
@@ -103,7 +107,7 @@ static lv_obj_t *dim_tile, *dim_cap;         /* the Favourite tile (circle, capt
  * pushes its outer captions off the round bezel. */
 static int qs_cap(void){ return cfg_get_int("qs_transport", 0) ? QS_MAX_TILES - 1 : QS_MAX_TILES; }
 static int qtile_default(int id){
-    if(theme_trait(THEME_TRAIT_QS_RING)){
+    if(is_opensky_theme()){
         if(id == QT_TIMER || id == QT_OUTDOOR) return 1;
         if(id == QT_SEARCH || id == QT_RESCAN) return 0;
     }
@@ -292,10 +296,11 @@ static void tile_long_cb(lv_event_t *e){
 /* one circular tile + caption, parent = root, centre at (x, y_top). Records its circle for refresh. */
 static void build_tile(lv_obj_t *root, int id, int x, int y){
     const qtile_t *t = &QTILES[id];
-    int compact_values = theme_trait(THEME_TRAIT_QS_RING);
+    int opensky = is_opensky_theme();
+    int legacy_ring = theme_trait(THEME_TRAIT_QS_RING);
     lv_obj_t *c = lv_button_create(root);
     lv_obj_remove_style_all(c);
-    lv_obj_set_size(c, compact_values ? 52 : 58, compact_values ? 52 : 58);
+    lv_obj_set_size(c, opensky ? 52 : 58, opensky ? 52 : 58);
     lv_obj_align(c, LV_ALIGN_TOP_MID, x, y);
     lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(c, qtile_is_on(id) ? ui_current_accent() : TC(CONTROL_OFF), 0);
@@ -323,18 +328,18 @@ static void build_tile(lv_obj_t *root, int id, int x, int y){
     lv_label_set_text(lb, tr(tile_caption(id)));
     lv_obj_set_style_text_font(lb, TF(UI_14), 0);
     lv_obj_set_style_text_color(lb, TC(TEXT_MUTED), 0);
-    lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 62);
+    lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + (opensky ? 52 : 62));
 
     g_tile_dot[id] = c;
     g_tile_lbl[id] = lb;
-    if(theme_trait(THEME_TRAIT_QS_RING)){               /* upper-case bold captions, ring styling */
+    if(legacy_ring){                                    /* original `something` ring appearance */
         char up[24];
         lv_label_set_text(lb, theme_upper(up, sizeof up, tr(tile_caption(id))));
         lv_obj_set_style_text_font(lb, TF(UI_12), 0);
-        lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 52);
+        lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 64);
         tile_recolor(id, qtile_is_on(id));
     }
-    if(compact_values){
+    if(opensky){
         char value[32];
         lv_obj_t *sub = lv_label_create(root);
         lv_obj_clear_flag(sub, LV_OBJ_FLAG_CLICKABLE);
@@ -457,7 +462,7 @@ static void build_brightness(lv_obj_t *root, int y){
     lv_obj_set_style_text_font(sun, TF(ICON_28), 0);
     lv_obj_set_style_text_color(sun, TC(ON_CONTROL), 0);
     lv_obj_align(sun, LV_ALIGN_LEFT_MID, 12, 0);
-    if(theme_trait(THEME_TRAIT_QS_RING)){
+    if(theme_trait(THEME_TRAIT_QS_RING) || is_opensky_theme()){
         /* a thin bar with the sun beside it (the whole old height stays touchable) */
         lv_obj_set_size(g_bright, 196, 6);
         lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 14, y + 14);
@@ -468,13 +473,15 @@ static void build_brightness(lv_obj_t *root, int y){
         lv_obj_set_style_text_font(sun, TF(ICON_20), 0);
         lv_obj_set_style_text_color(sun, TC(TEXT_PRIMARY), 0);
         lv_obj_align_to(sun, g_bright, LV_ALIGN_OUT_LEFT_MID, -12, 0);
-        g_bright_value = lv_label_create(root);
-        lv_obj_clear_flag(g_bright_value, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_width(g_bright_value, 38);
-        lv_obj_set_style_text_align(g_bright_value, LV_TEXT_ALIGN_RIGHT, 0);
-        lv_obj_set_style_text_font(g_bright_value, TF(UI_12), 0);
-        lv_obj_set_style_text_color(g_bright_value, TC(TEXT_SECONDARY), 0);
-        lv_obj_align_to(g_bright_value, g_bright, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
+        if(is_opensky_theme()){
+            g_bright_value = lv_label_create(root);
+            lv_obj_clear_flag(g_bright_value, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_width(g_bright_value, 38);
+            lv_obj_set_style_text_align(g_bright_value, LV_TEXT_ALIGN_RIGHT, 0);
+            lv_obj_set_style_text_font(g_bright_value, TF(UI_12), 0);
+            lv_obj_set_style_text_color(g_bright_value, TC(TEXT_SECONDARY), 0);
+            lv_obj_align_to(g_bright_value, g_bright, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
+        }
     }
 }
 
@@ -622,7 +629,8 @@ static void qscfg_sw_cb(lv_event_t *e){
 /* The row is the tap target: it flips the switch like a finger on the switch would. */
 static void qscfg_row_cb(lv_event_t *e){
     if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
-    lv_obj_t *sw = lv_obj_get_child(lv_event_get_target(e), 1);
+    lv_obj_t *sw = lv_event_get_user_data(e);
+    if(!sw || !lv_obj_is_valid(sw)) return;
     if(lv_obj_has_state(sw, LV_STATE_CHECKED)) lv_obj_remove_state(sw, LV_STATE_CHECKED); else lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
 }
@@ -636,9 +644,7 @@ static void qscfg_row(lv_obj_t *list, const char *label, int id, int on){
     lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
     lv_obj_set_style_bg_color(row, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    ui_on(row, qscfg_row_cb, LV_EVENT_CLICKED, NULL, "quicksettings.qscfg_row", UI_CORE);
-
-    int icon_first = theme_trait(THEME_TRAIT_QS_RING);
+    int icon_first = is_opensky_theme();
     if(icon_first){
         lv_obj_t *icon = lv_label_create(row);
         lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
@@ -667,6 +673,7 @@ static void qscfg_row(lv_obj_t *list, const char *label, int id, int on){
     lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -12, 0);
     if(on) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_add_event_cb(sw, qscfg_sw_cb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)id);
+    ui_on(row, qscfg_row_cb, LV_EVENT_CLICKED, sw, "quicksettings.qscfg_row", UI_CORE);
     theme_list_row(row);
 }
 
@@ -691,7 +698,7 @@ void qsconfig_refresh(void){
     lv_obj_clean(g_qscfg_root);
     lv_obj_set_style_bg_color(g_qscfg_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_qscfg_root, LV_OPA_COVER, 0);
-    ui_header_cb(g_qscfg_root, theme_trait(THEME_TRAIT_QS_RING) ? "Quick shortcuts" : "Quick Settings", qscfg_back_cb);
+    ui_header_cb(g_qscfg_root, is_opensky_theme() ? "Quick shortcuts" : "Quick Settings", qscfg_back_cb);
 
     g_qscfg_count = lv_label_create(g_qscfg_root);               /* "4 of 6 tiles selected", live */
     lv_obj_add_event_cb(g_qscfg_count, qscfg_count_deleted, LV_EVENT_DELETE, NULL);
@@ -716,7 +723,7 @@ void qsconfig_refresh(void){
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
 
-    if(theme_trait(THEME_TRAIT_QS_RING)){
+    if(is_opensky_theme()){
         qscfg_heading(list, "Everyday shortcuts", 1);
         qscfg_row(list, "Playback controls", -1, cfg_get_int("qs_transport", 0));
         static const int PRIMARY[] = { QT_WIFI, QT_BT, QT_MODE, QT_EQ, QT_TIMER, QT_OUTDOOR };
