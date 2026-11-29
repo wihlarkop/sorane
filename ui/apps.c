@@ -79,13 +79,22 @@ static void make_tile(const char *icon, const lv_font_t *ifont, const char *name
     lv_obj_set_ext_click_area(r, 4);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     ui_on(r, cb, LV_EVENT_CLICKED, ud, "apps.cb", UI_CORE);
+    lv_obj_t *icon_area = NULL;
+    if(opensky){
+        icon_area = lv_obj_create(r);
+        lv_obj_remove_style_all(icon_area);
+        lv_obj_clear_flag(icon_area, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(icon_area, 44, 44);
+        lv_obj_align(icon_area, LV_ALIGN_TOP_MID, 0, 16);
+    }
     if(icon_kind == APP_ICON_HELP){
         /* A plain question mark in a native circular outline avoids relying on an absent FA help glyph. */
-        lv_obj_t *badge = lv_obj_create(r);
+        lv_obj_t *badge = lv_obj_create(opensky ? icon_area : r);
         lv_obj_remove_style_all(badge);
         lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_size(badge, 38, 38);
-        lv_obj_align(badge, LV_ALIGN_TOP_MID, 0, 16);
+        if(opensky) lv_obj_center(badge);
+        else lv_obj_align(badge, LV_ALIGN_TOP_MID, 0, 16);
         lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(badge, 2, 0);
         lv_obj_set_style_border_color(badge, TC(ACCENT_PRIMARY), 0);
@@ -97,12 +106,15 @@ static void make_tile(const char *icon, const lv_font_t *ifont, const char *name
         lv_obj_set_style_text_color(q, TC(TEXT_PRIMARY), 0);
         lv_obj_center(q);
     }else{
-        lv_obj_t *ic = lv_label_create(r);
+        lv_obj_t *ic = lv_label_create(opensky ? icon_area : r);
         lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
         lv_label_set_text(ic, icon);
         lv_obj_set_style_text_font(ic, ifont, 0);
         lv_obj_set_style_text_color(ic, TC(TEXT_PRIMARY), 0);
-        lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, opensky ? 10 : 22);
+        if(opensky){
+            lv_obj_center(ic);
+            ui_glyph_center_ink(ic);
+        }else lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 22);
     }
     lv_obj_t *l = lv_label_create(r);
     lv_label_set_text(l, name_is_key ? tr(name) : name);
@@ -113,13 +125,14 @@ static void make_tile(const char *icon, const lv_font_t *ifont, const char *name
     }
     lv_obj_set_style_text_font(l, TF(UI_14), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_SECONDARY), 0);
-    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, opensky ? (detail ? -23 : -9) : -14);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0,
+                 opensky ? (detail ? -29 : -15) : -14);
     if(detail){
         lv_obj_t *d = lv_label_create(r);
         lv_label_set_text(d, tr(detail));
         lv_obj_set_style_text_font(d, TF(UI_12), 0);
         lv_obj_set_style_text_color(d, TC(TEXT_MUTED), 0);
-        lv_obj_align(d, LV_ALIGN_BOTTOM_MID, 0, -6);
+        lv_obj_align(d, LV_ALIGN_BOTTOM_MID, 0, opensky ? -12 : -6);
     }
 }
 
