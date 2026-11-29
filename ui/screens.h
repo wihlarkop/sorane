@@ -268,8 +268,12 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb);
 void kbinput_open_limited(const char *title, const char *initial, kbinput_done_cb_t cb, unsigned max_bytes);
 /* Return NULL to accept raw text, or a short reason to keep editing. */
 typedef const char *(*kbinput_validator_t)(const char *text);
+enum { KBINPUT_NO_SPACE = 1u << 0 };  /* omit the space key for fields such as network hostnames */
 void kbinput_open_validated(const char *title, const char *initial,
                             kbinput_done_cb_t cb, kbinput_validator_t validator);
+void kbinput_open_validated_options(const char *title, const char *initial,
+                                    kbinput_done_cb_t cb, kbinput_validator_t validator,
+                                    unsigned options);
 /* same modal, but the text field is masked (dots) - for secrets like Wi-Fi passwords. */
 void kbinput_set_byte_limit(size_t bytes); /* current validated caller only; no truncation */
 void kbinput_open_password(const char *title, const char *initial, kbinput_done_cb_t cb);
