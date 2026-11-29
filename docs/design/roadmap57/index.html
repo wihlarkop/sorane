@@ -29,6 +29,7 @@
     #r03 iframe { min-height: 2100px; }
     #r04 iframe { min-height: 1900px; }
     #r05 img { display: block; width: min(100%, 900px); height: auto; margin: auto; }
+    #playback-audio img { display: block; width: min(100%, 900px); height: auto; margin: auto; }
     .note { color: #93a5b7; font-size: 12px; padding: 0 20px 16px; margin: 0; }
     @media (max-width: 700px) {
       header { padding-top: 26px; padding-bottom: 26px; }
@@ -45,13 +46,14 @@
   <header>
     <div class="eyebrow">Sorane · Roadmap #57 · Design review</div>
     <h1>Open Sky screen concepts</h1>
-    <p>One review gallery for R02b through R05. These are visual mockups grounded in current diskOS screens and navigation; sample track names, artwork and counts are illustrative. They do not change the native UI. Original themes and existing behaviors remain the baseline.</p>
+    <p>One review gallery for R02b through the approved Playback and Audio design. These references are grounded in current diskOS screens and navigation; sample track names, artwork and counts are illustrative. Original themes and existing behaviors remain the baseline.</p>
   </header>
   <nav aria-label="Mockup sections">
     <a href="#r02b">R02b · Screensaver</a>
     <a href="#r03">R03 · Library and Search</a>
     <a href="#r04">R04 · Queue and Collections</a>
     <a href="#r05-song-info">R05 · Song Info</a>
+    <a href="#playback-audio">Playback and Audio</a>
     <a href="#issue61">#61 · Artwork and Lyrics (deferred)</a>
   </nav>
   <main>
@@ -81,6 +83,12 @@
     <section id="issue61">
       <div class="section-head"><div><h2>Issue #61 · Artwork and Lyrics · Draft PR #68; physical acceptance pending</h2><p>Approved reference retained unchanged. Open Sky now provides immersive artwork with available lyrics, tap-to-toggle lyrics, Lyrics Focus, direct return to Now Playing and the approved missing-art fallback. Unavailable lyrics appear only after an explicit Lyrics Focus request; plain lyrics remain unsynchronized. Native MIPS build and focused checks are complete; owner physical acceptance remains pending.</p></div><a class="open" href="r05-artwork-lyrics/open-sky-artwork-lyrics-mockups.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
       <div class="frame"><img src="r05-artwork-lyrics/open-sky-artwork-lyrics-mockups.svg" alt="Issue 61 Open Sky immersive full-screen artwork and lyrics mockups with Daylight and Night variants" loading="lazy"></div>
+    </section>
+
+    <section id="playback-audio">
+      <div class="section-head"><div><h2>Playback and Audio · Open Sky Daylight and Night</h2><p>Track Actions, Playback Options, compact Playback / Tuning, a larger touch-first Custom Equalizer, and a roomier Beam device picker. The approved direction removes duplicate Favourite and Lyrics entries while preserving the existing actions, restrictions, and fallback paths.</p></div><a class="open" href="playback-audio/open-sky-playback-audio-mockups.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
+      <div class="frame"><img src="playback-audio/open-sky-playback-audio-mockups.svg" alt="Five Open Sky playback and audio screens in Daylight and Night, with battery percentages, comfortable controls, contextual lyrics access, equalizer bands, and Beam connection rows" loading="lazy"></div>
+      <p class="note">Approved reference. Open Sky-only presentation and interaction changes; original themes and shared playback, EQ, and Beam logic remain available.</p>
     </section>
   </main>
 </body>

@@ -96,6 +96,7 @@ void        theme_title_text(lv_obj_t *label, const char *text);   /* set a scre
  * character. Returns dst. */
 char       *theme_upper(char *dst, int cap, const char *src);
 void        theme_screen_bg(lv_obj_t *root);       /* a screen root's background: canvas, plus the dot grid if any */
+void        theme_screen_gradient(lv_obj_t *root); /* Open Sky's semantic day/night gradient; no-op for other themes */
 void        theme_screen_solid(lv_obj_t *root);    /* this screen is plain canvas even in a dot-grid theme */
 const lv_font_t *theme_font_base(int px);          /* Montserrat 14/16/18/20: the symbol-carrying base of the
                                                     * international/CJK fallback chains (never themed) */

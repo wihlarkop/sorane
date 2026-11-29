@@ -31,8 +31,12 @@ static char g_path[TRACK_PATH_MAX];
 static int  g_fav, g_have, g_pos_id;
 static lv_obj_t *g_fav_lbl;
 static lv_obj_t *dim_row;   /* the Favourite row currently dimmed while casting (cleared when the panel is rebuilt) */
+static int g_art_available;
+
+static int npmenus_opensky(void){ return theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"); }
 
 static void fav_refresh(void){   /* every playback update: the text only when it changed */
+    if(!g_fav_lbl) return;   /* Open Sky keeps Favourite on Now Playing, not in Track Actions */
     ui_label_set_changed(g_fav_lbl, tr(g_fav ? "Remove from Favourites" : "Add to Favourites"));
     /* Favourite is refused while casting (ui_set_favorite, 14e2b): the row is shown dimmed, the tap says why, and nothing changes. */
     lv_obj_t *row = g_fav_lbl ? lv_obj_get_parent(g_fav_lbl) : NULL; int cast = playback_source() != PB_SRC_LOCAL;
@@ -40,7 +44,8 @@ static void fav_refresh(void){   /* every playback update: the text only when it
     else if(!cast && dim_row){ if(dim_row == row) lv_obj_set_style_opa(row, LV_OPA_COVER, 0); dim_row = NULL; }
 }
 void npmenu_set(const track_state_t *st, int playing, const void *thumb_src){
-    (void)playing; (void)thumb_src;
+    (void)playing;
+    g_art_available = thumb_src != NULL;
     g_have = st && st->have_track;
     snprintf(g_album,  sizeof g_album,  "%s", g_have ? st->album  : "");
     snprintf(g_artist, sizeof g_artist, "%s", g_have ? st->artist : "");
@@ -147,15 +152,30 @@ static void ctx_fav_cb(lv_event_t *e){
     ui_toast(g_fav ? "Added to Favourites" : "Removed from Favourites");   /* match Now Playing */
 }
 void npmenu_create(lv_obj_t *root){
-    panel_header(root, "Options");
+    int sky = npmenus_opensky();
+    panel_header(root, sky ? "Track Actions" : "Options");
     lv_obj_t *list = panel_list(root);
-    lv_obj_t *favrow = menu_row(list, "Add to Favourites", ctx_fav_cb, NULL);
-    g_fav_lbl = lv_obj_get_child(favrow, 0); dim_row = NULL;
-    fav_refresh();
+    if(sky){
+        lv_obj_set_pos(list, 60, 76); lv_obj_set_size(list, 240, 250);
+        lv_obj_set_style_pad_bottom(list, 0, 0);
+        g_fav_lbl = NULL; dim_row = NULL;
+    } else {
+        lv_obj_t *favrow = menu_row(list, "Add to Favourites", ctx_fav_cb, NULL);
+        g_fav_lbl = lv_obj_get_child(favrow, 0); dim_row = NULL;
+        fav_refresh();
+    }
     menu_row(list, "Add to Playlist", ctx_addpl_cb,  NULL);
     menu_row(list, "Song Info",       ctx_info_cb,   NULL);
     menu_row(list, "Go to Album",     ctx_album_cb,  NULL);
     menu_row(list, "Go to Artist",    ctx_artist_cb, NULL);
+    if(sky){
+        for(int i=0;i<lv_obj_get_child_count(list);i++){
+            lv_obj_t *row=lv_obj_get_child(list,i);
+            lv_obj_set_width(row, 240);
+            lv_obj_t *label=lv_obj_get_child(row,0);
+            if(label) lv_obj_set_width(label,208);
+        }
+    }
 }
 
 /* ---- add-to-playlist picker (SCR_PLPICK) -------------------------------- */
@@ -385,9 +405,17 @@ static void nphub_populate(void){
         if(rx) lv_obj_add_flag(g_hub_dots[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_remove_flag(g_hub_dots[i], LV_OBJ_FLAG_HIDDEN);
     }
-    theme_title_text(g_hub_header, tr(rx ? "AIRPLAY" : "Options"));
-    lv_obj_set_pos(g_hub_list, rx ? 60 : 46, rx ? 108 : 76);
-    lv_obj_set_size(g_hub_list, rx ? 240 : 280, rx ? 144 : 250);
+    int sky=npmenus_opensky();
+    theme_title_text(g_hub_header, tr(rx ? "AIRPLAY" : sky ? "Playback Options" : "Options"));
+    lv_obj_set_pos(g_hub_list, rx ? 60 : sky ? 42 : 46, rx ? 108 : 76);
+    lv_obj_set_size(g_hub_list, rx ? 240 : sky ? 272 : 280, rx ? 144 : 250);
+    lv_obj_set_scrollbar_mode(g_hub_list, sky && !rx ? LV_SCROLLBAR_MODE_AUTO : LV_SCROLLBAR_MODE_OFF);
+    if(sky && !rx){
+        lv_obj_set_style_width(g_hub_list, 3, LV_PART_SCROLLBAR);
+        lv_obj_set_style_radius(g_hub_list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_color(g_hub_list, TC(ACCENT_PRIMARY), LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_opa(g_hub_list, LV_OPA_70, LV_PART_SCROLLBAR);
+    }
     lv_obj_set_style_text_color(g_hub_header, rx ? theme_preset_color(0, THEME_CLR_ACCENT_PRIMARY) : g_hub_color, 0);
     if(rx){
         lv_obj_t *row = menu_row(g_hub_list, "Return to Local", hub_local_cb, NULL);
@@ -406,13 +434,15 @@ static void nphub_populate(void){
         menu_row(g_hub_list, "Equalizer",       hub_eq_cb,       NULL);
         if(strcmp(theme_kit()->id, "Open Sky")) menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb, NULL);
     } else {
-        menu_row(g_hub_list, "Up Next",         hub_upnext_cb, NULL);
+        menu_row(g_hub_list, sky ? "Queue" : "Up Next", hub_upnext_cb, NULL);
         if(strcmp(theme_kit()->id, "Open Sky")) menu_row(g_hub_list, "Full-screen Art", hub_fsart_cb, NULL);
         menu_row(g_hub_list, "Equalizer",       hub_eq_cb,     NULL);
         menu_row(g_hub_list, "Song Info",       ctx_info_cb,   NULL);
-        menu_row(g_hub_list, "Lyrics",          ctx_lyrics_cb, NULL);
+        /* Open Sky uses Lyrics Focus on the artwork surface. Keep a contextual
+         * fallback only while this track has no art surface to open. */
+        if(!sky || (g_have && !g_art_available)) menu_row(g_hub_list, "Lyrics", ctx_lyrics_cb, NULL);
         menu_row(g_hub_list, "Go to Album",     ctx_album_cb,  NULL);
-        menu_row(g_hub_list, "Go to Artist",    ctx_artist_cb, NULL);
+        menu_row(g_hub_list, "Go to Artist",    ctx_artist_cb,  NULL);
         menu_row(g_hub_list, "Add to Playlist", ctx_addpl_cb,  NULL);
     }
 }
@@ -429,7 +459,12 @@ static void hub_tm_cb(lv_timer_t *t){
     nphub_host_ticks++;
 #endif
     if(screen_current() != SCR_NPHUB){ lv_timer_delete(t); g_hub_tm = NULL; return; }
-    if(!g_hub_list || ui_receiver_active() || !strcmp(g_beam_shown, beam_value())) return;   /* the receiver page has no Beam row */
+    if(!g_hub_list || ui_receiver_active()) return;   /* the receiver page has no Beam row */
+    static int lyrics_shown = -1;
+    int want_lyrics = npmenus_opensky() && g_have && !g_art_available;
+    int lyrics_changed = want_lyrics != lyrics_shown;
+    if(lyrics_changed) lyrics_shown = want_lyrics;
+    if(!strcmp(g_beam_shown, beam_value()) && !lyrics_changed) return;
     nphub_populate();
     kit_pass(lv_screen_active());
 }
@@ -453,7 +488,8 @@ void nphub_refresh(void){   /* called on each SCR_NPHUB show (screenmgr) */
 }
 
 void nphub_create(lv_obj_t *root){
-    g_hub_header = panel_header(root, "Options");
+    g_hub_header = panel_header(root, npmenus_opensky() ? "Playback Options" : "Options");
+    theme_screen_gradient(root);
     g_hub_color = lv_obj_get_style_text_color(g_hub_header, 0);
     g_hub_list = panel_list(root);
     /* page dots - the hub is the right page (Now Playing is the left) */
@@ -505,9 +541,10 @@ static void eq_custom_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICK
 /* a "< label : value >" stepper row */
 static lv_obj_t *cyc_row(lv_obj_t *parent, int y, const char *label,
                          lv_event_cb_t cb, lv_obj_t **out_val, const char *cur){
+    int sky=npmenus_opensky();
     lv_obj_t *row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 300, 64); lv_obj_align(row, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_set_size(row, 300, sky ? 62 : 64); lv_obj_align(row, LV_ALIGN_TOP_MID, 0, y);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *lb = lv_label_create(row);
@@ -519,17 +556,29 @@ static lv_obj_t *cyc_row(lv_obj_t *parent, int y, const char *label,
     lv_obj_t *val = lv_label_create(row);
     lv_label_set_text(val, tr(cur));
     lv_obj_align(val, LV_ALIGN_TOP_MID, 0, 26);
-    lv_obj_set_style_text_font(val, TF(UI_20), 0);
+    lv_obj_set_style_text_font(val, sky ? theme_font(THEME_FONT_UI_18) : theme_font(THEME_FONT_UI_20), 0);
     lv_obj_set_style_text_color(val, TC(ACCENT_PRIMARY), 0);
     *out_val = val;
 
     lv_obj_t *l = lv_button_create(row); lv_obj_remove_style_all(l);
     lv_obj_set_size(l, 44, 44); lv_obj_align(l, LV_ALIGN_LEFT_MID, 4, 8);
+    if(sky){
+        lv_obj_set_style_radius(l, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(l, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(l, LV_OPA_50, 0);
+        lv_obj_set_style_bg_color(l, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    }
     lv_obj_t *li=lv_label_create(l); lv_label_set_text(li, LV_SYMBOL_LEFT);
     lv_obj_set_style_text_color(li, TC(TEXT_PRIMARY), 0); lv_obj_center(li);
     ui_on(l, cb, LV_EVENT_CLICKED, (void*)(intptr_t)-1, "npmenus.cb", UI_CORE);
     lv_obj_t *r = lv_button_create(row); lv_obj_remove_style_all(r);
     lv_obj_set_size(r, 44, 44); lv_obj_align(r, LV_ALIGN_RIGHT_MID, -4, 8);
+    if(sky){
+        lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(r, LV_OPA_50, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    }
     lv_obj_t *ri=lv_label_create(r); lv_label_set_text(ri, LV_SYMBOL_RIGHT);
     lv_obj_set_style_text_color(ri, TC(TEXT_PRIMARY), 0); lv_obj_center(ri);
     ui_on(r, cb, LV_EVENT_CLICKED, (void*)(intptr_t)1, "npmenus.cb", UI_CORE);
@@ -538,15 +587,18 @@ static lv_obj_t *cyc_row(lv_obj_t *parent, int y, const char *label,
 
 void tune_create(lv_obj_t *root){
     panel_header(root, "Playback");
+    int sky=npmenus_opensky();
+    theme_screen_gradient(root);
     int m = cfg_get_int("work_mode", 0); if(m<0||m>4) m=0;
     int q = cfg_get_int("eq_preset", 0); if(q<0||q>20) q=0;
-    cyc_row(root, 84,  "PLAY MODE",  mode_dir_cb, &g_mode_val, T_MODE[m]);
-    cyc_row(root, 158, "EQUALIZER",  eq_dir_cb,   &g_eq_val,   T_EQ[q]);
+    cyc_row(root, sky ? 88 : 84,  "PLAY MODE",  mode_dir_cb, &g_mode_val, T_MODE[m]);
+    cyc_row(root, sky ? 164 : 158, "EQUALIZER",  eq_dir_cb,   &g_eq_val,   T_EQ[q]);
     g_tune_built = 1;
 
     lv_obj_t *cust = lv_button_create(root);
     lv_obj_remove_style_all(cust);
-    lv_obj_set_size(cust, 180, 40); lv_obj_align(cust, LV_ALIGN_TOP_MID, 0, 236);
+    lv_obj_set_size(cust, sky ? 168 : 180, 40); lv_obj_align(cust, LV_ALIGN_TOP_MID, 0, sky ? 250 : 236);
+    if(sky) lv_obj_set_ext_click_area(cust, 4);
     lv_obj_set_style_radius(cust, 20, 0);
     lv_obj_set_style_bg_color(cust, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(cust, LV_OPA_COVER, 0);
