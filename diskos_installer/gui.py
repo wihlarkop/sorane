@@ -210,10 +210,9 @@ class App:
         if initial_section == "dry-run":
             self._show_section("dry-run")
         else:
-            self._refresh_state_labels()
+            self._show_connection_start()
         self.root.after(80, self._drain)
         self.root.after(1000, self._tick_elapsed)
-        self.root.after(4000, self._tick_device)
 
     # ---- styling -----------------------------------------------------------
     def _build_style(self):
@@ -360,8 +359,37 @@ class App:
             # Show inventory details here; the checklist offers driver setup when needed.
             self.driver_lbl.pack_forget()
 
+        # First run starts with plain-language connection guidance. The user
+        # advances when ready; only then does the background readiness probe run.
+        self.connection_frame = ttk.Frame(self.body, style="Panel.TFrame")
+        self.connection_frame.pack(fill="x", **pad)
+        ttk.Label(self.connection_frame, text="Connect your Disc", style="Panel.TLabel").pack(
+            anchor="w", padx=gui_theme.PANEL_PAD, pady=(sec, gui_theme.SP["s"]))
+        ttk.Label(self.connection_frame,
+                  text="Turn the Disc off. Hold Volume Down while you connect it to this computer with a USB cable.",
+                  style="PanelSub.TLabel", wraplength=560, justify="left").pack(
+                      anchor="w", padx=gui_theme.PANEL_PAD)
+        diagram = tk.Canvas(self.connection_frame, height=94, bg=PANEL, highlightthickness=0, bd=0)
+        diagram.pack(fill="x", padx=gui_theme.PANEL_PAD, pady=(gui_theme.SP["m"], 0))
+        diagram.create_rectangle(18, 17, 127, 75, outline=ACCENT, width=2)
+        diagram.create_text(72, 37, text="SNOWSKY DISC", fill=FG, font=self.f_sub)
+        diagram.create_text(72, 57, text="hold Volume Down", fill=SUBFG, font=self.f_sub)
+        diagram.create_line(127, 46, 225, 46, fill=ACCENT, width=3)
+        diagram.create_line(225, 46, 225, 32, fill=ACCENT, width=3)
+        diagram.create_rectangle(217, 18, 233, 32, outline=ACCENT, width=2)
+        diagram.create_text(264, 45, text="USB to this computer", fill=FG, font=self.f_sub, anchor="w")
+        ttk.Label(self.connection_frame,
+                  text="We’ll check that the recovery device is visible. This check does not change the Disc.",
+                  style="PanelSub.TLabel", wraplength=560, justify="left").pack(
+                      anchor="w", padx=gui_theme.PANEL_PAD, pady=(gui_theme.SP["s"], 0))
+        self.connection_btn = ttk.Button(self.connection_frame, text="Continue to readiness check",
+                                         style="Accent.TButton", command=self._begin_connection_check)
+        self.connection_btn.pack(anchor="e", padx=gui_theme.PANEL_PAD,
+                                 pady=(gui_theme.SP["m"], sec))
+
         # mode is still one variable; the quiet buttons below select it
         self.mode = tk.StringVar(value="install")
+        self._selected_action = "install"
 
         # ready check: warns, never blocks; flasher.preflight remains the real gate
         self.ready_frame = ttk.Frame(self.body, style="Panel.TFrame")
@@ -382,6 +410,7 @@ class App:
                   text="Enter flash mode:  " + "  ".join("%d. %s" % (i, step) for i, step in enumerate(readiness.STEPS[:2], 1))
                   + "\n3. " + readiness.STEPS[2]
                   ).pack(anchor="w")
+        self.ready_frame.pack_forget()
 
         # config panel (per-mode)
         self.cfg = ttk.Frame(self.body, style="Panel.TFrame")
@@ -398,15 +427,20 @@ class App:
         self.action_btn.pack(side="right", anchor="center")
         self.mode_frame = ttk.Frame(frow)
         self.mode_frame.pack(side="left", fill="x", expand=True, anchor="center")
-        gui_theme.kicker(self.mode_frame, "Other actions").pack(anchor="w", pady=(0, sp["xs"]))
+        gui_theme.kicker(self.mode_frame, "Choose an action").pack(anchor="w", pady=(0, sp["xs"]))
         row = ttk.Frame(self.mode_frame)
         row.pack(fill="x")
         self.back_btn = ttk.Button(row, text="Back to install", style="Link.TButton", command=lambda: self._set_mode("install"))
-        self.restore_btn = ttk.Button(row, text="Restore stock firmware...", style="Link.TButton",
+        self.restore_btn = ttk.Button(row, text="Restore stock firmware...", style="TButton",
                                       command=lambda: self._set_mode("restore"))
+        self.update_btn = ttk.Button(row, text="Update Sorane", style="TButton",
+                                     command=self._choose_update)
         self.remove_btn = ttk.Button(row, text="Remove installer data...", style="Link.TButton",
                                      command=lambda: self._set_mode("remove"))
-        self._action_btns = {"restore": self.restore_btn, "remove": self.remove_btn, "install": self.back_btn}
+        self._action_btns = {"restore": self.restore_btn, "update": self.update_btn,
+                             "remove": self.remove_btn, "install": self.back_btn}
+        self.cfg.pack_forget()
+        self.page_foot.pack_forget()
 
         # progress / result block. In a run (see _enter_run_view) it is the only thing in the page body.
         prog = ttk.Frame(self.body)
@@ -529,6 +563,7 @@ class App:
                     self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
                 self.settings_frame.pack(fill="x", before=self.prog)
             self._active_section = section
+            self._mark_nav(section)
             self._scroll_top()
             return
         if self._special_saved_pack is not None:
@@ -537,9 +572,14 @@ class App:
             for widget, info in self._special_saved_pack:
                 widget.pack(before=self.prog, **info)
             self._special_saved_pack = None
+        if section not in ("settings", "dry-run") and self._ready_probe is None:
+            self._pending_section = section
+            self._show_connection_start()
+            return
         self._simulation_mode = False
         self.mode_badge.configure(text="REAL DEVICE MODE", style="Kicker.TLabel", foreground=ACCENT)
         self._active_section = section
+        self._mark_nav(section)
         if section == "restore":
             self._set_mode("restore")
         else:
@@ -559,6 +599,9 @@ class App:
         gui_theme.apply(self.root, self.fonts, new_mode)
         replacements = {old[key]: new[key] for key in new if old[key] != new[key]}
         def recolour(widget):
+            display_kind = getattr(widget, "_diskos_display_kind", None)
+            if display_kind:
+                gui_theme.set_display(widget, widget._diskos_display_text, display_kind)
             for option in ("background", "bg", "foreground", "fg", "insertbackground",
                            "selectbackground", "selectforeground", "highlightbackground", "highlightcolor"):
                 try:
@@ -646,7 +689,19 @@ class App:
 
     def _set_mode(self, m):
         self._restore_why = None
+        if m != "install":
+            self._selected_action = "install"
+        if m in ("install", "restore"):
+            self._active_section = m
+            self._mark_nav(m)
         self.mode.set(m)
+        self._on_mode()
+
+    def _choose_update(self):
+        self._selected_action = "update"
+        self._active_section = "install"
+        self._mark_nav("install")
+        self.mode.set("install")
         self._on_mode()
 
     def _build_config(self):
@@ -702,7 +757,7 @@ class App:
                 row=13, column=0, columnspan=2, sticky="w", pady=(0, 0), padx=(hang, 0))
             inner.columnconfigure(0, weight=1)
         elif m == "restore":
-            have = (not self._simulation_only and state.stock_image_exists()
+            have = (not self._simulation_only and not self._simulation_mode and state.stock_image_exists()
                     and self._restore_why is None)   # production restore state is not read in simulation
             msg = ("A saved bone-stock image is available - restore is one click."
                    if have else
@@ -1099,10 +1154,34 @@ class App:
                 "inv_error": "Windows USB state has not been read yet" if windows else None,
                 "missing_tools": [], "pending": True}
 
+    def _show_connection_start(self):
+        """Show connection guidance without probing USB on application launch."""
+        self._active_section = "overview"
+        gui_theme.set_display(self.title_lbl, "Connect your Disc")
+        self.intro_lbl.config(text="We’ll check your connection before offering the next steps.")
+        self.connection_frame.pack(fill="x", padx=gui_theme.GUTTER, before=self.prog)
+        self.ready_frame.pack_forget()
+        self.cfg.pack_forget()
+        self.page_foot.pack_forget()
+        self._mark_nav("overview")
+
+    def _mark_nav(self, section):
+        sections = ("overview", "install", "restore", "diagnostics", "settings", "dry-run")
+        for button, key in zip(self.nav_buttons, sections):
+            button.state(["pressed"] if key == section else ["!pressed"])
+
+    def _begin_connection_check(self):
+        if self._ready_running or self._simulation_mode:
+            return
+        self.connection_btn.configure(text="Checking connection…", state="disabled")
+        self.ready_frame.pack(fill="x", padx=gui_theme.GUTTER, before=self.prog)
+        self._ready_start()
+
     def _ready_rows(self):
         fw = getattr(self, "restore_fw_var" if self.mode.get() == "restore" else "fw_var", None)
         try:
-            have = state.stock_image_exists() if self.mode.get() == "restore" else False
+            have = (state.stock_image_exists() if self.mode.get() == "restore"
+                    and not self._simulation_mode else False)
         except Exception:
             have = False
         return readiness.evaluate(self._ready_probe or self._ready_pending(), self.mode.get(),
@@ -1116,8 +1195,12 @@ class App:
         if self.mode.get() == "remove":
             frame.pack_forget()
             return
+        if self._ready_probe is None and not self._ready_running:
+            frame.pack_forget()
+            return
         if not frame.winfo_manager():
-            frame.pack(fill="x", padx=gui_theme.GUTTER, before=self.cfg)
+            before = self.cfg if self.cfg.winfo_manager() else self.prog
+            frame.pack(fill="x", padx=gui_theme.GUTTER, before=before)
         import tkinter as tk
         ttk = self.ttk
         rows = self._ready_rows()
@@ -1181,6 +1264,8 @@ class App:
                 or self.state == RUNNING or self._ready_running):
             return
         windows = platform_probe.host()[0] == "windows"
+        if getattr(self, "connection_btn", None) is not None:
+            self.connection_btn.configure(text="Checking connection…", state="disabled")
         self._ready_running = True
         self._inventory_running = windows
         self._ready_gen += 1
@@ -1223,7 +1308,25 @@ class App:
         if cancelled or self._closing or self.state == RUNNING or p["probe"] is None:
             return
         self._ready_probe = p["probe"]
+        if getattr(self, "connection_btn", None) is not None:
+            self.connection_btn.configure(text="Check connection again", state="normal")
+        self.connection_frame.pack_forget()
+        self.ready_frame.pack(fill="x", padx=gui_theme.GUTTER, before=self.prog)
+        self.cfg.pack(fill="x", padx=gui_theme.GUTTER, before=self.prog)
+        self.page_foot.pack(fill="x", padx=gui_theme.GUTTER, before=self.prog)
+        gui_theme.set_display(self.title_lbl, "Device Overview")
+        self.intro_lbl.config(text="Your connection check is complete. Choose Install Sorane, Update Sorane, or restore stock firmware.")
         self._ready_render()
+        pending = getattr(self, "_pending_section", None)
+        self._pending_section = None
+        if pending:
+            self._mark_nav(pending)
+        if pending == "restore":
+            self._set_mode("restore")
+        elif pending == "diagnostics":
+            self._active_section = "diagnostics"
+            gui_theme.set_display(self.title_lbl, "Connection check")
+            self.intro_lbl.config(text="The check is advisory. The installer verifies readiness again before any write.")
 
     def _on_ready_refresh(self):
         if self.state == RUNNING or self._simulation_mode:
@@ -1265,12 +1368,17 @@ class App:
         self._build_config()
         m = self.mode.get()
         title, intro, label = MODE_TEXT[m]
+        if m == "install" and getattr(self, "_active_section", None) == "install":
+            title = "Update Sorane" if self._selected_action == "update" else "Install Sorane"
+            intro = ("Choose the official firmware file. Sorane checks it and your recovery backup before asking you to continue."
+                     if self._selected_action == "install" else
+                     "Choose the official firmware file for your update. Sorane validates it and checks recovery safeguards before writing.")
         gui_theme.set_display(self.title_lbl, title)
         self.intro_lbl.config(text=intro)
-        self.action_btn.config(text=label)
+        self.action_btn.config(text="Update Sorane" if self._selected_action == "update" and m == "install" else label)
         for key, btn in self._action_btns.items():      # every screen except the current one
             btn.pack_forget()
-            if key != m:
+            if key != m and not (key == "update" and m == "install" and self._selected_action == "update"):
                 btn.pack(side="left", padx=(0, gui_theme.SP["xl"]))
         if not self._simulation_mode:
             self._ready_render()
@@ -1898,6 +2006,8 @@ class App:
             self.state = SUCCESS
             self.bar.config(mode="determinate", maximum=100, value=100)
             title, body, nxt = SUCCESS_TEXT.get(mode, SUCCESS_TEXT["install"])
+            if mode == "install" and self._selected_action == "update":
+                title, body = "Sorane updated", "Sorane was updated and the result was checked."
             self._present("ok", "Success", title, body=body, card=("Next step", nxt))
         self._refresh_state_labels()
 
@@ -1943,8 +2053,8 @@ class App:
         self.root.after(1000, self._tick_elapsed)
 
     def _tick_device(self):
-        # Simulation mode is an isolation boundary: no readiness or USB probes run here.
-        if not self._simulation_mode and self.state != RUNNING:
+        # Recheck only after the user has entered the guided connection flow.
+        if self._ready_probe is not None and not self._simulation_mode and self.state != RUNNING:
             self._refresh_state_labels()
         self.root.after(4000, self._tick_device)
 

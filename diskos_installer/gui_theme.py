@@ -622,7 +622,12 @@ def kicker(parent, text, style="Kicker.TLabel"):
 def set_display(label, text, kind="title"):
     """Show `text` on a ttk.Label as its pre-rendered image when the display sheet has it, else as text.
     The text stays in the widget either way (compound="image" only hides it)."""
-    img = display(label, kind, text)
+    # The inherited display sheet was rendered on the dark ground. Keep its
+    # lettering there; light mode uses live text so no dark image rectangle is
+    # left behind on the pale surface.
+    label._diskos_display_text = text
+    label._diskos_display_kind = kind
+    img = display(label, kind, text) if THEME_MODE == "dark" else None
     if img is not None:
         label.configure(text=text, image=img, compound="image")
     else:

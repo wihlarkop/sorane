@@ -26,12 +26,24 @@ GUI and TUI `--dry-run` are simulation-only sessions: real-device navigation and
 
 ## Runtime screenshots
 
-The PNG captures below come from the running ttkbootstrap and Textual applications in simulation-only sessions. The completed captures show the `install-success` fixture result; no physical device was accessed.
+These PNG captures come from the running ttkbootstrap and Textual interfaces. Readiness and operation outcomes are deterministic fixture data. Every simulation screen is clearly marked; no Disc or USB probe ran during capture.
 
-- [GUI dry-run selector](screenshots/desktop-dry-run.png)
-- [GUI simulated completion](screenshots/desktop-dry-run-complete.png)
-- [TUI dry-run selector](screenshots/terminal-dry-run.png)
-- [TUI simulated completion](screenshots/terminal-dry-run-complete.png)
+Desktop GUI:
+
+- First-run connection guide: [Dark](screenshots/desktop-connection-welcome-dark.png) · [Light](screenshots/desktop-connection-welcome-light.png)
+- [Disconnected Device Overview](screenshots/desktop-device-overview.png)
+- [Install Sorane](screenshots/desktop-install-workflow.png) · [Update Sorane](screenshots/desktop-update-workflow.png)
+- [Backup & Restore](screenshots/desktop-backup-restore.png) · [Diagnostics](screenshots/desktop-diagnostics.png)
+- Settings: [Light](screenshots/desktop-settings-light.png) · [Dark](screenshots/desktop-settings-dark.png)
+- Dry-run selector: [Light](screenshots/desktop-dry-run-selector-light.png) · [Dark](screenshots/desktop-dry-run-selector-dark.png)
+- [Installation progress](screenshots/desktop-install-progress.png) · [Install complete](screenshots/desktop-install-complete.png) · [Restore complete](screenshots/desktop-restore-complete.png)
+- [Validation error](screenshots/desktop-validation-error.png) · [Recovery required](screenshots/desktop-recovery-required.png)
+
+Keyboard-only TUI at 80×24:
+
+- Dry-run selector: [Dark](screenshots/terminal-dry-run-dark.png) · [Light](screenshots/terminal-dry-run-light.png)
+- [Installation progress](screenshots/terminal-install-progress.png) · [Install complete](screenshots/terminal-install-complete.png) · [Restore complete](screenshots/terminal-restore-complete.png)
+- [Validation error](screenshots/terminal-validation-error.png) · [Recovery required](screenshots/terminal-recovery-required.png)
 
 ## Native packaging
 
