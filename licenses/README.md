@@ -315,3 +315,10 @@ Special Elite's embedded copyright notice reads: Copyright (c) 2010 by Brian J.
 Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache
 2.0 licence. The font retains that notice in its name table; the full Apache-2.0
 text is shipped alongside it. These font licences do not change the website's GPL grant.
+| ttkbootstrap 2.2.7 | MIT | [`python/ttkbootstrap/2.2.7/LICENSE`](python/ttkbootstrap/2.2.7/LICENSE) and [`LICENSE-icons`](python/ttkbootstrap/2.2.7/LICENSE-icons) |
+| Textual 8.2.8 | MIT | [`python/textual/8.2.8/LICENSE`](python/textual/8.2.8/LICENSE) |
+| Pillow 13.0.0 | HPND | [`python/pillow/13.0.0/LICENSE`](python/pillow/13.0.0/LICENSE) |
+| Rich 15.0.0 and Pygments 2.21.0 | MIT / BSD-2-Clause | [`python/rich/15.0.0`](python/rich/15.0.0/) and [`python/pygments/2.21.0`](python/pygments/2.21.0/) contain the verbatim license and author notices |
+| markdown-it-py 4.3.0 and mdit-py-plugins 0.7.0 | MIT | Package-specific texts are under [`python/markdown-it-py/4.3.0`](python/markdown-it-py/4.3.0/) and [`python/mdit-py-plugins/0.7.0`](python/mdit-py-plugins/0.7.0/); byte-identical package texts share [`python/shared/MIT-markdown-it.txt`](python/shared/MIT-markdown-it.txt), and the identical deflist/footnote text is [`python/shared/MIT-mdit-deflist-footnote.txt`](python/shared/MIT-mdit-deflist-footnote.txt). |
+| mdurl 0.1.2 and linkify-it-py 2.2.0 | MIT | [`python/mdurl/0.1.2`](python/mdurl/0.1.2/) and [`python/linkify-it-py/2.2.0`](python/linkify-it-py/2.2.0/) preserve the verbatim package texts |
+| typing-extensions 4.16.0 and colorama 0.4.6 | PSF-2.0 / BSD-3-Clause | [`python/typing-extensions/4.16.0`](python/typing-extensions/4.16.0/) and [`python/colorama/0.4.6`](python/colorama/0.4.6/) preserve the verbatim package texts |

@@ -256,6 +256,16 @@ from diskos_installer.service import require_firmware_dependencies
 require_firmware_dependencies()  # Refuse a frozen build with no working AES backend.
 hidden = ["usb", "usb.core", "usb.backend.libusb1"] + collect_submodules(
     "Crypto", filter=lambda name: name != "Crypto.SelfTest" and not name.startswith("Crypto.SelfTest."))
+# Textual and ttkbootstrap load widget/theme modules and package assets dynamically.
+for _ui_package in ("textual", "ttkbootstrap"):
+    hidden += collect_submodules(_ui_package)
+    datas += collect_data_files(_ui_package)
+
+_python_licenses = sorted(Path(ROOT, "licenses", "python").rglob("*"))
+if not _python_licenses or any(not p.is_file() for p in _python_licenses):
+    raise SystemExit("REFUSING to build: Python runtime dependency license inventory is missing")
+datas += [(str(p), (Path("licenses/python") / p.relative_to(Path(ROOT, "licenses", "python"))).parent.as_posix())
+          for p in _python_licenses]
 
 # net_tls.build_context() loads certifi's cacert.pem on every platform; a freeze without it cannot
 # verify TLS, so refuse to build one. The data lands at <data root>/certifi/cacert.pem.

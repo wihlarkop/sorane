@@ -11,6 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 VERSIONS = {'PyInstaller': '6.16.0', 'pyusb': '1.3.1', 'pycryptodome': '3.23.0',
             'certifi': '2026.2.25', 'platformdirs': '4.2.2',
+            'ttkbootstrap': '2.2.7', 'textual': '8.2.8', 'Pillow': '13.0.0',
+            'rich': '15.0.0', 'markdown-it-py': '4.3.0', 'mdit-py-plugins': '0.7.0',
+            'mdurl': '0.1.2', 'linkify-it-py': '2.2.0', 'Pygments': '2.21.0',
+            'typing-extensions': '4.16.0', 'colorama': '0.4.6',
             'pyinstaller-hooks-contrib': '2025.9', 'packaging': '25.0',
             'altgraph': '0.17.4', 'macholib': '1.16.3'}
 

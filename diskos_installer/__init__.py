@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 diskOS contributors
-"""diskOS installer - cross-platform (Linux/macOS) installer for the FiiO Snowsky Disc.
+"""Sorane Installer - cross-platform (Linux/macOS) installer for the FiiO Snowsky Disc.
 
 The whole tool is Python; the two bricking-sensitive operations (the Ingenic
 mask-ROM USB flash and squashfs packing) delegate to PROVEN native binaries that

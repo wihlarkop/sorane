@@ -22,7 +22,7 @@ LOG_NAMES = tuple(f"gui-{n}.log" for n in range(LOG_SLOTS))
 
 class _LogBusy(OSError):
     def __init__(self):
-        super().__init__("diskOS Installer is already open. Close it and retry.")
+        super().__init__("Sorane Installer is already open. Close it and retry.")
 
 
 def _lock_log(fd):
@@ -393,7 +393,7 @@ def _show_error(message):
     dialog = ctypes.WinDLL("user32", use_last_error=True).MessageBoxW
     dialog.argtypes = [w.HWND, w.LPCWSTR, w.LPCWSTR, w.UINT]
     dialog.restype = ctypes.c_int
-    dialog(None, message, "diskOS Installer", 0x10010)
+    dialog(None, message, "Sorane Installer", 0x10010)
 
 
 def _run_installer(argv):
@@ -441,6 +441,9 @@ def main(argv=None):
                         streams = [stack.enter_context(_child_stream(n, n == -10)) for n in (-10, -11, -12)]
                         sys.stdin, sys.stdout, sys.stderr = streams
                     return _run_fetch_helper(argv)
+                if not child and argv and argv[0] == "gui" and "--dry-run" in argv:
+                    # Offline simulation must not create the GUI's persistent diagnostic log.
+                    return _run_installer(argv)
                 if child:
                     streams = [stack.enter_context(_child_stream(n, n == -10)) for n in (-10, -11, -12)]
                     sys.stdin, sys.stdout, sys.stderr = streams
@@ -449,7 +452,7 @@ def main(argv=None):
                 stack.enter_context(log)
                 sys.stdout = sys.stderr = log
                 sys.stdin = stack.enter_context(open(os.devnull, "r", encoding="utf-8"))
-                log.event("diskOS Installer GUI startup")
+                log.event("Sorane Installer GUI startup")
                 result = _run_installer(argv)
                 if result in (None, 0):
                     log.event("installer returned success")
@@ -476,7 +479,7 @@ def main(argv=None):
                         pass  # Diagnostics must not prevent the startup dialog.
             if child or fetch:
                 return 1  # Missing pipes never fall back to a GUI or a null gate.
-            _show_error(f"Could not start diskOS Installer:\n{reason}\n\nDetails: {log_path}\n"
+            _show_error(f"Could not start Sorane Installer:\n{reason}\n\nDetails: {log_path}\n"
                         "Use diskos-installer-cli.exe doctor for diagnostics.")
             return 1
     finally:

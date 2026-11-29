@@ -1,4 +1,4 @@
-# Install diskOS 1.2.3
+# Sorane Installer for diskOS 1.2.3
 
 [Home](../README.md) | [Tour](TOUR.md) | [Privacy](PRIVACY.md)
 
@@ -14,7 +14,7 @@ The installer builds an image locally from an official FiiO firmware archive. Se
   its matching official FiiO `.zip`; **Browse...** accepts a local copy for offline use.
   The installer decrypts and extracts its root filesystem locally.
 - A reliable USB cable and about 20 uninterrupted minutes.
-- **Python 3.8+** and the dependencies installed by `./install.sh` on Linux and source checkouts.
+- **Python 3.10+**, uv, and the dependencies installed by `./install.sh` on Linux and source checkouts.
   The macOS app and Windows release ZIP include Python and their tools.
 - USB access to mask-ROM device `a108:eaef`.
 - **Linux x86-64** (Debian, Ubuntu, Arch, CachyOS, Fedora), **macOS**, or
@@ -37,7 +37,7 @@ Build, save, and flash run under your user account.
 These packages and setup commands apply to Linux and source checkouts. For the
 macOS release app, follow [macOS](#macos). On Windows, follow [Windows](#windows).
 
-Install Python 3.8 or newer and the host packages before running setup. `tkinter` is needed for the graphical installer; the command line works without it. The setup script reports anything missing.
+Install Python 3.10 or newer, uv, and the host packages before running setup. `tkinter` is needed for the graphical installer; the command line works without it. The setup script reports anything missing.
 
 | Host | Python and GUI | USB and firmware tools |
 |---|---|---|
@@ -62,7 +62,7 @@ Install Python 3.8 or newer and the host packages before running setup. `tkinter
    right-click the download link and choose **Download Linked File**. The installer
    requires the original archive to verify its recorded checksum.
 4. Power off the Disc, hold **Volume Down**, and connect USB directly with a data
-   cable. The screen stays black in mask-ROM mode. Select **Install diskOS...**,
+   cable. The screen stays black in mask-ROM mode. Select **Install Sorane...**,
    read the confirmation and begin flashing. Keep the lid open and USB connected.
    The installer prevents sleep automatically during the flash and logs that it
    is active. Wait for successful verification before power-cycling the Disc.
@@ -95,14 +95,14 @@ inputs; the Apple Silicon release is the packaged path.
 
 For Linux and source checkouts, run these commands from the installer directory.
 
-The installer runs with your own **Python 3.8+**. The setup script creates a local virtual
-environment and installs four Python dependencies into it; nothing is installed system-wide.
+The installer runs with your own **Python 3.10+**. The setup script uses uv and the committed
+`uv.lock` to create a local environment; nothing is installed system-wide.
 
 ```bash
 ./install.sh
 ```
 
-The setup check reports missing components. Release bundles include native tools. A source checkout needs native tools built or installed separately.
+The setup check reports missing components. The locked GUI and TUI extras are installed for source checkouts. Release bundles include native tools. A source checkout needs native tools built or installed separately.
 
 After setup, run commands through `./diskos-installer`; it selects the local environment for you.
 
@@ -110,6 +110,17 @@ After setup, run commands through `./diskos-installer`; it selects the local env
 > A source checkout does not include the large host-native flash tools. Build them once using the
 > scripts in [native tools](../build/NATIVE_TOOLS.md). A prepared release bundle places them under
 > `vendor/<os>-<arch>/`.
+
+## Offline dry-run
+
+After source setup, simulate workflows without a Disc, USB access, network,
+elevation, firmware files, or persistent user state.
+
+Command: uv run --locked --offline --no-sync -- python -m diskos_installer dry-run --scenario install-success
+
+See the offline simulation and usage guide at
+docs/installer/README.md for all fixture outcomes and TUI launch
+instructions.
 
 ## Graphical installer
 
@@ -131,7 +142,7 @@ After setup, run commands through `./diskos-installer`; it selects the local env
    firmware readiness, and installer tools. It shows items needing attention and flash-mode help;
    **Refresh** checks again. Checklist warnings do not block the install; the installer validates
    the firmware and actual USB access before flashing.
-5. Select **Install diskOS...**. After building the image, the installer shows a confirmation
+5. Select **Install Sorane...**. After building the image, the installer shows a confirmation
    screen. Tick **I understand and will keep the USB cable connected until it finishes.**, then
    select **Begin flash (~20 min)**. The run screen shows elapsed time and progress; **Details**
    opens the log. Do not disconnect the cable or let the host sleep. The result screen gives
@@ -257,7 +268,7 @@ will not boot. Follow [RECOVERY.txt](../RECOVERY.txt), also included in the Wind
 | E102 | A required bundled component is missing. Obtain the complete matching installer package; keep its files together. Keep the log if it still fails. |
 | E103 | A native tool could not start. Follow the message: use an executable filesystem, supply the required libraries, or rebuild the matching tools. |
 | E104 | The image tools lack required compression or archive support. On Linux, if the bundled tools fail this check, the installer checks a complete pair of system `mksquashfs` and `unsquashfs` from `PATH` the same way and uses them; installing squashfs-tools with LZO support fixes it there. Otherwise use the complete matching package; report the error if it persists. |
-| E105 | A required firmware-decryption component cannot load. For a standalone app, obtain the complete package again. For a source run, install `requirements.txt` in the Python environment running the installer. |
+| E105 | A required firmware-decryption component cannot load. For a standalone app, obtain the complete package again. For a source run, run `uv sync --locked` in the project environment. |
 | E106 | macOS could not safely prepare its bundled tools. Move the app to a writable folder and reopen it; if still blocked, download and extract a fresh complete release. |
 | E110 | No connected Disc was found in mask-ROM mode. Power it off, hold **Volume Down**, and connect USB; the screen stays black. |
 | E111 | More than one boot-mode device was found. Disconnect the other Ingenic devices and leave only the Disc connected. |
@@ -474,7 +485,7 @@ written even when the writer fails closed.
 | **E1xx** | Environment or preflight; nothing was written |
 | E101 / E102 | Unsupported host or missing required component |
 | E103 | A native tool cannot execute; check the filesystem's execute permissions and required libraries |
-| E105 | pycryptodome AES dependency missing or cannot load. Source runs: install requirements.txt in the Python environment running the installer (Windows included). Standalone builds: re-download or rebuild with those requirements. Refused before firmware work or device steps |
+| E105 | pycryptodome AES dependency missing or cannot load. Source runs: run uv sync --locked in the project environment (Windows included). Standalone builds: re-download or rebuild with those requirements. Refused before firmware work or device steps |
 | E110-E113 | Mask-ROM device detection or USB permission problem (E113: seen but cannot be opened; the message gives the fix) |
 | E120-E122 | Image missing, wrong size, or not a squashfs |
 | E123 / E124 | Writer is not the exact bundled build, or its capacity differs from the image; refused before any NAND write |

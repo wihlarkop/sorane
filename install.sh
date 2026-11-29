@@ -3,8 +3,8 @@
 # Copyright (C) 2026 diskOS contributors
 # diskOS installer - one-time setup.
 #
-# Creates a local Python virtual environment (.venv) next to this script and installs the two
-# pip dependencies (pyusb, pycryptodome) into it. After this you run the tool with ./diskos-installer.
+# Uses uv and the committed uv.lock to create a local Python environment (.venv)
+# with the GUI and TUI extras. After this you run the tool with ./diskos-installer.
 #
 # What this does NOT install (they come from your system, not from us):
 #   - Python 3 itself            (install via your OS package manager if missing)
@@ -24,11 +24,6 @@ if [ "$(id -u)" = "0" ]; then
     exit 1
 fi
 
-# Scratch file for capturing venv-creation errors: created private + removed on exit, never a
-# fixed /tmp path (a predictable name in a world-writable dir invites a symlink attack).
-ERRTMP=$(mktemp "${TMPDIR:-/tmp}/diskos_venv.XXXXXX") || { echo "error: mktemp failed" >&2; exit 1; }
-trap 'rm -f "$ERRTMP"' EXIT INT TERM
-
 # ---- locate a usable Python 3 -------------------------------------------------
 PY=""
 if [ "$(uname -s)" = Darwin ]; then
@@ -37,14 +32,14 @@ if [ "$(uname -s)" = Darwin ]; then
 else
 for c in python3 python; do
     if command -v "$c" >/dev/null 2>&1; then
-        if "$c" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 8) else 1)' 2>/dev/null; then
+        if "$c" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 10) else 1)' 2>/dev/null; then
             PY=$(command -v "$c"); break
         fi
     fi
 done
 fi
 if [ -z "$PY" ]; then
-    echo "error: Python 3.8+ not found." >&2
+    echo "error: Python 3.10+ not found." >&2
     echo "  Arch/CachyOS:  sudo pacman -S python" >&2
     echo "  Debian/Ubuntu: sudo apt install python3 python3-venv" >&2
     echo "  Fedora:        sudo dnf install python3" >&2
@@ -52,33 +47,21 @@ if [ -z "$PY" ]; then
     exit 1
 fi
 echo "==> using $("$PY" --version 2>&1) at $PY"
-
-# ---- create the venv ----------------------------------------------------------
-if [ ! -x "$HERE/.venv/bin/python" ] && [ ! -x "$HERE/.venv/Scripts/python.exe" ]; then
-    echo "==> creating virtual environment in .venv/"
-    if ! "$PY" -m venv "$HERE/.venv" 2>"$ERRTMP"; then
-        echo "error: could not create the virtual environment:" >&2
-        sed 's/^/  /' "$ERRTMP" >&2 2>/dev/null || true
-        echo "  Debian/Ubuntu often needs: sudo apt install python3-venv" >&2
-        echo "  Arch/CachyOS: python includes venv in core package (reinstall: sudo pacman -S python)" >&2
-        exit 1
-    fi
-else
-    echo "==> reusing existing .venv/"
-fi
-VENV_PY="$HERE/.venv/bin/python"
-[ -x "$VENV_PY" ] || VENV_PY="$HERE/.venv/Scripts/python.exe"   # windows layout
-
-# A stale venv can still point at Apple's old Tk even after selecting a new Python.
-if [ "$(uname -s)" = Darwin ] && ! macos_python_ok "$VENV_PY"; then
-    echo 'error: existing .venv uses missing or old Tk. Rename .venv to .venv-old, then re-run ./install.sh.' >&2
+UV=$(command -v uv || true)
+if [ -z "$UV" ]; then
+    echo "error: uv is required. Install uv from https://docs.astral.sh/uv/getting-started/installation/" >&2
     exit 1
 fi
+echo "==> syncing locked GUI and TUI dependencies with uv"
+"$UV" sync --locked --python "$PY" --extra gui --extra tui
+VENV_PY="$HERE/.venv/bin/python"
+[ -x "$VENV_PY" ] || VENV_PY="$HERE/.venv/Scripts/python.exe"
 
-# ---- install pinned dependencies ---------------------------------------------
-echo "==> installing dependencies (pyusb, pycryptodome, certifi, platformdirs)"
-"$VENV_PY" -m pip install --upgrade pip >/dev/null 2>&1 || true
-"$VENV_PY" -m pip install -r "$HERE/requirements.txt"
+# A stale venv can still point at Apple's old Tk after Python selection.
+if [ "$(uname -s)" = Darwin ] && ! macos_python_ok "$VENV_PY"; then
+    echo 'error: existing .venv uses missing or old Tk. Rename .venv to .venv-old, then re-run setup.' >&2
+    exit 1
+fi
 
 # ---- capability checks (warn, do not fail) -----------------------------------
 echo "==> checking optional system components"

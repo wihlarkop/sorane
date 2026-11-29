@@ -22,6 +22,7 @@ import tempfile
 from diskos_installer import (__version__, bundle, errors, flasher, imagebuild,
                               platform_probe, service, state, ui)
 from diskos_installer.reporter import CLIReporter
+from diskos_installer.application.simulation import SCENARIOS
 
 
 # --- single-run lock so two installers can't touch the ONE physical device at once. It must be
@@ -73,7 +74,7 @@ class _Lock:
             if result not in (0, 0x80):  # abandoned mutex is acquired after owner death
                 self.api.CloseHandle(self.handle)
                 self.handle = None
-                raise SystemExit("another installer is running or the run-lock is unavailable")
+                raise SystemExit("another Sorane Installer is running or the run-lock is unavailable")
             return self
         import fcntl
         import stat as _stat
@@ -121,7 +122,7 @@ def _set_phase(st, phase):
 
 
 def cmd_doctor(args):
-    ui.step("diskOS installer - doctor")
+    ui.step("Sorane Installer - doctor")
     o, a = platform_probe.host()
     dname = platform_probe.distro_name()
     host_desc = f"{o}-{a}" + (f" ({dname})" if dname else "")
@@ -271,6 +272,24 @@ def cmd_restore_stock(args):
     return 0 if r.get("ok") else (3 if r.get("aborted") else 1)
 
 
+def cmd_tui(args):
+    """Launch the interactive terminal frontend; it locks only real operations."""
+    from diskos_installer import tui
+    return tui.main(initial_page="dry-run" if args.dry_run else "overview")
+
+
+def tui_main():
+    """Console-script entry point for the optional Textual frontend."""
+    return main(["tui", *sys.argv[1:]])
+
+
+def cmd_dry_run(args):
+    """Run a deterministic simulation without a lock, device probe, or production effects."""
+    result = service.run_simulation(args.scenario, CLIReporter())
+    # Failure and recovery outcomes are expected fixture results, not command failures.
+    return 0 if result.get("simulated") else 1
+
+
 def cmd_remove(args):
     def confirm(summary):
         ui.warn(summary.get("consequence", ""))
@@ -295,12 +314,22 @@ def cmd_remove(args):
 
 def build_parser():
     p = argparse.ArgumentParser(prog="diskos-installer",
-                                description="Standalone diskOS installer for the FiiO Snowsky Disc.")
+                                description="Sorane Installer for the FiiO SNOWSKY DISC (powered by diskOS).")
     p.add_argument("--version", action="version", version=f"diskos-installer {__version__}")
     # no subcommand -> GUI (running ./diskos-installer with no arguments); subcommands = CLI
     sub = p.add_subparsers(dest="cmd", required=False)
 
-    sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    gui_cmd = sub.add_parser("gui", help="launch the graphical installer (also the default with no arguments)")
+    gui_cmd.add_argument("--dry-run", action="store_true",
+                         help="start directly in offline simulation; no lock, device probe, or user-state log")
+    tui_cmd = sub.add_parser("tui", help="launch the interactive terminal installer")
+    tui_cmd.add_argument("--dry-run", action="store_true",
+                         help="start in offline simulation-only mode; no lock, probes, or production state")
+    tui_cmd.set_defaults(func=cmd_tui)
+    dry = sub.add_parser("dry-run", help="simulate an installer workflow offline; never accesses a device")
+    dry.add_argument("--scenario", choices=[scenario.key for scenario in SCENARIOS],
+                     default="install-success", help="deterministic fixture scenario")
+    dry.set_defaults(func=cmd_dry_run)
 
     d = sub.add_parser("doctor", help="report host, bundled tools, device, and state")
     d.set_defaults(func=cmd_doctor)
@@ -361,6 +390,12 @@ def _main(argv=None):
     if child_args and child_args[0] == firmware_fetch.MODE:  # acquisition helper: no GUI, no lock
         return firmware_fetch.helper_main(child_args)
     args = build_parser().parse_args(argv)
+    # Simulation intentionally bypasses the device lock and all production probes.
+    if getattr(args, "cmd", None) in ("dry-run", "tui"):
+        return args.func(args)
+    if getattr(args, "cmd", None) == "gui" and args.dry_run:
+        from diskos_installer import gui
+        return gui.main(initial_section="dry-run")
     # no subcommand, or 'gui' -> launch the graphical installer (under the lock)
     if getattr(args, "cmd", None) in (None, "gui"):
         from diskos_installer import gui
