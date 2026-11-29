@@ -717,56 +717,56 @@ static const setting_t TABLE[] = {
     { "Playback", "Playing music", "Play Through Folders", ST_TOGGLE, "folder_jump", 0,1,1, NULL, 0, NULL, apply_folder_jump, 0 },
     { "Playback", "Bedtime", "Sleep Timer", ST_CYCLER, "sleep_idx", 0,0,0, OPT_SLEEP, 6, NULL, apply_sleep, 0 },
     { "Playback", "Bedtime", "When Sleep Ends", ST_CYCLER, "sleep_action", 0,0,0, OPT_SLEEP_ACT, 2, NULL, NULL, POWER_SLEEP_PAUSE },
-    /* ---- Audio ---- */
-    { "Audio", "Equalizer", "Equalizer",   ST_CHOICE, "eq_preset", 0,0,0, OPT_EQ,  21, NULL, apply_eq,   0 },
-    { "Audio", "Equalizer", "Custom EQ",    ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_eq_custom, 0 },
-    { "Audio", "Sound", "Gain",        ST_TOGGLE, "audio_gain",   0,0,0, OPT_GAIN, 2, NULL, apply_gain, 0,
+    /* ---- Sound ---- */
+    { "Sound", "Equalizer", "Equalizer",   ST_CHOICE, "eq_preset", 0,0,0, OPT_EQ,  21, NULL, apply_eq,   0 },
+    { "Sound", "Equalizer", "Custom EQ",    ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_eq_custom, 0 },
+    { "Sound", "Sound", "Gain",        ST_TOGGLE, "audio_gain",   0,0,0, OPT_GAIN, 2, NULL, apply_gain, 0,
       "For demanding headphones" },
-    { "Audio", "Sound", "DAC Filter",  ST_CYCLER, "audio_filter", 0,0,0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
+    { "Sound", "Sound", "DAC Filter",  ST_CYCLER, "audio_filter", 0,0,0, OPT_DFILTER, 6, NULL, apply_dac_filter, 1,
       "Digital filter shape" },
-    { "Audio", "Sound", "ReplayGain",  ST_CYCLER, "replay_gain",  0,0,0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
+    { "Sound", "Sound", "ReplayGain",  ST_CYCLER, "replay_gain",  0,0,0, OPT_REPLAYGAIN, 3, NULL, apply_replay_gain, 0,
       "Evens out track volume" },
-    { "Audio", "Sound", "DRE",         ST_TOGGLE, "audio_dre",    0,0,0, OPT_DRE, 2, NULL, apply_dre, 1,
+    { "Sound", "Sound", "DRE",         ST_TOGGLE, "audio_dre",    0,0,0, OPT_DRE, 2, NULL, apply_dre, 1,
       "Dynamic Range Enhancement" },
-    { "Audio", "Sound", "Gapless",     ST_TOGGLE, "gapless",      0,0,0, OPT_DRE, 2, NULL, apply_gapless, 0 },
+    { "Sound", "Sound", "Gapless",     ST_TOGGLE, "gapless",      0,0,0, OPT_DRE, 2, NULL, apply_gapless, 0 },
 #ifdef DISKOS_TEST_OUTPUTS   /* device-unverified: test builds only */
-    { "Audio", "Sound", "SPDIF Output", ST_TOGGLE, "spdif",   0,1,1, NULL,0, NULL, apply_spdif, 0 },
+    { "Sound", "Sound", "SPDIF Output", ST_TOGGLE, "spdif",   0,1,1, NULL,0, NULL, apply_spdif, 0 },
 #endif
-    { "Audio", "Output limits", "Max Volume",  ST_SLIDER, "max_vol",      10,120,5, NULL,0, NULL, apply_maxvol, 120 },
-    { "Audio", "Output limits", "Balance",     ST_SLIDER, "balance",      -10,10,1, NULL,0, NULL, apply_balance, 0 },
-    /* ---- Network ---- */
-    { "Network", NULL, "Wi-Fi",       ST_ACTION, NULL, 0,0,0, NULL,0, NULL, apply_wifi, 0 },   /* radio row: inline power switch */
-    { "Network", NULL, "Bluetooth", ST_ACTION, NULL, 0,0,0, NULL,0, NULL, apply_bt, 0 },          /* radio row: inline power switch */
-    { "Network", NULL, "Bluetooth Codec", ST_CYCLER, "bt_codec", 0,0,0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0 },
-    { "Network", NULL, "Device name", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, dnui_open, 0 },
-    { "Network", NULL, "Bluetooth name", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_bluetooth_name, 0 },
-    { "Network", NULL, "Audio Source", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_workmode, 0 },
-    /* ---- Display ---- */
-    { "Display", "Screen", "Brightness",  ST_SLIDER, "brightness", 4,40,2, NULL,0, NULL, apply_brightness_row, 16 },
-    { "Display", "Screen", "Font Size",   ST_CYCLER, "font_size", 0,0,0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1 },
-    { "Display", "Screen", "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0,0,0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0 },
-    { "Display", "Screen", "Outdoor Mode", ST_TOGGLE, "outdoor",  0,1,1, NULL, 0, NULL, apply_outdoor, 0 },
-    { "Display", "Appearance", "Theme",       ST_CHOICE, "theme_preset", 0,0,0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, 0 },
-    { "Display", "Appearance", "Appearance",  ST_CYCLER, "theme_variant", 0,0,0, OPT_APPEARANCE, 2, NULL, apply_appearance, 0 },
-    { "Display", "Appearance", "Accent Colour", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0 },
-    { "Display", "Appearance", "Animations",  ST_TOGGLE, "anim",      0,1,1, NULL, 0, NULL, apply_anim, 1 },
-    { "Display", "Music and Home", "Now Playing", ST_CYCLER, "np_style",   0,0,0, OPT_NPSTYLE, 2, NULL, apply_np_style, 0 },
-    { "Display", "Music and Home", "Weather on Home", ST_TOGGLE, "weather_on", 0,1,1, NULL, 0, NULL, apply_weather, 1 },
-    { "Display", "Screensaver", "Screensaver", ST_CYCLER, "saver_idx",  0,0,0, OPT_POWER, 5, NULL, NULL, 2 },
-    { "Display", "Screensaver", "Saver Style", ST_CHOICE, "saver_style", 0,0,0, OPT_SAVERSTYLE, 7, NULL, NULL, 0 },
-    { "Display", "Screensaver", "Screen Off",  ST_CYCLER, "screenoff_idx", 0,0,0, OPT_POWER, 5, NULL, NULL, 3 },
-    /* ---- Library ---- */
-    { "Library", "Browsing", "Artists",     ST_CYCLER, "artist_class", 0,0,0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0 },
-    { "Library", "Browsing", "Track Numbers", ST_TOGGLE, "track_numbers", 0,1,1, NULL, 0, NULL, apply_track_numbers, 0 },
-    { "Library", "Browsing", "Album View",  ST_CYCLER, "album_view", 0,0,0, OPT_ALBUMVIEW, 2, NULL, NULL, 0 },
-    { "Library", "Artwork and lyrics", "Online Album Art", ST_TOGGLE, "online_art", 0,1,1, NULL, 0, NULL, apply_online_art, 0 },
-    { "Library", "Artwork and lyrics", "Album Art Cache", ST_CYCLER, "artcache", 0,0,0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
+    { "Sound", "Output limits", "Max Volume",  ST_SLIDER, "max_vol",      10,120,5, NULL,0, NULL, apply_maxvol, 120 },
+    { "Sound", "Output limits", "Balance",     ST_SLIDER, "balance",      -10,10,1, NULL,0, NULL, apply_balance, 0 },
+    /* ---- Connectivity ---- */
+    { "Connectivity", NULL, "Wi-Fi",       ST_ACTION, NULL, 0,0,0, NULL,0, NULL, apply_wifi, 0 },   /* radio row: inline power switch */
+    { "Connectivity", NULL, "Bluetooth", ST_ACTION, NULL, 0,0,0, NULL,0, NULL, apply_bt, 0 },          /* radio row: inline power switch */
+    { "Connectivity", NULL, "Bluetooth Codec", ST_CYCLER, "bt_codec", 0,0,0, BT_CODEC_LABEL, BT_CODEC_N, NULL, apply_bt_codec, 0 },
+    { "Connectivity", NULL, "Device name", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, dnui_open, 0 },
+    { "Connectivity", NULL, "Bluetooth name", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_bluetooth_name, 0 },
+    { "Connectivity", NULL, "Audio Source", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_workmode, 0 },
+    /* ---- Appearance ---- */
+    { "Appearance", "Screen", "Brightness",  ST_SLIDER, "brightness", 4,40,2, NULL,0, NULL, apply_brightness_row, 16 },
+    { "Appearance", "Screen", "Font Size",   ST_CYCLER, "font_size", 0,0,0, OPT_FONTSIZE, 3, NULL, apply_font_size, 1 },
+    { "Appearance", "Screen", "Screen Rotation", ST_CYCLER, CTL_CFG_ROT, 0,0,0, OPT_ROTATION, CTL_ROT_N, NULL, apply_screen_rot, 0 },
+    { "Appearance", "Screen", "Outdoor Mode", ST_TOGGLE, "outdoor",  0,1,1, NULL, 0, NULL, apply_outdoor, 0 },
+    { "Appearance", "Appearance", "Theme",       ST_CHOICE, "theme_preset", 0,0,0, theme_preset_names, THEME_PRESET_COUNT, NULL, apply_theme_preset, 0 },
+    { "Appearance", "Appearance", "Appearance",  ST_CYCLER, "theme_variant", 0,0,0, OPT_APPEARANCE, 2, NULL, apply_appearance, 0 },
+    { "Appearance", "Appearance", "Accent Colour", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_colorpick, 0 },
+    { "Appearance", "Appearance", "Animations",  ST_TOGGLE, "anim",      0,1,1, NULL, 0, NULL, apply_anim, 1 },
+    { "Appearance", "Music and Home", "Now Playing", ST_CYCLER, "np_style",   0,0,0, OPT_NPSTYLE, 2, NULL, apply_np_style, 0 },
+    { "Appearance", "Music and Home", "Weather on Home", ST_TOGGLE, "weather_on", 0,1,1, NULL, 0, NULL, apply_weather, 1 },
+    { "Appearance", "Screensaver", "Screensaver", ST_CYCLER, "saver_idx",  0,0,0, OPT_POWER, 5, NULL, NULL, 2 },
+    { "Appearance", "Screensaver", "Saver Style", ST_CHOICE, "saver_style", 0,0,0, OPT_SAVERSTYLE, 7, NULL, NULL, 0 },
+    { "Appearance", "Screensaver", "Screen Off",  ST_CYCLER, "screenoff_idx", 0,0,0, OPT_POWER, 5, NULL, NULL, 3 },
+    /* ---- Music Library ---- */
+    { "Music Library", "Browsing", "Artists",     ST_CYCLER, "artist_class", 0,0,0, OPT_ARTISTCLASS, 2, NULL, apply_artist_class, 0 },
+    { "Music Library", "Browsing", "Track Numbers", ST_TOGGLE, "track_numbers", 0,1,1, NULL, 0, NULL, apply_track_numbers, 0 },
+    { "Music Library", "Browsing", "Album View",  ST_CYCLER, "album_view", 0,0,0, OPT_ALBUMVIEW, 2, NULL, NULL, 0 },
+    { "Music Library", "Artwork and lyrics", "Online Album Art", ST_TOGGLE, "online_art", 0,1,1, NULL, 0, NULL, apply_online_art, 0 },
+    { "Music Library", "Artwork and lyrics", "Album Art Cache", ST_CYCLER, "artcache", 0,0,0, OPT_ARTCACHE, 3, NULL, apply_artcache, 0,
       "Loads covers in advance" },
-    { "Library", "Artwork and lyrics", "Online Lyrics", ST_TOGGLE, "online_lyrics", 0,1,1, NULL, 0, NULL, NULL, 1 },
-    { "Library", "Maintenance", "Tag Encoding", ST_CYCLER, "old_tags", 0,0,0, OPT_OLDTAGS, 3, NULL, apply_old_tags, OLD_TAGS_AUTO,
+    { "Music Library", "Artwork and lyrics", "Online Lyrics", ST_TOGGLE, "online_lyrics", 0,1,1, NULL, 0, NULL, NULL, 1 },
+    { "Music Library", "Maintenance", "Tag Encoding", ST_CYCLER, "old_tags", 0,0,0, OPT_OLDTAGS, 3, NULL, apply_old_tags, OLD_TAGS_AUTO,
       "Text encoding of old tags" },
-    { "Library", "Maintenance", "Rescan Library", ST_ACTION, NULL, 0,0,0, NULL,0, "Scan", apply_rescan, 0 },
-    { "Library", "Maintenance", "Import Playlists", ST_ACTION, NULL, 0,0,0, NULL,0, "Import", apply_import_m3u, 0 },
+    { "Music Library", "Maintenance", "Rescan Library", ST_ACTION, NULL, 0,0,0, NULL,0, "Scan", apply_rescan, 0 },
+    { "Music Library", "Maintenance", "Import Playlists", ST_ACTION, NULL, 0,0,0, NULL,0, "Import", apply_import_m3u, 0 },
     /* ---- Controls ---- */
     { "Controls", NULL, "Quick Settings", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_qsconfig, 0 },
     { "Controls", NULL, "Vol Keys: Press", ST_CYCLER, "key_single", 0,0,0, OPT_VOLKEY, 2, NULL, apply_key_single, CTL_ACT_VOLUME },
@@ -776,21 +776,21 @@ static const setting_t TABLE[] = {
     /* ---- Battery & Power ---- */
     { "Battery & Power", NULL, "Charging Limit", ST_TOGGLE, "charge_protect", 0,1,1, NULL, 0, NULL, apply_charge_protect, 0 },
     { "Battery & Power", NULL, "Idle Power-off", ST_CYCLER, "idle_off_idx", 0,0,0, OPT_IDLE_OFF, POWER_IDLE_N, NULL, NULL, 0 },
-    /* ---- Device ---- */
-    { "Device", "Language and clock", "Language",    ST_CHOICE, "language", 0,0,0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN },
-    { "Device", "Language and clock", "Automatic Time", ST_TOGGLE, "auto_time", 0,1,1, NULL, 0, NULL, apply_auto_time, 1 },
-    { "Device", "Language and clock", "Set Date & Time", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_datetime, 0 },
-    { "Device", "Language and clock", "Time Zone",   ST_CHOICE, "tz_idx", 0,0,0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0 },
-    { "Device", "Language and clock", "24-Hour Time", ST_TOGGLE, "time_24h",  0,1,1, NULL, 0, NULL, apply_time, 1 },
-    { "Device", "Startup", "Default UI",  ST_CYCLER, "boot_default", 0,0,0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0 },
-    { "Device", "Information", "Device Info", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_about_open, 0 },
-    { "Device", "Updates", "Allow diskOS Updates", ST_TOGGLE, "ota_allow", 0,1,1, NULL, 0, NULL, system_ota_allow_changed, 1 },
-    { "Device", "Updates", "Automatic Update Checks", ST_TOGGLE, "ota_auto", 0,1,1, NULL, 0, NULL, system_ota_auto_changed, 0 },
-    { "Device", "Updates", "Update diskOS", ST_ACTION, NULL, 0,0,0, NULL,0, "Check", system_check_update_open, 0 },
-    { "Device", "Updates", "Stock Update Guide", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_update_sd_open, 0 },
-    { "Device", "Maintenance", "Restart",     ST_ACTION, NULL, 0,0,0, NULL,0, "Restart", apply_restart, 0 },
-    { "Device", "Maintenance", "Reset diskOS Settings", ST_ACTION, NULL, 0,0,0, NULL,0, "Reset", system_reset_open, 0 },
-    { "Device", "Maintenance", "Debug Mode",  ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_debug_mode, 0 },
+    /* ---- System ---- */
+    { "System", "Language and clock", "Language",    ST_CHOICE, "language", 0,0,0, i18n_lang_names, LANG_COUNT, NULL, apply_language, LANG_EN },
+    { "System", "Language and clock", "Automatic Time", ST_TOGGLE, "auto_time", 0,1,1, NULL, 0, NULL, apply_auto_time, 1 },
+    { "System", "Language and clock", "Set Date & Time", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_open_datetime, 0 },
+    { "System", "Language and clock", "Time Zone",   ST_CHOICE, "tz_idx", 0,0,0, TZ_LABEL, TZ_COUNT, NULL, apply_timezone, 0 },
+    { "System", "Language and clock", "24-Hour Time", ST_TOGGLE, "time_24h",  0,1,1, NULL, 0, NULL, apply_time, 1 },
+    { "System", "Startup", "Default UI",  ST_CYCLER, "boot_default", 0,0,0, OPT_BOOTDEF, 2, NULL, apply_boot_default, 0 },
+    { "System", "Information", "Device Info", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_about_open, 0 },
+    { "System", "Updates", "Allow diskOS Updates", ST_TOGGLE, "ota_allow", 0,1,1, NULL, 0, NULL, system_ota_allow_changed, 1 },
+    { "System", "Updates", "Automatic Update Checks", ST_TOGGLE, "ota_auto", 0,1,1, NULL, 0, NULL, system_ota_auto_changed, 0 },
+    { "System", "Updates", "Update diskOS", ST_ACTION, NULL, 0,0,0, NULL,0, "Check", system_check_update_open, 0 },
+    { "System", "Updates", "Stock Update Guide", ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, system_update_sd_open, 0 },
+    { "System", "Maintenance", "Restart",     ST_ACTION, NULL, 0,0,0, NULL,0, "Restart", apply_restart, 0 },
+    { "System", "Maintenance", "Reset diskOS Settings", ST_ACTION, NULL, 0,0,0, NULL,0, "Reset", system_reset_open, 0 },
+    { "System", "Maintenance", "Debug Mode",  ST_ACTION, NULL, 0,0,0, NULL,0, LV_SYMBOL_RIGHT, apply_debug_mode, 0 },
 };
 #define N_SETTINGS ((int)(sizeof(TABLE)/sizeof(TABLE[0])))
 
@@ -876,6 +876,8 @@ static const char *val_text(const setting_t *s, char *buf, int n){
     if(theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "theme_variant")) return "Light (Outdoor)";
     if(theme_outdoor() && s->cfg_key && !strcmp(s->cfg_key, "brightness")) return "Full (Outdoor)";
     int v = get_val(s);
+    if(s->cfg_key && !strcmp(s->cfg_key, "theme_variant") && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"))
+        return tr(v ? "Daylight" : "Night");
     switch(s->type){
         case ST_TOGGLE:   return tr(v?"On":"Off");
         case ST_SLIDER:   fmt_slider(s, v, buf, n); break;
@@ -932,14 +934,44 @@ static lv_obj_t *g_detail_root;
 static lv_obj_t *g_setlist_root;            /* SCR_SETLIST root: one category's rows, rebuilt per entry */
 static lv_obj_t *g_setlist_list;            /* current column; old-list delete events must not reset its offset */
 static const char *g_active_group;          /* which category SCR_SETLIST is currently showing */
-/* Category order for the top-level Settings screen (must match the group strings used in TABLE). */
-static const char *const GROUPS[] = { "Playback", "Audio", "Network", "Display", "Library", "Controls", "Battery & Power", "Device" };
-#define N_GROUPS ((int)(sizeof(GROUPS)/sizeof(GROUPS[0])))
+/* Open Sky gets the reorganized destinations; diskOS keeps its original category labels and order. */
+static const char *const GROUPS_OPEN[] = { "Playback", "Sound", "Appearance", "Connectivity", "Music Library", "Controls", "Battery & Power", "System" };
+static const char *const GROUPS_DISKOS[] = { "Playback", "Audio", "Network", "Display", "Library", "Controls", "Battery & Power", "Device" };
+#define N_GROUPS ((int)(sizeof(GROUPS_OPEN)/sizeof(GROUPS_OPEN[0])))
 static int32_t g_group_scroll[N_GROUPS];     /* returning from a detail keeps each category's place */
 
+static int is_opensky_theme(void);
+static const char *const *settings_groups(void){ return is_opensky_theme() ? GROUPS_OPEN : GROUPS_DISKOS; }
+static const char *group_for_theme(const char *group){
+    if(!group || is_opensky_theme()) return group;
+    if(!strcmp(group, "Sound")) return "Audio";
+    if(!strcmp(group, "Appearance")) return "Display";
+    if(!strcmp(group, "Connectivity")) return "Network";
+    if(!strcmp(group, "Music Library")) return "Library";
+    if(!strcmp(group, "System")) return "Device";
+    return group;
+}
+
 static int active_group_index(void){
-    for(int i = 0; i < N_GROUPS; i++) if(g_active_group == GROUPS[i]) return i;
+    const char *const *groups = settings_groups();
+    for(int i = 0; i < N_GROUPS; i++) if(g_active_group && !strcmp(g_active_group, groups[i])) return i;
     return -1;
+}
+
+static const char *group_hint(int group, char *buf, size_t n){
+    static const char *const HINTS[N_GROUPS] = {
+        "Sleep timer", "EQ and output", "Daylight", "Wi-Fi", "Browsing and art",
+        "Quick shortcuts", "Charging and idle", "Date and time"
+    };
+    if(group == 2){
+        int v = cfg_get_int("theme_variant", 1);
+        return tr(theme_outdoor() ? "Daylight" : (v ? "Daylight" : "Night"));
+    }
+    if(group == 3){
+        lv_snprintf(buf, n, "Wi-Fi %s", tr(wifi_control_on() ? "On" : "Off"));
+        return buf;
+    }
+    return tr(HINTS[group]);
 }
 
 static void setlist_scroll_cb(lv_event_t *e){
@@ -1107,8 +1139,7 @@ void setting_detail_refresh(void){
         lv_obj_add_event_cb(sl, detail_slider_release_cb, LV_EVENT_RELEASED, NULL);
         lv_obj_add_event_cb(sl, detail_slider_release_cb, LV_EVENT_PRESS_LOST, NULL);
     } else if(s->type == ST_CHOICE){
-        /* every option as a row; the current one ticked. Themes also show three colour dots (background, surface,
-         * accent) in the current Dark/Light variant, so each can be judged before picking. */
+        /* every option as a row; the current one ticked. Theme options are grouped without changing preset IDs. */
         lv_obj_t *list = make_list(g_detail_root);
         if(s->opts == i18n_lang_names) lv_obj_set_height(list, 215);
         int is_theme = !strcmp(s->cfg_key, "theme_preset");
@@ -1117,10 +1148,23 @@ void setting_detail_refresh(void){
         if(is_saver && !is_opensky_theme() && v == 6) v = 3;  /* Open Sky is unavailable elsewhere; show the resolver's Digital fallback. */
         lv_obj_t *sel = NULL;
         for(int i = 0; i < option_count; i++){
+            int option = is_theme ? (i == 0 ? THEME_PRESET_COUNT - 1 : i - 1) : i;
+            if(is_theme && (i == 0 || i == 1)){
+                lv_obj_t *heading = lv_label_create(list);
+                kit_section(heading);
+                lv_obj_clear_flag(heading, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+                lv_label_set_text(heading, tr(i == 0 ? "Sorane" : "diskOS"));
+                lv_obj_set_width(heading, 268);
+                lv_obj_set_height(heading, lv_font_get_line_height(TF(UI_12)) + (i == 0 ? 0 : 18));
+                lv_obj_set_style_pad_left(heading, 18, 0);
+                lv_obj_set_style_pad_top(heading, i == 0 ? 0 : 18, 0);
+                lv_obj_set_style_text_font(heading, TF(UI_12), 0);
+                lv_obj_set_style_text_color(heading, TC(TEXT_SECONDARY), 0);
+            }
             lv_obj_t *row = setting_card(list);
-            int cur = (i == v);
+            int cur = (option == v);
             if(cur) lv_obj_set_style_bg_color(row, TC(SURFACE_SELECTED), 0);
-            ui_on(row, detail_choice_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i, "settings.detail_choice", UI_CORE);
+            ui_on(row, detail_choice_cb, LV_EVENT_CLICKED, (void*)(intptr_t)option, "settings.detail_choice", UI_CORE);
             if(is_theme) kit_row_layout(row, KIT_ROW_SWATCH);
             int x = 18;
             if(is_theme){
@@ -1133,14 +1177,17 @@ void setting_detail_refresh(void){
                     lv_obj_align(dot, LV_ALIGN_LEFT_MID, x + k * 12, 0);
                     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
                     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-                    lv_obj_set_style_bg_color(dot, theme_preset_color(i, DOTS[k]), 0);
+                    lv_obj_set_style_bg_color(dot, theme_preset_color(option, DOTS[k]), 0);
                     lv_obj_set_style_border_width(dot, 1, 0);
                     lv_obj_set_style_border_color(dot, TC(BORDER_STRONG), 0);
                 }
                 x += 3 * 12 + 14;
             }
             lv_obj_t *lbl = lv_label_create(row);
-            lv_label_set_text(lbl, tr(s->opts[i]));
+            const char *choice_label = s->opts[option];
+            if(s->cfg_key && !strcmp(s->cfg_key, "theme_variant") && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"))
+                choice_label = option ? "Daylight" : "Night";
+            lv_label_set_text(lbl, tr(choice_label));
             lv_obj_align(lbl, LV_ALIGN_LEFT_MID, x, 0);
             lv_obj_set_style_text_font(lbl, s->opts == i18n_lang_names ? TF(USER_16) : TF(UI_16), 0);   /* native names: any script */
             lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
@@ -1581,14 +1628,29 @@ static void cat_cb(lv_event_t *e){
     if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
     int gi = (int)(uintptr_t)lv_event_get_user_data(e);
     if(gi<0 || gi>=N_GROUPS) return;
-    g_active_group = GROUPS[gi];
+    g_active_group = settings_groups()[gi];
     screen_show(SCR_SETLIST);   /* transition() rebuilds the rows via setlist_refresh */
 }
 
 /* open one category's rows by its name (deep links, host tests); no-op for an unknown name */
 void setlist_open(const char *group){
+    /* Deep links from either naming scheme resolve to this theme's visible category name. */
+    if(group && is_opensky_theme()){
+        if(!strcmp(group, "Audio")) group = "Sound";
+        else if(!strcmp(group, "Network")) group = "Connectivity";
+        else if(!strcmp(group, "Display")) group = "Appearance";
+        else if(!strcmp(group, "Library")) group = "Music Library";
+        else if(!strcmp(group, "Device")) group = "System";
+    }else if(group){
+        if(!strcmp(group, "Sound")) group = "Audio";
+        else if(!strcmp(group, "Connectivity")) group = "Network";
+        else if(!strcmp(group, "Appearance")) group = "Display";
+        else if(!strcmp(group, "Music Library")) group = "Library";
+        else if(!strcmp(group, "System")) group = "Device";
+    }
+    const char *const *groups = settings_groups();
     for(int gi = 0; group && gi < N_GROUPS; gi++)
-        if(!strcmp(GROUPS[gi], group)){ g_active_group = GROUPS[gi]; screen_show(SCR_SETLIST); return; }
+        if(!strcmp(groups[gi], group)){ g_active_group = groups[gi]; screen_show(SCR_SETLIST); return; }
 }
 
 void settings_create(lv_obj_t *root){
@@ -1597,17 +1659,31 @@ void settings_create(lv_obj_t *root){
     ui_header_cb(root, "Settings", list_back_cb);   /* shared header */
 
     lv_obj_t *list = make_list(root);
+    const char *const *groups = settings_groups();
     for(int g=0; g<N_GROUPS; g++){
         lv_obj_t *row = setting_card(list);
         ui_on(row, cat_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)g, "settings.cat", UI_CORE);
 
         lv_obj_t *lbl = lv_label_create(row);
-        lv_label_set_text(lbl, tr(GROUPS[g]));
+        lv_label_set_text(lbl, tr(groups[g]));
         lv_obj_set_pos(lbl, 18, 15);
-        lv_obj_set_width(lbl, 210);
+        int opensky = is_opensky_theme();
+        lv_obj_set_width(lbl, opensky ? 140 : 210);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_font(lbl, TF(UI_16), 0);
         lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
+
+        if(opensky){
+            lv_obj_t *hint = lv_label_create(row);
+            char summary[32];
+            lv_label_set_text(hint, group_hint(g, summary, sizeof summary));
+            lv_obj_align(hint, LV_ALIGN_LEFT_MID, 156, 0);
+            lv_obj_set_width(hint, 78);
+            lv_label_set_long_mode(hint, LV_LABEL_LONG_DOT);
+            lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_RIGHT, 0);
+            lv_obj_set_style_text_font(hint, TF(UI_12), 0);
+            lv_obj_set_style_text_color(hint, TC(TEXT_SECONDARY), 0);
+        }
 
         lv_obj_t *ch = lv_label_create(row);   /* drill-down chevron */
         lv_obj_clear_flag(ch, LV_OBJ_FLAG_CLICKABLE);
@@ -1731,7 +1807,7 @@ void setlist_refresh(void){
     if(!strcmp(g_active_group, "Battery & Power")) setlist_battery_summary(list);
     for(int i=0;i<N_SETTINGS;i++){
         const setting_t *s = &TABLE[i];
-        if(strcmp(s->group, g_active_group)) continue;   /* only rows in this category */
+        if(strcmp(group_for_theme(s->group), g_active_group)) continue;   /* only rows in this category */
         if(s->section && (!section || strcmp(section, s->section))) setlist_heading(list, s->section, lv_obj_get_child_count(list) == 0);
         section = s->section;
         const radio_row_t *rr = radio_row((const void *)s->apply);
@@ -1741,7 +1817,7 @@ void setlist_refresh(void){
         ui_on(row, rr ? radio_row_cb : row_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i, "settings.row", UI_CORE);
 
         lv_obj_t *lbl = lv_label_create(row);
-        lv_label_set_text(lbl, tr(s->label));
+        lv_label_set_text(lbl, tr((s->apply == apply_qsconfig && is_opensky_theme()) ? "Quick shortcuts" : s->label));
         lv_obj_set_pos(lbl, 18, 6);
         lv_obj_set_size(lbl, 232, 20);
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
@@ -1905,8 +1981,8 @@ static void settings_reveal_row(int idx){
 /* host tests: the table as the page builder reads it (see tests/host/test_settings_reorg.py) */
 int settings_host_row(int i, const char **group, const char **section, const char **label, const char **key){
     if(i < 0 || i >= N_SETTINGS) return 0;
-    *group = TABLE[i].group; *section = TABLE[i].section; *label = TABLE[i].label; *key = TABLE[i].cfg_key;
+    *group = group_for_theme(TABLE[i].group); *section = TABLE[i].section; *label = TABLE[i].label; *key = TABLE[i].cfg_key;
     return 1;
 }
-const char *settings_host_category(int i){ return i >= 0 && i < N_GROUPS ? GROUPS[i] : NULL; }
+const char *settings_host_category(int i){ return i >= 0 && i < N_GROUPS ? settings_groups()[i] : NULL; }
 #endif
