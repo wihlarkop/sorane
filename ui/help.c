@@ -13,6 +13,7 @@ static lv_point_t line_lr[][2] = {{{4,18},{32,18}},{{4,18},{11,11}},{{4,18},{11,
                                   {{32,18},{25,11}},{{32,18},{25,25}}};
 static lv_point_t line_down[][2] = {{{18,4},{18,31}},{{18,31},{11,24}},{{18,31},{25,24}}};
 static lv_point_t line_left[][2] = {{{31,18},{5,18}},{{5,18},{13,10}},{{5,18},{13,26}}};
+static lv_point_t line_right[][2] = {{{5,18},{31,18}},{{31,18},{23,10}},{{31,18},{23,26}}};
 static lv_point_t line_home[][2] = {{{4,17},{18,5}},{{18,5},{32,17}},{{9,16},{9,31}},
                                     {{9,31},{27,31}},{{27,31},{27,16}}};
 
@@ -46,7 +47,9 @@ static void help_icon(lv_obj_t *row, int kind){
         for(unsigned i=0;i<5;i++) gesture_line(icon, line_lr[i]);
     }else if(kind == HELP_SWIPE_DOWN){
         for(unsigned i=0;i<3;i++) gesture_line(icon, line_down[i]);
-    }else if(kind == HELP_BACK || kind == HELP_NOW_PLAYING){
+    }else if(kind == HELP_BACK){
+        for(unsigned i=0;i<3;i++) gesture_line(icon, line_right[i]);
+    }else if(kind == HELP_NOW_PLAYING){
         for(unsigned i=0;i<3;i++) gesture_line(icon, line_left[i]);
     }else{
         for(unsigned i=0;i<5;i++) gesture_line(icon, line_home[i]);
@@ -55,8 +58,9 @@ static void help_icon(lv_obj_t *row, int kind){
 
 static void help_heading(lv_obj_t *body, const char *text){
     lv_obj_t *l = lv_label_create(body);
+    lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_label_set_text(l, tr(text));
-    lv_obj_set_width(l, 270);
+    lv_obj_set_width(l, 234);
     lv_obj_set_style_text_font(l, TF(UI_14), 0);
     lv_obj_set_style_text_color(l, TC(TEXT_MUTED), 0);
 }
@@ -65,6 +69,7 @@ static void help_gesture(lv_obj_t *body, int icon_kind,
                          const char *gesture, const char *result){
     lv_obj_t *row = lv_obj_create(body);
     lv_obj_remove_style_all(row);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(row, 234, 64);
     lv_obj_set_style_radius(row, 16, 0);
     lv_obj_set_style_bg_color(row, TC(SURFACE), 0);
@@ -73,20 +78,27 @@ static void help_gesture(lv_obj_t *body, int icon_kind,
     help_icon(row, icon_kind);
 
     lv_obj_t *label = lv_label_create(row);
+    lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_label_set_text(label, tr(gesture));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_size(label, 174, 34);
+    lv_obj_set_size(label, 174, LV_SIZE_CONTENT);
     lv_obj_set_style_text_font(label, TF(UI_14), 0);
     lv_obj_set_style_text_color(label, TC(TEXT_PRIMARY), 0);
-    lv_obj_align(label, LV_ALIGN_TOP_LEFT, 48, 4);
+    lv_obj_set_pos(label, 48, 4);
+    lv_obj_update_layout(label);
 
     lv_obj_t *destination = lv_label_create(row);
+    lv_obj_clear_flag(destination, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_label_set_text(destination, tr(result));
     lv_label_set_long_mode(destination, LV_LABEL_LONG_WRAP);
-    lv_obj_set_size(destination, 174, 24);
+    lv_obj_set_size(destination, 174, LV_SIZE_CONTENT);
     lv_obj_set_style_text_font(destination, TF(UI_12), 0);
     lv_obj_set_style_text_color(destination, TC(TEXT_MUTED), 0);
-    lv_obj_align(destination, LV_ALIGN_TOP_LEFT, 48, 38);
+    int destination_y = 4 + lv_obj_get_height(label) + 2;
+    lv_obj_set_pos(destination, 48, destination_y);
+    lv_obj_update_layout(destination);
+    int row_height = destination_y + lv_obj_get_height(destination) + 4;
+    if(row_height > 64) lv_obj_set_height(row, row_height);
 }
 
 void help_create(lv_obj_t *root){

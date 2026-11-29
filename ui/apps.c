@@ -138,6 +138,8 @@ void apps_reload(void){
     lv_obj_clean(g_list);
     scan_apps();
     int opensky = apps_is_opensky();
+    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
+                          opensky ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER);
     /* built-in: Last.fm scrobbling (the FA lastfm brand glyph) */
     if(opensky){
         make_tile(WEATHER_ICON, TF(ICON_28), "Weather", 1, 1, "Optional", APP_ICON_SYMBOL, weather_row_cb, NULL);
@@ -152,9 +154,11 @@ void apps_reload(void){
         make_tile(LV_SYMBOL_FILE, TF(ICON_28), g_apps[i].name, opensky, 0, NULL, APP_ICON_SYMBOL, app_row_cb, (void*)(uintptr_t)i);
     /* Settings is available from the Open Sky Home carousel; retain its Apps tile in other themes. */
     if(!opensky) make_tile(LV_SYMBOL_SETTINGS, TF(ICON_28), "Settings", 0, 1, NULL, APP_ICON_SYMBOL, settings_row_cb, NULL);
-    /* ROW_WRAP rows can exceed the padded viewport; begin every Home/App visit on the first full row. */
-    lv_obj_update_layout(g_list);
-    lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
+    /* Open Sky rows can exceed the padded viewport; keep its first card fully visible on entry. */
+    if(opensky){
+        lv_obj_update_layout(g_list);
+        lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
+    }
 }
 
 void apps_create(lv_obj_t *root){
@@ -171,8 +175,9 @@ void apps_create(lv_obj_t *root){
     lv_obj_set_style_pad_row(g_list, 10, 0);
     lv_obj_set_style_pad_column(g_list, 10, 0);
     lv_obj_set_flex_flow(g_list, LV_FLEX_FLOW_ROW_WRAP);   /* 2-wide tile grid (128px tiles + 10 gap) */
-    /* Start the tracks at the viewport top: centering two overflowing rows clipped their first card. */
-    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    /* apps_reload applies the Open Sky alignment while leaving the legacy track layout unchanged. */
+    lv_obj_set_flex_align(g_list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
+                          apps_is_opensky() ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scroll_dir(g_list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_list, LV_SCROLLBAR_MODE_OFF);
 

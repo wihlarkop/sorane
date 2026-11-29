@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 /* Quick Settings: an iOS-Control-Center-style pull-down panel (top-edge swipe-down; gesture handled
  * in main.c). It is USER-CUSTOMISABLE: the brightness bar sits on top, an optional transport row below
@@ -439,6 +440,12 @@ static void bright_release_cb(lv_event_t *e){
     ui_set_brightness(value);
     bright_value_show(value);
 }
+static int qs_safe_half_width(int y){
+    const int radius = 168; /* keep a 12 px inset from the 180 px circular edge */
+    int dy = y - 180;
+    int remain = radius * radius - dy * dy;
+    return remain > 0 ? (int)sqrtf((float)remain) : 0;
+}
 static void build_brightness(lv_obj_t *root, int y){
     g_bright = lv_slider_create(root);
     lv_obj_set_size(g_bright, 216, 34);
@@ -467,8 +474,24 @@ static void build_brightness(lv_obj_t *root, int y){
     lv_obj_align(sun, LV_ALIGN_LEFT_MID, 12, 0);
     if(theme_trait(THEME_TRAIT_QS_RING) || is_opensky_theme()){
         /* a thin bar with the sun beside it (the whole old height stays touchable) */
-        lv_obj_set_size(g_bright, 196, 6);
-        lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 14, y + 14);
+        int slider_width = 196;
+        int slider_x = 14;
+        if(is_opensky_theme()){
+            /* The sun and percentage sit beside the bar. Size the whole group from the
+             * local circle chord; the top/bottom of the slider hit area is included too. */
+            int center_y = y + 17;
+            int half = qs_safe_half_width(center_y);
+            int hit_half = qs_safe_half_width(center_y - 23);
+            int other_hit_half = qs_safe_half_width(center_y + 23);
+            if(other_hit_half < hit_half) hit_half = other_hit_half;
+            int label_limited = 2 * (half - 45); /* 7 px gap + 38 px percentage label */
+            int touch_limited = 2 * (hit_half - 20); /* 20 px extension beyond each slider end */
+            slider_width = LV_MIN(slider_width, LV_MIN(label_limited, touch_limited));
+            if(slider_width < 72) slider_width = 72;
+            slider_x = 0;
+        }
+        lv_obj_set_size(g_bright, slider_width, 6);
+        lv_obj_align(g_bright, LV_ALIGN_TOP_MID, slider_x, y + 14);
         lv_obj_set_ext_click_area(g_bright, 20);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_MAIN);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_INDICATOR);
