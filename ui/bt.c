@@ -811,6 +811,10 @@ static lv_obj_t *g_rename, *g_audio, *g_info_button, *g_info_button_label;
 static lv_obj_t *g_info_title;
 static int g_info_connected;
 static char g_info_name[249];
+static int bt_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
 static void bt_info_apply(const char *buf){
     char v[249];
     const char *display=
@@ -818,7 +822,7 @@ static void bt_info_apply(const char *buf){
          (bt_info_prop(buf,"Name:",v,sizeof v) && v[0])) ? v : buf && *buf ? g_sel_mac : tr("Unknown");
     snprintf(g_info_name,sizeof g_info_name,"%s",display);
     if(g_inf_name) lv_label_set_text(g_inf_name,g_info_name);
-    if(g_info_title){ lv_label_set_text(g_info_title,g_info_name); lv_label_set_long_mode(g_info_title,LV_LABEL_LONG_DOT); }
+    if(bt_opensky() && g_info_title){ lv_label_set_text(g_info_title,g_info_name); lv_label_set_long_mode(g_info_title,LV_LABEL_LONG_DOT); }
     int paired=bt_info_prop(buf,"Paired:",v,sizeof v) && !strcmp(v,"yes");
     if(g_rename) { if(paired) lv_obj_remove_state(g_rename,LV_STATE_DISABLED); else lv_obj_add_state(g_rename,LV_STATE_DISABLED); }
     g_info_connected=bt_info_prop(buf,"Connected:",v,sizeof v) && !strcmp(v,"yes");
@@ -1101,10 +1105,11 @@ static void dev_cb(lv_event_t *e){
 }
 
 static void add_dev_row(const char *mac, const char *name, int connected){
+    int opensky = bt_opensky();
     lv_obj_t *r = lv_button_create(g_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 268, (connected & 1) ? 58 : 48);
-    lv_obj_set_style_radius(r, 14, 0);
+    lv_obj_set_size(r, 268, opensky ? ((connected & 1) ? 58 : 48) : 46);
+    lv_obj_set_style_radius(r, opensky ? 14 : 8, 0);
     lv_obj_set_style_bg_color(r, ((connected&1) ? TC(CONNECTED_SURFACE) : TC(SURFACE)), 0);
     lv_obj_set_style_bg_opa(r, (connected&1) ? LV_OPA_COVER : LV_OPA_50, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
@@ -1126,17 +1131,18 @@ static void add_dev_row(const char *mac, const char *name, int connected){
     lv_obj_t *t = lv_label_create(r);
     lv_label_set_text(t, name);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(t, tx, (connected & 1) ? 8 : 14); lv_obj_set_size(t, (connected & 1) ? 186 : 188, 20);
+    lv_obj_set_pos(t, tx, opensky ? ((connected & 1) ? 8 : 14) : 13);
+    lv_obj_set_size(t, opensky ? ((connected & 1) ? 186 : 188) : 220 - tx, 20);
     lv_obj_set_style_text_font(t, TF(USER_16), 0);   /* BT device names are user data: Cyrillic/CJK-capable (issue #3) */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
 
-    if(connected & 1){
+    if(opensky && (connected & 1)){
         lv_obj_t *status = lv_label_create(r);
         lv_label_set_text(status, tr("Connected"));
         lv_obj_set_pos(status, tx, 31); lv_obj_set_size(status, 170 - tx, 17);
         lv_obj_set_style_text_font(status, TF(UI_12), 0);
         lv_obj_set_style_text_color(status, TC(STATUS_INFO), 0);
-    } else {
+    } else if(opensky){
         lv_obj_t *action = lv_label_create(r);
         lv_label_set_text(action, tr((connected & 2) ? "Connect" : "Pair"));
         lv_obj_set_pos(action, 205, 14); lv_obj_set_size(action, 54, 20);
@@ -1144,6 +1150,12 @@ static void add_dev_row(const char *mac, const char *name, int connected){
         lv_obj_set_style_text_align(action, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(action, TF(UI_12), 0);
         lv_obj_set_style_text_color(action, TC(ACCENT_EMPHASIS), 0);
+    }else{
+        lv_obj_t *ic = lv_label_create(r);
+        lv_label_set_text(ic, LV_SYMBOL_BLUETOOTH);
+        lv_obj_set_pos(ic, 240, 14);
+        lv_obj_set_style_text_font(ic, TF(UI_14), 0);
+        lv_obj_set_style_text_color(ic, ((connected&1) ? TC(STATUS_INFO) : TC(TEXT_MUTED)), 0);
     }
 }
 
@@ -1230,20 +1242,25 @@ static void scan_render(void){
     n = g_scan_n; if(n > 40) n = 40;
     memcpy(local, g_scan_res, (size_t)n * sizeof(bt_scan_dev_t));
     pthread_mutex_unlock(&g_scan_mu);
-    int paired=0, nearby=0;
-    for(int i=0;i<n;i++){
-        if(!(local[i].connected & 1) && (local[i].connected & 2)) paired++;
-        else if(!(local[i].connected & 1)) nearby++;
-    }
-    for(int i=0;i<n;i++) if(local[i].connected & 1) add_dev_row(local[i].mac, local[i].name, local[i].connected);
-    if(paired){
-        dev_section("Paired");
-        for(int i=0;i<n;i++) if(!(local[i].connected & 1) && (local[i].connected & 2))
-            add_dev_row(local[i].mac, local[i].name, local[i].connected);
-    }
-    if(nearby){
-        dev_section("Nearby");
-        for(int i=0;i<n;i++) if(!(local[i].connected & 3)) add_dev_row(local[i].mac, local[i].name, local[i].connected);
+    if(bt_opensky()){
+        int paired=0, nearby=0;
+        for(int i=0;i<n;i++){
+            if(!(local[i].connected & 1) && (local[i].connected & 2)) paired++;
+            else if(!(local[i].connected & 1)) nearby++;
+        }
+        for(int i=0;i<n;i++) if(local[i].connected & 1) add_dev_row(local[i].mac, local[i].name, local[i].connected);
+        if(paired){
+            dev_section("Paired");
+            for(int i=0;i<n;i++) if(!(local[i].connected & 1) && (local[i].connected & 2))
+                add_dev_row(local[i].mac, local[i].name, local[i].connected);
+        }
+        if(nearby){
+            dev_section("Nearby");
+            for(int i=0;i<n;i++) if(!(local[i].connected & 3)) add_dev_row(local[i].mac, local[i].name, local[i].connected);
+        }
+    }else{
+        for(int i = 0; i < n; i++) if(local[i].connected & 1)  add_dev_row(local[i].mac, local[i].name, local[i].connected);  /* connected first */
+        for(int i = 0; i < n; i++) if(!(local[i].connected & 1)) add_dev_row(local[i].mac, local[i].name, local[i].connected);
     }
     if(n == 0) list_msg("No audio devices found");
     /* NOTE: audio output routing to the BT sink is intentionally DISABLED.

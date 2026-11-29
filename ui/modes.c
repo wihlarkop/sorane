@@ -19,18 +19,22 @@
  * 0=Local 1=USB-DAC 2=BT-Receiving 3=USB-Storage. USB Audio (stock's "USB AUDIO"), is an OUTPUT
  * route of the Local source (the Disc feeds an external USB DAC), not a source mode: see the output section. */
 
-typedef struct { int action; const char *name; } modeinfo_t;
+typedef struct { int action; const char *name, *sub; } modeinfo_t;
 static const modeinfo_t MODES[] = {
-    { 0, "Local Playback" },
-    { 2, "Bluetooth Receiving" },
-    { SOURCE_AIRPLAY, "AirPlay Receiving" },
-    { 1, "USB DAC" },
-    { 3, "USB Storage" },
+    { 0, "Local Playback",      "Play from the microSD card" },
+    { 2, "Bluetooth Receiving", "Play audio sent from a phone" },
+    { SOURCE_AIRPLAY, "AirPlay Receiving", "Play audio sent from an iPhone or Mac" },
+    { 1, "USB DAC",             "Be a USB sound card for a PC" },
+    { 3, "USB Storage",         "Open the card on a computer" },
 #ifdef DISKOS_TEST_OUTPUTS
-    { SOURCE_USB_AUDIO, "USB Audio" },   /* device-unverified: test builds only */
+    { SOURCE_USB_AUDIO, "USB Audio", "Play through an external USB DAC" },   /* device-unverified: test builds only */
 #endif
 };
 #define N_MODES ((int)(sizeof(MODES)/sizeof(MODES[0])))
+static int modes_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
 static int mode_row(int action){
     for(int i=0;i<N_MODES;i++) if(MODES[i].action == action) return i;
     return -1;
@@ -364,28 +368,35 @@ void modes_open(void){
 }
 
 void modes_create(lv_obj_t *root){
+    int opensky = modes_opensky();
     if(cfg_get_int("spdif", 0)) cfg_set_int("spdif", 0);   /* the route is per player run: a fresh UI has not switched anything */
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
     /* back button (kept out of the clipped top-left corner) */
-    lv_obj_t *title = ui_header(root, "Audio Source");
+    lv_obj_t *title = opensky ? ui_header(root, "Audio Source") : ui_header(root, tr("Source"));
     if(theme_preset() == 0) lv_obj_set_y(title, 54);
-    lv_obj_t *hint = lv_label_create(root);
-    lv_label_set_text(hint, tr("Choose where music comes from"));
-    lv_obj_set_pos(hint, 50, 74); lv_obj_set_width(hint, 260);
-    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(hint, TF(UI_12), 0);
-    lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
+    if(opensky){
+        lv_obj_t *hint = lv_label_create(root);
+        lv_label_set_text(hint, tr("Choose where music comes from"));
+        lv_obj_set_pos(hint, 50, 74); lv_obj_set_width(hint, 260);
+        lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(hint, TF(UI_12), 0);
+        lv_obj_set_style_text_color(hint, TC(TEXT_MUTED), 0);
+    }
 
     /* vertical list of mode rows */
     lv_obj_t *col = lv_obj_create(root);
     lv_obj_remove_style_all(col);
-    lv_obj_set_size(col, 260, 238); lv_obj_set_pos(col, 50, 94);
+    if(opensky){
+        lv_obj_set_size(col, 260, 238); lv_obj_set_pos(col, 50, 94);
+    }else{
+        lv_obj_set_size(col, 260, 176); lv_obj_set_pos(col, 50, 100);
+    }
     lv_obj_set_style_pad_bottom(col, 44, 0);   /* last mode row scrolls clear of the round bezel */
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(col, 4, 0);
+    lv_obj_set_style_pad_row(col, opensky ? 4 : 6, 0);
     lv_obj_set_scroll_dir(col, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(col, LV_SCROLLBAR_MODE_OFF);
 
@@ -394,9 +405,15 @@ void modes_create(lv_obj_t *root){
         lv_obj_t *row = lv_button_create(col);
         g_row[i] = row;
         lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, 260, 44);
-        lv_obj_set_ext_click_area(row, 4);
-        lv_obj_set_style_radius(row, 14, 0);
+        int subtitle = MODES[i].action != 0 && MODES[i].action != 2;
+        if(opensky){
+            lv_obj_set_size(row, 260, 44);
+            lv_obj_set_ext_click_area(row, 4);
+            lv_obj_set_style_radius(row, 14, 0);
+        }else{
+            lv_obj_set_size(row, 260, subtitle ? 60 : 52);
+            lv_obj_set_style_radius(row, 12, 0);
+        }
         lv_obj_set_style_bg_color(row, TC(SURFACE), 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(row, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
@@ -404,13 +421,26 @@ void modes_create(lv_obj_t *root){
 
         lv_obj_t *nm = lv_label_create(row);
         lv_label_set_text(nm, tr(MODES[i].name));
-        lv_obj_set_pos(nm, 16, 13);
+        lv_obj_set_pos(nm, 16, opensky ? 13 : subtitle ? 7 : 16);
         /* Leave the shared 40 px selection column clear. */
         const int text_width = 260 - 16 - 40;
         lv_obj_set_width(nm, text_width);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_font(nm, TF(UI_16), 0);
         lv_obj_set_style_text_color(nm, TC(TEXT_PRIMARY), 0);
+
+        if(!opensky){
+            lv_obj_t *sb = lv_label_create(row);
+            lv_label_set_text(sb, tr(MODES[i].sub));
+            if(!subtitle) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_pos(sb, 16, 25);
+            lv_obj_set_style_text_line_space(sb, 0, 0);
+            lv_obj_set_height(sb, 2 * lv_font_get_line_height(TF(UI_12)));
+            lv_obj_set_width(sb, text_width);
+            lv_label_set_long_mode(sb, LV_LABEL_LONG_DOT);
+            lv_obj_set_style_text_font(sb, TF(UI_12), 0);
+            lv_obj_set_style_text_color(sb, TC(TEXT_MUTED), 0);
+        }
 
         g_check[i] = lv_label_create(row);
         lv_label_set_text(g_check[i], "");

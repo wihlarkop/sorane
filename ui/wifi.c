@@ -116,6 +116,11 @@ static char g_cur_ssid[64];       /* currently-connected SSID (to mark the list)
 static lv_obj_t *g_info_list;     /* details screen */
 static lv_obj_t *g_info_title, *g_info_status, *g_info_status_card;
 
+static int wifi_opensky(void){
+    const char *id = theme_kit()->id;
+    return id && !strcmp(id, "Open Sky");
+}
+
 static void start_scan(void);     /* UI submission */
 static void wifi_scan_start(void);
 static void wifi_submit_connect(const char *,const char *);
@@ -1050,24 +1055,33 @@ static void info_row(const char *key, const char *val){
 static void info_back_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) screen_back(); }
 
 void wifi_info_create(lv_obj_t *root){
+    int opensky = wifi_opensky();
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     g_info_title = ui_header_cb(root, "Network", info_back_cb);   /* shared header */
-    lv_obj_t *status = lv_obj_create(root);
-    lv_obj_remove_style_all(status);
-    lv_obj_set_pos(status, 55, 86); lv_obj_set_size(status, 250, 44);
-    lv_obj_set_style_radius(status, 16, 0);
-    lv_obj_set_style_bg_color(status, TC(SURFACE), 0);
-    lv_obj_set_style_bg_opa(status, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(status, LV_OBJ_FLAG_SCROLLABLE);
-    g_info_status = lv_label_create(status);
-    g_info_status_card = status;
-    lv_obj_set_pos(g_info_status, 16, 12); lv_obj_set_size(g_info_status, 218, 20);
-    lv_obj_set_style_text_font(g_info_status, TF(UI_14), 0);
-    lv_obj_set_style_text_color(g_info_status, TC(STATUS_INFO), 0);
+    g_info_status = NULL;
+    g_info_status_card = NULL;
+    if(opensky){
+        lv_obj_t *status = lv_obj_create(root);
+        lv_obj_remove_style_all(status);
+        lv_obj_set_pos(status, 55, 86); lv_obj_set_size(status, 250, 44);
+        lv_obj_set_style_radius(status, 16, 0);
+        lv_obj_set_style_bg_color(status, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(status, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(status, LV_OBJ_FLAG_SCROLLABLE);
+        g_info_status = lv_label_create(status);
+        g_info_status_card = status;
+        lv_obj_set_pos(g_info_status, 16, 12); lv_obj_set_size(g_info_status, 218, 20);
+        lv_obj_set_style_text_font(g_info_status, TF(UI_14), 0);
+        lv_obj_set_style_text_color(g_info_status, TC(STATUS_INFO), 0);
+    }
     g_info_list = lv_obj_create(root);
     lv_obj_remove_style_all(g_info_list);
-    lv_obj_set_pos(g_info_list, 55, 140); lv_obj_set_size(g_info_list, 250, 174);
+    if(opensky){
+        lv_obj_set_pos(g_info_list, 55, 140); lv_obj_set_size(g_info_list, 250, 174);
+    }else{
+        lv_obj_set_pos(g_info_list, 55, 84); lv_obj_set_size(g_info_list, 250, 230);
+    }
     lv_obj_set_style_pad_bottom(g_info_list, 44, 0);   /* last row scrolls clear of the round bottom bezel */
     lv_obj_set_style_bg_opa(g_info_list, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_row(g_info_list, 8, 0);
@@ -1155,28 +1169,40 @@ static void info_value(unsigned row, const char *value){
 }
 static void wifi_info_refresh(void){
     if(!g_info_list || !g_info_count) return;
-    if(g_info_title && strcmp(lv_label_get_text(g_info_title), g_info_ssid)){
-        lv_label_set_text(g_info_title, g_info_ssid);
-        lv_label_set_long_mode(g_info_title, LV_LABEL_LONG_DOT);
-    }
-    if(g_info_status){
+    if(wifi_opensky()){
+        if(g_info_title && strcmp(lv_label_get_text(g_info_title), g_info_ssid)){
+            lv_label_set_text(g_info_title, g_info_ssid);
+            lv_label_set_long_mode(g_info_title, LV_LABEL_LONG_DOT);
+        }
         int online = wifi_control_on() && g_view.online == 1 && !strcmp(g_view.ssid,g_info_ssid);
         const char *state = !wifi_control_on() ? tr("Wi-Fi is off") :
             online ? tr("Connected") : g_view.online == 0 ? tr("Not connected") : tr("Checking...");
-        if(strcmp(lv_label_get_text(g_info_status), state)) lv_label_set_text(g_info_status, state);
-        lv_obj_set_style_bg_color(g_info_status_card, theme_color(online ? THEME_CLR_CONNECTED_SURFACE : THEME_CLR_SURFACE), 0);
-        lv_obj_set_style_text_color(g_info_status, theme_color(online ? THEME_CLR_STATUS_INFO : THEME_CLR_TEXT_MUTED), 0);
+        if(g_info_status){
+            if(strcmp(lv_label_get_text(g_info_status), state)) lv_label_set_text(g_info_status, state);
+            lv_obj_set_style_bg_color(g_info_status_card, theme_color(online ? THEME_CLR_CONNECTED_SURFACE : THEME_CLR_SURFACE), 0);
+            lv_obj_set_style_text_color(g_info_status, theme_color(online ? THEME_CLR_STATUS_INFO : THEME_CLR_TEXT_MUTED), 0);
+        }
+        for(unsigned i=0;i<6;i++) info_value(i,
+            wifi_control_on() && !strcmp(g_view.ssid,g_info_ssid) ? g_view.info[i+1] : "");
+    }else{
+        info_value(0,g_info_ssid);
+        for(unsigned i=1;i<7;i++) info_value(i,
+            wifi_control_on() && !strcmp(g_view.ssid,g_info_ssid) ? g_view.info[i] : "");
     }
-    for(unsigned i=0;i<6;i++) info_value(i,
-        wifi_control_on() && !strcmp(g_view.ssid,g_info_ssid) ? g_view.info[i+1] : "");
 }
 void wifi_info_open(void){
 
     snprintf(g_info_ssid,sizeof g_info_ssid,"%s",g_view.ssid);
     wifi_hint(WIFI_DETAILS);
     lv_obj_clean(g_info_list); g_info_count = 0;
-    info_row("IP Address", ""); info_row("Router", ""); info_row("Signal", "");
-    info_row("Security", ""); info_row("Frequency", ""); info_row("BSSID", "");
+    if(wifi_opensky()){
+        info_row("IP Address", ""); info_row("Router", ""); info_row("Signal", "");
+        info_row("Security", ""); info_row("Frequency", ""); info_row("BSSID", "");
+    }else{
+        info_row("Network", g_info_ssid); info_row("IP Address", "");
+        info_row("Router", ""); info_row("Signal", ""); info_row("Security", "");
+        info_row("Frequency", ""); info_row("BSSID", "");
+    }
     info_action_row(tr("Forget This Network"), wifi_forget_cb);
     wifi_info_refresh(); screen_show(SCR_WIFI_INFO);
 }
@@ -1219,10 +1245,11 @@ static void add_signal_bars(lv_obj_t *parent, int x, int y, int sig){
 }
 
 static void add_net_row(const char *ssid, int signal, int secured, int connected){
+    int opensky = wifi_opensky();
     lv_obj_t *r = lv_button_create(g_list);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 268, connected ? 58 : 46);
-    lv_obj_set_style_radius(r, 14, 0);
+    lv_obj_set_size(r, 268, opensky && connected ? 58 : 46);
+    lv_obj_set_style_radius(r, opensky ? 14 : 8, 0);
     lv_obj_set_style_bg_color(r, (connected ? TC(CONNECTED_SURFACE) : TC(SURFACE)), 0);
     lv_obj_set_style_bg_opa(r, connected ? LV_OPA_COVER : LV_OPA_50, 0);
     lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
@@ -1245,11 +1272,11 @@ static void add_net_row(const char *ssid, int signal, int secured, int connected
     lv_obj_t *t = lv_label_create(r);
     lv_label_set_text(t, ssid);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(t, tx, connected ? 8 : 13); lv_obj_set_size(t, 190 - tx, 20);
+    lv_obj_set_pos(t, tx, opensky && connected ? 8 : 13); lv_obj_set_size(t, 190 - tx, 20);
     lv_obj_set_style_text_font(t, TF(USER_16), 0);   /* SSIDs are user data: Cyrillic/CJK-capable (issue #3) */
     lv_obj_set_style_text_color(t, TC(TEXT_PRIMARY), 0);
 
-    if(connected){
+    if(opensky && connected){
         lv_obj_t *status = lv_label_create(r);
         char summary[72];
         if(g_view.info[1][0]) snprintf(summary, sizeof summary, tr("Connected · %s"), g_view.info[1]);
@@ -1906,21 +1933,26 @@ static void scan_fill(void){
     if(g_view.scanning){list_msg_scanning();return;}
     scan_stop();lv_obj_clean(g_list);
     lv_obj_set_flex_align(g_list,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_CENTER);
-    int nearby = 0;
-    for(int i=0;i<g_view.n;i++) if(!g_view.nets[i].connected) nearby++;
-    for(int i=0;i<g_view.n;i++){
-        if(!g_view.nets[i].connected) continue;
-        add_net_row(g_view.nets[i].ssid,g_view.nets[i].sig,g_view.nets[i].secured,1);
-    }
-    if(nearby){
-        lv_obj_t *section = lv_label_create(g_list);
-        lv_label_set_text(section, tr("Nearby networks"));
-        lv_obj_set_width(section, 252);
-        lv_obj_set_style_text_font(section, TF(UI_12), 0);
-        lv_obj_set_style_text_color(section, TC(TEXT_MUTED), 0);
-        kit_section(section);
-        for(int i=0;i<g_view.n;i++) if(!g_view.nets[i].connected)
-            add_net_row(g_view.nets[i].ssid,g_view.nets[i].sig,g_view.nets[i].secured,0);
+    if(wifi_opensky()){
+        int nearby = 0;
+        for(int i=0;i<g_view.n;i++) if(!g_view.nets[i].connected) nearby++;
+        for(int i=0;i<g_view.n;i++){
+            if(!g_view.nets[i].connected) continue;
+            add_net_row(g_view.nets[i].ssid,g_view.nets[i].sig,g_view.nets[i].secured,1);
+        }
+        if(nearby){
+            lv_obj_t *section = lv_label_create(g_list);
+            lv_label_set_text(section, tr("Nearby networks"));
+            lv_obj_set_width(section, 252);
+            lv_obj_set_style_text_font(section, TF(UI_12), 0);
+            lv_obj_set_style_text_color(section, TC(TEXT_MUTED), 0);
+            kit_section(section);
+            for(int i=0;i<g_view.n;i++) if(!g_view.nets[i].connected)
+                add_net_row(g_view.nets[i].ssid,g_view.nets[i].sig,g_view.nets[i].secured,0);
+        }
+    }else{
+        for(int i=0;i<g_view.n;i++)
+            add_net_row(g_view.nets[i].ssid,g_view.nets[i].sig,g_view.nets[i].secured,g_view.nets[i].connected);
     }
     if(!g_view.n)list_msg("No networks found");
 }
