@@ -4,6 +4,7 @@
 # were copied; only the language NAMES are stock's, as its picker lists them). Regenerate i18n_tables.c with
 # tools/generate_i18n.py after editing.
 en	zh	tw	ja	ko	es	pt	it	de	fr	ru
+Starting	正在启动	正在啟動	起動中	시작 중	Iniciando	A iniciar	Avvio in corso	Wird gestartet	Démarrage	Запуск
 Settings	设置	設定	設定	설정	Ajustes	Definições	Impostazioni	Einstellungen	Réglages	Настройки
 Playback	播放	播放	再生	재생	Reproducción	Reprodução	Riproduzione	Wiedergabe	Lecture	Воспроизведение
 Audio	音频	音訊	オーディオ	오디오	Audio	Áudio	Audio	Audio	Audio	Звук
@@ -468,6 +469,8 @@ Connection failed	无法连接	連線失敗	接続に失敗	연결 실패	Error 
 Audio route failed	无法设置音频输出	音訊路由失敗	音声出力の切替に失敗	오디오 출력 전환 실패	Error de ruta de audio	Falha na rota de áudio	Audio non instradato	Audioroute fehlgeschlagen	Échec du routage audio	Ошибка маршрута звука
 diskOS %s is available (you have %s). Download and install it now?										
 Device name										
+Network hostname (no spaces). Example: sorane-disc	网络主机名（不能有空格）。例如：sorane-disc	網路主機名稱（不能有空格）。例如：sorane-disc	ネットワーク名（空白不可）。例：sorane-disc	네트워크 호스트 이름(공백 없음). 예: sorane-disc	Nombre de red (sin espacios). Ejemplo: sorane-disc	Nome da rede (sem espaços). Exemplo: sorane-disc	Nome host di rete (senza spazi). Es.: sorane-disc	Netzwerkname (ohne Leerzeichen). Beispiel: sorane-disc	Nom d’hôte réseau (sans espaces). Exemple : sorane-disc	Имя сети (без пробелов). Например: sorane-disc
+Details unavailable	详细信息不可用	詳細資訊無法使用	詳細情報はありません	세부 정보를 사용할 수 없습니다	Detalles no disponibles	Detalhes indisponíveis	Dettagli non disponibili	Details nicht verfügbar	Détails indisponibles	Подробности недоступны
 Bluetooth name										
 Device nickname										
 Use original name										
@@ -538,3 +541,16 @@ Couldn't shut down - card busy, try again	无法关机，microSD 卡正忙，请
 Not available on this firmware	此固件不可用	此韌體不可用	このファームウェアでは使用できません	이 펌웨어에서는 사용할 수 없습니다	No disponible en este firmware	Não disponível neste firmware	Non disponibile su questo firmware	Mit dieser Firmware nicht verfügbar	Non disponible avec ce firmware	Недоступно в этой прошивке
 Temperature too high	温度过高	溫度過高	温度が高すぎます	온도가 너무 높습니다	Temperatura demasiado alta	Temperatura demasiado alta	Temperatura troppo alta	Temperatur zu hoch	Température trop élevée	Слишком высокая температура
 Temperature too low	温度过低	溫度過低	温度が低すぎます	온도가 너무 낮습니다	Temperatura demasiado baja	Temperatura demasiado baixa	Temperatura troppo bassa	Temperatur zu niedrig	Température trop basse	Слишком низкая температура
+%s - set by you										%s - set by you
+Automatic location - IP-based										Automatic location - IP-based
+Checking weather...										Checking weather...
+Choose where music comes from										Choose where music comes from
+Connected · %s										Connected · %s
+Local										Local
+Nearby networks										Nearby networks
+Not connected										Not connected
+Switching										Switching
+Track end										Track end
+Unavailable										Unavailable
+Updated %s										Updated %s
+Wi-Fi is off										Wi-Fi is off

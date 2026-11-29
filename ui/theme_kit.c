@@ -228,6 +228,9 @@ void kit_pass(lv_obj_t *root){
     if(theme_kit()->pass_end) theme_kit()->pass_end();
     ui_headers_fit(root);
 }
+void kit_screen_root(lv_obj_t *root, int screen){
+    if(root && theme_kit()->screen_root) theme_kit()->screen_root(root, screen);
+}
 void kit_restyle(lv_obj_t *root){
     if(!root || !theme_kit()->style) return;
     lv_obj_update_layout(root); pass(root, KIT_OTHER, 1, on_top_layer(root), 1);

@@ -15,21 +15,24 @@
 #include "theme.h"
 #include "theme_kit.h"
 #include "lastfm.h"
+#include "i18n.h"
 #include <stdio.h>
 #include <string.h>
 
 static lv_obj_t *g_body;
 static lv_timer_t *g_refresh;
 static int g_sig = -12345;
+static int lastfm_is_opensky(void){ return theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky"); }
 
 static void go_back(lv_event_t *e){ (void)e; lastfm_setup_stop(); screen_back(); }   /* POP the stack like every other back button - screen_show(SCR_APPS) forward-pushed LASTFM, so a later Back resurfaced it (lastfm opened only from Apps, so back -> Apps) */
 
 
-static lv_obj_t *body_label(const char *txt, const lv_font_t *font, theme_color_role_t color){
+static lv_obj_t *body_label_mode(const char *txt, const lv_font_t *font,
+                                 theme_color_role_t color, int translate){
     lv_obj_t *l = lv_label_create(g_body);
     /* its line breaks suit a face that fits them; in a wider face it is wrapped again here, at spaces only, as full
      * lines (no word left alone, and "Last.fm" is never split at its dot as LVGL's own wrap would) */
-    char buf[192]; lv_snprintf(buf, sizeof buf, "%s", txt);
+    char buf[192]; lv_snprintf(buf, sizeof buf, "%s", translate ? tr(txt) : txt);
     lv_point_t sz; lv_text_get_size(&sz, buf, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if(sz.x > 250){
         for(char *c = buf; *c; c++) if(*c == '\n') *c = ' ';
@@ -53,6 +56,12 @@ static lv_obj_t *body_label(const char *txt, const lv_font_t *font, theme_color_
     lv_obj_set_style_text_color(l, theme_color(color), 0);
     return l;
 }
+static lv_obj_t *body_label(const char *txt, const lv_font_t *font, theme_color_role_t color){
+    return body_label_mode(txt, font, color, 1);
+}
+static lv_obj_t *body_label_raw(const char *txt, const lv_font_t *font, theme_color_role_t color){
+    return body_label_mode(txt, font, color, 0);
+}
 static lv_obj_t *body_button(const char *txt, lv_event_cb_t cb){
     lv_obj_t *b = lv_button_create(g_body);
     lv_obj_set_height(b, 44); lv_obj_set_width(b, 190);
@@ -62,7 +71,7 @@ static lv_obj_t *body_button(const char *txt, lv_event_cb_t cb){
     lv_obj_set_ext_click_area(b, 6);
     ui_on(b, cb, LV_EVENT_CLICKED, NULL, "lastfm_ui.cb", UI_CORE);
     lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, txt);
+    lv_label_set_text(l, tr(txt));
     lv_obj_set_style_text_font(l, TF(UI_18), 0);
     lv_obj_set_style_text_color(l, TC(FIXED_ON_LASTFM), 0);   /* brand red is fixed, so is its text */
     lv_obj_center(l);
@@ -90,30 +99,40 @@ static void rebuild(void){
     if(!g_body) return;
     lv_obj_clean(g_body);
     int st = lastfm_auth_state();
+    int opensky = lastfm_is_opensky();
 
     if(lastfm_connected()){
-        char b[180]; snprintf(b, sizeof b, "Connected as\n%s", lastfm_username());
-        body_label(b, TF(UI_20), THEME_CLR_TEXT_PRIMARY);
+        char b[180];
+        if(opensky) snprintf(b, sizeof b, tr("Connected as %s"), lastfm_username());
+        else snprintf(b, sizeof b, "Connected as\n%s", lastfm_username());
+        body_label_raw(b, TF(UI_20), THEME_CLR_TEXT_PRIMARY);
         /* Scrobbling on/off */
         lv_obj_t *row = lv_obj_create(g_body);
         lv_obj_remove_style_all(row); lv_obj_set_size(row, 210, 40);
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_t *rl = lv_label_create(row);
-        lv_label_set_text(rl, "Scrobbling");
+        lv_label_set_text(rl, tr(opensky ? (lastfm_enabled() ? "Scrobbling on" : "Scrobbling off") : "Scrobbling"));
         lv_obj_set_style_text_font(rl, TF(UI_18), 0);
         lv_obj_set_style_text_color(rl, TC(TEXT_SECONDARY), 0);
         lv_obj_t *sw = lv_switch_create(row);
         if(lastfm_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(sw, TC(FIXED_LASTFM), LV_PART_INDICATOR | LV_STATE_CHECKED);
         ui_on(sw, on_toggle, LV_EVENT_VALUE_CHANGED, NULL, "lastfm_ui.on_toggle.value", UI_CORE);
+        if(opensky)
+            body_label("Local and Cast playback can scrobble.\nAirPlay playback is not scrobbled.",
+                       TF(UI_14), THEME_CLR_TEXT_MUTED);
         int q = lastfm_queue_count();
-        if(q > 0){ char qb[48]; snprintf(qb,sizeof qb,"%d scrobble%s queued", q, q==1?"":"s");
-                   body_label(qb, TF(UI_14), THEME_CLR_TEXT_MUTED); }
+        if(q > 0){
+            char qb[64];
+            if(opensky) snprintf(qb,sizeof qb,"%d %s", q, tr(q==1 ? "scrobble queued" : "scrobbles queued"));
+            else snprintf(qb,sizeof qb,"%d scrobble%s queued", q, q==1 ? "" : "s");
+            body_label_raw(qb, TF(UI_14), THEME_CLR_TEXT_MUTED);
+        }
         body_button("Disconnect", on_disconnect);
     }
     else if(st==LFM_AUTH_WAIT && lastfm_auth_url()[0]){
-        body_label("Scan, then tap \"Allow\"\non last.fm", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
+        body_label("Scan, then tap Allow\non Last.fm", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_qr(lastfm_auth_url());
         body_label("Waiting for approval...", TF(UI_14), THEME_CLR_TEXT_MUTED);
     }
@@ -123,7 +142,8 @@ static void rebuild(void){
     else if(lastfm_setup_url()[0]){
         body_label("Scan with your phone\nto enter your Last.fm key", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_qr(lastfm_setup_url());
-        body_label("Same Wi-Fi as this player", TF(UI_14), THEME_CLR_TEXT_MUTED);
+        body_label("Local Wi-Fi page (plain HTTP)",
+                   TF(UI_14), THEME_CLR_TEXT_MUTED);
     }
     else if(st==LFM_AUTH_ERR){
         body_label("Couldn't connect.\nTry again.", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
@@ -135,10 +155,17 @@ static void rebuild(void){
         body_button("Re-enter keys", on_setup);
     }
     else {
-        body_label("Scrobble the songs you play\nto your Last.fm profile", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
+        body_label("Optional: share eligible playback\nwith your Last.fm profile", TF(UI_18), THEME_CLR_TEXT_PRIMARY);
         body_button("Set up", on_setup);
-        body_label("Beta: connect flow not fully\ntested yet. Key setup uses your\nlocal Wi-Fi (plain HTTP).",
-                   TF(UI_14), THEME_CLR_TEXT_MUTED);
+        if(opensky){
+            body_label("Key setup uses your local Wi-Fi page over plain HTTP. You can turn scrobbling off later.",
+                       TF(UI_14), THEME_CLR_TEXT_MUTED);
+            body_label("Local and Cast playback can scrobble.\nAirPlay playback is not scrobbled.",
+                       TF(UI_14), THEME_CLR_TEXT_MUTED);
+        } else {
+            body_label("Beta: connect flow not fully\ntested yet. Key setup uses your\nlocal Wi-Fi (plain HTTP).",
+                       TF(UI_14), THEME_CLR_TEXT_MUTED);
+        }
     }
 }
 
@@ -155,7 +182,7 @@ static void refresh_cb(lv_timer_t *t){
 }
 
 void lastfm_create(lv_obj_t *root){
-    ui_header_cb(root, "Last.fm (beta)", go_back);   /* shared header; go_back stops setup then pops */
+    ui_header_cb(root, lastfm_is_opensky() ? "Last.fm" : "Last.fm (beta)", go_back);   /* go_back stops setup then pops */
     /* body: a centered vertical flex column in the clear middle band */
     g_body = lv_obj_create(root);
     lv_obj_remove_style_all(g_body);

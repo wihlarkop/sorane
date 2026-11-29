@@ -9,9 +9,11 @@
 #include "i18n.h"
 #include "playback.h"   /* playback_display_state: the Cast view */
 #include "cast_ui.h"     /* BEAM_GLYPH, cast_ui_open, the session as the UI shows it */
+#include "modes.h"      /* SOURCE_AIRPLAY */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 /* Quick Settings: an iOS-Control-Center-style pull-down panel (top-edge swipe-down; gesture handled
  * in main.c). It is USER-CUSTOMISABLE: the brightness bar sits on top, an optional transport row below
@@ -79,23 +81,45 @@ static int tile_local_blocked(int id){
         (id == QT_SHUFFLE || id == QT_FAV || id == QT_LYRICS);
 }
 
+/* R06b presentation is specific to the additive Open Sky theme. The QS_RING trait
+ * remains assigned to the original `something` theme for its legacy appearance. */
+static int is_opensky_theme(void){ const char *id = theme_kit()->id; return id && !strcmp(id, "Open Sky"); }
+
+static const char *tile_caption(int id){
+    if(is_opensky_theme()){
+        if(id == QT_EQ) return "EQ";
+        if(id == QT_MODE) return "Source";
+        if(id == QT_TIMER) return "Timer";
+    }
+    return QTILES[id].cap;
+}
+
 static lv_obj_t *g_qs_root;
 static lv_obj_t *g_bright;
+static lv_obj_t *g_bright_value;
 static lv_obj_t *g_prev_glyph, *g_next_glyph;
 static lv_obj_t *g_pp_glyph;                 /* transport play/pause glyph (NULL when transport is off) */
 static lv_obj_t *g_tile_dot[QT_COUNT];       /* the circle per shown tile, recoloured on refresh */
 static lv_obj_t *g_tile_lbl[QT_COUNT];       /* its caption (the ring style colours it too) */
 static lv_obj_t *dim_tile, *dim_cap;         /* the Favourite tile (circle, caption) currently dimmed while casting (cleared when the tiles are rebuilt) */
+static int g_bright_dragging;
 
 /* the drawer shows at most this many tiles - one fewer with the transport row, so the second row never
  * pushes its outer captions off the round bezel. */
 static int qs_cap(void){ return cfg_get_int("qs_transport", 0) ? QS_MAX_TILES - 1 : QS_MAX_TILES; }
+static int qtile_default(int id){
+    if(is_opensky_theme()){
+        if(id == QT_TIMER || id == QT_OUTDOOR) return 1;
+        if(id == QT_SEARCH || id == QT_RESCAN) return 0;
+    }
+    return QTILES[id].def_on;
+}
 
 /* which tiles are enabled, in palette order, capped. Returns the count. */
 static int qs_enabled(int ids[QT_COUNT], int cap){
     int n = 0;
     for(int i=0; i<QT_COUNT && n<cap; i++)
-        if(cfg_get_int(QTILES[i].cfg, QTILES[i].def_on)) ids[n++] = i;
+        if(cfg_get_int(QTILES[i].cfg, qtile_default(i))) ids[n++] = i;
     return n;
 }
 
@@ -118,6 +142,11 @@ static int qtile_is_on(int id){
     }
 }
 
+static int qtile_is_toggle(int id){
+    return id == QT_WIFI || id == QT_BT || id == QT_EQ || id == QT_SHUFFLE || id == QT_FAV ||
+           id == QT_GAPLESS || id == QT_GAIN || id == QT_DRE || id == QT_OUTDOOR || id == QT_BEAM;
+}
+
 static void tile_paint(int id, int on);
 /* paint a tile, then centre its icon by INK (after the theme's final font: icon glyphs sit high or low in their line, so
  * centring the line box left them 2 px low in some themes); word tiles (terminal) keep their baseline */
@@ -129,10 +158,22 @@ static void tile_paint(int id, int on){
     if(!g_tile_dot[id]) return;
     lv_obj_t *c = g_tile_dot[id], *g = lv_obj_get_child(c, 0);
     if(theme_kit()->qs_tile){                         /* the theme's own tile */
-        int toggle = id == QT_WIFI || id == QT_BT || id == QT_EQ || id == QT_SHUFFLE || id == QT_FAV || id == QT_GAPLESS
-                  || id == QT_GAIN || id == QT_DRE || id == QT_OUTDOOR || id == QT_BEAM;   /* the tiles qtile_is_on() can light */
         kit_keep(c);                                  /* the theme painted it: the styling pass leaves it */
-        theme_kit()->qs_tile(c, g, g_tile_lbl[id], on, toggle); return;
+        theme_kit()->qs_tile(c, g, g_tile_lbl[id], on, qtile_is_toggle(id)); return;
+    }
+    if(is_opensky_theme()){
+        if(qtile_is_toggle(id)){
+            lv_obj_set_style_bg_color(c, on ? ui_current_accent() : TC(CONTROL_OFF), 0);
+            lv_obj_set_style_border_width(c, 0, 0);
+            if(g) lv_obj_set_style_text_color(g, on ? TC(ON_ACCENT) : TC(TEXT_PRIMARY), 0);
+        }else{
+            /* The outline keeps one-shot actions distinct from inactive controls. */
+            lv_obj_set_style_bg_color(c, TC(SURFACE), 0);
+            lv_obj_set_style_border_width(c, 1, 0);
+            lv_obj_set_style_border_color(c, TC(SURFACE_RAISED), 0);
+            if(g) lv_obj_set_style_text_color(g, TC(ACCENT_PRIMARY), 0);
+        }
+        return;
     }
     if(theme_trait(THEME_TRAIT_QS_RING)){
         /* lit = accent ring + a faint accent halo (a wide translucent outline: no blur, cheap on this CPU) with an
@@ -241,9 +282,11 @@ static void tile_long_cb(lv_event_t *e){
 /* one circular tile + caption, parent = root, centre at (x, y_top). Records its circle for refresh. */
 static void build_tile(lv_obj_t *root, int id, int x, int y){
     const qtile_t *t = &QTILES[id];
+    int opensky = is_opensky_theme();
+    int legacy_ring = theme_trait(THEME_TRAIT_QS_RING);
     lv_obj_t *c = lv_button_create(root);
     lv_obj_remove_style_all(c);
-    lv_obj_set_size(c, 58, 58);
+    lv_obj_set_size(c, opensky ? 52 : 58, opensky ? 52 : 58);
     lv_obj_align(c, LV_ALIGN_TOP_MID, x, y);
     lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(c, qtile_is_on(id) ? ui_current_accent() : TC(CONTROL_OFF), 0);
@@ -268,21 +311,26 @@ static void build_tile(lv_obj_t *root, int id, int x, int y){
 
     lv_obj_t *lb = lv_label_create(root);
     lv_obj_clear_flag(lb, LV_OBJ_FLAG_CLICKABLE);
-    lv_label_set_text(lb, tr(t->cap));
+    lv_label_set_text(lb, tr(tile_caption(id)));
+    if(opensky){
+        lv_obj_set_width(lb, 78);   /* leave a 6 px gap in the 84 px tile pitch */
+        lv_label_set_long_mode(lb, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(lb, LV_TEXT_ALIGN_CENTER, 0);
+    }
     lv_obj_set_style_text_font(lb, TF(UI_14), 0);
     lv_obj_set_style_text_color(lb, TC(TEXT_MUTED), 0);
-    lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 62);
+    lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + (opensky ? 52 : 62));
 
     g_tile_dot[id] = c;
     g_tile_lbl[id] = lb;
-    if(theme_trait(THEME_TRAIT_QS_RING)){               /* upper-case bold captions, ring styling */
+    if(legacy_ring){                                    /* original `something` ring appearance */
         char up[24];
-        lv_label_set_text(lb, theme_upper(up, sizeof up, tr(t->cap)));
+        lv_label_set_text(lb, theme_upper(up, sizeof up, tr(tile_caption(id))));
         lv_obj_set_style_text_font(lb, TF(UI_12), 0);
         lv_obj_align(lb, LV_ALIGN_TOP_MID, x, y + 64);
         tile_recolor(id, qtile_is_on(id));
     }
-    if(theme_kit()->qs_tile) tile_recolor(id, qtile_is_on(id));
+    if(theme_kit()->qs_tile || opensky) tile_recolor(id, qtile_is_on(id));
 }
 
 /* ---- Beam tile caption + live state (Cast 21) -------------------------------------------------------
@@ -367,11 +415,43 @@ static void build_transport(lv_obj_t *root, int y){
 }
 
 /* ---- brightness bar ---------------------------------------------------------------------------- */
-static void bright_change_cb(lv_event_t *e){ if(!theme_outdoor()) ui_backlight(lv_slider_get_value(lv_event_get_target(e))); }
-static void bright_release_cb(lv_event_t *e){ if(!theme_outdoor()) ui_set_brightness(lv_slider_get_value(lv_event_get_target(e))); }
+static void bright_value_show(int value){
+    if(!g_bright_value) return;
+    char text[8];
+    lv_snprintf(text, sizeof text, "%d%%", value * 100 / 40);
+    lv_label_set_text(g_bright_value, text);
+}
+static void bright_press_cb(lv_event_t *e){
+    (void)e;
+    if(!theme_outdoor()) g_bright_dragging = 1;
+}
+static void bright_change_cb(lv_event_t *e){
+    if(theme_outdoor()) return;
+    int value = lv_slider_get_value(lv_event_get_target(e));
+    g_bright_dragging = 1;
+    ui_backlight(value);           /* live only; persist once the drag ends */
+    bright_value_show(value);
+}
+static void bright_release_cb(lv_event_t *e){
+    if(!g_bright_dragging) return;
+    g_bright_dragging = 0;         /* RELEASED and PRESS_LOST can both be delivered */
+    if(theme_outdoor()) return;
+    int value = lv_slider_get_value(lv_event_get_target(e));
+    ui_set_brightness(value);
+    bright_value_show(value);
+}
+static int qs_safe_half_width(int y){
+    const int radius = 168; /* keep a 12 px inset from the 180 px circular edge */
+    int dy = y - 180;
+    int remain = radius * radius - dy * dy;
+    return remain > 0 ? (int)sqrtf((float)remain) : 0;
+}
 static void build_brightness(lv_obj_t *root, int y){
     g_bright = lv_slider_create(root);
     lv_obj_set_size(g_bright, 216, 34);
+    /* Keep pointer capture during a drag; LVGL's slider hit test follows the knob,
+     * so without press lock it can lose the pointer as the knob moves away. */
+    lv_obj_add_flag(g_bright, LV_OBJ_FLAG_PRESS_LOCK);
     lv_obj_set_ext_click_area(g_bright, 8);
     lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 0, y);
     lv_slider_set_range(g_bright, 4, 40);
@@ -392,18 +472,45 @@ static void build_brightness(lv_obj_t *root, int y){
     lv_obj_set_style_text_font(sun, TF(ICON_28), 0);
     lv_obj_set_style_text_color(sun, TC(ON_CONTROL), 0);
     lv_obj_align(sun, LV_ALIGN_LEFT_MID, 12, 0);
-    if(theme_trait(THEME_TRAIT_QS_RING)){
+    if(theme_trait(THEME_TRAIT_QS_RING) || is_opensky_theme()){
         /* a thin bar with the sun beside it (the whole old height stays touchable) */
-        lv_obj_set_size(g_bright, 196, 6);
-        lv_obj_align(g_bright, LV_ALIGN_TOP_MID, 14, y + 14);
-        lv_obj_set_ext_click_area(g_bright, 16);
+        int slider_width = 196;
+        int slider_x = 14;
+        if(is_opensky_theme()){
+            /* The sun and percentage sit beside the bar. Size the whole group from the
+             * local circle chord; the top/bottom of the slider hit area is included too. */
+            int center_y = y + 17;
+            int half = qs_safe_half_width(center_y);
+            int hit_half = qs_safe_half_width(center_y - 23);
+            int other_hit_half = qs_safe_half_width(center_y + 23);
+            if(other_hit_half < hit_half) hit_half = other_hit_half;
+            int label_limited = 2 * (half - 45); /* 7 px gap + 38 px percentage label */
+            int touch_limited = 2 * (hit_half - 20); /* 20 px extension beyond each slider end */
+            slider_width = LV_MIN(slider_width, LV_MIN(label_limited, touch_limited));
+            if(slider_width < 72) slider_width = 72;
+            slider_x = 0;
+        }
+        lv_obj_set_size(g_bright, slider_width, 6);
+        lv_obj_align(g_bright, LV_ALIGN_TOP_MID, slider_x, y + 14);
+        lv_obj_set_ext_click_area(g_bright, 20);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_MAIN);
         lv_obj_set_style_radius(g_bright, 3, LV_PART_INDICATOR);
         lv_obj_set_parent(sun, root);
         lv_obj_set_style_text_font(sun, TF(ICON_20), 0);
         lv_obj_set_style_text_color(sun, TC(TEXT_PRIMARY), 0);
         lv_obj_align_to(sun, g_bright, LV_ALIGN_OUT_LEFT_MID, -12, 0);
+        if(is_opensky_theme()){
+            g_bright_value = lv_label_create(root);
+            lv_obj_clear_flag(g_bright_value, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_width(g_bright_value, 38);
+            lv_obj_set_style_text_align(g_bright_value, LV_TEXT_ALIGN_RIGHT, 0);
+            lv_obj_set_style_text_font(g_bright_value, TF(UI_12), 0);
+            lv_obj_set_style_text_color(g_bright_value, TC(TEXT_SECONDARY), 0);
+            lv_obj_align_to(g_bright_value, g_bright, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
+            bright_value_show(ui_effective_brightness());
+        }
     }
+    lv_obj_add_event_cb(g_bright, bright_press_cb, LV_EVENT_PRESSED, NULL);
 }
 
 /* ---- build / refresh --------------------------------------------------------------------------- */
@@ -413,7 +520,8 @@ void quicksettings_create(lv_obj_t *root){ g_qs_root = root; }   /* defer to qui
 void quicksettings_build(void){
     if(!g_qs_root) return;
     lv_obj_clean(g_qs_root);
-    g_bright = NULL; g_pp_glyph = NULL; g_prev_glyph = NULL; g_next_glyph = NULL;
+    g_bright = NULL; g_bright_value = NULL; g_pp_glyph = NULL; g_prev_glyph = NULL; g_next_glyph = NULL;
+    g_bright_dragging = 0;
     for(int i=0;i<QT_COUNT;i++){ g_tile_dot[i] = NULL; g_tile_lbl[i] = NULL; }
     dim_tile = dim_cap = NULL;
     g_beam_raw[0] = 0; g_beam_on = -1;
@@ -465,8 +573,15 @@ void quicksettings_build(void){
 
 /* light update while the panel is open (playstate ticks, radio/EQ state changes) - no rebuild */
 void quicksettings_refresh(int playing){
-    if(g_bright && !lv_obj_has_state(g_bright, LV_STATE_PRESSED))
-        lv_slider_set_value(g_bright, ui_effective_brightness(), LV_ANIM_OFF);
+    if(g_bright){
+        if(g_bright_dragging || lv_obj_has_state(g_bright, LV_STATE_PRESSED))
+            bright_value_show(lv_slider_get_value(g_bright));
+        else {
+            int value = ui_effective_brightness();
+            lv_slider_set_value(g_bright, value, LV_ANIM_OFF);
+            bright_value_show(value);
+        }
+    }
     if(ui_receiver_active()) playing = ui_transport_playing();   /* main.c passes the frozen local state */
     if(g_pp_glyph) ui_pp_glyph(g_pp_glyph, ui_pp_icon_playing(playing));
     int book = ui_book_active() && !ui_receiver_active() && playback_source() == PB_SRC_LOCAL;   /* a retained book session does not turn receiver skips into +30/-15; a Cast track has no -15/+30 either */
@@ -507,7 +622,7 @@ static lv_obj_t *g_qscfg_root, *g_qscfg_count;
 static void qscfg_back_cb(lv_event_t *e){ if(lv_event_get_code(e)==LV_EVENT_CLICKED) screen_back(); }
 static int qscfg_chosen(void){
     int cnt = 0;
-    for(int i=0;i<QT_COUNT;i++) if(cfg_get_int(QTILES[i].cfg, QTILES[i].def_on)) cnt++;
+    for(int i=0;i<QT_COUNT;i++) if(cfg_get_int(QTILES[i].cfg, qtile_default(i))) cnt++;
     return cnt;
 }
 static void qscfg_count_paint(void){
@@ -545,7 +660,8 @@ static void qscfg_sw_cb(lv_event_t *e){
 /* The row is the tap target: it flips the switch like a finger on the switch would. */
 static void qscfg_row_cb(lv_event_t *e){
     if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
-    lv_obj_t *sw = lv_obj_get_child(lv_event_get_target(e), 1);
+    lv_obj_t *sw = lv_event_get_user_data(e);
+    if(!sw || !lv_obj_is_valid(sw)) return;
     if(lv_obj_has_state(sw, LV_STATE_CHECKED)) lv_obj_remove_state(sw, LV_STATE_CHECKED); else lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
 }
@@ -559,11 +675,26 @@ static void qscfg_row(lv_obj_t *list, const char *label, int id, int on){
     lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
     lv_obj_set_style_bg_color(row, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    ui_on(row, qscfg_row_cb, LV_EVENT_CLICKED, NULL, "quicksettings.qscfg_row", UI_CORE);
+    int icon_first = is_opensky_theme();
+    if(icon_first){
+        lv_obj_t *icon = lv_label_create(row);
+        lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
+        if(id < 0){
+            lv_label_set_text(icon, LV_SYMBOL_PLAY);
+            lv_obj_set_style_text_font(icon, TF(UI_20), 0);
+        }else{
+            lv_label_set_text(icon, QTILES[id].glyph);
+            lv_obj_set_style_text_font(icon, theme_font(QTILES[id].font), 0);
+        }
+        lv_obj_align(icon, LV_ALIGN_LEFT_MID, 16, 0);
+        lv_obj_set_style_text_color(icon, TC(ACCENT_PRIMARY), 0);
+    }
 
     lv_obj_t *lbl = lv_label_create(row);
     lv_label_set_text(lbl, tr(label));
-    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 18, 0);
+    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, icon_first ? 48 : 18, 0);
+    lv_obj_set_width(lbl, icon_first ? 154 : 200);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lbl, TF(UI_16), 0);
     lv_obj_set_style_text_color(lbl, TC(TEXT_PRIMARY), 0);
 
@@ -573,7 +704,21 @@ static void qscfg_row(lv_obj_t *list, const char *label, int id, int on){
     lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -12, 0);
     if(on) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_add_event_cb(sw, qscfg_sw_cb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)id);
+    ui_on(row, qscfg_row_cb, LV_EVENT_CLICKED, sw, "quicksettings.qscfg_row", UI_CORE);
     theme_list_row(row);
+}
+
+static void qscfg_heading(lv_obj_t *list, const char *label, int first){
+    lv_obj_t *h = lv_label_create(list);
+    kit_section(h);
+    lv_obj_clear_flag(h, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_label_set_text(h, tr(label));
+    lv_obj_set_width(h, 268);
+    lv_obj_set_height(h, lv_font_get_line_height(TF(UI_12)) + (first ? 0 : 12));
+    lv_obj_set_style_pad_left(h, 14, 0);
+    lv_obj_set_style_pad_top(h, first ? 0 : 12, 0);
+    lv_obj_set_style_text_font(h, TF(UI_12), 0);
+    lv_obj_set_style_text_color(h, TC(TEXT_SECONDARY), 0);
 }
 
 void qsconfig_create(lv_obj_t *root){ g_qscfg_root = root; }
@@ -584,7 +729,7 @@ void qsconfig_refresh(void){
     lv_obj_clean(g_qscfg_root);
     lv_obj_set_style_bg_color(g_qscfg_root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(g_qscfg_root, LV_OPA_COVER, 0);
-    ui_header_cb(g_qscfg_root, "Quick Settings", qscfg_back_cb);
+    ui_header_cb(g_qscfg_root, is_opensky_theme() ? "Quick shortcuts" : "Quick Settings", qscfg_back_cb);
 
     g_qscfg_count = lv_label_create(g_qscfg_root);               /* "4 of 6 tiles selected", live */
     lv_obj_add_event_cb(g_qscfg_count, qscfg_count_deleted, LV_EVENT_DELETE, NULL);
@@ -609,7 +754,21 @@ void qsconfig_refresh(void){
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_MOMENTUM);
 
-    qscfg_row(list, "Playback controls", -1, cfg_get_int("qs_transport", 0));
-    for(int i=0;i<QT_COUNT;i++)
-        qscfg_row(list, QTILES[i].cap, i, cfg_get_int(QTILES[i].cfg, QTILES[i].def_on));
+    if(is_opensky_theme()){
+        qscfg_heading(list, "Everyday shortcuts", 1);
+        qscfg_row(list, "Playback controls", -1, cfg_get_int("qs_transport", 0));
+        static const int PRIMARY[] = { QT_WIFI, QT_BT, QT_MODE, QT_EQ, QT_TIMER, QT_OUTDOOR };
+        unsigned char shown[QT_COUNT] = {0};
+        for(unsigned i=0;i<sizeof PRIMARY/sizeof PRIMARY[0];i++){
+            int id = PRIMARY[i]; shown[id] = 1;
+            qscfg_row(list, tile_caption(id), id, cfg_get_int(QTILES[id].cfg, qtile_default(id)));
+        }
+        qscfg_heading(list, "More shortcuts", 0);
+        for(int i=0;i<QT_COUNT;i++) if(!shown[i])
+            qscfg_row(list, tile_caption(i), i, cfg_get_int(QTILES[i].cfg, qtile_default(i)));
+    }else{
+        qscfg_row(list, "Playback controls", -1, cfg_get_int("qs_transport", 0));
+        for(int i=0;i<QT_COUNT;i++)
+            qscfg_row(list, QTILES[i].cap, i, cfg_get_int(QTILES[i].cfg, qtile_default(i)));
+    }
 }

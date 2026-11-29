@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="820" viewBox="0 0 760 820" role="img" aria-labelledby="title desc">
+  <title id="title">Open Sky Daylight Apps and Help mockups</title>
+  <desc id="desc">Four 360 by 360 circular mockups for Apps, Weather, Last.fm authorization, and Help and Gestures. Each screen uses the accepted full blue-to-white sky gradient with translucent controls.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1689D5"/><stop offset=".48" stop-color="#79BCE4"/><stop offset="1" stop-color="#F8FCFF"/></linearGradient>
+    <clipPath id="round"><circle cx="180" cy="180" r="178"/></clipPath>
+    <style>
+      text{font-family:Inter,Montserrat,Arial,sans-serif}.board{fill:#101723}.boardlabel{fill:#ECF5FB;font-size:13px;font-weight:700;letter-spacing:1px}.ink{fill:#082E51}.muted{fill:#315B78}.accent{fill:#087CAF}.card{fill:#EAF6FC;fill-opacity:.78;stroke:#5C9FC1;stroke-opacity:.55}.button{fill:#EAF6FC;fill-opacity:.86;stroke:#5C9FC1}.title{font-size:22px;font-weight:700}.body{font-size:14px;font-weight:600}.small{font-size:12px}.tiny{font-size:10px;font-weight:700;letter-spacing:.45px}.icon{fill:none;stroke:#082E51;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+    <g id="screen-base">
+      <circle cx="180" cy="180" r="179" fill="url(#sky)" stroke="#C9E4F1" stroke-width="2"/>
+      <g clip-path="url(#round)">
+        <path d="M-4 83Q50 54 102 76t96-1q51-20 96 1t80 0" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="12"/>
+        <g class="icon" transform="translate(130 17)"><path d="M0 10q8-9 16 0M3 14q5-5 10 0"/><path d="M33 0v18l9-9-9-9m0 9 9 9"/><rect x="57" y="3" width="19" height="12" rx="2"/><path d="M76 7v4"/></g>
+        <rect x="191" y="23" width="11" height="5" rx="1" fill="#082E51"/><text x="207" y="31" class="tiny ink">85%</text>
+      </g>
+    </g>
+    <g id="qr" fill="#082E51">
+      <rect x="0" y="0" width="116" height="116" rx="5" fill="#fff"/>
+      <path d="M8 8h30v30H8zm5 5v20h20V13zm5 5h10v10H18zM78 8h30v30H78zm5 5v20h20V13zm5 5h10v10H88zM8 78h30v30H8zm5 5v20h20V83zm5 5h10v10H18zM47 8h8v8h-8zm10 10h8v8h-8zm-10 10h8v8h-8zm10 10h8v8h-8zm10 0h8v8h-8zm-20 10h8v8h-8zm10 10h8v8h-8zm10 10h8v8h-8zm10-20h8v8h-8zm10 10h8v8h-8zm10 10h8v8h-8zm-30 10h8v8h-8zm20 10h8v8h-8zm10 10h8v8h-8zm-30 10h8v8h-8zm-10-20h8v8h-8z"/>
+    </g>
+  </defs>
+  <rect class="board" width="760" height="820" rx="20"/>
+  <text x="28" y="34" class="boardlabel">OPEN SKY · APPS, WEATHER &amp; HELP · DAYLIGHT · 360 × 360</text>
+
+  <text x="190" y="58" text-anchor="middle" class="boardlabel">APPS · OPTIONAL DESTINATIONS</text>
+  <svg x="10" y="65" width="360" height="360" viewBox="0 0 360 360"><use href="#screen-base"/>
+    <text x="180" y="68" text-anchor="middle" class="title ink">Apps</text>
+    <g><rect x="45" y="92" width="128" height="94" rx="18" class="card"/><circle cx="109" cy="123" r="15" fill="#C8102E"/><text x="109" y="128" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">fm</text><text x="109" y="153" text-anchor="middle" class="body ink">Last.fm</text><text x="109" y="171" text-anchor="middle" class="tiny muted">OPTIONAL</text></g>
+    <g><rect x="187" y="92" width="128" height="94" rx="18" class="card"/><circle cx="251" cy="123" r="15" fill="#F9D889"/><path d="M242 126q8-16 17 0" fill="none" stroke="#315B78" stroke-width="2"/><text x="251" y="153" text-anchor="middle" class="body ink">Weather</text><text x="251" y="171" text-anchor="middle" class="tiny muted">OPTIONAL</text></g>
+    <g><rect x="45" y="198" width="128" height="94" rx="18" class="card"/><path d="M97 220q12-12 24 0v18q-12 12-24 0zM91 228h-7v9h7m36-9h7v9h-7" class="icon"/><text x="109" y="263" text-anchor="middle" class="body ink">Help &amp; Gestures</text><text x="109" y="281" text-anchor="middle" class="tiny muted">GETTING AROUND</text></g>
+    <g><rect x="187" y="198" width="128" height="94" rx="18" class="card"/><path d="M238 222h26v21h-26zm-4 26h34m-17-5v5" class="icon"/><text x="251" y="266" text-anchor="middle" class="body ink">Installed app</text><text x="251" y="282" text-anchor="middle" class="tiny muted">EXTERNAL</text></g>
+    <text x="180" y="322" text-anchor="middle" class="small muted">Music keeps playing while you explore.</text>
+  </svg>
+
+  <text x="570" y="58" text-anchor="middle" class="boardlabel">WEATHER · LAST READING</text>
+  <svg x="390" y="65" width="360" height="360" viewBox="0 0 360 360"><use href="#screen-base"/>
+    <text x="180" y="68" text-anchor="middle" class="title ink">Weather</text>
+    <text x="180" y="94" text-anchor="middle" class="tiny muted">OPTIONAL · USES WI-FI</text>
+    <circle cx="180" cy="136" r="22" fill="#F9D889"/><path d="M166 140q14-24 28 0" fill="none" stroke="#315B78" stroke-width="3"/>
+    <text x="180" y="183" text-anchor="middle" font-size="35" font-weight="700" class="ink">23°</text>
+    <text x="180" y="204" text-anchor="middle" class="body ink">Mostly clear</text>
+    <text x="180" y="215" text-anchor="middle" class="small muted">東京 · Automatic by IP</text>
+    <text x="180" y="244" text-anchor="middle" class="small muted">Updated 7:42</text>
+    <rect x="62" y="246" width="236" height="42" rx="21" class="button"/><text x="180" y="287" text-anchor="middle" class="body ink">Refresh</text>
+    <text x="180" y="326" text-anchor="middle" class="small accent">Set location  ·  Use automatic</text>
+  </svg>
+
+  <text x="190" y="468" text-anchor="middle" class="boardlabel">LAST.FM · AUTHORIZATION STEP</text>
+  <svg x="10" y="475" width="360" height="360" viewBox="0 0 360 360"><use href="#screen-base"/>
+    <text x="180" y="68" text-anchor="middle" class="title ink">Last.fm</text>
+    <text x="180" y="94" text-anchor="middle" class="small ink">Scan, then allow this player</text>
+    <g transform="translate(122 111) scale(1)"><use href="#qr"/></g>
+    <text x="180" y="250" text-anchor="middle" class="small muted">Waiting for approval…</text>
+    <text x="180" y="274" text-anchor="middle" class="tiny muted">OPTIONAL · CAST SCROBBLES</text>
+    <text x="180" y="293" text-anchor="middle" class="tiny muted">AIRPLAY DOES NOT</text>
+    <rect x="80" y="307" width="200" height="38" rx="19" class="button"/><text x="180" y="332" text-anchor="middle" class="small ink">Cancel setup</text>
+  </svg>
+
+  <text x="570" y="468" text-anchor="middle" class="boardlabel">HELP · GESTURES</text>
+  <svg x="390" y="475" width="360" height="360" viewBox="0 0 360 360"><use href="#screen-base"/>
+    <text x="180" y="68" text-anchor="middle" class="title ink">Help &amp; Gestures</text>
+    <g class="card"><rect x="48" y="80" width="264" height="44" rx="13"/><rect x="48" y="130" width="264" height="44" rx="13"/><rect x="48" y="180" width="264" height="44" rx="13"/><rect x="48" y="230" width="264" height="44" rx="13"/><rect x="48" y="280" width="264" height="36" rx="13"/></g>
+    <text x="65" y="96" class="tiny muted">FROM HOME</text><text x="65" y="115" class="small ink">Swipe left · open Apps</text>
+    <text x="65" y="146" class="tiny muted">TOP EDGE</text><text x="65" y="165" class="small ink">Swipe down · Quick Settings</text>
+    <text x="65" y="196" class="tiny muted">LEFT EDGE</text><text x="65" y="215" class="small ink">Swipe right · Back</text>
+    <text x="65" y="246" class="tiny muted">BOTTOM EDGE</text><text x="65" y="265" class="small ink">Swipe up · Home</text>
+    <text x="65" y="294" class="tiny muted">NOW PLAYING</text><text x="65" y="309" class="small ink">Swipe left · Track Actions</text>
+  </svg>
+</svg>

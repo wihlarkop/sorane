@@ -994,8 +994,19 @@ void ui_headers_fit(lv_obj_t *root){
     int line_gap = 2, top = 32, pad = !strcmp(theme_kit()->id, "blueprint") ? 10 : 0;
     int cap = !strcmp(theme_kit()->id, "bauhaus");
     int edge = !back || lv_obj_get_width(back) <= 30;
+    /* Open Sky category pages use the clear chord to the right of Back. The
+     * generic centered title room is deliberately smaller to protect older
+     * theme headers, but it needlessly forces these short category names to
+     * wrap. Keep the exception on SCR_SETLIST so every established header
+     * layout remains untouched. */
+    int opensky_category = !edge && back && screen_current() == SCR_SETLIST &&
+                           theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky");
+    int title_left = 0;
     int room = ui_round_width(top + 2, 12);
-    if(!edge && back){
+    if(opensky_category){
+        title_left = lv_obj_get_x(back) + lv_obj_get_width(back) + 12;
+        room = 180 + room / 2 - title_left;
+    } else if(!edge && back){
         int right = lv_obj_get_x(back) + lv_obj_get_width(back) + 12;
         if(room > 2 * (180 - right)) room = 2 * (180 - right);
     }
@@ -1003,10 +1014,18 @@ void ui_headers_fit(lv_obj_t *root){
     indic_text_get_size(&single, text, font, ls, line_gap, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     if(single.y > lh || single.x > room - 2 * pad){
         /* Search the wider chord before omitting any library-name suffix. */
-        top = edge ? 48 : 76;
+        top = opensky_category ? 32 : edge ? 48 : 76;
         for(; top <= 84; top += 2){
             room = ui_round_width(top + 2, 12);
             if(room > 300) room = 300;
+            if(opensky_category){
+                room = 180 + room / 2 - title_left;
+                if(single.y <= lh && single.x <= room - 2 * pad){
+                    fitted_text = text;
+                    break;
+                }
+                if(top < 84) continue; /* prefer the full title in a wider safe chord */
+            }
             if(rtl_header) {
                 lv_point_t wrapped;
                 indic_text_get_size(&wrapped,text,font,ls,line_gap,room-2*pad,LV_TEXT_FLAG_NONE);
@@ -1034,7 +1053,7 @@ void ui_headers_fit(lv_obj_t *root){
            lv_obj_get_style_pad_right(t, 0) != (360 - room) / 2 + pad) lv_obj_set_style_pad_hor(t, (360 - room) / 2 + pad, 0);
         lv_obj_set_pos(t, 0, 0); lv_obj_set_size(t, 360, LV_SIZE_CONTENT);
     } else {
-        lv_obj_set_pos(t, 180 - room / 2, top - headroom);
+        lv_obj_set_pos(t, opensky_category ? title_left : 180 - room / 2, top - headroom);
         lv_obj_set_size(t, room, LV_SIZE_CONTENT);
     }
     if(rtl_header) {

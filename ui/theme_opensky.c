@@ -121,6 +121,28 @@ static void opensky_home(const home_parts_t *p){
     lv_obj_set_style_bg_opa(p->np_progress, LV_OPA_COVER, LV_PART_INDICATOR);
 }
 
+/* The reviewed R06b/c/d surfaces share the same uninterrupted Open Sky background.
+ * Keep this limited to those roots so accepted R01-R06a screens retain their own layouts. */
+static void opensky_screen_root(lv_obj_t *root, int screen){
+    switch(screen){
+    case SCR_SETTINGS: case SCR_SETTING_DETAIL: case SCR_SETLIST: case SCR_QUICK: case SCR_QSCONFIG:
+    case SCR_COLORPICK: case SCR_DATETIME: case SCR_DEBUG: case SCR_DEVICE_NAMES:
+    case SCR_WIFI: case SCR_WIFI_INFO: case SCR_BT: case SCR_BT_INFO: case SCR_WORKMODE:
+    case SCR_APPS: case SCR_WEATHER: case SCR_LASTFM: case SCR_HELP:
+        break;
+    default:
+        return;
+    }
+    if(!root) return;
+    lv_obj_set_style_bg_color(root, TC(DECOR_1), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(root, TC(CANVAS), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(root, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_stop(root, 255, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, LV_PART_MAIN);
+}
+
 static uint32_t opensky_glyph_codepoint(const lv_obj_t *label){
     const unsigned char *t = (const unsigned char *)lv_label_get_text(label);
     if(!t || (t[0] & 0xF0) != 0xE0 || (t[1] & 0xC0) != 0x80 || (t[2] & 0xC0) != 0x80) return 0;
@@ -291,4 +313,5 @@ const theme_kit_t theme_kit_opensky = {
     .home = opensky_home,
     .nowplaying = opensky_nowplaying,
     .pass_end = opensky_center_beam_ink,
+    .screen_root = opensky_screen_root,
 };

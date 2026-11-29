@@ -58,7 +58,8 @@ static void edit(lv_event_t *e){
     if(lv_event_get_code(e)!=LV_EVENT_CLICKED) return;
     if(field!=2) snprintf(original,sizeof original,"%s",value());
     edit_field=field; edit_valid=field==2 || (field ? view.names.bluetooth_valid : view.names.saved_valid); strcpy(edit_mac,selected); strcpy(edit_original,original); edit_epoch=view.reset_epoch;
-    kbinput_open_validated(tr(title()),original,saved,validate);
+    kbinput_open_validated_options(tr(title()),original,saved,validate,
+                                   field==0 ? KBINPUT_NO_SPACE : 0);
     /* Existing UTF-8 values can be kept byte for byte; changed entry is 32 bytes. */
     kbinput_set_byte_limit(strlen(original)>32 ? strlen(original) : 32);
 }
@@ -106,6 +107,7 @@ static void render(void){
     const char *v=value();
     label(list,view.ready ? (*v ? v : "Stock defaults") : "Checking...",THEME_FONT_USER_20);
     if(!field){
+        label(list,"Network hostname (no spaces). Example: sorane-disc",THEME_FONT_UI_14);
         char b[224];
         if(!view.names.saved_valid) snprintf(b,sizeof b,"%s",tr("Saved name is invalid. Stock defaults after reboot."));
         else if(!view.names.capability) snprintf(b,sizeof b,"%s",tr("Saved. Reflash needed (1.2.2+)."));

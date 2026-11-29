@@ -5,7 +5,7 @@
 #include "lvgl/lvgl.h"
 #include "ipc.h"
 #include <stdbool.h>
-enum { SCR_HOME, SCR_LIBRARY, SCR_NOWPLAYING, SCR_SETTINGS, SCR_SETTING_DETAIL, SCR_SEARCH, SCR_SAVER, SCR_QUICK, SCR_SONGINFO, SCR_NPMENU, SCR_TUNE, SCR_EQ, SCR_APPS, SCR_NPHUB, SCR_PLPICK, SCR_PLVIEW, SCR_WIFI, SCR_WIFI_INFO, SCR_BT, SCR_BT_INFO, SCR_WEATHER, SCR_LYRICS, SCR_COLORPICK, SCR_LASTFM, SCR_WORKMODE, SCR_DEBUG, SCR_FOLDER, SCR_BOOKS, SCR_CHAPTERS, SCR_SETLIST, SCR_QSCONFIG, SCR_ALBUMWALL, SCR_UPNEXT, SCR_DATETIME, SCR_CASTPICK, SCR_CUSTOM_PICKER, SCR_CUSTOM_PAGE, SCR_CUSTOM_OVERLAYS, SCR_CUSTOM_FONT, SCR_CUSTOM_PREVIEW, SCR_DEVICE_NAMES, SCR_COUNT };
+enum { SCR_HOME, SCR_LIBRARY, SCR_NOWPLAYING, SCR_SETTINGS, SCR_SETTING_DETAIL, SCR_SEARCH, SCR_SAVER, SCR_QUICK, SCR_SONGINFO, SCR_NPMENU, SCR_TUNE, SCR_EQ, SCR_APPS, SCR_NPHUB, SCR_PLPICK, SCR_PLVIEW, SCR_WIFI, SCR_WIFI_INFO, SCR_BT, SCR_BT_INFO, SCR_WEATHER, SCR_LYRICS, SCR_COLORPICK, SCR_LASTFM, SCR_WORKMODE, SCR_DEBUG, SCR_FOLDER, SCR_BOOKS, SCR_CHAPTERS, SCR_SETLIST, SCR_QSCONFIG, SCR_ALBUMWALL, SCR_UPNEXT, SCR_DATETIME, SCR_CASTPICK, SCR_CUSTOM_PICKER, SCR_CUSTOM_PAGE, SCR_CUSTOM_OVERLAYS, SCR_CUSTOM_FONT, SCR_CUSTOM_PREVIEW, SCR_DEVICE_NAMES, SCR_HELP, SCR_COUNT };
 void screens_init(void);
 void screen_show(int which);
 /* Return to the nearest visit in history, or open normally if it is absent. */
@@ -189,6 +189,8 @@ const lv_font_t *ui_text_font(int px);     /* fallback-chained user-text font (1
 void apps_create(lv_obj_t *root);
 void apps_reload(void);
 void app_launch(const char *exec);
+void help_create(lv_obj_t *root);        /* SCR_HELP: static, scrollable first-use gesture guide */
+void help_open(void);                    /* reset the guide to its first section, then show SCR_HELP */
 /* settings (master list + drill-in detail) */
 void settings_create(lv_obj_t *root);      /* SCR_SETTINGS: the category list (Playback/Audio/...) */
 void settings_refresh_list(void);
@@ -267,8 +269,12 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb);
 void kbinput_open_limited(const char *title, const char *initial, kbinput_done_cb_t cb, unsigned max_bytes);
 /* Return NULL to accept raw text, or a short reason to keep editing. */
 typedef const char *(*kbinput_validator_t)(const char *text);
+enum { KBINPUT_NO_SPACE = 1u << 0 };  /* omit the space key for fields such as network hostnames */
 void kbinput_open_validated(const char *title, const char *initial,
                             kbinput_done_cb_t cb, kbinput_validator_t validator);
+void kbinput_open_validated_options(const char *title, const char *initial,
+                                    kbinput_done_cb_t cb, kbinput_validator_t validator,
+                                    unsigned options);
 /* same modal, but the text field is masked (dots) - for secrets like Wi-Fi passwords. */
 void kbinput_set_byte_limit(size_t bytes); /* current validated caller only; no truncation */
 void kbinput_open_password(const char *title, const char *initial, kbinput_done_cb_t cb);

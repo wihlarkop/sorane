@@ -55,10 +55,14 @@ static const skb_rowl_t skb_rows[4] = {
     {298,  5, 3,  0, skb_util_w},    /* utility     total 192 (chord ~199) */
 };
 
-static int16_t skb_row_w(const skb_rowl_t *r){
+static int16_t skb_row_w(const skb_rowl_t *r, int hide_space){
     int16_t w = 0;
-    for(uint8_t i=0;i<r->count;i++) w += r->widths ? r->widths[i] : r->key_w;
-    if(r->count>1) w += (int16_t)(r->count-1)*r->gap;
+    uint8_t count = r->count - (hide_space ? 1 : 0);
+    for(uint8_t i=0;i<r->count;i++){
+        if(hide_space && i == 2) continue;
+        w += r->widths ? r->widths[i] : r->key_w;
+    }
+    if(count>1) w += (int16_t)(count-1)*r->gap;
     return w;
 }
 static char skb_char(const skb_t *c, uint8_t row, uint8_t col){
@@ -159,7 +163,7 @@ static void skb_add(skb_t *c, skb_kind_t kind, uint8_t row, uint8_t col,
     lv_obj_set_style_text_font(k->label,TF(UI_16),0);
     lv_obj_set_style_text_color(k->label,sky && lv_obj_has_state(k->btn,LV_STATE_CHECKED)?TC(ON_ACCENT):TC(KEY_TEXT),0);
 }
-static lv_obj_t *skb_create(lv_obj_t *parent, lv_obj_t *ta, void (*submit)(void)){
+static lv_obj_t *skb_create(lv_obj_t *parent, lv_obj_t *ta, void (*submit)(void), int hide_space){
     skb_t *c=lv_malloc(sizeof *c);
     if(!c) return NULL;
     memset(c,0,sizeof *c);
@@ -174,9 +178,12 @@ static lv_obj_t *skb_create(lv_obj_t *parent, lv_obj_t *ta, void (*submit)(void)
     lv_obj_add_event_cb(c->kb,skb_del_cb,LV_EVENT_DELETE,c);
     for(uint8_t row=0;row<4;row++){
         const skb_rowl_t *r=&skb_rows[row];
-        int16_t x=(SKB_W - skb_row_w(r))/2;
+        int16_t x=(SKB_W - skb_row_w(r, row==3 && hide_space))/2;
         int16_t y=r->y - SKB_Y;
-        for(uint8_t col=0;col<r->count;col++){
+        uint8_t count = r->count - (row==3 && hide_space ? 1 : 0);
+        for(uint8_t visual_col=0;visual_col<count;visual_col++){
+            uint8_t col = visual_col;
+            if(row==3 && hide_space && visual_col>=2) col++;
             int16_t w = r->widths ? r->widths[col] : r->key_w;
             skb_kind_t kind=SKB_CHAR;
             if(row==3){
@@ -268,7 +275,8 @@ void kbinput_open_password(const char *title, const char *initial, kbinput_done_
     g_mask_next = 1;
     kbinput_open_limited(title, initial, cb, 63);
 }
-void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
+static void kbinput_open_internal(const char *title, const char *initial,
+                                  kbinput_done_cb_t cb, int hide_space){
     if(g_modal) finish(NULL);
     g_done = cb;
     g_max_bytes = 159;
@@ -327,7 +335,11 @@ void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
     lv_obj_set_style_text_color(g_reason, TC(TEXT_SECONDARY), 0);
     lv_obj_add_event_cb(g_ta, clear_reason, LV_EVENT_VALUE_CHANGED, NULL);
 
-    skb_create(g_modal, g_ta, validated_save);   /* the keyboard's OK key also saves */
+    skb_create(g_modal, g_ta, validated_save, hide_space);   /* the keyboard's OK key also saves */
+}
+
+void kbinput_open(const char *title, const char *initial, kbinput_done_cb_t cb){
+    kbinput_open_internal(title, initial, cb, 0);
 }
 
 /* Keep caption fitting inside its band; the keyboard and validation line have
@@ -358,7 +370,13 @@ void kbinput_open_limited(const char *title, const char *initial,
 
 void kbinput_open_validated(const char *title, const char *initial,
                             kbinput_done_cb_t cb, kbinput_validator_t validator){
-    kbinput_open(title, initial, cb);
+    kbinput_open_validated_options(title, initial, cb, validator, 0);
+}
+
+void kbinput_open_validated_options(const char *title, const char *initial,
+                                    kbinput_done_cb_t cb, kbinput_validator_t validator,
+                                    unsigned options){
+    kbinput_open_internal(title, initial, cb, (options & KBINPUT_NO_SPACE) != 0);
     g_validate = validator;
     if(!validator) return;
     lv_obj_set_y(g_ta,64);
