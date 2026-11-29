@@ -213,7 +213,13 @@ static void render(int ph){
             lv_obj_t *g = lv_label_create(r); lv_label_set_text(g, pk_tag(i)); lv_obj_align(g, LV_ALIGN_RIGHT_MID, -12, 0);
             lv_obj_set_style_text_font(g, TF(UI_12), 0); lv_obj_set_style_text_color(g, TC(TEXT_MUTED), 0);
         }
-        if(sky) btn(s_body, "Scan Again", again_cb, 0, 160, 1);
+        if(sky){
+            btn(s_body, "Scan Again", again_cb, 0, 160, 1);
+            lv_obj_set_style_bg_color(l, TC(ACCENT_PRIMARY), LV_PART_SCROLLBAR);
+            lv_obj_set_style_bg_opa(l, LV_OPA_70, LV_PART_SCROLLBAR);
+            lv_obj_set_style_width(l, 4, LV_PART_SCROLLBAR);
+            lv_obj_set_style_radius(l, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
+        }
         else btn(l, "Search again", again_cb, 0, 150, 1);
     } else if(P.st == PK_SEARCH){
         lv_obj_t *a = P.run ? (s_search = lv_spinner_create(s_body)) : lv_arc_create(s_body);
@@ -281,6 +287,7 @@ void cast_ui_open(void){ screen_show(SCR_CASTPICK); }
 void cast_ui_create(lv_obj_t *root){
     s_root = root;
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0); lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    theme_screen_gradient(root);
     ui_header(root, "Beam");
     s_body = lv_obj_create(root); lv_obj_remove_style_all(s_body);
     lv_obj_set_size(s_body, 300, 270); lv_obj_set_pos(s_body, 30, 70);

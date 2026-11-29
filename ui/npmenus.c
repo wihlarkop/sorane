@@ -413,7 +413,7 @@ static void nphub_populate(void){
     if(sky && !rx){
         lv_obj_set_style_width(g_hub_list, 3, LV_PART_SCROLLBAR);
         lv_obj_set_style_radius(g_hub_list, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
-        lv_obj_set_style_bg_color(g_hub_list, ui_current_accent(), LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_color(g_hub_list, TC(ACCENT_PRIMARY), LV_PART_SCROLLBAR);
         lv_obj_set_style_bg_opa(g_hub_list, LV_OPA_70, LV_PART_SCROLLBAR);
     }
     lv_obj_set_style_text_color(g_hub_header, rx ? theme_preset_color(0, THEME_CLR_ACCENT_PRIMARY) : g_hub_color, 0);
@@ -489,6 +489,7 @@ void nphub_refresh(void){   /* called on each SCR_NPHUB show (screenmgr) */
 
 void nphub_create(lv_obj_t *root){
     g_hub_header = panel_header(root, npmenus_opensky() ? "Playback Options" : "Options");
+    theme_screen_gradient(root);
     g_hub_color = lv_obj_get_style_text_color(g_hub_header, 0);
     g_hub_list = panel_list(root);
     /* page dots - the hub is the right page (Now Playing is the left) */
@@ -561,11 +562,23 @@ static lv_obj_t *cyc_row(lv_obj_t *parent, int y, const char *label,
 
     lv_obj_t *l = lv_button_create(row); lv_obj_remove_style_all(l);
     lv_obj_set_size(l, 44, 44); lv_obj_align(l, LV_ALIGN_LEFT_MID, 4, 8);
+    if(sky){
+        lv_obj_set_style_radius(l, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(l, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(l, LV_OPA_50, 0);
+        lv_obj_set_style_bg_color(l, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    }
     lv_obj_t *li=lv_label_create(l); lv_label_set_text(li, LV_SYMBOL_LEFT);
     lv_obj_set_style_text_color(li, TC(TEXT_PRIMARY), 0); lv_obj_center(li);
     ui_on(l, cb, LV_EVENT_CLICKED, (void*)(intptr_t)-1, "npmenus.cb", UI_CORE);
     lv_obj_t *r = lv_button_create(row); lv_obj_remove_style_all(r);
     lv_obj_set_size(r, 44, 44); lv_obj_align(r, LV_ALIGN_RIGHT_MID, -4, 8);
+    if(sky){
+        lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE), 0);
+        lv_obj_set_style_bg_opa(r, LV_OPA_50, 0);
+        lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
+    }
     lv_obj_t *ri=lv_label_create(r); lv_label_set_text(ri, LV_SYMBOL_RIGHT);
     lv_obj_set_style_text_color(ri, TC(TEXT_PRIMARY), 0); lv_obj_center(ri);
     ui_on(r, cb, LV_EVENT_CLICKED, (void*)(intptr_t)1, "npmenus.cb", UI_CORE);
@@ -575,6 +588,7 @@ static lv_obj_t *cyc_row(lv_obj_t *parent, int y, const char *label,
 void tune_create(lv_obj_t *root){
     panel_header(root, "Playback");
     int sky=npmenus_opensky();
+    theme_screen_gradient(root);
     int m = cfg_get_int("work_mode", 0); if(m<0||m>4) m=0;
     int q = cfg_get_int("eq_preset", 0); if(q<0||q>20) q=0;
     cyc_row(root, sky ? 88 : 84,  "PLAY MODE",  mode_dir_cb, &g_mode_val, T_MODE[m]);

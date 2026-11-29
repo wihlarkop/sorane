@@ -64,6 +64,7 @@ void airplay_pin_open(uint32_t attempt, const char *receiver, void (*done)(uint3
     P.root = lv_obj_create(lv_layer_top()); lv_obj_remove_style_all(P.root);
     lv_obj_set_size(P.root, 360, 360); lv_obj_remove_flag(P.root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_opa(P.root, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(P.root, TC(CANVAS), 0);
+    theme_screen_gradient(P.root);
     lv_obj_t *title_area = lv_obj_create(P.root);
     lv_obj_remove_style_all(title_area);
     lv_obj_remove_flag(title_area, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);

@@ -493,6 +493,7 @@ void eqcustom_refresh(void){
 void eqcustom_create(lv_obj_t *root){
     lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    theme_screen_gradient(root);
 
     if(!fw_peq_band_edit()) migrate_legacy_user1();   /* carry a pre-slots Custom EQ curve into USER1 (one-time, non-destructive) */
 
@@ -543,11 +544,11 @@ void eqcustom_create(lv_obj_t *root){
     if(g_eq_opensky){
         /* Short, quiet edge cues make the horizontal band strip discoverable without adding another
          * gesture: slider drags remain vertical, and a sideways drag on a slider chains to this strip. */
-        lv_obj_t *left = lv_label_create(root); lv_label_set_text(left, "‹");
+        lv_obj_t *left = lv_label_create(root); lv_label_set_text(left, LV_SYMBOL_LEFT);
         lv_obj_set_pos(left, 12, 185 + g_eq_drop / 2);
         lv_obj_set_style_text_font(left, TF(UI_20), 0);
         lv_obj_set_style_text_color(left, TC(TEXT_MUTED), 0);
-        lv_obj_t *right = lv_label_create(root); lv_label_set_text(right, "›");
+        lv_obj_t *right = lv_label_create(root); lv_label_set_text(right, LV_SYMBOL_RIGHT);
         lv_obj_set_pos(right, 329, 185 + g_eq_drop / 2);
         lv_obj_set_style_text_font(right, TF(UI_20), 0);
         lv_obj_set_style_text_color(right, TC(TEXT_MUTED), 0);

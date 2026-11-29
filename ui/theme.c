@@ -514,19 +514,24 @@ static uint32_t texel(int x, int y, uint32_t bg, uint32_t tx, uint32_t ink){
     default: return bg;
     }
 }
-void theme_screen_bg(lv_obj_t *root){
-    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+void theme_screen_gradient(lv_obj_t *root){
     const theme_kit_t *kit = theme_kit();
-    /* On-screen text entry is the only full-screen top-layer surface using this helper.
-     * Give Open Sky its familiar day/night sky here without changing other screens or kits. */
-    if(root && lv_obj_get_parent(root) == lv_layer_top() && kit && kit->id && !strcmp(kit->id, "Open Sky")){
+    if(root && kit && kit->id && !strcmp(kit->id, "Open Sky")){
+        lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(root, TC(DECOR_1), 0);
         lv_obj_set_style_bg_grad_color(root, TC(CANVAS), 0);
         lv_obj_set_style_bg_grad_dir(root, LV_GRAD_DIR_VER, 0);
         lv_obj_set_style_bg_main_stop(root, 0, 0);
         lv_obj_set_style_bg_grad_stop(root, 255, 0);
         lv_obj_set_style_bg_grad_opa(root, LV_OPA_COVER, 0);
+    }
+}
+void theme_screen_bg(lv_obj_t *root){
+    lv_obj_set_style_bg_color(root, TC(CANVAS), 0);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+    /* Text-entry top layers use the same Open Sky gradient as the scoped playback surfaces. */
+    if(root && lv_obj_get_parent(root) == lv_layer_top() && theme_kit() && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky")){
+        theme_screen_gradient(root);
         return;
     }
     if(!theme_trait(THEME_TRAIT_DOT_GRID)) return;
