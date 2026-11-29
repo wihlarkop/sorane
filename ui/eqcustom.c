@@ -324,6 +324,13 @@ static void band_cb(lv_event_t *e){
 }
 /* persist this control (to the current slot) + apply the whole curve when the finger lifts */
 static void band_release_cb(lv_event_t *e){
+    if(lv_event_get_code(e) == LV_EVENT_PRESS_LOST){
+        /* A sideways swipe can transfer the pointer to the horizontal band strip. Restore the last
+         * confirmed curve instead of applying the slider's incidental pre-scroll touch position. */
+        if(fw_peq_band_edit()) peq_cancel_drag();
+        else load_slot(g_slot);
+        return;
+    }
     if(fw_peq_band_edit()){
         if(g_drag_slot < 0) return;
         int band = (int)(intptr_t)lv_event_get_user_data(e);
@@ -376,40 +383,47 @@ static void peq_delete_cb(lv_event_t *e){
 /* one EQ column: value label on top, vertical slider, freq label below. idx==NBAND = master.
  * Built inside the horizontal scroller. Slider starts at 0; load_slot() fills the real value. */
 static int g_eq_drop;   /* px the header's filled title cap pushes everything down (0 for a plain title) */
+static int g_eq_opensky;
 static void make_col(lv_obj_t *parent, int idx, const char *flabel,
                      lv_obj_t **slot_slider, lv_obj_t **slot_val){
     lv_obj_t *col = lv_obj_create(parent);
     lv_obj_remove_style_all(col);
-    lv_obj_set_size(col, 42, 206 - g_eq_drop);
+    int width = g_eq_opensky ? 50 : 42;
+    lv_obj_set_size(col, width, (g_eq_opensky ? 210 : 206) - g_eq_drop);
     lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *val = lv_label_create(col);
-    lv_obj_set_pos(val, 0, 0); lv_obj_set_width(val, 42);
+    lv_obj_set_pos(val, 0, 0); lv_obj_set_width(val, width);
     lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(val, TF(UI_14), 0);
+    lv_obj_set_style_text_font(val, g_eq_opensky ? TF(UI_16) : TF(UI_14), 0);
     lv_obj_set_style_text_color(val, TC(ACCENT_PRIMARY), 0);
     lv_label_set_text(val, "0");
 
     lv_obj_t *sl = lv_slider_create(col);
-    lv_obj_set_size(sl, 16, 150 - g_eq_drop);
-    lv_obj_set_ext_click_area(sl, 8);
-    lv_obj_set_pos(sl, 13, 22);
+    int slider_width = g_eq_opensky ? 22 : 16;
+    lv_obj_set_size(sl, slider_width, (g_eq_opensky ? 164 : 150) - g_eq_drop);
+    lv_obj_set_ext_click_area(sl, g_eq_opensky ? 12 : 8);
+    lv_obj_set_pos(sl, (width - slider_width) / 2, 22);
     lv_slider_set_mode(sl, LV_SLIDER_MODE_SYMMETRICAL);   /* fill from 0 dB centre */
     lv_slider_set_range(sl, -12, 12);
     lv_slider_set_value(sl, 0, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(sl, TC(CONTROL_TRACK), LV_PART_MAIN);
     lv_obj_set_style_bg_color(sl, TC(ACCENT_PRIMARY), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sl, TC(CONTROL_KNOB), LV_PART_KNOB);
+    /* A vertical adjustment stays on the slider; horizontal intent can chain to the band strip.
+     * The strip itself owns horizontal scrolling, so neither gesture becomes a page swipe. */
+    lv_obj_add_flag(sl, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    lv_obj_remove_flag(sl, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     ui_on(sl, band_cb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)idx, "eqcustom.band.value", UI_CORE);
     lv_obj_add_event_cb(sl, band_press_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(sl, band_release_cb, LV_EVENT_RELEASED, (void*)(intptr_t)idx);
     lv_obj_add_event_cb(sl, band_release_cb, LV_EVENT_PRESS_LOST, (void*)(intptr_t)idx);
 
     lv_obj_t *fl = lv_label_create(col);
-    lv_obj_set_pos(fl, 0, 182 - g_eq_drop); lv_obj_set_width(fl, 42);
+    lv_obj_set_pos(fl, 0, (g_eq_opensky ? 190 : 182) - g_eq_drop); lv_obj_set_width(fl, width);
     lv_label_set_text(fl, flabel);
     lv_obj_set_style_text_align(fl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(fl, TF(UI_14), 0);
+    lv_obj_set_style_text_font(fl, g_eq_opensky ? TF(UI_16) : TF(UI_14), 0);
     lv_obj_set_style_text_color(fl, (idx==NBAND ? TC(TEXT_SECONDARY) : TC(TEXT_MUTED)), 0);
 
     *slot_slider = sl;
@@ -491,6 +505,7 @@ void eqcustom_create(lv_obj_t *root){
     g_slot = init;
     cfg_set_int("eq_slot", g_slot);
 
+    g_eq_opensky = theme_kit() && theme_kit()->id && !strcmp(theme_kit()->id, "Open Sky");
     lv_obj_t *title = ui_header(root, "Custom EQ");   /* shared standard header */
     /* the slot selector sits under the title as it does under Default's (whose title ends at y 56): a taller title
      * face moves it down by the difference, a filled title cap puts it below the cap; the sliders give up the room */
@@ -508,37 +523,51 @@ void eqcustom_create(lv_obj_t *root){
     /* horizontally-scrollable row of EQ columns (master + 10 bands) */
     lv_obj_t *scr = lv_obj_create(root);
     lv_obj_remove_style_all(scr);
-    /* exactly SIX columns wide (6 x 42 + 5 x 4 = 272, x 44..316): the next column is either fully in view or fully
-     * hidden, never cut by the round glass - a full-width strip left the 7th column's label sliced by the rim ("1k"
-     * read "1'"). x 44 still clears an edge back arrow; the label row (y ~262) is inside the circle across 44..316. */
-    lv_obj_set_pos(scr, 44, 80 + g_eq_drop);
-    lv_obj_set_size(scr, 272, 212 - g_eq_drop);
+    /* Original themes retain their six-column frame (the next band is never cut by the round glass).
+     * Open Sky shows four frequency bands plus master at larger scale; the following band's edge hints
+     * that horizontal scrolling continues without shrinking touch targets. */
+    lv_obj_set_pos(scr, g_eq_opensky ? 25 : 44, 80 + g_eq_drop);
+    lv_obj_set_size(scr, g_eq_opensky ? 310 : 272, 212 - g_eq_drop);
     lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(scr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scroll_dir(scr, LV_DIR_HOR);
     lv_obj_add_flag(scr, LV_OBJ_FLAG_SCROLL_MOMENTUM);
     lv_obj_set_scrollbar_mode(scr, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_style_pad_column(scr, 4, 0);
+    lv_obj_set_style_pad_column(scr, g_eq_opensky ? 6 : 4, 0);
     lv_obj_set_scroll_snap_x(scr, LV_SCROLL_SNAP_START);   /* scrolling stops on a whole column */
 
     make_col(scr, NBAND, "MSTR", &g_master, &g_mval);    /* master first */
     for(int i=0;i<NBAND;i++)
         make_col(scr, i, FREQLBL[i], &g_band[i], &g_bval[i]);
 
+    if(g_eq_opensky){
+        /* Short, quiet edge cues make the horizontal band strip discoverable without adding another
+         * gesture: slider drags remain vertical, and a sideways drag on a slider chains to this strip. */
+        lv_obj_t *left = lv_label_create(root); lv_label_set_text(left, "‹");
+        lv_obj_set_pos(left, 12, 185 + g_eq_drop / 2);
+        lv_obj_set_style_text_font(left, TF(UI_20), 0);
+        lv_obj_set_style_text_color(left, TC(TEXT_MUTED), 0);
+        lv_obj_t *right = lv_label_create(root); lv_label_set_text(right, "›");
+        lv_obj_set_pos(right, 329, 185 + g_eq_drop / 2);
+        lv_obj_set_style_text_font(right, TF(UI_20), 0);
+        lv_obj_set_style_text_color(right, TC(TEXT_MUTED), 0);
+    }
+
     load_slot(g_slot);   /* construction is display-only (screens are built at startup); refresh handles entry */
     lv_obj_add_event_cb(root, peq_delete_cb, LV_EVENT_DELETE, NULL);
 
     lv_obj_t *flat = lv_button_create(root);
     lv_obj_remove_style_all(flat);
-    lv_obj_set_size(flat, 120, 34); lv_obj_align(flat, LV_ALIGN_TOP_MID, 0, 296);
-    lv_obj_set_ext_click_area(flat, 6);   /* 34px pill -> ~46px touch target */
-    lv_obj_set_style_radius(flat, 17, 0);
+    lv_obj_set_size(flat, g_eq_opensky ? 144 : 120, g_eq_opensky ? 40 : 34);
+    lv_obj_align(flat, LV_ALIGN_TOP_MID, 0, g_eq_opensky ? 300 : 296);
+    lv_obj_set_ext_click_area(flat, g_eq_opensky ? 4 : 6);   /* both remain at least a 46px touch target */
+    lv_obj_set_style_radius(flat, g_eq_opensky ? 20 : 17, 0);
     lv_obj_set_style_bg_color(flat, TC(SURFACE), 0);
     lv_obj_set_style_bg_opa(flat, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(flat, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
     ui_on(flat, flat_cb, LV_EVENT_CLICKED, NULL, "eqcustom.flat", UI_CORE);
-    lv_obj_t *fll=lv_label_create(flat); lv_label_set_text(fll, "Flat");
-    lv_obj_set_style_text_font(fll, TF(UI_14), 0);
+    lv_obj_t *fll=lv_label_create(flat); lv_label_set_text(fll, g_eq_opensky ? tr("Reset EQ") : "Flat");
+    lv_obj_set_style_text_font(fll, g_eq_opensky ? TF(UI_16) : TF(UI_14), 0);
     lv_obj_set_style_text_color(fll, TC(TEXT_PRIMARY), 0); lv_obj_center(fll);
     if(!fw_custom_peq_writable()){
         /* View-only firmware: sliders and Flat are disabled (the slot arrows still browse curves), and the

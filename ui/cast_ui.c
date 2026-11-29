@@ -77,6 +77,7 @@ static int pk_tap(unsigned gen, int i, uint32_t now, int wifi){
 static lv_obj_t *s_root, *s_body, *s_search; static lv_timer_t *s_tm; static int s_key, s_ph;
 static int s_return_choice, s_keys_ok, s_dark; static unsigned s_return_attempt;
 static void tick_cb(lv_timer_t *t);
+static int cast_opensky(void){ const theme_kit_t *kit=theme_kit(); return kit && kit->id && !strcmp(kit->id, "Open Sky"); }
 static lv_obj_t *lbl(const char *t, int big, int muted){
     lv_obj_t *l = lv_label_create(s_body);
     lv_label_set_text(l, t); lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); lv_obj_set_width(l, 230);
@@ -197,11 +198,14 @@ static void render(int ph){
         if(ph == 2) btn(s_body, "Play on Disc", ui_airplay_active() ? return_cb : disc_cb, 0, 190, 1);
     } else if(P.st == PK_LIST){
         lv_obj_t *l = lv_obj_create(s_body); lv_obj_remove_style_all(l);
-        lv_obj_set_size(l, 300, 250); lv_obj_set_style_pad_bottom(l, 44, 0); lv_obj_set_style_pad_row(l, 6, 0);
+        int sky = cast_opensky();
+        lv_obj_set_size(l, sky ? 286 : 300, sky ? 188 : 250);
+        lv_obj_set_style_pad_bottom(l, sky ? 0 : 44, 0);
+        lv_obj_set_style_pad_row(l, sky ? 12 : 6, 0);
         lv_obj_set_flex_flow(l, LV_FLEX_FLOW_COLUMN); lv_obj_set_flex_align(l, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_scroll_dir(l, LV_DIR_VER); lv_obj_set_scrollbar_mode(l, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_scroll_dir(l, LV_DIR_VER); lv_obj_set_scrollbar_mode(l, sky ? LV_SCROLLBAR_MODE_ON : LV_SCROLLBAR_MODE_OFF);
         for(int i = 0; i < (int)P.d.n; i++){
-            lv_obj_t *r = lv_button_create(l); lv_obj_remove_style_all(r); lv_obj_set_size(r, 266, 40); lv_obj_set_style_radius(r, 12, 0);
+            lv_obj_t *r = lv_button_create(l); lv_obj_remove_style_all(r); lv_obj_set_size(r, sky ? 258 : 266, sky ? 44 : 40); lv_obj_set_style_radius(r, 12, 0);
             lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(r, TC(SURFACE), 0); lv_obj_set_style_bg_color(r, TC(SURFACE_PRESSED), LV_STATE_PRESSED);
             ui_on(r, row_cb, LV_EVENT_CLICKED, (void *)(((uintptr_t)P.gen << 8) | (unsigned)i), "beam.row", UI_CORE);
             lv_obj_t *n = lv_label_create(r); lv_label_set_text(n, P.d.r[i].name); lv_label_set_long_mode(n, LV_LABEL_LONG_DOT); lv_obj_set_size(n, 154, 20);
@@ -209,7 +213,8 @@ static void render(int ph){
             lv_obj_t *g = lv_label_create(r); lv_label_set_text(g, pk_tag(i)); lv_obj_align(g, LV_ALIGN_RIGHT_MID, -12, 0);
             lv_obj_set_style_text_font(g, TF(UI_12), 0); lv_obj_set_style_text_color(g, TC(TEXT_MUTED), 0);
         }
-        btn(l, "Search again", again_cb, 0, 150, 1);
+        if(sky) btn(s_body, "Scan Again", again_cb, 0, 160, 1);
+        else btn(l, "Search again", again_cb, 0, 150, 1);
     } else if(P.st == PK_SEARCH){
         lv_obj_t *a = P.run ? (s_search = lv_spinner_create(s_body)) : lv_arc_create(s_body);
         lv_obj_set_size(a, 44, 44);
@@ -279,7 +284,7 @@ void cast_ui_create(lv_obj_t *root){
     ui_header(root, "Beam");
     s_body = lv_obj_create(root); lv_obj_remove_style_all(s_body);
     lv_obj_set_size(s_body, 300, 270); lv_obj_set_pos(s_body, 30, 70);
-    lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(s_body, 8, 0);
+    lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_COLUMN); lv_obj_set_style_pad_row(s_body, cast_opensky() ? 12 : 8, 0);
     lv_obj_set_scroll_dir(s_body, LV_DIR_VER); lv_obj_set_scrollbar_mode(s_body, LV_SCROLLBAR_MODE_OFF);
 }
 #ifdef DISKOS_HOST
