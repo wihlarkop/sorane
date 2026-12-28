@@ -291,6 +291,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	} else if (!strcmp(tag, "!shutdown")) {
 		app.sys.shutting_down = true;
 		state_save();
+		favs_save();
 		ui_shutdown_overlay(kv_get_int(line, "reboot", 0));
 	} else if (!strcmp(tag, "!key")) {
 		kv_get(line, "action", v, sizeof(v));

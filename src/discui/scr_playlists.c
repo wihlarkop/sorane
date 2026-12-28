@@ -351,12 +351,18 @@ static void pl_picked(int choice, void *ctx)
 		}
 		free(path);
 		break;
+	case 5:
+		ui_play_next(it->uri);
+		break;
+	case 6:
+		favs_toggle(it->uri);
+		break;
 	}
 }
 
 static void pl_hold(void *ctx, int row)
 {
-	static const char *const items[] = { "Play from here", "Move up", "Move down", "Remove", "Go to folder" };
+	const char *items[] = { "Play from here", "Move up", "Move down", "Remove", "Go to folder", "Play next", NULL };
 	struct pl *p = ctx;
 	const struct item *it = pager_at(&p->z, p->g.map[row]);
 	char buf[256];
@@ -364,7 +370,8 @@ static void pl_hold(void *ctx, int row)
 	if (!it)
 		return;
 	p->target = p->g.map[row];
-	ui_menu(song_label(it, buf, sizeof(buf)), items, 5, pl_picked, p);
+	items[6] = favs_label(it->uri);
+	ui_menu(song_label(it, buf, sizeof(buf)), items, 7, pl_picked, p);
 }
 
 static const struct vlist_ops pl_ops = { .count = pl_count, .row = pl_row, .click = pl_click, .hold = pl_hold };

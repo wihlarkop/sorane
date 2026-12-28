@@ -348,9 +348,22 @@ struct menu_ctx {
 	bool dir;
 };
 
-enum { M_PLAY, M_SHUFFLE, M_QUEUE, M_CREATE, M_APPEND, M_APPEND_LOADED, M_RESCAN, M_INFO, M_GOTO_PLAYING };
+enum { M_PLAY, M_SHUFFLE, M_QUEUE, M_CREATE, M_APPEND, M_APPEND_LOADED, M_RESCAN, M_INFO, M_GOTO_PLAYING, M_NEXT };
 
 static int menu_map[12];
+
+static void play_next(const char *file)
+{
+	char *dir = strdup(file), *slash = strrchr(dir, '/'), **one;
+	char *name = slash + 1;
+
+	*slash = 0;
+	mpdc_resolve(dir, &name, 1, &one);
+	if (one)
+		ui_play_next(one[0]);
+	fsdir_free_strv(one, one ? 1 : 0);
+	free(dir);
+}
 
 static void append_queue(const char *dir, bool recursive, const char *file)
 {
@@ -391,6 +404,9 @@ static void menu_picked(int idx, void *ctx)
 		break;
 	case M_SHUFFLE:
 		play_dir(f, m->path, 0, true);
+		break;
+	case M_NEXT:
+		play_next(m->path);
 		break;
 	case M_QUEUE:
 		append_queue(m->path, true, m->dir ? NULL : m->path);
@@ -440,6 +456,8 @@ static void open_menu(struct folders *f, const char *path, bool dir, int idx)
 	ADD(M_PLAY, dir ? "Play" : "Play from here");
 	if (dir)
 		ADD(M_SHUFFLE, "Shuffle");
+	if (!dir)
+		ADD(M_NEXT, "Play next");
 	ADD(M_QUEUE, "Add to queue");
 	if (dir) {
 		ADD(M_CREATE, "Create playlist");

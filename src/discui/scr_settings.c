@@ -43,7 +43,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY
 };
 
 struct srow {
@@ -593,6 +593,7 @@ static void library_rows(struct spage *p)
 	add_action(p, A_SCAN, "Scan for changes", NULL);
 	add_action(p, A_RESCAN, "Rescan all files", NULL);
 	add_action(p, A_LIB_RESET, "Reset library database…", NULL);
+	add_action(p, A_CLEAR_HISTORY, "Clear play history…", NULL);
 }
 
 static void build(struct spage *p)
@@ -786,6 +787,13 @@ static void lib_reset(void *ctx)
 	sysc_send("library reset");
 }
 
+static void clear_history(void *ctx)
+{
+	(void)ctx;
+	favs_history_clear();
+	ui_toast("Play history cleared");
+}
+
 static void reset_ui(void *ctx)
 {
 	(void)ctx;
@@ -934,6 +942,9 @@ static void click(void *ctx, int idx)
 	case A_RESCAN:
 		sysc_send("library rescan");
 		ui_toast("Rescanning all files in background");
+		break;
+	case A_CLEAR_HISTORY:
+		ui_confirm("Clear recently played and most played?", "Clear", clear_history, NULL);
 		break;
 	case A_LIB_RESET:
 		ui_confirm("Delete the library database and scan again?", "Reset", lib_reset, NULL);

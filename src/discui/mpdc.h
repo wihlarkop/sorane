@@ -45,6 +45,8 @@ int scan_percent(void);
 void scan_status(char *out, size_t len);
 int mpdc_play_uris(char *const *uris, int n, int start, const char *origin);
 int mpdc_append_uris(char *const *uris, int n);
+bool mpdc_play_next(const char *uri);
+int mpdc_songs_by_uri(const char *const *uris, int n, struct items *out);
 void mpdc_update(const char *abs_dir);
 bool mpdc_folder_scanned(const char *abs_dir);
 

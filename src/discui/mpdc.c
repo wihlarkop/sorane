@@ -869,6 +869,22 @@ int mpdc_append_uris(char *const *uris, int n)
 	return added;
 }
 
+bool mpdc_play_next(const char *uri)
+{
+	struct mpd_connection *c = mpdc();
+	int pos = app.mpd.song_pos, id;
+
+	if (!c)
+		return false;
+	id = pos >= 0 && pos < app.mpd.queue_len ? mpd_run_add_id_to(c, uri, pos + 1) : mpd_run_add_id(c, uri);
+	if (id < 0)
+		return mpdc_check("addid");
+	/* In shuffle order the queue position means nothing, priority does. */
+	if (app.mpd.random && !mpd_run_prio_id(c, 255, id))
+		mpdc_check("prioid");
+	return true;
+}
+
 static bool playlist_write(const char *name, char *const *uris, int n, bool append)
 {
 	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, append ? M3U_APPEND : M3U_REPLACE);
@@ -1776,6 +1792,107 @@ int mpdc_all_songs(struct items *out)
 	if (n > 1)
 		qsort(out->v, n, sizeof(struct item), cmp_title_order);
 	return n;
+}
+
+#define FIND_MAX 64
+
+struct wanted {
+	const char *uri;
+	int i;
+};
+
+static struct wanted *wanted;
+static int n_wanted;
+
+static int cmp_wanted(const void *a, const void *b)
+{
+	return strcmp(((const struct wanted *)a)->uri, ((const struct wanted *)b)->uri);
+}
+
+static bool is_wanted(const struct mpddb_song *s)
+{
+	const struct wanted key = { s->uri, 0 };
+
+	return bsearch(&key, wanted, n_wanted, sizeof(*wanted), cmp_wanted) != NULL;
+}
+
+/* One pass over the database file instead of a lookup per song. */
+static int scan_uris(const char *const *uris, int n, struct items *out)
+{
+	struct item *v = calloc((size_t)n, sizeof(*v));
+	int k = 0, found = -1;
+
+	wanted = malloc((size_t)n * sizeof(*wanted));
+	if (v && wanted) {
+		for (int i = 0; i < n; i++)
+			wanted[i] = (struct wanted){ uris[i], i };
+		n_wanted = n;
+		qsort(wanted, n, sizeof(*wanted), cmp_wanted);
+		found = scan_db(is_wanted, 0, out);
+	}
+	if (found >= 0) {
+		for (int i = 0; i < out->n; i++) {
+			const struct wanted key = { out->v[i].uri, 0 };
+			const struct wanted *w = bsearch(&key, wanted, n_wanted, sizeof(*wanted), cmp_wanted);
+			v[w->i] = out->v[i];
+		}
+		for (int i = 0; i < n; i++)
+			if (v[i].uri)
+				out->v[k++] = v[i];
+		out->n = found = k;
+	}
+	free(wanted);
+	wanted = NULL;
+	free(v);
+	return found;
+}
+
+static int find_uris(const char *const *uris, int n, struct items *out)
+{
+	struct mpd_connection *c = mpdc();
+	struct mpd_song *s;
+	bool ok = true;
+
+	if (!items_pooled(out))
+		return -1;
+	for (int i = 0; c && ok && i < n; i += BATCH) {
+		mpd_command_list_begin(c, false);
+		for (int j = i; j < n && j < i + BATCH; j++) {
+			char q[2100], expr[2120];
+			if (!filter_quote(q, sizeof(q), uris[j]))
+				continue;
+			snprintf(expr, sizeof(expr), "(file == %s)", q);
+			mpd_search_db_songs(c, true);
+			mpd_search_add_expression(c, expr);
+			mpd_search_commit(c);
+		}
+		mpd_command_list_end(c);
+		while ((s = mpd_recv_song(c))) {
+			if (ok)
+				ok = items_add(out, s);
+			mpd_song_free(s);
+		}
+		if (!mpd_response_finish(c))
+			ok = false;
+	}
+	if (!c || !mpdc_check("find") || !ok) {
+		items_free(out);
+		return -1;
+	}
+	return out->n;
+}
+
+/* The songs for uris, in that order; ones the database does not have are left out. */
+int mpdc_songs_by_uri(const char *const *uris, int n, struct items *out)
+{
+	int found;
+
+	memset(out, 0, sizeof(*out));
+	if (!n)
+		return 0;
+	if (n > FIND_MAX && (found = scan_uris(uris, n, out)) >= 0)
+		return found;
+	return find_uris(uris, n, out);
 }
 
 int mpdc_queue_len(void)

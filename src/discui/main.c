@@ -302,6 +302,7 @@ int main(int argc, char **argv)
 	lyrics_init();
 	through_init();
 	plimport_init();
+	favs_init();
 	mpdc_init();
 	sysc_init();
 	dbg_init();
@@ -317,6 +318,7 @@ int main(int argc, char **argv)
 		int r = poll(pfd, n, timeout);
 		if (terminate) {
 			state_save();
+			favs_save();
 			return 0;
 		}
 		if (r <= 0)

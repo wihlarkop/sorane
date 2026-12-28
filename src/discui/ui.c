@@ -505,6 +505,7 @@ void ui_restart(void)
 {
 	state_set("reopen", settings_page_id());
 	state_save();
+	favs_save();
 	unlink(disc_run_path("discui.starts"));
 	exit(0);
 }

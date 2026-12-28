@@ -125,7 +125,57 @@ static void test_history_and_eviction(void)
 
 	assert(sor_store_hist_remove(s, "new_low.flac"));
 	assert(sor_store_hist_count(s) == 2);
+
+	assert(sor_store_fav_add(s, "keep_fav.flac", 500) == 0);
+	assert(sor_store_bookmark_set(s, "keep_bmk.m4b", 1234, 501) == 0);
+	sor_store_hist_clear(s);
+	assert(sor_store_hist_count(s) == 0);
+	assert(sor_store_fav_has(s, "keep_fav.flac"));
+	assert(sor_store_bookmark_count(s) == 1);
 	sor_store_free(s);
+}
+
+static void test_4096_favorites_and_raw_nul(void)
+{
+	char path[512];
+	char uri[64];
+	sor_store *a = sor_store_new(NULL);
+	sor_store *b = sor_store_new(NULL);
+	struct sor_store_parse_stats st;
+	const char raw_nul[] = "sorane_state 1\nfav\tbad\0uri\t1\nfav\tok.flac\t2\n";
+	size_t i;
+
+	assert(a && b);
+	for (i = 0; i < SOR_STORE_MAX_FAV; i++) {
+		snprintf(uri, sizeof(uri), "Music/Album %zu/track_%04zu.flac", i / 16u, i);
+		assert(sor_store_fav_add(a, uri, (int64_t)(1000 + i)) == 0);
+	}
+	assert(sor_store_fav_count(a) == SOR_STORE_MAX_FAV);
+	assert(sor_store_fav_add(a, "overflow.flac", 9999) == -SOR_ERR_QUEUE_FULL);
+	assert(sor_store_fav_has(a, "Music/Album 0/track_0000.flac"));
+	assert(sor_store_fav_has(a, "Music/Album 255/track_4095.flac"));
+	assert(!sor_store_fav_has(a, "Music/missing.flac"));
+
+	make_temp_path(path, sizeof(path), "sorane_test_4096.state");
+	remove_file_quiet(path);
+	assert(sor_store_save(a, path) == 0);
+	assert(sor_store_load(b, path, &st) == 0);
+	assert(st.loaded_records == SOR_STORE_MAX_FAV);
+	assert(sor_store_fav_count(b) == SOR_STORE_MAX_FAV);
+	assert(sor_store_fav_has(b, "Music/Album 128/track_2048.flac"));
+	assert(sor_store_fav_remove(b, "Music/Album 128/track_2048.flac"));
+	assert(!sor_store_fav_has(b, "Music/Album 128/track_2048.flac"));
+	assert(sor_store_fav_count(b) == SOR_STORE_MAX_FAV - 1u);
+	assert(sor_store_fav_has(b, "Music/Album 255/track_4095.flac"));
+	remove_file_quiet(path);
+
+	assert(sor_store_parse(b, raw_nul, sizeof(raw_nul) - 1u, &st) == 0);
+	assert(st.malformed_lines == 1);
+	assert(st.loaded_records == 1);
+	assert(sor_store_fav_has(b, "ok.flac"));
+
+	sor_store_free(a);
+	sor_store_free(b);
 }
 
 static void test_bookmarks_and_eviction(void)
@@ -301,6 +351,7 @@ int main(void)
 {
 	test_favorites();
 	test_history_and_eviction();
+	test_4096_favorites_and_raw_nul();
 	test_bookmarks_and_eviction();
 	test_metadata_and_roundtrip_escaping();
 	test_forward_compat_and_corrupt_lines();

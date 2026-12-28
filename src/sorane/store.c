@@ -24,6 +24,7 @@
 #  ifndef _POSIX_C_SOURCE
 #    define _POSIX_C_SOURCE 200809L
 #  endif
+#  include <fcntl.h>
 #  include <unistd.h>
 #endif
 
@@ -43,10 +44,14 @@ struct sor_store {
 	struct sor_fav_entry *favs;
 	size_t fav_n;
 	size_t fav_cap;
+	size_t *fav_ht;
+	size_t fav_ht_cap;
 
 	struct sor_hist_entry *hist;
 	size_t hist_n;
 	size_t hist_cap;
+	size_t *hist_ht;
+	size_t hist_ht_cap;
 
 	struct sor_bookmark_entry *bmks;
 	size_t bmk_n;
@@ -60,6 +65,97 @@ struct sor_store {
 	uint32_t revision;
 	bool dirty;
 };
+
+static uint32_t hash_str(const char *s)
+{
+	uint32_t h = 2166136261u;
+
+	for (; *s; s++) {
+		h ^= (unsigned char)*s;
+		h *= 16777619u;
+	}
+	return h;
+}
+
+static size_t next_pow2(size_t n)
+{
+	size_t p = 32u;
+
+	while (p < n && p <= SIZE_MAX / 2u)
+		p *= 2u;
+	return p;
+}
+
+static void ht_free(size_t **ht, size_t *cap)
+{
+	free(*ht);
+	*ht = NULL;
+	*cap = 0;
+}
+
+static void ht_insert_slot(size_t *ht, size_t cap, const char *uri, size_t idx)
+{
+	size_t mask = cap - 1u;
+	size_t i = hash_str(uri) & mask;
+
+	while (ht[i] != 0)
+		i = (i + 1u) & mask;
+	ht[i] = idx + 1u;
+}
+
+static bool fav_ht_rebuild(sor_store *s, size_t need)
+{
+	size_t ncap = next_pow2(need * 2u);
+	size_t *ht = (size_t *)calloc(ncap, sizeof(*ht));
+	size_t i;
+
+	if (!ht)
+		return false;
+	for (i = 0; i < s->fav_n; i++)
+		ht_insert_slot(ht, ncap, s->favs[i].uri, i);
+	free(s->fav_ht);
+	s->fav_ht = ht;
+	s->fav_ht_cap = ncap;
+	return true;
+}
+
+/* Indexes the entry just appended; on allocation failure lookups go linear. */
+static void fav_ht_put(sor_store *s)
+{
+	if (s->fav_ht && s->fav_n * 2u <= s->fav_ht_cap) {
+		ht_insert_slot(s->fav_ht, s->fav_ht_cap, s->favs[s->fav_n - 1u].uri, s->fav_n - 1u);
+		return;
+	}
+	if (!fav_ht_rebuild(s, s->fav_n > STORE_INIT_CAP ? s->fav_n : STORE_INIT_CAP))
+		ht_free(&s->fav_ht, &s->fav_ht_cap);
+}
+
+static bool hist_ht_rebuild(sor_store *s, size_t need)
+{
+	size_t ncap = next_pow2(need * 2u);
+	size_t *ht = (size_t *)calloc(ncap, sizeof(*ht));
+	size_t i;
+
+	if (!ht)
+		return false;
+	for (i = 0; i < s->hist_n; i++)
+		ht_insert_slot(ht, ncap, s->hist[i].uri, i);
+	free(s->hist_ht);
+	s->hist_ht = ht;
+	s->hist_ht_cap = ncap;
+	return true;
+}
+
+/* Indexes the entry just appended; on allocation failure lookups go linear. */
+static void hist_ht_put(sor_store *s)
+{
+	if (s->hist_ht && s->hist_n * 2u <= s->hist_ht_cap) {
+		ht_insert_slot(s->hist_ht, s->hist_ht_cap, s->hist[s->hist_n - 1u].uri, s->hist_n - 1u);
+		return;
+	}
+	if (!hist_ht_rebuild(s, s->hist_n > STORE_INIT_CAP ? s->hist_n : STORE_INIT_CAP))
+		ht_free(&s->hist_ht, &s->hist_ht_cap);
+}
 
 static size_t clamp_cap(size_t req, size_t hard_max)
 {
@@ -154,6 +250,7 @@ static void free_entries(sor_store *s)
 	s->favs = NULL;
 	s->fav_n = 0;
 	s->fav_cap = 0;
+	ht_free(&s->fav_ht, &s->fav_ht_cap);
 
 	for (i = 0; i < s->hist_n; i++)
 		free(s->hist[i].uri);
@@ -161,6 +258,7 @@ static void free_entries(sor_store *s)
 	s->hist = NULL;
 	s->hist_n = 0;
 	s->hist_cap = 0;
+	ht_free(&s->hist_ht, &s->hist_ht_cap);
 
 	for (i = 0; i < s->bmk_n; i++)
 		free(s->bmks[i].uri);
@@ -221,6 +319,15 @@ static size_t fav_find(const sor_store *s, const char *uri)
 {
 	size_t i;
 
+	if (s->fav_ht && s->fav_ht_cap > 0) {
+		size_t mask = s->fav_ht_cap - 1u;
+		for (i = hash_str(uri) & mask; s->fav_ht[i] != 0; i = (i + 1u) & mask) {
+			size_t idx = s->fav_ht[i] - 1u;
+			if (idx < s->fav_n && strcmp(s->favs[idx].uri, uri) == 0)
+				return idx;
+		}
+		return s->fav_n;
+	}
 	for (i = 0; i < s->fav_n; i++) {
 		if (strcmp(s->favs[i].uri, uri) == 0)
 			return i;
@@ -249,6 +356,7 @@ int sor_store_fav_add(sor_store *s, const char *uri, int64_t added_at)
 	s->favs[s->fav_n].uri = dup;
 	s->favs[s->fav_n].added_at = added_at;
 	s->fav_n++;
+	fav_ht_put(s);
 	bump_dirty(s);
 	return 0;
 }
@@ -268,6 +376,12 @@ bool sor_store_fav_remove(sor_store *s, const char *uri)
 			(s->fav_n - idx - 1u) * sizeof(*s->favs));
 	}
 	s->fav_n--;
+	if (s->fav_ht) {
+		if (s->fav_n == 0)
+			ht_free(&s->fav_ht, &s->fav_ht_cap);
+		else if (!fav_ht_rebuild(s, s->fav_n))
+			ht_free(&s->fav_ht, &s->fav_ht_cap);
+	}
 	bump_dirty(s);
 	return true;
 }
@@ -317,6 +431,15 @@ static size_t hist_find(const sor_store *s, const char *uri)
 {
 	size_t i;
 
+	if (s->hist_ht && s->hist_ht_cap > 0) {
+		size_t mask = s->hist_ht_cap - 1u;
+		for (i = hash_str(uri) & mask; s->hist_ht[i] != 0; i = (i + 1u) & mask) {
+			size_t idx = s->hist_ht[i] - 1u;
+			if (idx < s->hist_n && strcmp(s->hist[idx].uri, uri) == 0)
+				return idx;
+		}
+		return s->hist_n;
+	}
 	for (i = 0; i < s->hist_n; i++) {
 		if (strcmp(s->hist[i].uri, uri) == 0)
 			return i;
@@ -364,6 +487,8 @@ static int hist_put_exact(sor_store *s, const char *uri, uint32_t play_count,
 		s->hist[idx].uri = dup;
 		s->hist[idx].play_count = play_count;
 		s->hist[idx].last_played = last_played;
+		if (s->hist_ht && !hist_ht_rebuild(s, s->hist_n))
+			ht_free(&s->hist_ht, &s->hist_ht_cap);
 		if (evicted_out)
 			*evicted_out = true;
 		bump_dirty(s);
@@ -379,6 +504,7 @@ static int hist_put_exact(sor_store *s, const char *uri, uint32_t play_count,
 	s->hist[s->hist_n].play_count = play_count;
 	s->hist[s->hist_n].last_played = last_played;
 	s->hist_n++;
+	hist_ht_put(s);
 	bump_dirty(s);
 	return 0;
 }
@@ -426,8 +552,30 @@ bool sor_store_hist_remove(sor_store *s, const char *uri)
 			(s->hist_n - idx - 1u) * sizeof(*s->hist));
 	}
 	s->hist_n--;
+	if (s->hist_ht) {
+		if (s->hist_n == 0)
+			ht_free(&s->hist_ht, &s->hist_ht_cap);
+		else if (!hist_ht_rebuild(s, s->hist_n))
+			ht_free(&s->hist_ht, &s->hist_ht_cap);
+	}
 	bump_dirty(s);
 	return true;
+}
+
+void sor_store_hist_clear(sor_store *s)
+{
+	size_t i;
+
+	if (!s || s->hist_n == 0)
+		return;
+	for (i = 0; i < s->hist_n; i++)
+		free(s->hist[i].uri);
+	free(s->hist);
+	s->hist = NULL;
+	s->hist_n = 0;
+	s->hist_cap = 0;
+	ht_free(&s->hist_ht, &s->hist_ht_cap);
+	bump_dirty(s);
 }
 
 size_t sor_store_hist_count(const sor_store *s)
@@ -1100,6 +1248,10 @@ static void parse_line(sor_store *s, const char *line, size_t len,
 
 	if (len == 0 || line[0] == '#')
 		return;
+	if (memchr(line, '\0', len) != NULL) {
+		st->malformed_lines++;
+		return;
+	}
 	if (!st->header_found && is_header_line(line, len, &ver)) {
 		st->header_found = true;
 		st->version = ver;
@@ -1299,6 +1451,32 @@ static int file_atomic_replace(const char *tmp, const char *dst)
 #endif
 }
 
+static void dir_sync_parent(const char *path)
+{
+#if !defined(_WIN32)
+	const char *slash = strrchr(path, '/');
+	char *dir;
+	int fd;
+
+	if (slash) {
+		size_t n = slash == path ? 1u : (size_t)(slash - path);
+		dir = xstrndup(path, n);
+	} else {
+		dir = xstrdup(".");
+	}
+	if (!dir)
+		return;
+	fd = open(dir, O_RDONLY | O_DIRECTORY);
+	if (fd >= 0) {
+		(void)fsync(fd);
+		close(fd);
+	}
+	free(dir);
+#else
+	(void)path;
+#endif
+}
+
 int sor_store_save(sor_store *s, const char *path)
 {
 	size_t plen;
@@ -1333,10 +1511,12 @@ int sor_store_save(sor_store *s, const char *path)
 
 	if (rc == 0 && file_atomic_replace(tmp, path) != 0)
 		rc = -SOR_ERR_IO;
-	if (rc != 0)
+	if (rc != 0) {
 		file_unlink_quiet(tmp);
-	else
+	} else {
+		dir_sync_parent(path);
 		s->dirty = false;
+	}
 	free(tmp);
 	return rc;
 }
