@@ -543,6 +543,22 @@ enum sor_ota_err sor_ota_manifest_check_policy(
 	return SOR_OTA_OK;
 }
 
+enum sor_ota_err sor_ota_manifest_check_release(const struct sor_ota_manifest *m,
+						uint64_t installed_seq)
+{
+	if (!m)
+		return SOR_OTA_ERR_ARG;
+	if (!m->has_sig || !m->has_keyid)
+		return SOR_OTA_ERR_UNSIGNED;
+	if (m->dirty)
+		return SOR_OTA_ERR_DIRTY;
+	if (!m->has_seq)
+		return SOR_OTA_ERR_BAD_SEQ;
+	if (m->seq < installed_seq)
+		return SOR_OTA_ERR_DOWNGRADE;
+	return SOR_OTA_OK;
+}
+
 int sor_ota_canonical_payload(const struct sor_ota_manifest *m,
 			      char *buf, size_t cap)
 {

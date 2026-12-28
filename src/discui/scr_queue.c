@@ -88,7 +88,7 @@ static void click(void *ctx, int row)
 		mpdc_play_pos(idx);
 }
 
-enum { Q_PLAY, Q_NEXT, Q_UP, Q_DOWN, Q_REMOVE, Q_FOLDER, Q_INFO };
+enum { Q_PLAY, Q_NEXT, Q_UP, Q_DOWN, Q_REMOVE, Q_FOLDER, Q_INFO, Q_FAV };
 
 static void item_picked(int choice, void *ctx)
 {
@@ -129,18 +129,23 @@ static void item_picked(int choice, void *ctx)
 	case Q_INFO:
 		ui_info("File", it->uri);
 		break;
+	case Q_FAV:
+		favs_toggle(it->uri);
+		break;
 	}
 }
 
 static void hold(void *ctx, int row)
 {
-	static const char *const items[] = { "Play", "Play next", "Move up", "Move down", "Remove", "Go to folder", "File" };
+	const char *items[] = { "Play", "Play next", "Move up", "Move down", "Remove", "Go to folder", "File", NULL };
 	struct queue *q = ctx;
 	const struct item *it = pager_at(&q->z, q->g.map[row]);
 	char buf[256];
 
-	if (it)
-		ui_menu(song_label(it, buf, sizeof(buf)), items, 7, item_picked, (void *)(intptr_t)q->g.map[row]);
+	if (!it)
+		return;
+	items[Q_FAV] = favs_label(it->uri);
+	ui_menu(song_label(it, buf, sizeof(buf)), items, 8, item_picked, (void *)(intptr_t)q->g.map[row]);
 }
 
 static const struct vlist_ops ops = { .count = count, .row = row, .click = click, .hold = hold };
@@ -205,8 +210,7 @@ static void title_picked(int idx, void *ctx)
 		ui_text_input("Save as playlist", "", false, save_named, NULL);
 		break;
 	case 2:
-		if (mpdc() && !mpd_run_shuffle(mpdc()))
-			mpdc_check("shuffle");
+		mpdc_queue_shuffle();
 		break;
 	case 3:
 		ui_confirm("Clear the queue?", "Clear", do_clear, NULL);

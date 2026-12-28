@@ -7,7 +7,7 @@ config BR2_PACKAGE_LIBFREEAPTX
 	  (aptX and aptX HD), LGPL-2.1, used as a license-compatible
 	  replacement for GPL-3.0+ libopenaptx with bluez-alsa.
 
-	  https://github.com/iamthehorker/libfreeaptx
+	  https://github.com/regularhunter/libfreeaptx
 
 comment "libfreeaptx needs a toolchain w/ dynamic library"
 	depends on BR2_STATIC_LIBS

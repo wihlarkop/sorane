@@ -13,7 +13,7 @@ TOP = ["Alpha Band", "Beta Duo", "Cue Artist", "Délta Ünicode", "Folders", "Ga
 FIRST_LIGHT = [f"Alpha Band/First Light/{f}" for f in
                ("01 Dawn.flac", "02 Morning Road.flac", "03 High Noon.flac", "04 Dusk.flac")]
 DIR_MENU = ["Play", "Shuffle", "Add to queue", "Create playlist", "Add to playlist…", "Rescan folder", "Path"]
-FILE_MENU = ["Play from here", "Add to queue", "Path"]
+FILE_MENU = ["Play from here", "Play next", "Add to queue", "Path"]
 ONCE = pytest.mark.stack(settings={"play.order": "once"})
 
 

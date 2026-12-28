@@ -26,6 +26,10 @@ on:
         description: "Publish/replace the nightly prerelease (requires vars.ENABLE_RELEASE == 'true')"
         type: boolean
         default: false
+  # workflow_dispatch needs this file on the default branch, which is still legacy:
+  # push a commit to ci/firmware to build it.
+  push:
+    branches: [ci/firmware]
   release:
     types: [published]
 

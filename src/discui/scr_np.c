@@ -16,7 +16,7 @@
 #define SCRUB_MS_PER_TURN 60000
 
 struct np {
-	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl;
+	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl, *heart, *heart_lbl;
 	lv_timer_t *anim;
 	int angle, mode;
 	bool scrub;
@@ -147,11 +147,29 @@ static void layout_mode(struct np *n)
 	update_cover(n);
 }
 
+static void update_heart(struct np *n)
+{
+	const char *uri = app.mpd.cur.uri;
+	bool on = uri[0] && favs_has(uri);
+
+	lv_obj_set_hidden(n->heart, !uri[0]);
+	lv_label_set_text(n->heart_lbl, on ? "♥" : "♡");
+	lv_obj_set_style_text_color(n->heart_lbl, on ? app.accent : lv_color_hex(0x8a8a8a), 0);
+}
+
+static void heart_click(lv_event_t *e)
+{
+	if (app.mpd.cur.uri[0])
+		favs_toggle(app.mpd.cur.uri);
+	update_heart(lv_event_get_user_data(e));
+}
+
 static void update_song(struct np *n)
 {
 	char line[600];
 	const struct song *s = &app.mpd.cur;
 
+	update_heart(n);
 	if (!s->uri[0]) {
 		lv_label_set_text(n->title, app.mpd.connected ? "Nothing playing" : "Music service starting…");
 		lv_label_set_text(n->artist, "");
@@ -402,6 +420,12 @@ static void menu_picked(int idx, void *ctx)
 		ui_pick("Sleep timer", sleep_labels, 7, -1, sleep_picked, NULL);
 		break;
 	case 8:
+		if (app.mpd.cur.uri[0])
+			favs_toggle(app.mpd.cur.uri);
+		if (nav_top() == &scr_np)
+			update_heart(lv_obj_get_user_data(lv_screen_active()));
+		break;
+	case 9:
 		nav_push(&scr_beam, NULL);
 		break;
 	}
@@ -409,10 +433,10 @@ static void menu_picked(int idx, void *ctx)
 
 static void open_menu(lv_event_t *e)
 {
-	static const char *const items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
-					     "Cover style", "Sleep timer", "Beam to speaker" };
+	const char *items[] = { "Play order", "Queue", "Add to playlist?", "Go to folder", "Lyrics", "Song info",
+			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
 	(void)e;
-	ui_menu("Now playing", items, 9, menu_picked, NULL);
+	ui_menu("Now playing", items, 10, menu_picked, NULL);
 }
 
 static void open_queue(lv_event_t *e)
@@ -537,6 +561,11 @@ static lv_obj_t *create(void *arg)
 	}
 	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
 	lv_obj_align(b, LV_ALIGN_CENTER, 128, -30);
+	n->heart = ui_round_button(n->scr, "♡", 44, heart_click, n);
+	lv_obj_set_style_bg_opa(n->heart, LV_OPA_TRANSP, 0);
+	lv_obj_align(n->heart, LV_ALIGN_CENTER, 128, 26);
+	n->heart_lbl = lv_obj_get_child(n->heart, 0);
+	lv_obj_set_style_text_font(n->heart_lbl, app.font.big, 0);
 
 	n->seek_lbl = ui_label(n->scr, app.font.clock, "");
 	lv_obj_set_style_bg_color(n->seek_lbl, ui_color_bg(), 0);

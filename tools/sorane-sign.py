@@ -51,7 +51,11 @@ REQUIRED_KEYS = {"name", "sha256", "size", "built", "commit"}
 
 
 class SigningError(RuntimeError):
-    """Raised on validation, policy, or OpenSSL errors."""
+    """Raised on validation, policy, or OpenSSL errors. code matches sor_ota_err_name()."""
+
+    def __init__(self, message: str, code: str = "arg"):
+        super().__init__(message)
+        self.code = code
 
 
 def _find_openssl() -> str:
@@ -77,16 +81,16 @@ def _run_openssl(args: list[str], *, check: bool = True) -> subprocess.Completed
 
 def _validate_built(built: str) -> None:
     if not RE_BUILT.match(built):
-        raise SigningError(f"invalid built timestamp (expected YYYY-MM-DDTHH:MM:SSZ): {built!r}")
+        raise SigningError(f"invalid built timestamp (expected YYYY-MM-DDTHH:MM:SSZ): {built!r}", "bad_built")
     try:
         dt.datetime.strptime(built, "%Y-%m-%dT%H:%M:%SZ")
     except ValueError as exc:
-        raise SigningError(f"invalid calendar date/time in built: {built!r}") from exc
+        raise SigningError(f"invalid calendar date/time in built: {built!r}", "bad_built") from exc
 
 
 def _validate_name(name: str) -> None:
     if len(name) >= 128 or not RE_NAME.match(name) or ".." in name:
-        raise SigningError(f"invalid image name: {name!r}")
+        raise SigningError(f"invalid image name: {name!r}", "bad_name")
 
 
 def _validate_ident_list(s: str) -> bool:
@@ -97,33 +101,31 @@ def _validate_version(version: str) -> None:
     if not version:
         return
     if len(version) >= 64 or not RE_VERSION.match(version):
-        raise SigningError(f"invalid semver version: {version!r}")
+        raise SigningError(f"invalid semver version: {version!r}", "bad_version")
     rest = version[1:] if version.startswith("v") else version
     if "+" in rest:
         before_plus, build = rest.split("+", 1)
         if not _validate_ident_list(build):
-            raise SigningError(f"invalid semver build metadata: {version!r}")
+            raise SigningError(f"invalid semver build metadata: {version!r}", "bad_version")
     else:
         before_plus = rest
     if "-" in before_plus:
         _, pre = before_plus.split("-", 1)
         if not _validate_ident_list(pre):
-            raise SigningError(f"invalid semver prerelease: {version!r}")
+            raise SigningError(f"invalid semver prerelease: {version!r}", "bad_version")
 
 
 def _validate_size(size: int) -> None:
     if size < 1 or size > MAX_IMAGE_SIZE:
-        raise SigningError(f"size out of bounds (1..{MAX_IMAGE_SIZE}): {size}")
+        raise SigningError(f"size out of bounds (1..{MAX_IMAGE_SIZE}): {size}", "bad_size")
 
 
 def _validate_seq(seq_str: str) -> None:
-    if not seq_str:
-        return
     if not seq_str.isdigit() or (len(seq_str) > 1 and seq_str.startswith("0")):
-        raise SigningError(f"invalid seq: {seq_str!r}")
+        raise SigningError(f"invalid seq: {seq_str!r}", "bad_seq")
     val = int(seq_str)
     if val < 0 or val > (1 << 64) - 1:
-        raise SigningError(f"seq out of uint64 range: {seq_str!r}")
+        raise SigningError(f"seq out of uint64 range: {seq_str!r}", "bad_seq")
 
 
 def _derive_pubkey_der_and_keyid(key_path: Path, *, is_private: bool) -> tuple[bytes, str]:
@@ -178,46 +180,46 @@ def canonical_payload(fields: dict[str, str]) -> bytes:
 def parse_manifest_bytes(data: bytes) -> dict[str, str]:
     """Strictly parses ota.txt bytes matching src/sorane/ota_manifest.c."""
     if len(data) > MANIFEST_MAX_BYTES:
-        raise SigningError(f"manifest exceeds {MANIFEST_MAX_BYTES} bytes ({len(data)})")
+        raise SigningError(f"manifest exceeds {MANIFEST_MAX_BYTES} bytes ({len(data)})", "too_large")
     if data.endswith(b"\r\n"):
         data = data[:-2]
     elif data.endswith(b"\n"):
         data = data[:-1]
     if not data:
-        raise SigningError("empty manifest")
+        raise SigningError("empty manifest", "syntax")
     for b in data:
         if b in (0x09, 0x20):
             continue
         if b < 0x21 or b > 0x7E:
-            raise SigningError(f"disallowed byte 0x{b:02x} in manifest")
+            raise SigningError(f"disallowed byte 0x{b:02x} in manifest", "syntax")
     line = data.decode("ascii")
     fields: dict[str, str] = {}
     for tok in line.split():
         if "=" not in tok:
-            raise SigningError(f"malformed token (missing '='): {tok!r}")
+            raise SigningError(f"malformed token (missing '='): {tok!r}", "syntax")
         k, v = tok.split("=", 1)
         if not k:
-            raise SigningError(f"empty key in token: {tok!r}")
+            raise SigningError(f"empty key in token: {tok!r}", "syntax")
         if k not in ALLOWED_KEYS:
-            raise SigningError(f"unknown manifest key: {k!r}")
+            raise SigningError(f"unknown manifest key: {k!r}", "unknown_key")
         if k in fields:
-            raise SigningError(f"duplicate manifest key: {k!r}")
+            raise SigningError(f"duplicate manifest key: {k!r}", "duplicate_key")
         fields[k] = v
 
     missing = REQUIRED_KEYS - fields.keys()
     if missing:
-        raise SigningError(f"missing required fields: {', '.join(sorted(missing))}")
+        raise SigningError(f"missing required fields: {', '.join(sorted(missing))}", "missing_field")
 
     _validate_name(fields["name"])
     if not RE_SHA256.match(fields["sha256"]):
-        raise SigningError(f"invalid sha256: {fields['sha256']!r}")
+        raise SigningError(f"invalid sha256: {fields['sha256']!r}", "bad_sha256")
     size_s = fields["size"]
     if not size_s.isdigit() or len(size_s) > 9 or size_s.startswith("0"):
-        raise SigningError(f"invalid size: {size_s!r}")
+        raise SigningError(f"invalid size: {size_s!r}", "bad_size")
     _validate_size(int(size_s))
     _validate_built(fields["built"])
     if not RE_COMMIT.match(fields["commit"]):
-        raise SigningError(f"invalid commit: {fields['commit']!r}")
+        raise SigningError(f"invalid commit: {fields['commit']!r}", "bad_commit")
     _validate_version(fields.get("version", ""))
     if "seq" in fields:
         _validate_seq(fields["seq"])
@@ -225,11 +227,11 @@ def parse_manifest_bytes(data: bytes) -> dict[str, str]:
     has_keyid = "keyid" in fields
     has_sig = "sig" in fields
     if has_keyid != has_sig:
-        raise SigningError("incomplete signature metadata (both keyid and sig are required)")
+        raise SigningError("incomplete signature metadata (both keyid and sig are required)", "unsigned")
     if has_keyid and not RE_KEYID.match(fields["keyid"]):
-        raise SigningError(f"invalid keyid: {fields['keyid']!r}")
+        raise SigningError(f"invalid keyid: {fields['keyid']!r}", "bad_keyid")
     if has_sig and not RE_SIG.match(fields["sig"]):
-        raise SigningError(f"invalid sig (expected 128 lowercase hex chars): {fields['sig']!r}")
+        raise SigningError(f"invalid sig (expected 128 lowercase hex chars): {fields['sig']!r}", "bad_sig")
     return fields
 
 
@@ -248,11 +250,15 @@ def cmd_keygen(args: argparse.Namespace) -> int:
         pass
     _run_openssl(["pkey", "-in", str(priv), "-pubout", "-out", str(pub)])
     _, keyid = _derive_pubkey_der_and_keyid(pub, is_private=False)
+    # The name the trust store wants: board/disc/ota-keys/<keyid>.pub
+    store = out_dir / f"{keyid}.pub"
+    store.write_bytes(pub.read_bytes())
 
     print(f"generated Ed25519 keypair in {out_dir}", file=sys.stderr)
     print(f"  private: {priv}", file=sys.stderr)
     print(f"  public:  {pub}", file=sys.stderr)
     print(f"  keyid:   {keyid}", file=sys.stderr)
+    print(f"  trust:   copy {store} into board/disc/ota-keys/", file=sys.stderr)
     print(
         "WARNING: NEVER commit private keys (*.key.pem) to git. "
         "Move the private key to offline storage and back it up encrypted.",
@@ -286,10 +292,8 @@ def cmd_sign(args: argparse.Namespace) -> int:
     version = args.version or ""
     _validate_version(version)
 
-    seq_str = ""
-    if args.seq is not None:
-        seq_str = str(args.seq)
-        _validate_seq(seq_str)
+    seq_str = str(args.seq)
+    _validate_seq(seq_str)
 
     _, keyid = _derive_pubkey_der_and_keyid(key_path, is_private=True)
     fields: dict[str, str] = {
@@ -302,8 +306,7 @@ def cmd_sign(args: argparse.Namespace) -> int:
     }
     if version:
         fields["version"] = version
-    if seq_str:
-        fields["seq"] = seq_str
+    fields["seq"] = seq_str
 
     payload = canonical_payload(fields)
     with tempfile.TemporaryDirectory() as td:
@@ -327,8 +330,7 @@ def cmd_sign(args: argparse.Namespace) -> int:
     ]
     if version:
         parts.append(f"version={version}")
-    if seq_str:
-        parts.append(f"seq={seq_str}")
+    parts.append(f"seq={seq_str}")
     parts.append(f"keyid={keyid}")
     parts.append(f"sig={sig_hex}")
     line = " ".join(parts) + "\n"
@@ -345,6 +347,36 @@ def cmd_sign(args: argparse.Namespace) -> int:
     return 0
 
 
+def verify_release(data: bytes, pubkeys: dict, installed_seq: int = 0) -> dict[str, str]:
+    """What sorane-verify does: pubkeys maps keyid to public key PEM. Returns the manifest's fields."""
+    fields = parse_manifest_bytes(data)
+    if "sig" not in fields:
+        raise SigningError("manifest is unsigned (missing keyid/sig)", "unsigned")
+    pub_path = pubkeys.get(fields["keyid"])
+    if pub_path is None:
+        raise SigningError(f"signed by an unknown key: {fields['keyid']}", "unknown_keyid")
+
+    with tempfile.TemporaryDirectory() as td:
+        pfile = Path(td) / "payload"
+        sfile = Path(td) / "sig.bin"
+        pfile.write_bytes(canonical_payload(fields))
+        sfile.write_bytes(bytes.fromhex(fields["sig"]))
+        proc = _run_openssl(
+            ["pkeyutl", "-verify", "-pubin", "-inkey", str(pub_path), "-rawin", "-in", str(pfile), "-sigfile", str(sfile)],
+            check=False,
+        )
+    if proc.returncode != 0:
+        raise SigningError("Ed25519 signature verification FAILED", "bad_sig")
+
+    if fields["commit"].endswith("-dirty"):
+        raise SigningError("manifest references a -dirty build", "dirty")
+    if "seq" not in fields:
+        raise SigningError("manifest has no seq", "bad_seq")
+    if int(fields["seq"]) < installed_seq:
+        raise SigningError(f"seq {fields['seq']} is older than the installed {installed_seq}", "downgrade")
+    return fields
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     pub_path = Path(args.pubkey)
     man_path = Path(args.manifest)
@@ -353,42 +385,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if not man_path.is_file():
         raise SigningError(f"manifest not found: {man_path}")
 
-    fields = parse_manifest_bytes(man_path.read_bytes())
-    if "sig" not in fields or "keyid" not in fields:
-        raise SigningError("manifest is unsigned (missing keyid/sig)")
-    if args.require_clean and fields["commit"].endswith("-dirty"):
-        raise SigningError("manifest references a -dirty build")
-
     _, pub_keyid = _derive_pubkey_der_and_keyid(pub_path, is_private=False)
-    if fields["keyid"] != pub_keyid:
-        raise SigningError(
-            f"keyid mismatch: manifest has {fields['keyid']}, pubkey is {pub_keyid}"
-        )
-
-    payload = canonical_payload(fields)
-    sig_bytes = bytes.fromhex(fields["sig"])
-    with tempfile.TemporaryDirectory() as td:
-        pfile = Path(td) / "payload"
-        sfile = Path(td) / "sig.bin"
-        pfile.write_bytes(payload)
-        sfile.write_bytes(sig_bytes)
-        proc = _run_openssl(
-            [
-                "pkeyutl",
-                "-verify",
-                "-pubin",
-                "-inkey",
-                str(pub_path),
-                "-rawin",
-                "-in",
-                str(pfile),
-                "-sigfile",
-                str(sfile),
-            ],
-            check=False,
-        )
-    if proc.returncode != 0:
-        raise SigningError("Ed25519 signature verification FAILED")
+    fields = verify_release(man_path.read_bytes(), {pub_keyid: pub_path}, args.installed_seq)
 
     if args.image:
         img_path = Path(args.image)
@@ -400,7 +398,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         if sha256 != fields["sha256"]:
             raise SigningError(f"image sha256 mismatch: actual {sha256}, manifest {fields['sha256']}")
 
-    print(f"ok: name={fields['name']} keyid={pub_keyid} commit={fields['commit']}")
+    print(f"ok: name={fields['name']} keyid={pub_keyid} commit={fields['commit']} seq={fields['seq']}")
     return 0
 
 
@@ -422,7 +420,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_s.add_argument("--built", help="UTC timestamp YYYY-MM-DDTHH:MM:SSZ (defaults to now)")
     p_s.add_argument("--commit", required=True, help="Git commit hex (7-40 lowercase hex)")
     p_s.add_argument("--version", help="Optional semver version")
-    p_s.add_argument("--seq", type=int, help="Optional monotonic anti-rollback sequence number")
+    p_s.add_argument("--seq", type=int, required=True, help="Anti-rollback number; the image's board/disc/ota-seq")
     p_s.add_argument("--allow-dirty", action="store_true", help="Allow signing -dirty commits (testing only)")
     p_s.add_argument("--out", help="Write manifest to file instead of stdout")
     p_s.set_defaults(func=cmd_sign)
@@ -431,7 +429,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_v.add_argument("--pubkey", required=True, help="Path to Ed25519 public key PEM")
     p_v.add_argument("--manifest", required=True, help="Path to ota.txt")
     p_v.add_argument("--image", help="Optional path to squashfs image to verify size & sha256")
-    p_v.add_argument("--require-clean", action="store_true", help="Reject -dirty commits")
+    p_v.add_argument("--installed-seq", type=int, default=0, help="Reject a lower seq than this")
     p_v.set_defaults(func=cmd_verify)
 
     return p

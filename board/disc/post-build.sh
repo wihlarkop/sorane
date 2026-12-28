@@ -6,6 +6,11 @@ BOARD="$(dirname "$0")"
 mkdir -p "$TARGET/media/sd" "$TARGET/usr/share/discfw"
 printf 'P6\n1 1\n255\n\0\0\0' > "$TARGET/usr/share/discfw/splash.ppm"
 install -m 0644 "$BOARD/../../CHANGELOG.md" "$TARGET/usr/share/discfw/CHANGELOG.md"
+rm -rf "$TARGET/usr/share/discfw/ota-keys"
+install -d "$TARGET/usr/share/discfw/ota-keys"
+for key in "$BOARD"/ota-keys/*.pub; do
+	[ ! -e "$key" ] || install -m 0644 "$key" "$TARGET/usr/share/discfw/ota-keys/"
+done
 date +%s > "$TARGET/etc/discfw-build"
 version=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 commit=$(GIT_OPTIONAL_LOCKS=0 git -C "$BOARD" rev-parse --short=7 HEAD 2>/dev/null) || commit=unknown
@@ -19,6 +24,7 @@ repo=$(sed -n 's/^BR2_DISCFW_REPO="\(.*\)"$/\1/p' "$BR2_CONFIG")
 	echo "discfw $version $commit${release:+ $release}"
 	echo "buildroot $BR2_VERSION"
 	echo "version $base"
+	echo "seq $(cat "$BOARD/ota-seq")"
 } > "$TARGET/etc/discfw-release"
 cat > "$TARGET/usr/lib/os-release" <<EOF
 NAME=discfw

@@ -1,6 +1,6 @@
 # Codec & Audio License Migration
 
-Status: Wave 1 preparation (source audit only — no Buildroot build performed, no tarball fetched, not legal advice).
+Status: Option A applied (`libfreeaptx` 0.1.1, `patches/buildroot/0003`, native `--with-libfreeaptx`). Host compile check only, no Buildroot build or device test yet. The notes below predate this. Not legal advice.
 Branch: `next` (based on discfw commit `ce6f658`).
 References:
 - `sorane-research/reports/B-audio.md` (§1, §7)

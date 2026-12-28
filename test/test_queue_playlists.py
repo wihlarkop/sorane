@@ -13,10 +13,10 @@ FIRST_LIGHT = [f"Alpha Band/First Light/0{i}.flac" for i in ("1 Dawn", "2 Mornin
 TWIN_PEAKS = [f"Beta Duo/Twin Peaks/0{i}.ogg" for i in ("1 Left", "2 Right", "3 Center")]
 LONG = "Long/Long Song.flac"
 QUEUE_MENU = ["Go to current", "Save as playlist…", "Shuffle queue", "Clear queue", "Sort…", "Group by…"]
-TRACK_MENU = ["Play", "Play next", "Move up", "Move down", "Remove", "Go to folder", "File"]
+TRACK_MENU = ["Play", "Play next", "Move up", "Move down", "Remove", "Go to folder", "File", "Add to favorites"]
 SORTS = ["Default", "Artist", "Newest first", "Folder", "Title", "Title, descending"]
-PLAYLIST_MENU = ["Play", "Shuffle", "Rename", "Play order", "Move up", "Move down", "Delete"]
-ROW_MENU = ["Play from here", "Move up", "Move down", "Remove", "Go to folder"]
+PLAYLIST_MENU = ["Play", "Shuffle", "Rename", "Play order", "Move up", "Move down", "Export to card", "Delete"]
+ROW_MENU = ["Play from here", "Move up", "Move down", "Remove", "Go to folder", "Play next", "Add to favorites"]
 ALPHA = [FIRST_LIGHT[0], TWIN_PEAKS[0], FIRST_LIGHT[1]]
 
 
@@ -322,7 +322,7 @@ def test_tap_row_plays_it_and_tap_current_opens_now_playing(ui, mpd):
 
 def test_playlists_list_and_new_empty_playlist(ui, mpd):
     playlists(ui, mpd)
-    assert title_menu(ui) == ["New empty playlist…"]
+    assert title_menu(ui) == ["New empty playlist…", "Export all to card"]
     st = pick(ui, "New empty playlist…")
     assert (st["modalk"], st["modalt"]) == ("text", "New playlist")
     ui.type("Empty One")
@@ -357,7 +357,7 @@ def test_playlist_hold_play_loads_it(ui, mpd):
     assert mpd.queue_files() == ALPHA
     ui.back()
     assert [r.text for r in ui.rows().items if r.active] == ["Alpha"]
-    assert title_menu(ui) == ["New empty playlist…", "Open loaded playlist"]
+    assert title_menu(ui) == ["New empty playlist…", "Export all to card", "Open loaded playlist"]
     pick(ui, "Open loaded playlist")
     assert ui.state()["view"] == "Alpha"
 
@@ -408,7 +408,7 @@ def test_clear_queue_unloads_playlist(ui, mpd):
     assert [t.text for t in ui.targets() if t.y < 70] == ["Queue"]
     ui.goto("playlists")
     assert [r.text for r in ui.rows().items if r.active] == []
-    assert title_menu(ui) == ["New empty playlist…"]
+    assert title_menu(ui) == ["New empty playlist…", "Export all to card"]
 
 
 def test_playlist_hold_shuffle(ui, mpd):

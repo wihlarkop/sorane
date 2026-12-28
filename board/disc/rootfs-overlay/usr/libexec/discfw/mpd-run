@@ -76,6 +76,8 @@ CONF
 		dev=disc fmt="*:32:2" rates="44100 32000 48000 88200 96000 176400 192000 352800 384000" bits=32 mixer=null
 	fi
 	allowed=$(for r in $rates; do printf '%s ' "$r:$bits:2"; done)
+	# DSD is converted to PCM: DSD64 plays at 352800, higher DSD matches no entry and takes the first rate
+	usb=$(for r in 44100 32000 48000 88200 96000 176400 192000 352800 384000; do printf '%s ' "$r:*:2"; done)
 	cat <<CONF
 audio_output {
 	type "alsa"
@@ -98,6 +100,8 @@ audio_output {
 	type "alsa"
 	name "USB"
 	device "disc_usb"
+	format "*:*:2"
+	allowed_formats "${usb% }"
 	mixer_type "software"
 	enabled "no"
 }

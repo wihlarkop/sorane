@@ -21,3 +21,5 @@ __pycache__/
 /src/discui/discui
 /flasher-app/target/
 /src/soranectl/soranectl
+/src/ota/verify/sorane-verify
+*.key.pem

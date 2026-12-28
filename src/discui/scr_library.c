@@ -16,7 +16,8 @@
 #define SEARCH_ALBUMS 30
 #define SEARCH_SONGS 100
 
-enum view { V_ROOT, V_SEARCH, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS };
+enum view { V_ROOT, V_SEARCH, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS,
+	    V_FAVS, V_PLAYED, V_MOST, V_BOOKS };
 enum kind { K_ROOT, K_GAP, K_SCAN, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE };
 
 struct frame {
@@ -45,14 +46,16 @@ struct lib {
 	int *years, *year_n, n_years;
 	struct lrow *rows;
 	int n_rows, cap_rows;
-	unsigned songs;
+	unsigned songs, gen;
 };
 
 static const struct {
 	const char *label;
 	enum view v;
 } roots[] = {
-	{ "Search…", V_SEARCH }, { "Artists", V_ARTISTS }, { "Albums", V_ALBUMS },
+	{ "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
+	{ "Most played", V_MOST },  { "Continue listening", V_BOOKS },
+	{ "Artists", V_ARTISTS }, { "Albums", V_ALBUMS },
 	{ "Songs", V_SONGS },     { "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
 	{ "Years", V_YEARS },     { "Recently added", V_RECENT }, { "Hi-res", V_HIRES },
 };
@@ -81,6 +84,22 @@ static int hires_songs(struct items *it)
 }
 
 static char last_query[256];
+
+static bool stored_view(enum view v)
+{
+	return v >= V_FAVS;
+}
+
+/* The V_FAVS..V_BOOKS views follow the order of enum favs_list. */
+static int stored_songs(enum view v, struct items *it)
+{
+	const char **uris;
+	int n = favs_uris((enum favs_list)(v - V_FAVS), &uris);
+
+	n = mpdc_songs_by_uri(uris, n, it);
+	free(uris);
+	return n;
+}
 
 static struct frame *top(struct lib *l)
 {
@@ -313,6 +332,16 @@ static void load_tracks(struct lib *l, struct frame *f)
 	}
 }
 
+static void load_stored(struct lib *l, enum view v)
+{
+	if (stored_songs(v, &l->it) <= 0)
+		return;
+	if (v != V_BOOKS)
+		add_row(l, K_SHUFFLE, 0);
+	for (int i = 0; i < l->it.n; i++)
+		add_row(l, K_SONG, i);
+}
+
 static const char *empty_text(enum view v)
 {
 	if (!app.mpd.connected)
@@ -333,6 +362,13 @@ static const char *empty_text(enum view v)
 	case V_TRACKS:
 	case V_SONGS:
 		return "No songs";
+	case V_FAVS:
+		return "No favorites yet";
+	case V_PLAYED:
+	case V_MOST:
+		return "Nothing played yet";
+	case V_BOOKS:
+		return "Nothing to resume";
 	default:
 		return "Library is empty.\nSettings → Library → Scan";
 	}
@@ -343,13 +379,15 @@ static void load(struct lib *l)
 	struct frame *f = top(l);
 
 	clear(l);
+	l->gen = favs_gen();
 	lv_label_set_text(l->title, f->title);
 	switch (f->v) {
 	case V_ROOT: {
 		unsigned albums, artists;
 		unsigned long upd, play;
 		for (int i = 0; i < (int)(sizeof(roots) / sizeof(roots[0])); i++)
-			add_row(l, K_ROOT, i);
+			if (roots[i].v != V_BOOKS || favs_books())
+				add_row(l, K_ROOT, i);
 		add_row(l, K_GAP, 0);
 		add_row(l, K_SCAN, 0);
 		if (!mpdc_stats(&l->songs, &albums, &artists, &upd, &play))
@@ -387,6 +425,12 @@ static void load(struct lib *l)
 		break;
 	case V_SONGS:
 		load_songs(l);
+		break;
+	case V_FAVS:
+	case V_PLAYED:
+	case V_MOST:
+	case V_BOOKS:
+		load_stored(l, f->v);
 		break;
 	}
 	if (f->v == V_ALBUMS || f->v == V_RECENT || f->v == V_HIRES)
@@ -433,7 +477,9 @@ static void song_row(struct lib *l, const struct item *it, struct vrow *r)
 		else
 			snprintf(r->sub, sizeof(r->sub), "%s", it->artist[0] ? it->artist : it->album);
 	}
-	if (it->dur_ms)
+	if (top(l)->v == V_BOOKS)
+		fmt_time(r->right, sizeof(r->right), favs_position(it->uri));
+	else if (it->dur_ms)
 		fmt_time(r->right, sizeof(r->right), it->dur_ms);
 	r->active = !strcmp(it->uri, app.mpd.cur.uri);
 }
@@ -548,8 +594,6 @@ static void play(char *const *uris, int n, int start, bool shuffle, const char *
 	mpdc_set_order(shuffle ? "random" : set_get("play.order"));
 	if (mpdc_play_uris(uris, n, shuffle ? -1 : start, origin) == 0)
 		nav_push(&scr_np, NULL);
-	else
-		ui_toast("Could not start playback");
 }
 
 static void shuffle_all(void)
@@ -560,8 +604,8 @@ static void shuffle_all(void)
 	n = mpdc_play_all("library:Songs");
 	if (n > 0)
 		nav_push(&scr_np, NULL);
-	else
-		ui_toast(n ? "Could not start playback" : "No music here");
+	else if (!n)
+		ui_toast("No music here");
 }
 
 static char **uris_of(const struct items *it)
@@ -581,6 +625,47 @@ static void play_song(struct lib *l, int item)
 	snprintf(origin, sizeof(origin), "%s:%s", f->v == V_TRACKS ? "album" : "library", f->title);
 	play(uris, l->it.n, item, false, origin);
 	free(uris);
+}
+
+/* Plays the book's folder, so later chapters follow, and jumps to the bookmark. */
+static void play_book(const char *uri)
+{
+	uint32_t pos = favs_position(uri);
+	char dir[1024], **names, **labels, **uris, *one = (char *)uri, *slash;
+	int n, start = -1;
+
+	snprintf(dir, sizeof(dir), "%s", uri);
+	slash = strrchr(dir, '/');
+	*(slash ? slash : dir) = 0;
+	n = mpdc_dir_tracks(dir, &names, &labels);
+	uris = calloc(n > 0 ? n : 1, sizeof(*uris));
+	for (int i = 0; i < n; i++) {
+		char buf[2048];
+		snprintf(buf, sizeof(buf), "%s%s%s", dir, dir[0] ? "/" : "", names[i]);
+		uris[i] = strdup(buf);
+		if (!strcmp(buf, uri))
+			start = i;
+	}
+	mpdc_set_order(set_get("play.order"));
+	if (!(start < 0 ? mpdc_play_uris(&one, 1, 0, "library:Continue listening") :
+			  mpdc_play_uris(uris, n, start, "library:Continue listening"))) {
+		favs_resuming(uri);
+		mpdc_seek_ms(pos);
+		mpdc_refresh();
+		nav_push(&scr_np, NULL);
+	} else {
+		ui_toast("Could not start playback");
+	}
+	for (int i = 0; i < n; i++) {
+		free(uris[i]);
+		free(names[i]);
+		free(labels[i]);
+	}
+	free(uris);
+	if (n >= 0) {
+		free(names);
+		free(labels);
+	}
 }
 
 static void searched(const char *text, void *ctx)
@@ -607,8 +692,8 @@ static void click(void *ctx, int idx)
 		if (app.mpd.updating) {
 			ui_toast("Already scanning");
 		} else {
-			sysc_send("library scan");
-			ui_toast("Scanning in background");
+			if (sysc_send("library scan"))
+				ui_toast("Scanning in background");
 		}
 		break;
 	case K_ROOT:
@@ -640,26 +725,37 @@ static void click(void *ctx, int idx)
 		push_tracks(l, a->name, a->artist, f->v == V_ALBUMS && !f->year ? f->expr : "");
 		break;
 	case K_SONG:
-		if (!np_continue(!strcmp(l->it.v[w->i].uri, app.mpd.cur.uri)))
+		if (np_continue(!strcmp(l->it.v[w->i].uri, app.mpd.cur.uri)))
+			break;
+		if (f->v == V_BOOKS)
+			play_book(l->it.v[w->i].uri);
+		else
 			play_song(l, w->i);
 		break;
 	case K_SHUFFLE:
-		shuffle_all();
+		if (stored_view(f->v)) {
+			char **uris = uris_of(&l->it), origin[600];
+			snprintf(origin, sizeof(origin), "library:%s", f->title);
+			play(uris, l->it.n, 0, true, origin);
+			free(uris);
+		} else {
+			shuffle_all();
+		}
 		break;
 	default:
 		break;
 	}
 }
 
-enum { A_PLAY, A_SHUFFLE, A_QUEUE, A_PLAYLIST, A_FOLDER, A_ALBUM };
+enum { A_PLAY, A_SHUFFLE, A_QUEUE, A_PLAYLIST, A_FOLDER, A_ALBUM, A_NEXT, A_FAV, A_FORGET };
 
 static struct {
 	struct lib *l;
-	char expr[EXPR], label[256], album[256], artist[256];
+	char expr[EXPR], label[256], album[256], artist[256], uri[1024];
 	enum view src;
 	int item;
 	bool current;
-	int map[8];
+	int map[9];
 } menu;
 
 struct ranked {
@@ -717,7 +813,9 @@ static int menu_songs(struct items *tmp, char ***uris)
 		(*uris)[0] = l->it.v[menu.item].uri;
 		return 1;
 	}
-	if (menu.src == V_SONGS)
+	if (stored_view(menu.src))
+		n = stored_songs(menu.src, tmp);
+	else if (menu.src == V_SONGS)
 		n = mpdc_all_songs(tmp);
 	else if (menu.src == V_HIRES)
 		n = hires_songs(tmp);
@@ -735,6 +833,17 @@ static int menu_songs(struct items *tmp, char ***uris)
 	return tmp->n;
 }
 
+/* Reloads a view that shows what the store holds, if that changed. */
+static void stored_changed(struct lib *l)
+{
+	enum view v = top(l)->v;
+
+	if (l->gen == favs_gen() || (v != V_ROOT && !stored_view(v)))
+		return;
+	top(l)->first = vlist_first(l->list);
+	load(l);
+}
+
 static void menu_picked(int idx, void *ctx)
 {
 	struct lib *l = menu.l;
@@ -749,14 +858,25 @@ static void menu_picked(int idx, void *ctx)
 		push_tracks(l, menu.album, menu.artist, "");
 		return;
 	}
+	if (menu.map[idx] == A_NEXT) {
+		ui_play_next(menu.uri);
+		return;
+	}
+	if (menu.map[idx] == A_FAV || menu.map[idx] == A_FORGET) {
+		if (menu.map[idx] == A_FAV)
+			favs_toggle(menu.uri);
+		else
+			favs_forget(menu.uri);
+		stored_changed(l);
+		return;
+	}
 	if (menu.src == V_SONGS && menu.map[idx] == A_SHUFFLE) {
 		shuffle_all();
 		return;
 	}
 	if (menu.src == V_SONGS && menu.map[idx] == A_QUEUE) {
-		added = mpdc_append_all();
-		snprintf(msg, sizeof(msg), "Added %d to queue", added < 0 ? 0 : added);
-		ui_toast(msg);
+		if ((added = mpdc_append_all()) >= 0)
+			mpdc_append_report(added, added);
 		return;
 	}
 	n = menu_songs(&tmp, &uris);
@@ -768,8 +888,7 @@ static void menu_picked(int idx, void *ctx)
 		break;
 	case A_QUEUE:
 		added = n ? mpdc_append_uris(uris, n) : 0;
-		snprintf(msg, sizeof(msg), "Added %d to queue", added < 0 ? 0 : added);
-		ui_toast(msg);
+		mpdc_append_report(added, n);
 		break;
 	case A_PLAYLIST:
 		playlist_add_uris(uris, n, menu.label);
@@ -785,7 +904,7 @@ static void menu_picked(int idx, void *ctx)
 
 static void open_menu(struct lib *l, const char *title, bool song, bool folder, bool album)
 {
-	const char *items[8];
+	const char *items[9];
 	int n = 0;
 
 	menu.l = l;
@@ -793,6 +912,8 @@ static void open_menu(struct lib *l, const char *title, bool song, bool folder, 
 	if (!song) {
 		ADD(A_PLAY, "Play");
 		ADD(A_SHUFFLE, "Shuffle");
+	} else {
+		ADD(A_NEXT, "Play next");
 	}
 	ADD(A_QUEUE, "Add to queue");
 	ADD(A_PLAYLIST, "Add to playlist…");
@@ -800,13 +921,18 @@ static void open_menu(struct lib *l, const char *title, bool song, bool folder, 
 		ADD(A_FOLDER, "Open folder");
 	if (album)
 		ADD(A_ALBUM, "Go to album");
+	if (song) {
+		ADD(A_FAV, favs_label(menu.uri));
+		if (top(l)->v == V_BOOKS)
+			ADD(A_FORGET, "Remove bookmark");
+	}
 #undef ADD
 	ui_menu(title, items, n, menu_picked, NULL);
 }
 
 static bool whole_view_menu(enum view v)
 {
-	return v == V_SONGS || v == V_HIRES || v == V_RECENT;
+	return v == V_SONGS || v == V_HIRES || v == V_RECENT || v == V_FAVS || v == V_PLAYED || v == V_MOST;
 }
 
 static void menu_reset(const char *label)
@@ -857,9 +983,10 @@ static void hold(void *ctx, int idx)
 		it = &l->it.v[w->i];
 		menu_reset(it->album[0] ? it->album : "");
 		menu.item = w->i;
+		snprintf(menu.uri, sizeof(menu.uri), "%s", it->uri);
 		snprintf(menu.album, sizeof(menu.album), "%s", it->album);
 		snprintf(menu.artist, sizeof(menu.artist), "%s", item_album_artist(it));
-		open_menu(l, song_label(it, label, sizeof(label)), true, true, (f->v == V_SEARCH || f->v == V_SONGS) && it->album[0]);
+		open_menu(l, song_label(it, label, sizeof(label)), true, true, (f->v == V_SEARCH || f->v == V_SONGS || stored_view(f->v)) && it->album[0]);
 		break;
 	default:
 		break;
@@ -879,7 +1006,7 @@ static void title_click(lv_event_t *e)
 	}
 	if (whole_view_menu(f->v)) {
 		menu.src = f->v;
-		menu.current = f->v == V_SONGS;
+		menu.current = f->v == V_SONGS || stored_view(f->v);
 		open_menu(l, f->title, false, false, false);
 		return;
 	}
@@ -898,6 +1025,11 @@ static void on_event(uint32_t evs, void *ctx)
 {
 	struct lib *l = ctx;
 
+	/* The root gains "Continue listening" with the first bookmark. */
+	if (top(l)->v == V_ROOT && l->gen != favs_gen()) {
+		top(l)->first = vlist_first(l->list);
+		load(l);
+	}
 	if (!(evs & ~EV_SECOND)) {
 		if (app.mpd.updating)
 			vlist_refresh(l->list);
@@ -955,6 +1087,11 @@ static bool back(lv_obj_t *scr)
 	return true;
 }
 
+static void shown(lv_obj_t *scr)
+{
+	stored_changed(lv_obj_get_user_data(scr));
+}
+
 static const char *describe(lv_obj_t *scr, int *level)
 {
 	struct lib *l = lv_obj_get_user_data(scr);
@@ -963,4 +1100,4 @@ static const char *describe(lv_obj_t *scr, int *level)
 	return top(l)->title;
 }
 
-const struct screen_ops scr_library = { .name = "library", .create = create, .back = back, .describe = describe };
+const struct screen_ops scr_library = { .name = "library", .create = create, .back = back, .shown = shown, .describe = describe };

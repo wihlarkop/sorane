@@ -139,14 +139,10 @@ static void item_picked(int choice, void *ctx)
 		return;
 	switch (choice) {
 	case 0:
-		if (mpdc_playlist_play(p->names[p->target], 0))
-			nav_push(&scr_np, NULL);
+		mpdc_playlist_play(p->names[p->target], 0, NULL, true);
 		break;
 	case 1:
-		if (mpdc_playlist_play(p->names[p->target], 0)) {
-			mpdc_set_order("random");
-			nav_push(&scr_np, NULL);
-		}
+		mpdc_playlist_play(p->names[p->target], 0, "random", true);
 		break;
 	case 2:
 		ui_text_input("Rename", p->names[p->target], false, renamed, p);
@@ -166,6 +162,9 @@ static void item_picked(int choice, void *ctx)
 		move(p, 1);
 		break;
 	case 6:
+		plexport_one(p->names[p->target]);
+		break;
+	case 7:
 		ui_confirm("Delete this playlist?", "Delete", do_delete, p);
 		break;
 	}
@@ -173,14 +172,30 @@ static void item_picked(int choice, void *ctx)
 
 static void hold(void *ctx, int idx)
 {
-	static const char *const items[] = { "Play", "Shuffle", "Rename", "Play order", "Move up", "Move down", "Delete" };
+	static const char *const items[] = { "Play", "Shuffle", "Rename", "Play order", "Move up", "Move down", "Export to card", "Delete" };
 	struct pls *p = ctx;
 
 	p->target = idx;
-	ui_menu(p->names[idx], items, 7, item_picked, p);
+	ui_menu(p->names[idx], items, 8, item_picked, p);
 }
 
 static const struct vlist_ops ops = { .count = count, .row = row, .click = click, .hold = hold, .letter = letter };
+
+/* Creating over an existing name would silently empty that playlist. */
+static bool exists(const char *name)
+{
+	char **names;
+	int n = mpdc_playlists(&names);
+	bool found = false;
+
+	for (int i = 0; i < n; i++) {
+		found |= !strcmp(names[i], name);
+		free(names[i]);
+	}
+	if (n > 0)
+		free(names);
+	return found;
+}
 
 static void new_named(const char *text, void *ctx)
 {
@@ -189,7 +204,9 @@ static void new_named(const char *text, void *ctx)
 		ui_toast("Invalid name");
 		return;
 	}
-	if (mpdc_playlist_create(text, NULL, 0) >= 0)
+	if (exists(text))
+		ui_toast("A playlist with this name exists");
+	else if (mpdc_playlist_create(text, NULL, 0) >= 0)
 		ui_toast("Created");
 }
 
@@ -198,14 +215,16 @@ static void title_picked(int idx, void *ctx)
 	(void)ctx;
 	if (idx == 0)
 		ui_text_input("New playlist", "", false, new_named, NULL);
-	else if (idx == 1 && app_loaded_playlist()[0])
+	else if (idx == 1)
+		plexport_all();
+	else if (idx == 2 && app_loaded_playlist()[0])
 		nav_push(&scr_playlist, (void *)app_loaded_playlist());
 }
 
 static void title_click(lv_event_t *e)
 {
-	static const char *const items[] = { "New empty playlist…", "Open loaded playlist" };
-	ui_menu("Playlists", items, app_loaded_playlist()[0] ? 2 : 1, title_picked, lv_event_get_user_data(e));
+	static const char *const items[] = { "New empty playlist…", "Export all to card", "Open loaded playlist" };
+	ui_menu("Playlists", items, app_loaded_playlist()[0] ? 3 : 2, title_picked, lv_event_get_user_data(e));
 }
 
 static void on_event(uint32_t evs, void *ctx)
@@ -301,11 +320,10 @@ static void pl_row(void *ctx, int row, struct vrow *r)
 
 static void pl_play(struct pl *p, int idx)
 {
-	if (!strcmp(p->name, app_loaded_playlist()) && app.mpd.queue_len == p->z.n)
-		mpdc_play_pos(idx);
-	else
-		mpdc_playlist_play(p->name, idx);
-	nav_push(&scr_np, NULL);
+	if (strcmp(p->name, app_loaded_playlist()) || app.mpd.queue_len != p->z.n)
+		mpdc_playlist_play(p->name, idx, NULL, true);
+	else if (mpdc_play_pos(idx))
+		nav_push(&scr_np, NULL);
 }
 
 static void pl_click(void *ctx, int row)
@@ -351,12 +369,18 @@ static void pl_picked(int choice, void *ctx)
 		}
 		free(path);
 		break;
+	case 5:
+		ui_play_next(it->uri);
+		break;
+	case 6:
+		favs_toggle(it->uri);
+		break;
 	}
 }
 
 static void pl_hold(void *ctx, int row)
 {
-	static const char *const items[] = { "Play from here", "Move up", "Move down", "Remove", "Go to folder" };
+	const char *items[] = { "Play from here", "Move up", "Move down", "Remove", "Go to folder", "Play next", NULL };
 	struct pl *p = ctx;
 	const struct item *it = pager_at(&p->z, p->g.map[row]);
 	char buf[256];
@@ -364,7 +388,8 @@ static void pl_hold(void *ctx, int row)
 	if (!it)
 		return;
 	p->target = p->g.map[row];
-	ui_menu(song_label(it, buf, sizeof(buf)), items, 5, pl_picked, p);
+	items[6] = favs_label(it->uri);
+	ui_menu(song_label(it, buf, sizeof(buf)), items, 7, pl_picked, p);
 }
 
 static const struct vlist_ops pl_ops = { .count = pl_count, .row = pl_row, .click = pl_click, .hold = pl_hold };
@@ -407,8 +432,7 @@ static void pl_title_picked(int idx, void *ctx)
 
 	switch (idx) {
 	case 0:
-		if (mpdc_playlist_play(p->name, 0))
-			nav_push(&scr_np, NULL);
+		mpdc_playlist_play(p->name, 0, NULL, true);
 		break;
 	case 1:
 		if (p->z.n > SORT_MAX) {
@@ -477,7 +501,7 @@ const struct screen_ops scr_playlist = { .name = "playlist", .create = pl_create
 
 struct add_ctx {
 	char **uris, **names;
-	int n, n_names;
+	int n, n_names, requested;
 	char suggest[256];
 };
 
@@ -499,13 +523,9 @@ static void add_free(struct add_ctx *a)
 static void add_named(const char *text, void *ctx)
 {
 	struct add_ctx *a = ctx;
-	char msg[600];
-	int added;
 
 	if (text[0] && !strchr(text, '/')) {
-		added = mpdc_playlist_append(text, a->uris, a->n);
-		snprintf(msg, sizeof(msg), "Added %d to \"%s\"", added < 0 ? 0 : added, text);
-		ui_toast(msg);
+		mpdc_playlist_append(text, a->uris, a->n, a->requested);
 	} else if (text[0]) {
 		ui_toast("Invalid name");
 	}
@@ -531,6 +551,7 @@ void playlist_add_uris(char *const *uris, int n, const char *suggest)
 		add_free(pending_add);
 	a = calloc(1, sizeof(*a));
 	a->uris = calloc(n + 1, sizeof(char *));
+	a->requested = n;
 	for (int i = 0; i < n; i++)
 		if (strncmp(uris[i], "file://", 7) && uris[i][0] != '/')
 			a->uris[a->n++] = strdup(uris[i]);

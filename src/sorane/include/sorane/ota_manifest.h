@@ -109,6 +109,13 @@ enum sor_ota_err sor_ota_manifest_check_policy(
 	size_t allowed_count);
 
 /*
+ * What an update must satisfy on top of a valid signature from a trusted key: signed, clean commit, a seq,
+ * and a seq no lower than the installed one.
+ */
+enum sor_ota_err sor_ota_manifest_check_release(const struct sor_ota_manifest *m,
+						uint64_t installed_seq);
+
+/*
  * Formats the deterministic Ed25519 signing payload for manifest *m (NO sig=):
  *
  *   sorane-ota-v1\n

@@ -9,7 +9,8 @@ pytestmark = pytest.mark.ui
 
 DAWN = "Alpha Band/First Light/01 Dawn.flac"
 LONG = "Long/Long Song.flac"
-MENU = ["Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info", "Cover style", "Sleep timer"]
+MENU = ["Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info", "Cover style", "Sleep timer",
+        "Add to favorites"]
 ORDERS = {"Sequential": ("1", "0", "0"), "Shuffle": ("1", "1", "0"), "Sequential, no loop": ("0", "0", "0"),
           "Repeat one": ("1", "0", "1"), "Single track": ("0", "0", "1")}
 

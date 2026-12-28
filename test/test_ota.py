@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from harness.signing import Key
 from harness.util import until
 
 NIGHTLY = "discfw 2026-12-07T21:14:03Z 583c056\nbuildroot 2026.02.3\nversion 1.0.2\n"
@@ -17,7 +18,8 @@ NOTES_PATH = "/raw/def5678/CHANGELOG.md"
 
 
 class Server:
-    def __init__(self):
+    def __init__(self, key):
+        self.key = key
         self.files = {}
         self.log = []
         self.slow = False
@@ -54,8 +56,8 @@ class Server:
         name = f"discfw-{version or built[:10].replace('-', '') + '-' + commit}.squashfs"
         self.files[f"{base}/{name}"] = image
         sha = sha or hashlib.sha256(image).hexdigest()
-        self.files[f"{base}/ota.txt"] = (f"name={name} sha256={sha} size={len(image)} built={built} commit={commit} "
-                                         f"version={version}\n").encode()
+        self.files[f"{base}/ota.txt"] = self.key.manifest(name=name, sha256=sha, size=len(image), built=built,
+                                                          commit=commit, version=version, seq=1)
         if notes is not None:
             self.files[f"/raw/{commit}/CHANGELOG.md"] = notes.encode()
         return sha
@@ -65,9 +67,17 @@ class Server:
         self.httpd.server_close()
 
 
+@pytest.fixture(scope="module")
+def key(tmp_path_factory):
+    d = tmp_path_factory.mktemp("ota-key")
+    k = Key(d)
+    k.trust(d / "trust")
+    return k
+
+
 @pytest.fixture
-def server():
-    s = Server()
+def server(key):
+    s = Server(key)
     yield s
     s.close()
 
@@ -80,7 +90,7 @@ def ota_stack(make_stack, tmp_path, server):
         f = {"run/ota.url": server.url + "\n", **(files or {})}
         if link:
             f["run/dhcp.wlan0.ssid"] = "TestNet\n"
-        return make_stack(env={"DISC_RELEASE": str(rel)}, files=f, **kw)
+        return make_stack(env={"DISC_RELEASE": str(rel), "DISC_OTA_KEYS": os.path.join(server.key.folder, "trust")}, files=f, **kw)
     return make
 
 
@@ -240,12 +250,12 @@ def test_install_question_breaks_only_at_spaces(ota_stack, server, channel, offe
     ui.shot(f"question {channel}")
 
 
-@pytest.mark.parametrize("commit, want", [("583c056", "current"), ("abc1234-dirty", "available")])
+@pytest.mark.parametrize("commit, want", [("583c056", "current"), ("abc1234-dirty", "error")])
 def test_no_changelog_request_for_installed_or_local_build(ota_stack, server, commit, want):
     server.publish("nightly", version="", built="2026-12-09T08:47:32Z", commit=commit, notes=NOTES)
     dsys = ota_stack(discui=False, settings={"ota.channel": "nightly"}).sys
     dsys.cmd("ota", "check")
-    st = wait_ota(dsys, "current", "available")
+    st = wait_ota(dsys, "current", "available", "error")
     assert (st["ota"], st["otanotes"]) == (want, "0")
     assert server.log == ["/download/nightly/ota.txt"]
 

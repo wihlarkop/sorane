@@ -1,0 +1,7 @@
+config BR2_PACKAGE_SORANE_VERIFY
+	bool "sorane-verify"
+	select BR2_PACKAGE_LIBSORANE
+	select BR2_PACKAGE_OPENSSL
+	help
+	  Checks the Ed25519 signature of an over-the-air release
+	  against the public keys in the root file system.

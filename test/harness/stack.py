@@ -214,7 +214,8 @@ class Stack:
     def env(self):
         return proc_env({"DISC_RUN_DIR": self.run, "DISC_DATA_DIR": self.data, "DISC_SHARE_DIR": self.share,
                          "DISC_MUSIC_ROOT": self.music, "DISCUI_ROTATE": "0",
-                         "DISC_LIBEXEC_DIR": os.path.join(TOP, "src", "ota"), **self.extra_env})
+                         "DISC_LIBEXEC_DIR": os.path.join(TOP, "src", "ota"),
+                         "DISC_OTA_VERIFY": os.path.join(BIN, "ota", "verify", "sorane-verify"), **self.extra_env})
 
     def path(self, *parts):
         return os.path.join(self.root, *parts)
