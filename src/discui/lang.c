@@ -1,5 +1,6 @@
 #include "lang.h"
 
+#include <disc/paths.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +26,15 @@ static int conversions(const char *s, char *out, size_t cap)
 		while (*s && strchr("-+ #0'", *s)) s++;
 		while (isdigit((unsigned char)*s)) s++;
 		if (*s == '.') { s++; while (isdigit((unsigned char)*s)) s++; }
-		if (*s == 'h' || *s == 'l' || *s == 'z' || *s == 'j' || *s == 't' || *s == 'L') s++;
+		if (*s && strchr("hlzjtL", *s)) {
+			char mod = *s++;
+			if (n + 1 >= cap) return -1;
+			out[n++] = mod;
+			if ((mod == 'h' || mod == 'l') && *s == mod) {
+				if (n + 1 >= cap) return -1;
+				out[n++] = *s++;
+			}
+		}
 		if (!*s || !strchr("diuoxXfFeEgGaAcsp", *s) || n + 1 >= cap)
 			return -1;
 		out[n++] = *s++;
@@ -51,8 +60,8 @@ void lang_load(const char *code)
 	free(entries); free(storage);
 	entries = NULL; storage = NULL; n_entries = 0;
 	if (!code || !*code || !strcmp(code, "en")) return;
-	if (snprintf(path, sizeof(path), "/usr/share/discfw/lang/%s.tsv", code) >= (int)sizeof(path)) return;
-	f = fopen(path, "rb");
+	if (snprintf(path, sizeof(path), "lang/%s.tsv", code) >= (int)sizeof(path)) return;
+	f = fopen(disc_share_path(path), "rb");
 	if (!f || fseek(f, 0, SEEK_END) || (size = ftell(f)) < 0 || fseek(f, 0, SEEK_SET)) { if (f) fclose(f); return; }
 	storage = malloc((size_t)size + 1);
 	if (!storage || fread(storage, 1, (size_t)size, f) != (size_t)size) { fclose(f); free(storage); storage = NULL; return; }
