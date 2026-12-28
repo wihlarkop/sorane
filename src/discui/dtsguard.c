@@ -311,7 +311,7 @@ bool dtsguard_play(int pos)
 	/* every DTS song removed lets the next one slide into pos */
 	for (; len > 0 && pos >= 0 && pos < len; len--) {
 		if ((id = song_at(pos, &path, title, sizeof(title))) < 0)
-			break;
+			return false;
 		switch (verdict(path, true)) {
 		case V_UNKNOWN:
 			pending.id = id;
@@ -383,8 +383,10 @@ void dtsguard_poll(void)
 
 		if (v == V_CLEAN) {
 			struct mpd_connection *c = mpdc();
-			if (c && !mpd_run_play_id(c, pending.id))
+			if (!c || !mpd_run_play_id(c, pending.id)) {
 				mpdc_check("playid");
+				ui_toast("Could not start playback");
+			}
 			dtsguard_cancel();
 		} else if (v == V_DTS) {
 			dtsguard_play(pending.pos);

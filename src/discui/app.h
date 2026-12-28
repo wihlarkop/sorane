@@ -44,7 +44,8 @@ int hid_dbg(const char *op, const char *kind, int type, int code, int value);
 bool hid_cursor(int *x, int *y);
 
 void sysc_init(void);
-void sysc_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+bool sysc_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void sysc_alive(void);
 void sysc_set(const char *key, const char *val);
 void sysc_set_int(const char *key, int val);
 void sysc_send_line(const char *line);

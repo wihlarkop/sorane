@@ -210,8 +210,7 @@ static void title_picked(int idx, void *ctx)
 		ui_text_input("Save as playlist", "", false, save_named, NULL);
 		break;
 	case 2:
-		if (mpdc() && !mpd_run_shuffle(mpdc()))
-			mpdc_check("shuffle");
+		mpdc_queue_shuffle();
 		break;
 	case 3:
 		ui_confirm("Clear the queue?", "Clear", do_clear, NULL);
