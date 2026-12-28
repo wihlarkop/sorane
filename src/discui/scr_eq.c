@@ -1,4 +1,8 @@
 #include "ui.h"
+#include "cardio.h"
+
+void eqcard_export(const char *id);
+void eqcard_import(const char *id);
 
 #include <disc/conn.h>
 #include <disc/eq.h>
@@ -290,7 +294,7 @@ static void outs_shown(lv_obj_t *scr)
 
 const struct screen_ops scr_eq = { .name = "eq", .create = outs_create, .shown = outs_shown };
 
-enum prow { P_HEADER_MY, P_MY, P_NEW, P_HEADER_SD, P_SD, P_HINT };
+enum prow { P_HEADER_MY, P_MY, P_NEW, P_IMPORT, P_HEADER_SD, P_SD, P_HINT };
 
 struct plist {
 	lv_obj_t *scr, *list;
@@ -324,6 +328,7 @@ static void plist_build(struct plist *p)
 		if (!p->v[i].sd)
 			plist_add(p, P_MY, i);
 	plist_add(p, P_NEW, -1);
+	plist_add(p, P_IMPORT, -1);
 	plist_add(p, P_HEADER_SD, -1);
 	for (int i = 0; i < p->n; i++)
 		if (p->v[i].sd) {
@@ -363,6 +368,10 @@ static void plist_row(void *ctx, int idx, struct vrow *r)
 	case P_NEW:
 		snprintf(r->text, sizeof(r->text), "New preset");
 		r->icon = LV_SYMBOL_PLUS;
+		break;
+	case P_IMPORT:
+		snprintf(r->text, sizeof(r->text), "Import from card");
+		r->icon = LV_SYMBOL_DOWNLOAD;
 		break;
 	case P_HINT:
 		snprintf(r->text, sizeof(r->text), "Copy AutoEQ \"ParametricEQ.txt\" files to the EQ folder on the card");
@@ -464,9 +473,38 @@ static void my_action(int idx, void *ctx)
 	} else if (idx == 1) {
 		duplicate(p);
 	} else if (idx == 2) {
+		eqcard_export(p->sel);
+	} else if (idx == 3) {
 		snprintf(text, sizeof(text), "Delete \"%s\"?", p->sel + 3);
 		ui_confirm(text, "Delete", deleted, p);
 	}
+}
+
+static void import_picked(int idx, void *ctx)
+{
+	struct plist *p = ctx;
+	for (int i = 0; i < p->n; i++)
+		if (p->v[i].sd && !strchr(p->v[i].id + 3, '/') && idx-- == 0) {
+			eqcard_import(p->v[i].id);
+			return;
+		}
+}
+
+static void import_menu(struct plist *p)
+{
+	const char **items;
+	int n = 0;
+	if (!card_present()) { ui_toast("No SD card"); return; }
+	plist_build(p);
+	vlist_reload(p->list);
+	items = calloc(p->n + 1, sizeof(*items));
+	if (!items) { ui_toast("Out of memory"); return; }
+	for (int i = 0; i < p->n; i++)
+		if (p->v[i].sd && !strchr(p->v[i].id + 3, '/'))
+			items[n++] = p->v[i].name;
+	if (n) ui_pick("Import from card", items, n, -1, import_picked, p);
+	else ui_toast("No EQ files on the card");
+	free(items);
 }
 
 static void plist_click(void *ctx, int idx)
@@ -481,6 +519,9 @@ static void plist_click(void *ctx, int idx)
 	case P_SD:
 		eq_open_view(p->v[e].id);
 		break;
+	case P_IMPORT:
+		import_menu(p);
+		break;
 	case P_NEW:
 		ui_text_input("Preset name", "", false, new_named, p);
 		break;
@@ -491,14 +532,14 @@ static void plist_click(void *ctx, int idx)
 
 static void plist_hold(void *ctx, int idx)
 {
-	static const char *const items[] = { "Rename…", "Duplicate", "Delete…" };
+	static const char *const items[] = { "Rename…", "Duplicate", "Export to card", "Delete…" };
 	struct plist *p = ctx;
 	int e = p->rows[idx].entry;
 
 	if (p->rows[idx].kind != P_MY)
 		return;
 	snprintf(p->sel, sizeof(p->sel), "%s", p->v[e].id);
-	ui_menu(p->v[e].name, items, 3, my_action, p);
+	ui_menu(p->v[e].name, items, 4, my_action, p);
 }
 
 static const struct vlist_ops plist_ops = { .count = plist_count, .row = plist_row, .click = plist_click, .hold = plist_hold };
