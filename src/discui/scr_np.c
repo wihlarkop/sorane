@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/lyrics.h>
 #include <disc/settings.h>
@@ -433,7 +434,9 @@ static void open_menu(lv_event_t *e)
 	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
 				"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri) };
 	(void)e;
-	ui_menu("Now playing", items, 9, menu_picked, NULL);
+	for (int i = 0; i < 9; i++)
+		items[i] = tr(items[i]);
+	ui_menu(tr("Now playing"), items, 9, menu_picked, NULL);
 }
 
 static void open_queue(lv_event_t *e)
