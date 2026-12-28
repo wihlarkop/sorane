@@ -80,6 +80,9 @@ static void load(void)
 	for (size_t i = 0; i < sor_store_fav_count(store); i++)
 		if (sor_store_fav_at(store, i)->added_at > last_stamp)
 			last_stamp = sor_store_fav_at(store, i)->added_at;
+	for (size_t i = 0; i < sor_store_bookmark_count(store); i++)
+		if (sor_store_bookmark_at(store, i)->updated_at > last_stamp)
+			last_stamp = sor_store_bookmark_at(store, i)->updated_at;
 }
 
 unsigned favs_gen(void)
