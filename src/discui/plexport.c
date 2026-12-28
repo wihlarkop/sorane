@@ -181,6 +181,7 @@ static void run(bool overwrite)
 	size_t skipped = 0;
 	int done = 0;
 	bool remounted;
+	struct stat st;
 
 	if (!card_present()) {
 		ui_toast("No SD card");
@@ -192,6 +193,8 @@ static void run(bool overwrite)
 	playlist_dir(dir, sizeof(dir));
 	if (mkdir(dir, 0755) && errno != EEXIST)
 		error = write_error(errno);
+	else if (lstat(dir, &st) || !S_ISDIR(st.st_mode))
+		error = "Playlists on the card is not a folder";
 	for (int i = 0; !error && i < job.n; i++) {
 		int rc;
 

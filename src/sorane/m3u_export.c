@@ -415,7 +415,9 @@ int sor_m3u_write_file(const char *path,
 		return -SOR_ERR_NO_MEMORY;
 	snprintf(tmp, plen + 16u, "%s.tmp", path);
 
-	f = fopen(tmp, "wb");
+	/* A fresh file only: never write through a link left at that name. */
+	file_unlink_quiet(tmp);
+	f = fopen(tmp, "wbx");
 	if (!f) {
 		saved_errno = errno;
 		free(tmp);

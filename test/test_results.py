@@ -130,16 +130,16 @@ def test_export_all_can_skip_what_is_there(stack, ui, mpd):
 def test_export_says_why_it_could_not_write(stack, ui, mpd):
     make(mpd, "Mix")
     os.makedirs(card(stack))
-    os.symlink("/dev/full", card(stack, "Mix.m3u8.tmp"))
+    os.makedirs(card(stack, "Mix.m3u8.tmp", "in the way"))
     export(ui, "Mix")
-    toast(ui, "SD card is full")
+    toast(ui, "Could not write to the SD card")
     assert not os.path.exists(card(stack, "Mix.m3u8"))
 
     shutil.rmtree(card(stack))
     with open(card(stack), "w") as f:
         f.write("not a folder")
     export(ui, "Mix")
-    toast(ui, "Could not write to the SD card")
+    toast(ui, "Playlists on the card is not a folder")
 
     shutil.rmtree(stack.music)
     export(ui, "Mix")

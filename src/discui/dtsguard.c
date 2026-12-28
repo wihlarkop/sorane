@@ -6,11 +6,14 @@
 
 #include <sorane/dts_detect.h>
 
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define CACHE 32
 #define JOBS 8
@@ -59,6 +62,22 @@ static bool has_suffix(const char *s, size_t len, const char *suffix)
 	return len >= n && !strncasecmp(s + len - n, suffix, n);
 }
 
+/* Regular files only: a card may name a pipe or a device, which would block the worker. */
+static FILE *open_file(const char *path)
+{
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	struct stat st;
+	FILE *f;
+
+	if (fd < 0)
+		return NULL;
+	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || !(f = fdopen(fd, "rb"))) {
+		close(fd);
+		return NULL;
+	}
+	return f;
+}
+
 static int cue_track(const char *path)
 {
 	const char *slash = strrchr(path, '/');
@@ -81,7 +100,7 @@ static bool cue_file(const char *path, char *out, size_t len)
 	FILE *f;
 
 	snprintf(cue, sizeof(cue), "%.*s", (int)(strrchr(path, '/') - path), path);
-	if (!(f = fopen(cue, "r")))
+	if (!(f = open_file(cue)))
 		return false;
 	while (fgets(line, sizeof(line), f)) {
 		char *p = line + strspn(line, " \t\xef\xbb\xbf");
@@ -147,7 +166,7 @@ static enum verdict scan_file(const char *path)
 			return V_CLEAN;
 		path = real;
 	}
-	if (!(f = fopen(path, "rb")))
+	if (!(f = open_file(path)))
 		return V_CLEAN;
 	if (!wav_data(f, &size)) {
 		fclose(f);
