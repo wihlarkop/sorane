@@ -310,13 +310,20 @@ static void layout(struct vl *vl, bool force)
 			int bottom = top + ROW_PITCH - 4;
 			int edge_hw;
 
-			if (top < c.y1 || bottom > c.y2 + 1 || bottom > SCR_H - 12) {
-				lv_obj_set_hidden(r->obj, true);
-				continue;
+			if (top < c.y1)
+				top = c.y1;
+			if (bottom > c.y2)
+				bottom = c.y2;
+			if (top < 1)
+				top = 1;
+			if (bottom >= SCR_H)
+				bottom = SCR_H - 1;
+			if (top <= bottom) {
+				edge_hw = half_width_at(top) < half_width_at(bottom) ?
+					half_width_at(top) : half_width_at(bottom);
+				if (edge_hw > 10)
+					hw = edge_hw - 10;
 			}
-			edge_hw = half_width_at(top) < half_width_at(bottom) ?
-				half_width_at(top) : half_width_at(bottom);
-			hw = edge_hw - 10;
 		}
 		int x0 = SCR_R - hw - c.x1, x1 = SCR_R + hw - c.x1;
 		if (x0 < 6)
