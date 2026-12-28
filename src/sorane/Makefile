@@ -51,7 +51,7 @@ libsorane_core.a: $(CORE_OBJS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 test_%: test_%.c libsorane_core.a $(HDRS)
-	$(CC) $(CFLAGS) -o $@ $< libsorane_core.a $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $< libsorane_core.a $(LDFLAGS) -lm
 
 test: check-no-lvgl $(TESTS)
 	@for t in $(TESTS); do \
