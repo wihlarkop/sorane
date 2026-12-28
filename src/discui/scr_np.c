@@ -473,7 +473,8 @@ static lv_obj_t *create(void *arg)
 				   LV_PART_INDICATOR);
 	lv_obj_set_style_arc_color(n->ring, ui_color_or(0x2a2a2a, ui_color_border()), LV_PART_MAIN);
 	if (ui_theme_is_opensky()) {
-		lv_obj_set_style_arc_opa(n->ring, LV_OPA_50, LV_PART_MAIN);
+		lv_obj_set_style_arc_color(n->ring, ui_color_muted(), LV_PART_MAIN);
+		lv_obj_set_style_arc_opa(n->ring, LV_OPA_70, LV_PART_MAIN);
 		lv_obj_set_style_bg_color(n->ring, ui_color_text(), LV_PART_KNOB);
 		lv_obj_set_style_border_width(n->ring, 0, LV_PART_KNOB);
 	}
