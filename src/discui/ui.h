@@ -1,5 +1,6 @@
 #pragma once
 #include "app.h"
+#include "theme_opensky.h"
 
 #include <time.h>
 
@@ -79,9 +80,6 @@ struct vrow {
 	lv_color_t swatch_color, icon_color;
 };
 
-#define ICON_FOLDER 0x62A0EA
-#define ICON_SONG 0x9A9A9A
-#define ICON_PLAYLIST 0xF5C04A
 
 struct vlist_ops {
 	int (*count)(void *ctx);

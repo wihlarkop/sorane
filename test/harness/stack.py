@@ -31,7 +31,7 @@ DEFAULT_SETTINGS = {
     "ui.marquee": "all",
 }
 
-RESTART_KEYS = ("ui.font", "ui.accent")
+RESTART_KEYS = ("ui.font", "ui.accent", "ui.theme")
 
 MPD_CONF = """music_directory "{music}"
 playlist_directory "{data}/mpd/playlists"

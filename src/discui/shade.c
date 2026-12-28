@@ -10,10 +10,12 @@
 static lv_obj_t *shade, *song, *title, *artist, *play_lbl, *wifi, *bt, *chg, *vol, *bright, *info;
 static bool open_;
 
+#define CARD_W 222
+
 static void style_toggle(lv_obj_t *b, bool on)
 {
-	lv_obj_set_style_bg_color(b, on ? app.accent : lv_color_hex(0x333333), 0);
-	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), on ? lv_color_black() : lv_color_white(), 0);
+	lv_obj_set_style_bg_color(b, on ? app.accent : ui_color_or(0x333333, ui_color_raised()), 0);
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), on ? ui_color_on_accent() : ui_color_text(), 0);
 }
 
 static void refresh(void)
@@ -178,7 +180,12 @@ static lv_obj_t *small_button(lv_obj_t *parent, const char *sym, int size, lv_ev
 	lv_obj_t *b = ui_round_button(parent, sym, size, cb, arg);
 
 	lv_obj_set_style_text_font(lv_obj_get_child(b, 0), size < 50 ? &lv_font_montserrat_20 : app.font.icon, 0);
-	lv_obj_set_style_bg_color(b, lv_color_hex(0x333333), 0);
+	lv_obj_set_style_bg_color(b, ui_color_or(0x333333, ui_color_raised()), 0);
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
+	if (!ui_theme_is_default()) {
+		lv_obj_set_style_border_width(b, 1, 0);
+		lv_obj_set_style_border_color(b, ui_color_border(), 0);
+	}
 	return b;
 }
 
@@ -187,6 +194,8 @@ static lv_obj_t *slider(int y, const char *sym, int min, int max, lv_event_cb_t 
 	lv_obj_t *r = row(y, 260, 32), *s;
 
 	ui_label(r, &lv_font_montserrat_20, sym);
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(lv_obj_get_child(r, 0), ui_color_text(), 0);
 	s = lv_slider_create(r);
 	lv_obj_set_size(s, 200, 12);
 	lv_obj_set_ext_click_area(s, 8);
@@ -197,18 +206,23 @@ static lv_obj_t *slider(int y, const char *sym, int min, int max, lv_event_cb_t 
 
 void shade_init(void)
 {
+	int label_w;
 	lv_obj_t *r, *b;
 
 	shade = lv_obj_create(lv_layer_top());
 	lv_obj_remove_style_all(shade);
 	lv_obj_set_size(shade, SCR_W, SCR_H);
-	lv_obj_set_style_bg_color(shade, lv_color_hex(0x101010), 0);
-	lv_obj_set_style_bg_opa(shade, LV_OPA_COVER, 0);
+	if (ui_theme_has_grad()) {
+		ui_apply_bg(shade);
+	} else {
+		lv_obj_set_style_bg_color(shade, ui_color_or(0x101010, ui_color_bg()), 0);
+		lv_obj_set_style_bg_opa(shade, LV_OPA_COVER, 0);
+	}
 	lv_obj_set_style_radius(shade, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_scrollable(shade, false);
 
 	info = ui_label(shade, &lv_font_montserrat_14, "");
-	lv_obj_set_style_text_color(info, lv_color_hex(0x9a9a9a), 0);
+	lv_obj_set_style_text_color(info, ui_theme_has_grad() ? ui_color_header_text() : ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 22);
 
 	song = lv_obj_create(shade);
@@ -216,27 +230,41 @@ void shade_init(void)
 	lv_obj_set_size(song, 276, 52);
 	lv_obj_align(song, LV_ALIGN_TOP_MID, 0, 40);
 	lv_obj_set_style_radius(song, 16, 0);
-	lv_obj_set_style_bg_color(song, lv_color_hex(0x2a2a2a), 0);
+	if (ui_theme_has_grad()) {
+		discui_opensky_style_card(song);
+		lv_obj_set_style_radius(song, 16, 0);
+	} else {
+		lv_obj_set_style_bg_color(song, ui_color_or(0x2a2a2a, ui_color_surface()), 0);
+		lv_obj_set_style_bg_opa(song, ui_theme_is_default() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+		lv_obj_set_style_border_width(song, ui_theme_is_default() ? 0 : 1, 0);
+		lv_obj_set_style_border_color(song, ui_color_border(), 0);
+	}
+	/* A visible card has to stay inside the round screen; the stock one is invisible. */
+	if (!ui_theme_is_default())
+		lv_obj_set_width(song, CARD_W);
 	lv_obj_set_style_bg_opa(song, LV_OPA_COVER, LV_STATE_PRESSED);
 	lv_obj_set_scrollable(song, false);
 	lv_obj_set_clickable(song, true);
 	lv_obj_add_event_cb(song, go, LV_EVENT_CLICKED, (void *)&scr_np);
+	label_w = ui_theme_is_default() ? 250 : CARD_W - 16;
 	title = ui_label(song, app.font.m, "");
-	lv_obj_set_size(title, 250, lv_font_get_line_height(app.font.m));
+	lv_obj_set_size(title, label_w, lv_font_get_line_height(app.font.m));
 	lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(title, ui_color_text(), 0);
 	lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 2);
 	artist = ui_label(song, app.font.s, "");
-	lv_obj_set_size(artist, 250, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(artist, label_w, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_set_style_text_color(artist, lv_color_hex(0xb0b0b0), 0);
+	lv_obj_set_style_text_color(artist, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	lv_obj_align(artist, LV_ALIGN_BOTTOM_MID, 0, -2);
 
 	r = row(98, 264, 66);
 	small_button(r, LV_SYMBOL_PREV, 54, ctl, (void *)0);
 	b = small_button(r, LV_SYMBOL_PLAY, 66, ctl, (void *)1);
 	lv_obj_set_style_bg_color(b, app.accent, 0);
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_or(0xffffff, ui_color_on_accent()), 0);
 	play_lbl = lv_obj_get_child(b, 0);
 	small_button(r, LV_SYMBOL_NEXT, 54, ctl, (void *)2);
 

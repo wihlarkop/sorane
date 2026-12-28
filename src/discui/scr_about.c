@@ -165,7 +165,7 @@ static void bullet(lv_obj_t *box, const char *text)
 	lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
 	lv_obj_set_style_pad_column(row, 6, 0);
 	ui_label(row, app.font.s, "•");
-	lv_obj_set_flex_grow(wrapped(row, app.font.s, lv_color_white(), text), 1);
+	lv_obj_set_flex_grow(wrapped(row, app.font.s, ui_color_text(), text), 1);
 }
 
 static lv_obj_t *changelog_create(void *arg)
@@ -186,7 +186,7 @@ static lv_obj_t *changelog_create(void *arg)
 		switch (v[i].kind) {
 		case MD_HEADING:
 			if (v[i].level <= 2) {
-				l = wrapped(box, app.font.l, lv_color_white(), v[i].text);
+				l = wrapped(box, app.font.l, ui_color_text(), v[i].text);
 				lv_obj_set_style_pad_top(l, i ? 18 : 0, 0);
 			} else {
 				lv_obj_set_style_pad_top(wrapped(box, app.font.s, app.accent, v[i].text), 4, 0);
@@ -196,11 +196,11 @@ static lv_obj_t *changelog_create(void *arg)
 			bullet(box, v[i].text);
 			break;
 		case MD_PARA:
-			wrapped(box, app.font.s, lv_color_white(), v[i].text);
+			wrapped(box, app.font.s, ui_color_text(), v[i].text);
 			break;
 		}
 	if (!n)
-		wrapped(box, app.font.s, lv_color_hex(0x8a8a8a), "Changelog not found");
+		wrapped(box, app.font.s, ui_color_or(0x8a8a8a, ui_color_muted()), "Changelog not found");
 	md_free(v, n);
 	return scr;
 }

@@ -55,10 +55,10 @@ static void row_click(lv_event_t *e)
 static lv_color_t text_color(const struct vrow *d)
 {
 	if (d->disabled)
-		return lv_color_hex(0x6a6a6a);
+		return ui_color_or(0x6a6a6a, ui_color_faint());
 	if (d->header || d->active)
 		return app.accent;
-	return d->dim ? lv_color_hex(0x8a8a8a) : lv_color_white();
+	return d->dim ? ui_color_or(0x8a8a8a, ui_color_muted()) : ui_color_text();
 }
 
 static lv_label_long_mode_t text_mode(bool active)
@@ -172,7 +172,7 @@ static void build_row(struct vl *vl, struct row *r)
 	r->sub = mk_label(r->box, app.font.s);
 	lv_obj_set_height(r->sub, lv_font_get_line_height(app.font.s));
 	r->right = mk_label(r->obj, app.font.s);
-	lv_obj_set_style_text_color(r->right, lv_color_hex(0x9a9a9a), 0);
+	lv_obj_set_style_text_color(r->right, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	r->swatch = lv_obj_create(r->obj);
 	lv_obj_remove_style_all(r->swatch);
 	lv_obj_set_size(r->swatch, SWATCH, SWATCH);
@@ -241,10 +241,26 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	lv_obj_align(r->right, LV_ALIGN_RIGHT_MID, -edge, 0);
 	lv_label_set_text(r->text, d.text);
 	lv_obj_set_style_text_color(r->text, text_color(&d), 0);
-	lv_obj_set_style_text_color(r->sub, lv_color_hex(d.disabled ? 0x5a5a5a : 0x9a9a9a), 0);
+	lv_obj_set_style_text_color(r->sub, d.disabled ? ui_color_or(0x5a5a5a, ui_color_faint()) : ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	lv_obj_set_state(r->obj, LV_STATE_DISABLED, d.disabled);
-	lv_obj_set_style_bg_color(r->obj, lv_color_hex(0x1c1c1c), 0);
-	lv_obj_set_style_bg_opa(r->obj, d.header ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+	if (d.header) {
+		lv_obj_set_style_bg_color(r->obj, ui_color_or(0x1c1c1c, ui_color_surface()), 0);
+		lv_obj_set_style_bg_opa(r->obj, LV_OPA_COVER, 0);
+		lv_obj_set_style_border_width(r->obj, 0, 0);
+		if (ui_theme_is_opensky())
+			lv_obj_set_style_radius(r->obj, 16, 0);
+	} else if (ui_theme_is_opensky()) {
+		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(r->obj, LV_OPA_70, 0);
+		lv_obj_set_style_radius(r->obj, 16, 0);
+		lv_obj_set_style_border_width(r->obj, 1, 0);
+		lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
+		lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
+	} else {
+		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
+		lv_obj_set_style_border_width(r->obj, 0, 0);
+	}
 	lv_label_set_text(r->sub, d.sub);
 	lv_obj_set_hidden(r->sub, !d.sub[0]);
 	r->left = left;
@@ -414,7 +430,7 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 		build_row(vl, &vl->rows[i]);
 
 	vl->empty = ui_label(vl->root, app.font.m, "");
-	lv_obj_set_style_text_color(vl->empty, lv_color_hex(0x8a8a8a), 0);
+	lv_obj_set_style_text_color(vl->empty, ui_color_or(0x8a8a8a, ui_color_muted()), 0);
 	lv_obj_align(vl->empty, LV_ALIGN_TOP_MID, 0, 60);
 	lv_obj_set_hidden(vl->empty, true);
 
@@ -422,7 +438,9 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 	lv_obj_remove_style_all(vl->strip);
 	lv_obj_set_size(vl->strip, STRIP_W, 180);
 	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -4, 0);
-	lv_obj_set_style_bg_color(vl->strip, lv_color_hex(0x303030), 0);
+	lv_obj_set_style_bg_color(vl->strip, ui_color_or(0x303030, ui_color_raised()), 0);
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(vl->strip, ui_color_text(), 0);
 	lv_obj_set_style_bg_opa(vl->strip, LV_OPA_60, 0);
 	lv_obj_set_style_radius(vl->strip, 16, 0);
 	lv_obj_add_event_cb(vl->strip, strip_touch, LV_EVENT_PRESSING, vl);
@@ -445,7 +463,7 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 	lv_obj_set_clickable(vl->bubble, false);
 	lv_obj_t *bl = lv_label_create(vl->bubble);
 	lv_obj_set_style_text_font(bl, app.font.clock, 0);
-	lv_obj_set_style_text_color(bl, lv_color_black(), 0);
+	lv_obj_set_style_text_color(bl, ui_color_on_accent(), 0);
 	lv_obj_center(bl);
 	lv_obj_set_hidden(vl->bubble, true);
 	return vl->root;

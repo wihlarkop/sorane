@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * LVGL 9.6 adapter for Sorane Next Open Sky theme tokens and safe-area
- * layout geometry. Not wired into src/discui/Makefile yet.
+ * LVGL 9.6 adapter for Sorane Next semantic theme tokens, presets,
+ * Open Sky styling, and safe-area layout geometry.
  */
 #ifndef DISCUI_THEME_OPENSKY_H
 #define DISCUI_THEME_OPENSKY_H
@@ -24,14 +24,49 @@ enum sor_theme_id {
 };
 
 /*
- * Selects the active preset and optional discui ui.accent index (0..8).
+ * Selects the active preset by ID string (e.g. "discfw-dark", "opensky-light")
+ * and optional discui accent index (0..8 from sor_theme_accent_at).
  * Pass accent_idx < 0 to preserve the preset's native accent color.
  * Returns false if `id` is unknown or if an explicit accent_idx is invalid.
  */
+bool discui_theme_apply_id(const char *id, int accent_idx);
+
+/* Legacy enum wrapper around discui_theme_apply_id(). */
 bool discui_opensky_apply(enum sor_theme_id id, int accent_idx);
 
 /* Returns the currently active resolved theme token table (never NULL). */
 const struct sor_theme_tokens *discui_opensky_tokens(void);
+
+/* Semantic color accessors for the active theme. */
+lv_color_t ui_color_bg(void);
+lv_color_t ui_color_bg_top(void);
+lv_color_t ui_color_surface(void);
+lv_color_t ui_color_raised(void);
+lv_color_t ui_color_border(void);
+lv_color_t ui_color_text(void);
+lv_color_t ui_color_muted(void);
+lv_color_t ui_color_faint(void);
+lv_color_t ui_color_accent(void);
+lv_color_t ui_color_accent_soft(void);
+lv_color_t ui_color_on_accent(void);
+lv_color_t ui_color_danger(void);
+lv_color_t ui_color_warning(void);
+lv_color_t ui_color_ok(void);
+lv_color_t ui_color_theme_accent(void);
+/* `stock` on the default theme, so it stays pixel-identical; `themed` elsewhere. */
+lv_color_t ui_color_or(uint32_t stock, lv_color_t themed);
+lv_color_t ui_color_header_text(void);
+lv_color_t ui_color_icon_folder(void);
+lv_color_t ui_color_icon_song(void);
+lv_color_t ui_color_icon_playlist(void);
+
+bool ui_theme_is_dark(void);
+bool ui_theme_is_opensky(void);
+bool ui_theme_is_default(void);
+bool ui_theme_has_grad(void);
+
+/* Applies solid background or vertical gradient from active theme tokens. */
+void ui_apply_bg(lv_obj_t *obj);
 
 /* Applies Open Sky card styling (surface fill, card radius, 1 px hairline). */
 void discui_opensky_style_card(lv_obj_t *obj);

@@ -184,7 +184,11 @@ static void status_update(uint32_t evs, void *ctx)
 		status_text(clock, mark, false, powered);
 	if (lv_obj_get_width(status) > STATUS_MAX_W)
 		status_text(clock, false, !powered, powered);
-	lv_obj_set_style_text_color(status, !powered && app.bat.valid && app.bat.cap <= 10 ? lv_palette_main(LV_PALETTE_RED) : lv_color_hex(0xc0c0c0), 0);
+	lv_obj_set_style_text_color(status,
+				    !powered && app.bat.valid && app.bat.cap <= 10 ? ui_color_danger()
+				    : ui_theme_has_grad() ? ui_color_header_text()
+				    : ui_color_or(0xc0c0c0, ui_color_muted()),
+				    0);
 }
 
 void status_set_visible(bool on)

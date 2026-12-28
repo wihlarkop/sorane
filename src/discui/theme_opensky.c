@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * LVGL 9.6 adapter for Sorane Next Open Sky theme tokens and safe-area
- * layout geometry. Not wired into src/discui/Makefile yet.
+ * LVGL 9.6 adapter for Sorane Next semantic theme tokens, presets,
+ * Open Sky styling, and safe-area layout geometry.
  */
 #include "theme_opensky.h"
 
+#include <string.h>
+
 static struct sor_theme_tokens active_tokens;
+static uint32_t preset_native_accent;
 static bool active_ready;
 
 static const char *theme_id_name(enum sor_theme_id id)
@@ -25,8 +28,10 @@ static void ensure_initialized(void)
 	if (active_ready)
 		return;
 	base = sor_theme_preset_find("discfw-dark");
-	if (base)
+	if (base) {
 		active_tokens = *base;
+		preset_native_accent = base->accent;
+	}
 	active_ready = true;
 }
 
@@ -38,21 +43,22 @@ static lv_color_t best_on_color(uint32_t bg_rgb24)
 	return c_dark >= c_light ? lv_color_hex(0x082E51U) : lv_color_hex(0xFFFFFFU);
 }
 
-bool discui_opensky_apply(enum sor_theme_id id, int accent_idx)
+bool discui_theme_apply_id(const char *id, int accent_idx)
 {
-	const char *name = theme_id_name(id);
 	const struct sor_theme_tokens *base;
 	bool ok = true;
 
-	base = name ? sor_theme_preset_find(name) : NULL;
+	base = (id && id[0]) ? sor_theme_preset_find(id) : NULL;
 	if (!base) {
-		ok = false;
+		if (id && id[0])
+			ok = false;
 		base = sor_theme_preset_find("discfw-dark");
 	}
 	if (!base)
 		return false;
 
 	active_tokens = *base;
+	preset_native_accent = base->accent;
 	active_ready = true;
 
 	if (accent_idx >= 0) {
@@ -63,10 +69,172 @@ bool discui_opensky_apply(enum sor_theme_id id, int accent_idx)
 	return ok;
 }
 
+bool discui_opensky_apply(enum sor_theme_id id, int accent_idx)
+{
+	const char *name = theme_id_name(id);
+	return discui_theme_apply_id(name, accent_idx);
+}
+
 const struct sor_theme_tokens *discui_opensky_tokens(void)
 {
 	ensure_initialized();
 	return &active_tokens;
+}
+
+lv_color_t ui_color_bg(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->bg);
+}
+
+lv_color_t ui_color_bg_top(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->bg_grad_top);
+}
+
+lv_color_t ui_color_surface(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->surface);
+}
+
+lv_color_t ui_color_raised(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->surface_alt);
+}
+
+lv_color_t ui_color_border(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->border);
+}
+
+lv_color_t ui_color_text(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->text_primary);
+}
+
+lv_color_t ui_color_muted(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->text_muted);
+}
+
+lv_color_t ui_color_faint(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->text_faint);
+}
+
+lv_color_t ui_color_accent(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->accent);
+}
+
+lv_color_t ui_color_accent_soft(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->accent_soft);
+}
+
+lv_color_t ui_color_on_accent(void)
+{
+	if (ui_theme_is_default())
+		return lv_color_black();
+	return lv_color_hex(discui_opensky_tokens()->on_accent);
+}
+
+lv_color_t ui_color_danger(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->danger);
+}
+
+lv_color_t ui_color_warning(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->warning);
+}
+
+lv_color_t ui_color_ok(void)
+{
+	return lv_color_hex(discui_opensky_tokens()->ok);
+}
+
+lv_color_t ui_color_theme_accent(void)
+{
+	ensure_initialized();
+	return lv_color_hex(preset_native_accent);
+}
+
+lv_color_t ui_color_or(uint32_t stock, lv_color_t themed)
+{
+	return ui_theme_is_default() ? lv_color_hex(stock) : themed;
+}
+
+lv_color_t ui_color_header_text(void)
+{
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+
+	/* Open Sky Light has a vivid blue gradient top; keep header crisp against it. */
+	if (t->bg_grad_top != t->bg && !t->is_dark)
+		return best_on_color(t->bg_grad_top);
+	return lv_color_hex(t->text_primary);
+}
+
+lv_color_t ui_color_icon_folder(void)
+{
+	return discui_opensky_tokens()->is_dark ? lv_color_hex(0x62A0EA) : lv_color_hex(0x1D5FB8);
+}
+
+lv_color_t ui_color_icon_song(void)
+{
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+	return t->is_dark ? lv_color_hex(0x9A9A9A) : lv_color_hex(t->text_muted);
+}
+
+lv_color_t ui_color_icon_playlist(void)
+{
+	return discui_opensky_tokens()->is_dark ? lv_color_hex(0xF5C04A) : lv_color_hex(0xB87A00);
+}
+
+bool ui_theme_is_dark(void)
+{
+	return discui_opensky_tokens()->is_dark;
+}
+
+bool ui_theme_has_grad(void)
+{
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+	return t->bg_grad_top != t->bg;
+}
+
+bool ui_theme_is_opensky(void)
+{
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+	return t->id && strncmp(t->id, "opensky-", 8) == 0;
+}
+
+bool ui_theme_is_default(void)
+{
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+	return t->id && strcmp(t->id, "discfw-dark") == 0;
+}
+
+void ui_apply_bg(lv_obj_t *obj)
+{
+	const struct sor_theme_tokens *t;
+
+	if (!obj)
+		return;
+	t = discui_opensky_tokens();
+	lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+	if (t->bg_grad_top != t->bg) {
+		lv_obj_set_style_bg_color(obj, lv_color_hex(t->bg_grad_top), 0);
+		lv_obj_set_style_bg_grad_color(obj, lv_color_hex(t->bg), 0);
+		lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
+		lv_obj_set_style_bg_main_stop(obj, 0, 0);
+		lv_obj_set_style_bg_grad_stop(obj, 255, 0);
+		lv_obj_set_style_bg_grad_opa(obj, LV_OPA_COVER, 0);
+	} else {
+		lv_obj_set_style_bg_color(obj, lv_color_hex(t->bg), 0);
+		lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_NONE, 0);
+	}
+	/* The stock theme keeps LVGL's own text colour. */
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(obj, lv_color_hex(t->text_primary), 0);
 }
 
 void discui_opensky_style_card(lv_obj_t *obj)
@@ -82,9 +250,8 @@ void discui_opensky_style_card(lv_obj_t *obj)
 	lv_obj_set_style_radius(obj, t->radius_card, 0);
 	lv_obj_set_style_border_width(obj, 1, 0);
 	lv_obj_set_style_border_color(obj, lv_color_hex(t->border), 0);
-	lv_obj_set_style_border_opa(obj, t->bg_grad_top != t->bg ? LV_OPA_30 : LV_OPA_COVER, 0);
+	lv_obj_set_style_border_opa(obj, t->bg_grad_top != t->bg ? LV_OPA_40 : LV_OPA_COVER, 0);
 	lv_obj_set_style_shadow_width(obj, 0, 0);
-	lv_obj_set_style_pad_all(obj, t->space_md, 0);
 	lv_obj_set_style_text_color(obj, lv_color_hex(t->text_primary), 0);
 }
 
@@ -120,12 +287,13 @@ void discui_opensky_style_header(lv_obj_t *obj)
 		return;
 	t = discui_opensky_tokens();
 
-	lv_obj_set_style_text_color(obj, lv_color_hex(t->text_primary), 0);
+	lv_obj_set_style_text_color(obj, ui_color_header_text(), 0);
 	lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(obj, 0, 0);
 	lv_obj_set_style_pad_all(obj, 0, 0);
 	lv_label_set_long_mode(obj, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	(void)t;
 }
 
 void discui_opensky_place_rect(lv_obj_t *obj, struct sor_rect r)

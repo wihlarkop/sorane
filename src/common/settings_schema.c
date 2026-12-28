@@ -28,7 +28,18 @@ const struct set_def set_defs[] = {
 	I("ui.brightness", "30", 1, 40, 1, "display", "Brightness", NULL),
 	E("ui.rotation", "0", "0=0°|90=90°|180=180°|270=270°", "display", "Screen rotation"),
 	E("ui.font", "medium", "small=Small|medium=Medium|large=Large", "display", "Font size"),
-	E("ui.accent", "teal", "teal=Teal|cyan=Cyan|blue=Blue|purple=Purple|pink=Pink|red=Red|orange=Orange|amber=Amber|green=Green",
+	E("ui.theme", "discfw-dark",
+	  "discfw-dark=discFW Dark|opensky-light=Open Sky Light|opensky-dark=Open Sky Dark|"
+	  "something-dark=Something Dark|something-light=Something Light|"
+	  "hifi-dark=Hi-Fi Dark|hifi-light=Hi-Fi Light|"
+	  "terminal-dark=Terminal Dark|terminal-light=Terminal Light|"
+	  "bauhaus-dark=Bauhaus Dark|bauhaus-light=Bauhaus Light|"
+	  "blueprint-dark=Blueprint Dark|blueprint-light=Blueprint Light|"
+	  "stone-dark=Stone Dark|stone-light=Stone Light|"
+	  "zine-dark=Zine Dark|zine-light=Zine Light",
+	  "display", "Theme"),
+	E("ui.accent", "theme",
+	  "theme=Theme default|teal=Teal|cyan=Cyan|blue=Blue|purple=Purple|pink=Pink|red=Red|orange=Orange|amber=Amber|green=Green",
 	  "display", "Accent color"),
 	E("ui.cover_mode", "static", "none=None|static=Static|rotating=Rotating|vinyl=Vinyl", "display", "Cover"),
 	I("ui.anim_fps", "12", 4, 30, 1, "display", "Animation frame rate", "fps"),

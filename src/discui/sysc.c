@@ -275,7 +275,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		kv_get(line, "key", key, sizeof(key));
 		kv_get(line, "val", v, sizeof(v));
 		set_put(key, v);
-		if (!strcmp(key, "ui.font") || !strcmp(key, "ui.accent"))
+		if (!strcmp(key, "ui.font") || !strcmp(key, "ui.accent") || !strcmp(key, "ui.theme"))
 			ui_restart();
 		else if (!strcmp(key, "ui.rotation"))
 			disp_set_rotation(set_get_int(key));

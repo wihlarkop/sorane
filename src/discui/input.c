@@ -111,8 +111,8 @@ static void bulge_show(int dx, int y)
 	}
 	lv_obj_set_hidden(bulge, false);
 	lv_obj_set_pos(bulge, edge_left(y) - 80 + w * 3 / 4 + 16, y - 60);
-	lv_obj_set_style_bg_color(bulge, dx >= threshold ? app.accent : lv_color_hex(0x404040), 0);
-	lv_obj_set_style_text_color(bulge_arrow, dx >= threshold ? lv_color_black() : lv_color_white(), 0);
+	lv_obj_set_style_bg_color(bulge, dx >= threshold ? app.accent : ui_color_or(0x404040, ui_color_raised()), 0);
+	lv_obj_set_style_text_color(bulge_arrow, dx >= threshold ? ui_color_on_accent() : ui_color_text(), 0);
 }
 
 static void bulge_hide(void)

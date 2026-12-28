@@ -84,7 +84,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 	if ((e = list_at(f, idx))) {
 		r->icon = LV_SYMBOL_FILE;
 		r->icon_tint = true;
-		r->icon_color = lv_color_hex(ICON_PLAYLIST);
+		r->icon_color = ui_color_icon_playlist();
 		snprintf(r->text, sizeof(r->text), "%s", e->name);
 		return;
 	}
@@ -93,7 +93,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 	e = &dl(f)->v[idx];
 	r->icon = e->dir ? LV_SYMBOL_DIRECTORY : LV_SYMBOL_AUDIO;
 	r->icon_tint = true;
-	r->icon_color = lv_color_hex(e->dir ? ICON_FOLDER : ICON_SONG);
+	r->icon_color = e->dir ? ui_color_icon_folder() : ui_color_icon_song();
 	snprintf(r->text, sizeof(r->text), "%s", e->label ? e->label : e->name);
 	if (!e->dir && f->playing[0]) {
 		full_path(f, idx, full, sizeof(full));

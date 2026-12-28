@@ -191,10 +191,10 @@ static void create_btrx(lv_obj_t *scr)
 
 	title = centered_label(scr, app.font.title, 240, 84);
 	status = centered_label(scr, app.font.s, 270, 118);
-	lv_obj_set_style_text_color(status, lv_color_hex(0x9a9a9a), 0);
+	lv_obj_set_style_text_color(status, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	detail = centered_label(scr, app.font.l, 280, 146);
 	artist = centered_label(scr, app.font.s, 250, 178);
-	lv_obj_set_style_text_color(artist, lv_color_hex(0xb0b0b0), 0);
+	lv_obj_set_style_text_color(artist, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	controls = lv_obj_create(scr);
 	lv_obj_remove_style_all(controls);
 	lv_obj_set_size(controls, 200, 60);
@@ -210,7 +210,7 @@ static void create_btrx(lv_obj_t *scr)
 		ui_round_button(controls, LV_SYMBOL_NEXT, 46, on_ctl, "next");
 	if (kind == K_AIRPLAY || kind == K_RTP) {
 		wifi = centered_label(scr, app.font.s, 270, 222);
-		lv_obj_set_style_text_color(wifi, lv_color_hex(0x9a9a9a), 0);
+		lv_obj_set_style_text_color(wifi, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 		return;
 	}
 	pair = ui_text_button(scr, "Pair a phone", on_pair, NULL);
@@ -245,7 +245,7 @@ static lv_obj_t *create(void *arg)
 		lv_obj_set_width(detail, 270);
 		lv_label_set_long_mode(detail, LV_LABEL_LONG_MODE_WRAP);
 		lv_obj_set_style_text_align(detail, LV_TEXT_ALIGN_CENTER, 0);
-		lv_obj_set_style_text_color(detail, lv_color_hex(0x9a9a9a), 0);
+		lv_obj_set_style_text_color(detail, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 		lv_obj_align(detail, LV_ALIGN_TOP_MID, 0, 178);
 	}
 	if (kind != K_STORAGE) {

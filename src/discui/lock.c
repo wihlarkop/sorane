@@ -173,18 +173,21 @@ void lock_init(void)
 	lock = lv_obj_create(lv_layer_top());
 	lv_obj_remove_style_all(lock);
 	lv_obj_set_size(lock, SCR_W, SCR_H);
-	lv_obj_set_style_bg_color(lock, lv_color_black(), 0);
-	lv_obj_set_style_bg_opa(lock, LV_OPA_COVER, 0);
+	ui_apply_bg(lock);
 	lv_obj_set_scrollable(lock, false);
 	lv_obj_add_event_cb(lock, touch, LV_EVENT_PRESSED, NULL);
 	lv_obj_add_event_cb(lock, touch, LV_EVENT_RELEASED, NULL);
 
 	bat_lbl = ui_label(lock, &lv_font_montserrat_16, "");
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(bat_lbl, ui_color_header_text(), 0);
 	lv_obj_align(bat_lbl, LV_ALIGN_TOP_MID, 0, BAT_Y);
 	clock_lbl = ui_label(lock, app.font.clock, "");
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(clock_lbl, ui_color_header_text(), 0);
 	lv_obj_align(clock_lbl, LV_ALIGN_TOP_MID, 0, CLOCK_Y);
 	date_lbl = ui_label(lock, app.font.m, "");
-	lv_obj_set_style_text_color(date_lbl, lv_color_hex(0xb0b0b0), 0);
+	lv_obj_set_style_text_color(date_lbl, ui_theme_has_grad() && !ui_theme_is_dark() ? ui_color_header_text() : ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	cover_box = lv_obj_create(lock);
 	lv_obj_remove_style_all(cover_box);
 	lv_obj_set_style_radius(cover_box, COVER_R, 0);
@@ -200,10 +203,10 @@ void lock_init(void)
 	lv_obj_set_size(artist_lbl, 220, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(artist_lbl, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(artist_lbl, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_set_style_text_color(artist_lbl, lv_color_hex(0xb0b0b0), 0);
+	lv_obj_set_style_text_color(artist_lbl, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	lv_obj_align(artist_lbl, LV_ALIGN_TOP_MID, 0, 292);
 	hint = ui_label(lock, &lv_font_montserrat_14, LV_SYMBOL_UP " swipe up");
-	lv_obj_set_style_text_color(hint, lv_color_hex(0x707070), 0);
+	lv_obj_set_style_text_color(hint, ui_color_or(0x707070, ui_color_faint()), 0);
 	lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -HINT_GAP);
 	app_listen(lock, EV_SECOND | EV_SONG | EV_BAT | EV_SYS | EV_COVER | EV_SETTINGS, on_event, NULL);
 	lv_obj_set_hidden(lock, true);

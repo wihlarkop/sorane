@@ -37,14 +37,24 @@ static lv_obj_t *create(void *arg)
 	for (size_t i = 0; i < sizeof(tiles) / sizeof(tiles[0]); i++) {
 		lv_obj_t *b = lv_button_create(grid), *icon, *label;
 		lv_obj_set_size(b, 120, 74);
-		lv_obj_set_style_radius(b, 18, 0);
-		lv_obj_set_style_shadow_width(b, 0, 0);
-		lv_obj_set_style_bg_color(b, lv_color_hex(0x262626), 0);
+		if (ui_theme_is_opensky()) {
+			discui_opensky_style_card(b);
+		} else {
+			lv_obj_set_style_radius(b, discui_opensky_tokens()->radius_card, 0);
+			lv_obj_set_style_shadow_width(b, 0, 0);
+			lv_obj_set_style_bg_color(b, ui_color_raised(), 0);
+			if (!ui_theme_is_default()) {
+				lv_obj_set_style_border_width(b, 1, 0);
+				lv_obj_set_style_border_color(b, ui_color_border(), 0);
+			}
+		}
 		lv_obj_add_event_cb(b, on_tile, LV_EVENT_CLICKED, (void *)&tiles[i]);
 		icon = ui_label(b, app.font.icon, tiles[i].sym);
 		lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 4);
 		lv_obj_set_style_text_color(icon, app.accent, 0);
 		label = ui_label(b, app.font.s, tiles[i].label);
+		if (!ui_theme_is_default())
+			lv_obj_set_style_text_color(label, ui_color_text(), 0);
 		lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -2);
 	}
 	return scr;

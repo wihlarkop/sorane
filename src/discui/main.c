@@ -1,5 +1,6 @@
 #include "app.h"
 #include "mpdc.h"
+#include "theme_opensky.h"
 #include "ui.h"
 
 #include <disc/paths.h>
@@ -217,16 +218,24 @@ void fonts_init(void)
 
 lv_color_t accent_color(int idx)
 {
-	static const uint32_t accents[] = { 0x009688, 0x00BCD4, 0x2196F3, 0x9C27B0, 0xE91E63, 0xFF2A2A, 0xFF8000, 0xFFC400, 0x4CAF50 };
+	const struct sor_theme_accent *a;
 
-	return lv_color_hex(accents[idx >= 0 && idx < (int)(sizeof(accents) / sizeof(accents[0])) ? idx : 0]);
+	/* Index 0 in ui.accent is "Theme default". */
+	if (idx <= 0)
+		return ui_color_theme_accent();
+	a = sor_theme_accent_at((size_t)(idx - 1));
+	return a ? lv_color_hex(a->rgb24) : ui_color_theme_accent();
 }
 
 void theme_apply(lv_display_t *d)
 {
-	app.accent = accent_color(set_get_enum("ui.accent"));
-	lv_display_set_theme(d, lv_theme_default_init(d, app.accent, lv_palette_main(LV_PALETTE_AMBER), true, app.font.m));
-	lv_obj_set_style_text_color(lv_layer_top(), lv_color_white(), 0);
+	int accent_sel = set_get_enum("ui.accent");
+	const char *theme_id = set_get("ui.theme");
+
+	discui_theme_apply_id(theme_id, accent_sel > 0 ? accent_sel - 1 : -1);
+	app.accent = ui_color_accent();
+	lv_display_set_theme(d, lv_theme_default_init(d, app.accent, ui_color_warning(), ui_theme_is_dark(), app.font.m));
+	lv_obj_set_style_text_color(lv_layer_top(), ui_color_text(), 0);
 	lv_obj_set_style_text_font(lv_layer_top(), app.font.m, 0);
 }
 

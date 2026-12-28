@@ -430,28 +430,38 @@ static void on_delete(lv_event_t *e)
 static lv_obj_t *create(void *arg)
 {
 	struct np *n = calloc(1, sizeof(*n));
-	lv_obj_t *row, *b;
+	const struct sor_theme_tokens *t = discui_opensky_tokens();
+	lv_obj_t *row, *b, *bp, *bn;
 
 	(void)arg;
 	n->scr = ui_screen("", NULL);
 	lv_obj_set_user_data(n->scr, n);
 
 	n->ring = lv_arc_create(n->scr);
-	lv_obj_set_size(n->ring, RING, RING);
+	lv_obj_set_size(n->ring, ui_theme_is_opensky() ? t->ring_radius * 2 : RING,
+			ui_theme_is_opensky() ? t->ring_radius * 2 : RING);
 	lv_obj_center(n->ring);
 	lv_arc_set_rotation(n->ring, 270);
 	lv_arc_set_bg_angles(n->ring, 0, 360);
 	lv_arc_set_range(n->ring, 0, 1000);
-	lv_obj_set_style_arc_width(n->ring, 6, LV_PART_MAIN);
-	lv_obj_set_style_arc_width(n->ring, 6, LV_PART_INDICATOR);
-	lv_obj_set_style_arc_color(n->ring, lv_color_hex(0x2a2a2a), LV_PART_MAIN);
-	lv_obj_set_style_pad_all(n->ring, 3, LV_PART_KNOB);
+	lv_obj_set_style_arc_width(n->ring, ui_theme_is_opensky() ? t->ring_stroke : 6, LV_PART_MAIN);
+	lv_obj_set_style_arc_width(n->ring, ui_theme_is_opensky() ? (t->ring_stroke > 1 ? t->ring_stroke - 1 : 2) : 6,
+				   LV_PART_INDICATOR);
+	lv_obj_set_style_arc_color(n->ring, ui_color_or(0x2a2a2a, ui_color_border()), LV_PART_MAIN);
+	if (ui_theme_is_opensky()) {
+		lv_obj_set_style_arc_opa(n->ring, LV_OPA_50, LV_PART_MAIN);
+		lv_obj_set_style_bg_color(n->ring, ui_color_text(), LV_PART_KNOB);
+		lv_obj_set_style_border_width(n->ring, 0, LV_PART_KNOB);
+	}
+	lv_obj_set_style_pad_all(n->ring, ui_theme_is_opensky() ? 2 : 3, LV_PART_KNOB);
 	lv_obj_set_clickable(n->ring, false);
 
 	n->time = ui_label(n->scr, app.font.s, "");
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(n->time, ui_theme_has_grad() ? ui_color_header_text() : ui_color_text(), 0);
 	lv_obj_align(n->time, LV_ALIGN_TOP_MID, 0, 26);
 	n->fmt = ui_label(n->scr, &lv_font_montserrat_14, "");
-	lv_obj_set_style_text_color(n->fmt, lv_color_hex(0x8a8a8a), 0);
+	lv_obj_set_style_text_color(n->fmt, ui_theme_has_grad() ? ui_color_header_text() : ui_color_or(0x8a8a8a, ui_color_muted()), 0);
 	lv_obj_align(n->fmt, LV_ALIGN_TOP_MID, 0, 46);
 
 	n->disc = lv_image_create(n->scr);
@@ -459,7 +469,7 @@ static lv_obj_t *create(void *arg)
 	n->box = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->box);
 	lv_obj_set_style_clip_corner(n->box, true, 0);
-	lv_obj_set_style_bg_color(n->box, lv_color_hex(0x202020), 0);
+	lv_obj_set_style_bg_color(n->box, ui_color_or(0x202020, ui_color_surface()), 0);
 	lv_obj_set_style_bg_opa(n->box, LV_OPA_COVER, 0);
 	lv_obj_set_scrollable(n->box, false);
 	lv_obj_add_event_cb(n->box, cover_click, LV_EVENT_SHORT_CLICKED, n);
@@ -472,13 +482,15 @@ static lv_obj_t *create(void *arg)
 	lv_obj_set_clickable(n->img, false);
 
 	n->title = ui_label(n->scr, app.font.l, "");
+	if (!ui_theme_is_default())
+		lv_obj_set_style_text_color(n->title, ui_color_text(), 0);
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	n->artist = ui_label(n->scr, app.font.s, "");
 	lv_obj_set_size(n->artist, 240, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_set_style_text_color(n->artist, lv_color_hex(0xb0b0b0), 0);
+	lv_obj_set_style_text_color(n->artist, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 
 	row = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(row);
@@ -487,21 +499,46 @@ static lv_obj_t *create(void *arg)
 	lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
 	lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 	lv_obj_set_scrollable(row, false);
-	ui_round_button(row, LV_SYMBOL_PREV, 48, on_ctl, (void *)0);
+	bp = ui_round_button(row, LV_SYMBOL_PREV, 48, on_ctl, (void *)0);
 	b = ui_round_button(row, LV_SYMBOL_PLAY, 62, on_ctl, (void *)1);
 	n->play_lbl = lv_obj_get_child(b, 0);
-	ui_round_button(row, LV_SYMBOL_NEXT, 48, on_ctl, (void *)2);
+	bn = ui_round_button(row, LV_SYMBOL_NEXT, 48, on_ctl, (void *)2);
+	if (ui_theme_is_opensky()) {
+		lv_obj_set_style_bg_color(bp, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(bp, LV_OPA_50, 0);
+		lv_obj_set_style_border_width(bp, 1, 0);
+		lv_obj_set_style_border_color(bp, ui_color_border(), 0);
+		lv_obj_set_style_border_opa(bp, LV_OPA_40, 0);
+		lv_obj_set_style_text_color(lv_obj_get_child(bp, 0), ui_color_text(), 0);
+		lv_obj_set_style_bg_color(bn, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(bn, LV_OPA_50, 0);
+		lv_obj_set_style_border_width(bn, 1, 0);
+		lv_obj_set_style_border_color(bn, ui_color_border(), 0);
+		lv_obj_set_style_border_opa(bn, LV_OPA_40, 0);
+		lv_obj_set_style_text_color(lv_obj_get_child(bn, 0), ui_color_text(), 0);
+	}
 
 	b = ui_round_button(n->scr, LV_SYMBOL_LIST, 40, open_queue, n);
 	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+	if (ui_theme_is_opensky()) {
+		lv_obj_set_style_bg_color(b, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(b, LV_OPA_30, 0);
+	}
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
 	lv_obj_align(b, LV_ALIGN_CENTER, -128, -30);
 	b = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
 	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+	if (ui_theme_is_opensky()) {
+		lv_obj_set_style_bg_color(b, ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(b, LV_OPA_30, 0);
+	}
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
 	lv_obj_align(b, LV_ALIGN_CENTER, 128, -30);
 
 	n->seek_lbl = ui_label(n->scr, app.font.clock, "");
-	lv_obj_set_style_bg_color(n->seek_lbl, lv_color_black(), 0);
+	lv_obj_set_style_bg_color(n->seek_lbl, ui_color_bg(), 0);
 	lv_obj_set_style_bg_opa(n->seek_lbl, LV_OPA_80, 0);
+	lv_obj_set_style_text_color(n->seek_lbl, ui_color_text(), 0);
 	lv_obj_set_style_radius(n->seek_lbl, 16, 0);
 	lv_obj_set_style_pad_hor(n->seek_lbl, 12, 0);
 	lv_obj_center(n->seek_lbl);

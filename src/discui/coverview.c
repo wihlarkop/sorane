@@ -33,8 +33,12 @@ static int64_t now(void)
 
 static void style_dots(struct cv *v)
 {
+	/* Page 0 lies on the artwork: white on dark whatever the theme. */
+	lv_color_t on = v->page ? ui_color_text() : lv_color_white();
+	lv_color_t off = v->page ? ui_color_or(0x505050, ui_color_faint()) : lv_color_hex(0x505050);
+
 	for (int i = 0; i < 2; i++)
-		lv_obj_set_style_bg_color(v->dot[i], i == v->page ? lv_color_white() : lv_color_hex(0x505050), 0);
+		lv_obj_set_style_bg_color(v->dot[i], i == v->page ? on : off, 0);
 }
 
 static bool has_lyrics(struct cv *v)
@@ -54,7 +58,7 @@ static void recolor(struct cv *v, int i, bool on)
 	if (i < 0 || i >= (int)lv_obj_get_child_count(v->list))
 		return;
 	l = lv_obj_get_child(v->list, i);
-	lv_obj_set_style_text_color(l, on ? lv_color_white() : lv_color_hex(0x707070), 0);
+	lv_obj_set_style_text_color(l, on ? ui_color_text() : ui_color_or(0x707070, ui_color_faint()), 0);
 }
 
 static void center_on(struct cv *v, int i, bool anim)
@@ -208,7 +212,7 @@ static void rebuild(struct cv *v)
 		lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
 		lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 		lv_obj_set_style_text_font(l, font, 0);
-		lv_obj_set_style_text_color(l, lv_color_hex(v->synced ? 0x707070 : 0xd0d0d0), 0);
+		lv_obj_set_style_text_color(l, v->synced ? ui_color_or(0x707070, ui_color_faint()) : ui_color_or(0xd0d0d0, ui_color_text()), 0);
 		lv_label_set_text(l, v->synced && !t[0] ? "♪" : t);
 		miss += missing_glyphs(t, font, &letters);
 	}
@@ -383,8 +387,8 @@ static lv_obj_t *fade(lv_obj_t *parent, bool top)
 	lv_obj_set_size(o, SCR_W, FADE_H);
 	lv_obj_align(o, top ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0, 0);
 	lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-	lv_obj_set_style_bg_color(o, lv_color_black(), 0);
-	lv_obj_set_style_bg_grad_color(o, lv_color_black(), 0);
+	lv_obj_set_style_bg_color(o, top && ui_theme_has_grad() ? ui_color_bg_top() : ui_color_bg(), 0);
+	lv_obj_set_style_bg_grad_color(o, top && ui_theme_has_grad() ? ui_color_bg_top() : ui_color_bg(), 0);
 	lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
 	lv_obj_set_style_bg_main_opa(o, top ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 	lv_obj_set_style_bg_grad_opa(o, top ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
@@ -441,7 +445,7 @@ void coverview_open(int page)
 	fade(v->t1, true);
 	fade(v->t1, false);
 	v->note = ui_label(v->t1, app.font.m, "");
-	lv_obj_set_style_text_color(v->note, lv_color_hex(0x909090), 0);
+	lv_obj_set_style_text_color(v->note, ui_color_or(0x909090, ui_color_muted()), 0);
 	lv_obj_center(v->note);
 	lv_obj_set_clickable(v->note, false);
 

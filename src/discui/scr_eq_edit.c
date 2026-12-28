@@ -142,7 +142,7 @@ static void curve_new(lv_obj_t *scr, struct curve *c)
 	lv_obj_set_style_bg_opa(ch, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(ch, 0, 0);
 	lv_obj_set_style_pad_all(ch, 0, 0);
-	lv_obj_set_style_line_color(ch, lv_color_hex(0x383838), LV_PART_MAIN);
+	lv_obj_set_style_line_color(ch, ui_color_border(), LV_PART_MAIN);
 	lv_obj_set_style_line_width(ch, 2, LV_PART_ITEMS);
 	lv_obj_set_style_width(ch, 0, LV_PART_INDICATOR);
 	lv_obj_set_style_height(ch, 0, LV_PART_INDICATOR);
@@ -152,7 +152,7 @@ static void curve_new(lv_obj_t *scr, struct curve *c)
 	lv_chart_set_axis_range(ch, LV_CHART_AXIS_PRIMARY_Y, -CURVE_DB * 10, CURVE_DB * 10);
 	lv_chart_set_div_line_count(ch, 3, 0);
 	c->chart = ch;
-	c->par = lv_chart_add_series(ch, lv_color_hex(0x6a6a6a), LV_CHART_AXIS_PRIMARY_Y);
+	c->par = lv_chart_add_series(ch, ui_color_faint(), LV_CHART_AXIS_PRIMARY_Y);
 	c->tot = lv_chart_add_series(ch, app.accent, LV_CHART_AXIS_PRIMARY_Y);
 }
 

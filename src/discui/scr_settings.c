@@ -656,7 +656,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 			value_text(&set_defs[s->def], r->sub, sizeof(r->sub));
 		if (!strcmp(set_defs[s->def].key, "ui.accent")) {
 			r->swatch = true;
-			r->swatch_color = app.accent;
+			r->swatch_color = ui_color_accent();
 		}
 		r->disabled = !set_needs_met(&set_defs[s->def]);
 		break;
