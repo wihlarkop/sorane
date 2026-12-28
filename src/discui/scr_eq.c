@@ -1,5 +1,7 @@
 #include "ui.h"
 
+void eqcard_export(const char *id);
+
 #include <disc/conn.h>
 #include <disc/eq.h>
 #include <disc/kv.h>
@@ -464,6 +466,8 @@ static void my_action(int idx, void *ctx)
 	} else if (idx == 1) {
 		duplicate(p);
 	} else if (idx == 2) {
+		eqcard_export(p->sel);
+	} else if (idx == 3) {
 		snprintf(text, sizeof(text), "Delete \"%s\"?", p->sel + 3);
 		ui_confirm(text, "Delete", deleted, p);
 	}
@@ -498,7 +502,7 @@ static void plist_hold(void *ctx, int idx)
 	if (p->rows[idx].kind != P_MY)
 		return;
 	snprintf(p->sel, sizeof(p->sel), "%s", p->v[e].id);
-	ui_menu(p->v[e].name, items, 3, my_action, p);
+	ui_menu(p->v[e].name, items, 4, my_action, p);
 }
 
 static const struct vlist_ops plist_ops = { .count = plist_count, .row = plist_row, .click = plist_click, .hold = plist_hold };
