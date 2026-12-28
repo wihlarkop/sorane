@@ -401,15 +401,18 @@ static void menu_picked(int idx, void *ctx)
 	case 7:
 		ui_pick("Sleep timer", sleep_labels, 7, -1, sleep_picked, NULL);
 		break;
+	case 8:
+		nav_push(&scr_beam, NULL);
+		break;
 	}
 }
 
 static void open_menu(lv_event_t *e)
 {
 	static const char *const items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
-					     "Cover style", "Sleep timer" };
+					     "Cover style", "Sleep timer", "Beam to speaker" };
 	(void)e;
-	ui_menu("Now playing", items, 8, menu_picked, NULL);
+	ui_menu("Now playing", items, 9, menu_picked, NULL);
 }
 
 static void open_queue(lv_event_t *e)
