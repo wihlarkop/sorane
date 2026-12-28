@@ -47,7 +47,7 @@ const char *tr(const char *en)
 {
 	struct entry key = { .en = (char *)en };
 	struct entry *e;
-	if (!en || !(e = bsearch(&key, entries, n_entries, sizeof(*entries), cmp)))
+	if (!en || !n_entries || !(e = bsearch(&key, entries, n_entries, sizeof(*entries), cmp)))
 		return en ? en : "";
 	return e->text;
 }
