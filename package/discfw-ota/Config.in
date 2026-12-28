@@ -5,6 +5,7 @@ config BR2_PACKAGE_DISCFW_OTA
 	select BR2_PACKAGE_LIBCURL_CURL
 	select BR2_PACKAGE_LIBCURL_FORCE_TLS
 	select BR2_PACKAGE_CA_CERTIFICATES
+	select BR2_PACKAGE_SORANE_VERIFY
 	help
 	  Updates over Wi-Fi from the releases of BR2_DISCFW_REPO
 	  (Settings → About → Version).

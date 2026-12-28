@@ -17,5 +17,6 @@ source "$BR2_EXTERNAL_DISC_PATH/package/discd/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discsys/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discrtp/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discui/Config.in"
+source "$BR2_EXTERNAL_DISC_PATH/package/sorane-verify/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discfw-ota/Config.in"
 endmenu

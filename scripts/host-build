@@ -60,6 +60,11 @@ lvgl() {
 	echo "$stamp" > "$O/lvgl/.stamp"
 }
 
+verifier() {
+	libsorane
+	make -s -B -C "$O/src/ota/verify" "$EXTRA -DSOR_VERIFY_DEV" "$LDX"
+}
+
 discui() {
 	lvgl
 	libsorane
@@ -90,6 +95,7 @@ discui_test() {
 case "${1:-all}" in
 test)
 	libsorane_test
+	verifier
 	discd_test
 	discrtp_test
 	if [ -d "$O/src/discui/test" ]; then discui_test; fi
@@ -112,6 +118,7 @@ all)
 	make -s -B -C "$O/src/discsys" $J "$EXTRA" "$LDX"
 	discrtp
 	soranectl
+	verifier
 	discui
 	;;
 esac
