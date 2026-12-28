@@ -25,6 +25,7 @@
 #define PROFILES "saver=Saver|balanced=Balanced|performance=Performance|custom=Custom"
 
 const struct set_def set_defs[] = {
+	E("ui.language", "en", "en=English|zh-CN=简体中文|zh-TW=繁體中文|ja=日本語|ko=한국어|es=Español|pt=Português|it=Italiano|de=Deutsch|fr=Français|ru=Русский|pl=Polski|id=Bahasa Indonesia", "display", "Language"),
 	I("ui.brightness", "30", 1, 40, 1, "display", "Brightness", NULL),
 	E("ui.rotation", "0", "0=0°|90=90°|180=180°|270=270°", "display", "Screen rotation"),
 	E("ui.font", "medium", "small=Small|medium=Medium|large=Large", "display", "Font size"),
