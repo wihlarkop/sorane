@@ -26,7 +26,7 @@ ID=discfw
 VERSION="$shown ($commit)"
 BUILD_ID=$commit
 PRETTY_NAME="discfw $shown ($commit)"
-HOME_URL=https://github.com/${repo:-olegantonyan/discfw}
+HOME_URL=https://github.com/${repo:-wihlarkop/sorane}
 EOF
 printf 'type _discfw._tcp\nport 22\ntxt model=FiiO Snowsky Disc\ntxt version=%s\n' "$shown" > "$TARGET/etc/mdns.d/discfw.service"
 printf '<?xml version="1.0" standalone="no"?>\n<!DOCTYPE service-group SYSTEM "avahi-service.dtd">\n<service-group>\n  <name replace-wildcards="yes">%%h</name>\n  <service>\n    <type>_discfw._tcp</type>\n    <port>22</port>\n    <txt-record>model=FiiO Snowsky Disc</txt-record>\n    <txt-record>version=%s</txt-record>\n  </service>\n</service-group>\n' "$shown" > "$TARGET/etc/avahi/services/discfw.service"

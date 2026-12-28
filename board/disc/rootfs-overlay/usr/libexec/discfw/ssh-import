@@ -1,6 +1,12 @@
 #!/bin/sh
 # Adds the SSH public keys found in files under <card>/SSH/ to root's authorized_keys. Called after the card mounts.
+# Disabled by default for safety; create /usr/data/discfw/ssh/allow-sd-import (or pass --force) to enable.
 A=/usr/data/discfw/ssh/root/authorized_keys
+OPTIN=/usr/data/discfw/ssh/allow-sd-import
+if [ "$1" != --force ] && [ ! -f "$OPTIN" ]; then
+	[ -d /media/sd/SSH ] && logger -t ssh "ignoring /media/sd/SSH (create $OPTIN to allow SD key import)"
+	exit 0
+fi
 umask 077
 for f in /media/sd/SSH/*; do
 	[ -f "$f" ] || continue

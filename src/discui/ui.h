@@ -8,7 +8,7 @@
 #define ROW_H 48
 #define ROW_PITCH 52
 #ifndef DISCFW_REPO
-#define DISCFW_REPO "github.com/olegantonyan/discfw"
+#define DISCFW_REPO "github.com/wihlarkop/sorane"
 #endif
 
 struct screen_ops {

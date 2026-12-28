@@ -1,7 +1,7 @@
 menu "Snowsky Disc"
 config BR2_DISCFW_REPO
 	string "GitHub repository (owner/name)"
-	default "olegantonyan/discfw"
+	default "wihlarkop/sorane"
 	help
 	  Shown in About and os-release; over-the-air updates
 	  come from its releases.

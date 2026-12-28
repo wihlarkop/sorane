@@ -145,7 +145,7 @@ const struct set_def set_defs[] = {
 	KEY("power", "double", "none", "none", "Power: double press"),
 
 	B("wifi.enabled", "0", "wifi", "Wi-Fi"),
-	B("net.mpd", "1", "wifi", "MPD over network"),
+	B("net.mpd", "0", "wifi", "MPD over network"),
 	S("net.mpd_password", "", "wifi", "MPD password"),
 	B("net.ssh", "1", "wifi", "SSH / SFTP"),
 	S("net.ssh_password", "", "wifi", "SSH password"),

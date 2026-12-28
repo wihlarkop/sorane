@@ -9,7 +9,7 @@ use crate::{Error, Reporter, Result, cache};
 
 pub const REPO: &str = match option_env!("DISCFW_REPO") {
     Some(r) => r,
-    None => "olegantonyan/discfw",
+    None => "wihlarkop/sorane",
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
