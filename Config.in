@@ -19,3 +19,4 @@ source "$BR2_EXTERNAL_DISC_PATH/package/discrtp/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discui/Config.in"
 source "$BR2_EXTERNAL_DISC_PATH/package/discfw-ota/Config.in"
 endmenu
+source "$BR2_EXTERNAL_DISC_PATH/package/discbeam/Config.in"
