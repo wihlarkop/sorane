@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBSORANE
+	bool "libsorane"
+	help
+	  Sorane application logic without LVGL: favorites and play
+	  history, theme tokens, M3U export, DTS-CD detection.

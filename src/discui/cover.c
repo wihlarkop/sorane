@@ -121,7 +121,8 @@ static uint8_t *decode_jpeg(const uint8_t *data, size_t len)
 	while (ci.scale_denom < 8 && side / (ci.scale_denom * 2) >= SIZE)
 		ci.scale_denom *= 2;
 	jpeg_start_decompress(&ci);
-	if ((uint64_t)ci.output_width * ci.output_height > MAX_PIXELS || ci.output_components != 3) {
+	if (!ci.output_width || !ci.output_height || (uint64_t)ci.output_width * ci.output_height > MAX_PIXELS ||
+	    (uint64_t)ci.output_width * ci.output_height > ((size_t)-1) / 3 || ci.output_components != 3) {
 		jpeg_destroy_decompress(&ci);
 		return NULL;
 	}
@@ -142,16 +143,23 @@ static uint8_t *decode_jpeg(const uint8_t *data, size_t len)
 static uint8_t *decode_png(const uint8_t *data, size_t len)
 {
 	png_image img = { .version = PNG_IMAGE_VERSION };
+	size_t rgba_size;
 	uint8_t *rgba, *out;
 
 	if (!png_image_begin_read_from_memory(&img, data, len))
 		return NULL;
-	if ((uint64_t)img.width * img.height > MAX_PIXELS) {
+	if (!img.width || !img.height || (uint64_t)img.width * img.height > MAX_PIXELS ||
+	    (uint64_t)img.width * img.height > ((size_t)-1) / 4) {
 		png_image_free(&img);
 		return NULL;
 	}
 	img.format = PNG_FORMAT_RGBA;
-	rgba = malloc(PNG_IMAGE_SIZE(img));
+	rgba_size = PNG_IMAGE_SIZE(img);
+	if (!rgba_size) {
+		png_image_free(&img);
+		return NULL;
+	}
+	rgba = malloc(rgba_size);
 	if (!rgba || !png_image_finish_read(&img, NULL, rgba, 0, NULL)) {
 		png_image_free(&img);
 		free(rgba);
@@ -182,12 +190,13 @@ static uint8_t *read_file(const char *path, size_t *len)
 	if (!f)
 		return NULL;
 	if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) > 0 && n < MAX_FILE && fseek(f, 0, SEEK_SET) == 0) {
-		buf = malloc(n);
-		if (buf && fread(buf, 1, n, f) != (size_t)n) {
+		buf = malloc((size_t)n);
+		if (buf && fread(buf, 1, (size_t)n, f) == (size_t)n) {
+			*len = (size_t)n;
+		} else {
 			free(buf);
 			buf = NULL;
 		}
-		*len = n;
 	}
 	fclose(f);
 	return buf;
@@ -315,9 +324,13 @@ static void *worker(void *arg)
 				free(last_img);
 				free(last_buf);
 				last_img = strdup(img);
-				last_buf = malloc(SIZE * SIZE * 4);
-				if (last_buf)
+				last_buf = last_img ? malloc(SIZE * SIZE * 4) : NULL;
+				if (last_buf) {
 					memcpy(last_buf, out, SIZE * SIZE * 4);
+				} else {
+					free(last_img);
+					last_img = NULL;
+				}
 			}
 		}
 		if (!out && uri && (data = embedded(&c, uri, &len))) {
@@ -360,7 +373,19 @@ static void set_current(const lv_image_dsc_t *d)
 static void insert(const char *key, uint8_t *buf)
 {
 	struct entry *victim = NULL;
+	char *kdup;
 
+	if (!key) {
+		free(buf);
+		return;
+	}
+	kdup = strdup(key);
+	if (!kdup) {
+		free(buf);
+		if (!strcmp(key, current_key))
+			set_current(NULL);
+		return;
+	}
 	for (int i = 0; i < CACHE; i++) {
 		if (&cache[i].dsc == current)
 			continue;
@@ -369,7 +394,7 @@ static void insert(const char *key, uint8_t *buf)
 	}
 	free(victim->key);
 	free(victim->buf);
-	victim->key = strdup(key);
+	victim->key = kdup;
 	victim->buf = buf;
 	victim->age = ++age;
 	dsc_init(&victim->dsc, buf, SIZE, SIZE);
@@ -403,7 +428,7 @@ void cover_poll(void)
 void cover_request(const char *uri)
 {
 	struct entry *e;
-	char *path, *slash;
+	char *path, *slash, *new_uri, *new_key;
 
 	snprintf(current_key, sizeof(current_key), "%s", uri ? uri : "");
 	if (!uri || !uri[0] || app.safe_mode) {
@@ -414,6 +439,14 @@ void cover_request(const char *uri)
 		set_current(&e->dsc);
 		return;
 	}
+	new_uri = strdup(uri);
+	new_key = new_uri ? strdup(uri) : NULL;
+	if (!new_uri || !new_key) {
+		free(new_uri);
+		free(new_key);
+		set_current(NULL);
+		return;
+	}
 	path = mpdc_path_for_uri(uri);
 	if (path && (slash = strrchr(path, '/')))
 		*slash = 0;
@@ -421,9 +454,9 @@ void cover_request(const char *uri)
 	free(job_uri);
 	free(job_dir);
 	free(job_key);
-	job_uri = strdup(uri);
+	job_uri = new_uri;
 	job_dir = path;
-	job_key = strdup(uri);
+	job_key = new_key;
 	pthread_cond_signal(&cv);
 	pthread_mutex_unlock(&mu);
 }
@@ -456,6 +489,12 @@ const lv_image_dsc_t *cover_placeholder(void)
 	if (px)
 		return &d;
 	px = malloc(SIZE * SIZE * 4);
+	if (!px) {
+		memset(&d, 0, sizeof(d));
+		d.header.w = SIZE;
+		d.header.h = SIZE;
+		return &d;
+	}
 	for (int i = 0; i < SIZE * SIZE; i++)
 		px[i] = 0xff262626;
 	dsc_init(&d, (uint8_t *)px, SIZE, SIZE);
@@ -471,7 +510,13 @@ const lv_image_dsc_t *vinyl_disc(void)
 
 	if (px)
 		return &d;
-	px = calloc(n * n, 4);
+	px = calloc((size_t)n * n, 4);
+	if (!px) {
+		memset(&d, 0, sizeof(d));
+		d.header.w = n;
+		d.header.h = n;
+		return &d;
+	}
 	for (int y = 0; y < n; y++)
 		for (int x = 0; x < n; x++) {
 			float dx = x + 0.5f - R, dy = y + 0.5f - R, r = sqrtf(dx * dx + dy * dy) / R;
@@ -517,7 +562,13 @@ const lv_image_dsc_t *vinyl_label(void)
 
 	if (px)
 		return &d;
-	px = calloc(n * n, 4);
+	px = calloc((size_t)n * n, 4);
+	if (!px) {
+		memset(&d, 0, sizeof(d));
+		d.header.w = n;
+		d.header.h = n;
+		return &d;
+	}
 	for (int y = 0; y < n; y++)
 		for (int x = 0; x < n; x++) {
 			float dx = x + 0.5f - R, dy = y + 0.5f - R, r = sqrtf(dx * dx + dy * dy) / R;
@@ -539,5 +590,10 @@ const lv_image_dsc_t *vinyl_label(void)
 void cover_init(void)
 {
 	mpd_sock = strdup(MPD_SOCK);
-	pthread_create(&thread, NULL, worker, NULL);
+	if (!mpd_sock)
+		return;
+	if (pthread_create(&thread, NULL, worker, NULL) != 0) {
+		free(mpd_sock);
+		mpd_sock = NULL;
+	}
 }

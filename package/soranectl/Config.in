@@ -1,0 +1,5 @@
+config BR2_PACKAGE_SORANECTL
+	bool "soranectl"
+	select BR2_PACKAGE_LIBDISC
+	help
+	  Headless diagnostics for discd, discsys and MPD.

@@ -4,7 +4,9 @@
 
 SORANE_CHECK_CFLAGS ?= -Wall -Wextra -Werror -std=c11
 CFLAGS ?= -O2
-override CFLAGS += $(SORANE_CHECK_CFLAGS) -Iinclude -I.
+DESTDIR ?=
+override CFLAGS += $(SORANE_CHECK_CFLAGS) -Iinclude -I. $(EXTRA_CFLAGS)
+override LDFLAGS += $(EXTRA_LDFLAGS)
 
 CORE_SRCS := \
 	result.c \
@@ -17,6 +19,9 @@ CORE_SRCS := \
 	theme.c \
 	ota_manifest.c \
 	dts_detect.c \
+	i18n.c \
+	opensky_layout.c \
+	runtime.c \
 	$(EXTRA_CORE_SRCS)
 
 CORE_OBJS := $(CORE_SRCS:.c=.o)
@@ -32,7 +37,10 @@ TESTS := \
 	test_membudget \
 	test_theme \
 	test_ota_manifest \
-	test_dts_detect
+	test_dts_detect \
+	test_i18n \
+	test_opensky_layout \
+	test_runtime
 
 all: libsorane_core.a
 
@@ -59,7 +67,12 @@ check-no-lvgl:
 	fi
 	@echo "check-no-lvgl: ok"
 
+install-staging: libsorane_core.a
+	install -D -m 0644 libsorane_core.a $(DESTDIR)/usr/lib/libsorane_core.a
+	for h in include/sorane/*.h; do install -D -m 0644 $$h $(DESTDIR)/usr/$$h; done
+	install -D -m 0644 dts_detect.h $(DESTDIR)/usr/include/sorane/dts_detect.h
+
 clean:
 	rm -f $(CORE_OBJS) libsorane_core.a $(TESTS)
 
-.PHONY: all test check-no-lvgl clean
+.PHONY: all test check-no-lvgl install-staging clean

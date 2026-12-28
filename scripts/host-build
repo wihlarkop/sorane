@@ -11,14 +11,29 @@ J=-j$(nproc)
 SAN="-fsanitize=address,undefined"
 mkdir -p "$O"
 SKIP="--exclude compile_flags.txt --exclude *.o --exclude *.a --exclude *.so --include test_*.c --exclude test_* --exclude lyricsdump"
-rsync -a --delete $SKIP --exclude /discd/discd --exclude /discd/discctl --exclude /discd/discuac --exclude /discsys/discsys --exclude /discsys/discfw --exclude /discrtp/discrtp --exclude /discrtp/test/rtpsend --exclude /discrtp/test/rtpcmp --exclude /discui/discui "$TOP/src/" "$O/src/"
-EXTRA="EXTRA_CFLAGS=-I$O/src/common/include -g -O0 $SAN"
+rsync -a --delete $SKIP --exclude /discd/discd --exclude /discd/discctl --exclude /discd/discuac --exclude /discsys/discsys --exclude /discsys/discfw --exclude /discrtp/discrtp --exclude /discrtp/test/rtpsend --exclude /discrtp/test/rtpcmp --exclude /discui/discui --exclude /soranectl/soranectl "$TOP/src/" "$O/src/"
+EXTRA="EXTRA_CFLAGS=-I$O/src/common/include -I$O/src/sorane/include -g -O0 $SAN"
 LDX="EXTRA_LDFLAGS=-L$O/libsan $SAN"
 make -s -C "$O/src/common" $J CFLAGS="-g -O1" all test
 
 libsan() {
 	rsync -a --delete $SKIP "$TOP/src/common/" "$O/libsan/"
 	make -s -C "$O/libsan" $J CFLAGS="-g -O1 $SAN -fno-omit-frame-pointer" LDFLAGS="$SAN" libdisc.a
+}
+
+libsorane() {
+	libsan
+	make -s -C "$O/src/sorane" $J "CFLAGS=-g -O1" "EXTRA_CFLAGS=$SAN -fno-omit-frame-pointer" "EXTRA_LDFLAGS=$SAN" libsorane_core.a
+	cp -p "$O/src/sorane/libsorane_core.a" "$O/libsan/"
+}
+
+libsorane_test() {
+	make -s -C "$O/src/sorane" $J "CFLAGS=-g -O1" "EXTRA_CFLAGS=$SAN -fno-omit-frame-pointer" "EXTRA_LDFLAGS=$SAN" test
+}
+
+soranectl() {
+	libsan
+	make -s -B -C "$O/src/soranectl" "$EXTRA" "$LDX"
 }
 
 lvgl() {
@@ -47,7 +62,7 @@ lvgl() {
 
 discui() {
 	lvgl
-	libsan
+	libsorane
 	make -s -C "$O/src/discui" $J host "$EXTRA" "$LDX" HOST_LVGL="$O/lvgl" LV_CONF_DIR="$TOP/package/lvgl"
 }
 
@@ -74,6 +89,7 @@ discui_test() {
 
 case "${1:-all}" in
 test)
+	libsorane_test
 	discd_test
 	discrtp_test
 	if [ -d "$O/src/discui/test" ]; then discui_test; fi
@@ -95,6 +111,7 @@ all)
 	make -s -B -C "$O/src/discd" "EXTRA_CFLAGS=-I$O/src/common/include -g" "EXTRA_LDFLAGS=-L$O/src/common" libasound_module_pcm_disc_eq.so
 	make -s -B -C "$O/src/discsys" $J "$EXTRA" "$LDX"
 	discrtp
+	soranectl
 	discui
 	;;
 esac

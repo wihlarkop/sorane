@@ -20,3 +20,4 @@ __pycache__/
 /src/discsys/discfw
 /src/discui/discui
 /flasher-app/target/
+/src/soranectl/soranectl

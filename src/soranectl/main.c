@@ -24,6 +24,7 @@
 #include <disc/paths.h>
 
 #include <errno.h>
+#include <limits.h>
 #include <netdb.h>
 #include <poll.h>
 #include <signal.h>
@@ -55,12 +56,19 @@
 #define EXIT_UNKNOWN 2
 #define EXIT_PARTIAL 3
 
-#define DEFAULT_TIMEOUT_MS 3000
-#define LINE_BUF_CAP       8192
-#define MAX_KV_PAIRS       128
-#define HIGH_ATOMIC_WARN_KB (8UL * 1024UL)
-#define MEM_WARN_KB        (25UL * 1024UL)
-#define MEM_CRIT_KB        (12UL * 1024UL)
+#define DEFAULT_TIMEOUT_MS     3000
+#define LINE_BUF_CAP           8192
+#define MAX_KV_PAIRS           128
+/* Aligned with src/sorane/include/sorane/membudget.h (no libsorane link dep):
+ *   SOR_MEM_DEFAULT_PAGE_BYTES    = 4096 B
+ *   SOR_MEM_DEFAULT_RESERVE_BYTES = 12 MiB worst-case floor
+ *   SOR_MEM_DEFAULT_BUDGET_BYTES  = 16 MiB cover-decode peak / HighAtomic ceiling
+ *   Idle target                   = 25 MiB usable RAM (MemAvailable - HighAtomic)
+ */
+#define MEM_PAGE_BYTES_DEFAULT 4096UL
+#define HIGH_ATOMIC_WARN_KB    (8UL * 1024UL)  /* half of 16 MiB worst-case trap */
+#define MEM_WARN_KB            (25UL * 1024UL) /* 25 MiB idle target */
+#define MEM_CRIT_KB            (12UL * 1024UL) /* 12 MiB worst-case reserve floor */
 
 static volatile sig_atomic_t g_stop = 0;
 
@@ -404,6 +412,7 @@ static void probe_mpd(struct sock_probe *sp)
 /* Memory info from /proc/meminfo and HighAtomic reservation from /proc/pagetypeinfo. */
 struct mem_info {
 	bool available;
+	bool has_mem_available;
 	unsigned long total_kb;
 	unsigned long free_kb;
 	unsigned long mem_avail_kb;
@@ -413,8 +422,54 @@ struct mem_info {
 	bool pagetype_available;
 	unsigned long high_atomic_kb;
 	bool high_atomic_warn;
+	unsigned long usable_kb;
 	unsigned long usable_est_kb;
 };
+
+static bool mem_is_delim(char c)
+{
+	return c == ' ' || c == '\t' || c == ',' || c == '\r' || c == '\n' || c == '\0';
+}
+
+/* Locate standalone "HighAtomic" token (matching membudget.c boundary rules). */
+static const char *find_high_atomic_token(const char *line)
+{
+	static const char tok[] = "HighAtomic";
+	const size_t tlen = sizeof(tok) - 1U;
+	const char *p = line;
+
+	while ((p = strstr(p, tok)) != NULL) {
+		bool left_ok = (p == line) || mem_is_delim(p[-1]);
+		bool right_ok = mem_is_delim(p[tlen]);
+		if (left_ok && right_ok)
+			return p + tlen;
+		p += 1;
+	}
+	return NULL;
+}
+
+static uint64_t sat_add_u64(uint64_t a, uint64_t b)
+{
+	return (b > UINT64_MAX - a) ? UINT64_MAX : (a + b);
+}
+
+static uint64_t sat_mul_u64(uint64_t a, uint64_t b)
+{
+	if (a != 0 && b > UINT64_MAX / a)
+		return UINT64_MAX;
+	return a * b;
+}
+
+static const char *mem_budget_verdict(const struct mem_info *mi)
+{
+	if (!mi || !mi->available)
+		return "unknown";
+	if (mi->usable_kb < MEM_CRIT_KB)
+		return "critical";
+	if (mi->usable_kb < MEM_WARN_KB || mi->high_atomic_warn)
+		return "warn";
+	return "ok";
+}
 
 static void read_mem_info(struct mem_info *mi)
 {
@@ -426,18 +481,20 @@ static void read_mem_info(struct mem_info *mi)
 		mi->available = true;
 		while (fgets(line, sizeof(line), f)) {
 			unsigned long v = 0;
-			if (sscanf(line, "MemTotal: %lu kB", &v) == 1)
+			if (sscanf(line, "MemTotal: %lu kB", &v) == 1) {
 				mi->total_kb = v;
-			else if (sscanf(line, "MemFree: %lu kB", &v) == 1)
+			} else if (sscanf(line, "MemFree: %lu kB", &v) == 1) {
 				mi->free_kb = v;
-			else if (sscanf(line, "MemAvailable: %lu kB", &v) == 1)
+			} else if (sscanf(line, "MemAvailable: %lu kB", &v) == 1) {
 				mi->mem_avail_kb = v;
-			else if (sscanf(line, "Buffers: %lu kB", &v) == 1)
+				mi->has_mem_available = true;
+			} else if (sscanf(line, "Buffers: %lu kB", &v) == 1) {
 				mi->buffers_kb = v;
-			else if (sscanf(line, "Cached: %lu kB", &v) == 1)
+			} else if (sscanf(line, "Cached: %lu kB", &v) == 1) {
 				mi->cached_kb = v;
-			else if (sscanf(line, "SwapTotal: %lu kB", &v) == 1)
+			} else if (sscanf(line, "SwapTotal: %lu kB", &v) == 1) {
 				mi->swap_total_kb = v;
+			}
 		}
 		fclose(f);
 	}
@@ -447,43 +504,55 @@ static void read_mem_info(struct mem_info *mi)
 	if (f) {
 		char line[512];
 		long page_sz = sysconf(_SC_PAGESIZE);
-		if (page_sz <= 0)
-			page_sz = 4096;
-		unsigned long total_pages = 0;
+		uint64_t page_bytes = (page_sz > 0) ? (uint64_t)page_sz : (uint64_t)MEM_PAGE_BYTES_DEFAULT;
+		uint64_t total_pages = 0;
 		bool saw_high_atomic = false;
 
 		while (fgets(line, sizeof(line), f)) {
-			char *ha = strstr(line, "HighAtomic");
-			if (!ha)
+			const char *p = find_high_atomic_token(line);
+			if (!p)
 				continue;
 			saw_high_atomic = true;
-			char *p = ha + strlen("HighAtomic");
 			unsigned order = 0;
-			while (*p && order < 20) {
+			while (*p && order < 20U) {
 				while (*p == ' ' || *p == '\t')
 					p++;
 				if (*p == '\n' || *p == '\r' || *p == '\0')
 					break;
 				char *end = NULL;
+				errno = 0;
 				unsigned long cnt = strtoul(p, &end, 10);
 				if (end == p)
 					break;
-				total_pages += cnt * (1UL << order);
+				if (errno == ERANGE) {
+					total_pages = UINT64_MAX;
+				} else if (cnt > 0) {
+					total_pages = sat_add_u64(total_pages,
+								  sat_mul_u64((uint64_t)cnt, 1ULL << order));
+				}
 				order++;
 				p = end;
 			}
 		}
 		fclose(f);
 		if (saw_high_atomic) {
+			uint64_t ha_kb = sat_mul_u64(total_pages, page_bytes) / 1024ULL;
 			mi->pagetype_available = true;
-			mi->high_atomic_kb = (total_pages * (unsigned long)page_sz) / 1024UL;
+			mi->high_atomic_kb = (ha_kb > (uint64_t)ULONG_MAX) ? ULONG_MAX : (unsigned long)ha_kb;
 			mi->high_atomic_warn = (mi->high_atomic_kb >= HIGH_ATOMIC_WARN_KB);
 		}
 	}
 
 	if (mi->available) {
-		unsigned long base = mi->mem_avail_kb ? mi->mem_avail_kb : (mi->free_kb + mi->buffers_kb + mi->cached_kb);
-		mi->usable_est_kb = base > mi->high_atomic_kb ? base - mi->high_atomic_kb : 0;
+		uint64_t base = mi->has_mem_available
+			? (uint64_t)mi->mem_avail_kb
+			: sat_add_u64(sat_add_u64((uint64_t)mi->free_kb, (uint64_t)mi->buffers_kb),
+				      (uint64_t)mi->cached_kb);
+		uint64_t usable = base > (uint64_t)mi->high_atomic_kb
+			? base - (uint64_t)mi->high_atomic_kb
+			: 0ULL;
+		mi->usable_kb = (usable > (uint64_t)ULONG_MAX) ? ULONG_MAX : (unsigned long)usable;
+		mi->usable_est_kb = mi->usable_kb;
 	}
 }
 
@@ -654,18 +723,24 @@ static int cmd_status(const char *sock, int timeout_ms, bool as_json)
 
 		fputs(",\"memory\":{\"available\":", stdout);
 		fputs(mi.available ? "true" : "false", stdout);
+		fputs(",\"budget\":", stdout);
+		json_str(mem_budget_verdict(&mi));
 		if (mi.available) {
 			printf(",\"mem_total_kb\":%lu,\"mem_free_kb\":%lu,"
 			       "\"mem_available_kb\":%lu,\"buffers_kb\":%lu,"
 			       "\"cached_kb\":%lu,\"swap_total_kb\":%lu,"
 			       "\"pagetype_available\":%s,\"high_atomic_kb\":%lu,"
-			       "\"high_atomic_warning\":%s,\"usable_est_kb\":%lu",
+			       "\"high_atomic_warn_kb\":%lu,\"high_atomic_warning\":%s,"
+			       "\"usable_kb\":%lu,\"usable_est_kb\":%lu,"
+			       "\"reserve_min_kb\":%lu,\"idle_target_kb\":%lu",
 			       mi.total_kb, mi.free_kb, mi.mem_avail_kb,
 			       mi.buffers_kb, mi.cached_kb, mi.swap_total_kb,
 			       mi.pagetype_available ? "true" : "false",
 			       mi.high_atomic_kb,
+			       HIGH_ATOMIC_WARN_KB,
 			       mi.high_atomic_warn ? "true" : "false",
-			       mi.usable_est_kb);
+			       mi.usable_kb, mi.usable_est_kb,
+			       MEM_CRIT_KB, MEM_WARN_KB);
 		}
 		putchar('}');
 
@@ -712,14 +787,15 @@ static int cmd_status(const char *sock, int timeout_ms, bool as_json)
 		       probes[i].reachable ? "reachable" : (probes[i].exists ? "refused/error" : "absent"));
 	}
 	if (mi.available) {
-		printf("memory: total=%lu KiB avail=%lu KiB free=%lu KiB cached=%lu KiB swap=%lu KiB\n",
-		       mi.total_kb, mi.mem_avail_kb, mi.free_kb, mi.cached_kb, mi.swap_total_kb);
+		printf("memory: total=%lu KiB avail=%lu KiB free=%lu KiB cached=%lu KiB swap=%lu KiB budget=%s\n",
+		       mi.total_kb, mi.mem_avail_kb, mi.free_kb, mi.cached_kb, mi.swap_total_kb,
+		       mem_budget_verdict(&mi));
 		if (mi.pagetype_available)
-			printf("  HighAtomic=%lu KiB usable_est=%lu KiB%s\n",
-			       mi.high_atomic_kb, mi.usable_est_kb,
+			printf("  HighAtomic=%lu KiB usable_kb=%lu KiB%s\n",
+			       mi.high_atomic_kb, mi.usable_kb,
 			       mi.high_atomic_warn ? " [WARN]" : "");
 	} else {
-		puts("memory: unavailable (/proc/meminfo not readable)");
+		puts("memory: unavailable (/proc/meminfo not readable) budget=unknown");
 	}
 	return rc;
 }
@@ -823,15 +899,16 @@ static int cmd_doctor(const char *sock, int timeout_ms)
 
 	puts("memory:");
 	read_mem_info(&mi);
+	const char *budget = mem_budget_verdict(&mi);
 	if (!mi.available) {
-		puts("  /proc/meminfo unavailable (non-Linux host?)");
+		printf("  /proc/meminfo unavailable (non-Linux host?) budget=%s\n", budget);
 		warnings++;
 	} else {
-		printf("  MemTotal=%lu KiB MemAvailable=%lu KiB SwapTotal=%lu KiB\n",
-		       mi.total_kb, mi.mem_avail_kb, mi.swap_total_kb);
+		printf("  MemTotal=%lu KiB MemAvailable=%lu KiB SwapTotal=%lu KiB budget=%s\n",
+		       mi.total_kb, mi.mem_avail_kb, mi.swap_total_kb, budget);
 		if (mi.pagetype_available) {
-			printf("  HighAtomic=%lu KiB usable_est=%lu KiB\n",
-			       mi.high_atomic_kb, mi.usable_est_kb);
+			printf("  HighAtomic=%lu KiB usable_kb=%lu KiB\n",
+			       mi.high_atomic_kb, mi.usable_kb);
 			if (mi.high_atomic_warn) {
 				printf("  WARN: HighAtomic reservation is %lu KiB (>= %lu KiB); kernel may hold memory unavailable to userspace\n",
 				       mi.high_atomic_kb, HIGH_ATOMIC_WARN_KB);
@@ -840,17 +917,17 @@ static int cmd_doctor(const char *sock, int timeout_ms)
 		} else {
 			puts("  /proc/pagetypeinfo unavailable or no HighAtomic line");
 		}
-		if (mi.usable_est_kb < MEM_CRIT_KB) {
-			printf("  WARN: usable memory %lu KiB < %lu KiB critical threshold\n",
-			       mi.usable_est_kb, MEM_CRIT_KB);
+		if (mi.usable_kb < MEM_CRIT_KB) {
+			printf("  CRITICAL: usable memory %lu KiB < %lu KiB reserve floor (membudget.h)\n",
+			       mi.usable_kb, MEM_CRIT_KB);
 			warnings++;
-		} else if (mi.usable_est_kb < MEM_WARN_KB) {
-			printf("  WARN: usable memory %lu KiB < %lu KiB idle budget\n",
-			       mi.usable_est_kb, MEM_WARN_KB);
+		} else if (mi.usable_kb < MEM_WARN_KB) {
+			printf("  WARN: usable memory %lu KiB < %lu KiB idle target\n",
+			       mi.usable_kb, MEM_WARN_KB);
 			warnings++;
 		} else {
-			printf("  OK: usable memory %lu KiB >= %lu KiB idle budget\n",
-			       mi.usable_est_kb, MEM_WARN_KB);
+			printf("  OK: usable memory %lu KiB >= %lu KiB idle target\n",
+			       mi.usable_kb, MEM_WARN_KB);
 		}
 	}
 

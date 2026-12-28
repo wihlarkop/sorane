@@ -52,10 +52,11 @@ static void item_free(const struct items *it, struct item *x)
 	free(x->albumartist);
 }
 
-static void items_pooled(struct items *it)
+static bool items_pooled(struct items *it)
 {
 	memset(it, 0, sizeof(*it));
 	it->pool = strpool_new();
+	return it->pool != NULL;
 }
 
 void items_free(struct items *it)
@@ -70,23 +71,42 @@ void items_free(struct items *it)
 static struct item *items_grow(struct items *it)
 {
 	if (it->n == it->cap) {
-		it->cap = it->cap ? it->cap * 2 : 64;
-		it->v = realloc(it->v, it->cap * sizeof(*it->v));
+		int ncap = it->cap ? it->cap * 2 : 64;
+		struct item *nv = realloc(it->v, (size_t)ncap * sizeof(*nv));
+		if (!nv)
+			return NULL;
+		it->v = nv;
+		it->cap = ncap;
 	}
 	return &it->v[it->n++];
 }
 
-static void items_add(struct items *it, const struct mpd_song *s)
+static bool items_add(struct items *it, const struct mpd_song *s)
 {
 	struct item *x = items_grow(it);
 	const char *t;
 
+	if (!x)
+		return false;
+	memset(x, 0, sizeof(*x));
 	x->uri = item_str(it, mpd_song_get_uri(s));
 	t = mpd_song_get_tag(s, MPD_TAG_TITLE, 0);
-	x->title = t ? item_str(it, t) : NULL;
+	if (t) {
+		x->title = item_str(it, t);
+		if (!x->title) {
+			item_free(it, x);
+			it->n--;
+			return false;
+		}
+	}
 	x->artist = item_shared(it, mpd_song_get_tag(s, MPD_TAG_ARTIST, 0));
 	x->album = item_shared(it, mpd_song_get_tag(s, MPD_TAG_ALBUM, 0));
 	x->albumartist = item_shared(it, mpd_song_get_tag(s, MPD_TAG_ALBUM_ARTIST, 0));
+	if (!x->uri || !x->artist || !x->album || !x->albumartist) {
+		item_free(it, x);
+		it->n--;
+		return false;
+	}
 	t = mpd_song_get_tag(s, MPD_TAG_DATE, 0);
 	x->year = t ? year_of(t) : 0;
 	x->dur_ms = mpd_song_get_duration_ms(s);
@@ -96,6 +116,7 @@ static void items_add(struct items *it, const struct mpd_song *s)
 	x->disc = t ? atoi(t) : 0;
 	t = mpd_song_get_tag(s, MPD_TAG_TRACK, 0);
 	x->track = t ? atoi(t) : 0;
+	return true;
 }
 
 static const char *label_of(const struct item *it)
@@ -456,21 +477,34 @@ static int db_songs_in(const char *reldir, char ***out)
 	struct mpd_entity *e;
 	char **v = NULL;
 	int n = 0, cap = 0;
+	bool ok = true;
 
 	*out = NULL;
 	if (!c || !mpd_send_list_meta(c, reldir))
 		return -1;
 	while ((e = mpd_recv_entity(c))) {
-		if (mpd_entity_get_type(e) == MPD_ENTITY_TYPE_SONG) {
+		if (ok && mpd_entity_get_type(e) == MPD_ENTITY_TYPE_SONG) {
 			if (n == cap) {
-				cap = cap ? cap * 2 : 64;
-				v = realloc(v, cap * sizeof(char *));
+				int ncap = cap ? cap * 2 : 64;
+				char **nv = realloc(v, (size_t)ncap * sizeof(char *));
+				if (!nv)
+					ok = false;
+				else {
+					v = nv;
+					cap = ncap;
+				}
 			}
-			v[n++] = strdup(mpd_song_get_uri(mpd_entity_get_song(e)));
+			if (ok) {
+				char *dup = strdup(mpd_song_get_uri(mpd_entity_get_song(e)));
+				if (!dup)
+					ok = false;
+				else
+					v[n++] = dup;
+			}
 		}
 		mpd_entity_free(e);
 	}
-	if (!mpdc_check("lsinfo")) {
+	if (!mpdc_check("lsinfo") || !ok) {
 		for (int i = 0; i < n; i++)
 			free(v[i]);
 		free(v);
@@ -486,6 +520,8 @@ int mpdc_listall(const char *rel, char ***paths, bool **is_dir)
 {
 	struct mpd_connection *c = mpdc();
 	struct mpd_pair *p;
+	char **pv = NULL;
+	bool *dv = NULL, ok = true;
 	int n = 0, cap = 0;
 
 	*paths = NULL;
@@ -494,26 +530,45 @@ int mpdc_listall(const char *rel, char ***paths, bool **is_dir)
 		return mpdc_check("listall"), -1;
 	while ((p = mpd_recv_pair(c))) {
 		bool d = !strcmp(p->name, "directory");
-		if (d || !strcmp(p->name, "file")) {
+		if (ok && (d || !strcmp(p->name, "file"))) {
 			if (n == cap) {
-				cap = cap ? cap * 2 : 256;
-				*paths = realloc(*paths, cap * sizeof(char *));
-				*is_dir = realloc(*is_dir, cap * sizeof(bool));
+				int ncap = cap ? cap * 2 : 256;
+				char **np = realloc(pv, (size_t)ncap * sizeof(char *));
+				if (!np) {
+					ok = false;
+				} else {
+					bool *nd;
+					pv = np;
+					nd = realloc(dv, (size_t)ncap * sizeof(bool));
+					if (!nd)
+						ok = false;
+					else {
+						dv = nd;
+						cap = ncap;
+					}
+				}
 			}
-			(*paths)[n] = strdup(p->value);
-			(*is_dir)[n++] = d;
+			if (ok) {
+				char *dup = strdup(p->value);
+				if (!dup)
+					ok = false;
+				else {
+					pv[n] = dup;
+					dv[n++] = d;
+				}
+			}
 		}
 		mpd_return_pair(c, p);
 	}
-	if (!mpdc_check("listall")) {
+	if (!mpdc_check("listall") || !ok) {
 		for (int i = 0; i < n; i++)
-			free((*paths)[i]);
-		free(*paths);
-		free(*is_dir);
-		*paths = NULL;
-		*is_dir = NULL;
+			free(pv[i]);
+		free(pv);
+		free(dv);
 		return -1;
 	}
+	*paths = pv;
+	*is_dir = dv;
 	return n;
 }
 
@@ -537,7 +592,12 @@ int mpdc_resolve(const char *dir, char *const *names, int n, char ***uris_out)
 	char *rel = mpdc_uri_for_path(dir), **db, **uris, buf[2048];
 	int ndb, missing = 0;
 
-	uris = calloc(n + 1, sizeof(char *));
+	*uris_out = NULL;
+	uris = calloc((size_t)n + 1, sizeof(char *));
+	if (!uris) {
+		free(rel);
+		return -1;
+	}
 	ndb = rel ? db_songs_in(rel, &db) : -1;
 	for (int i = 0; i < n; i++) {
 		if (rel && rel[0])
@@ -556,6 +616,17 @@ int mpdc_resolve(const char *dir, char *const *names, int n, char ***uris_out)
 				snprintf(full, sizeof(full), "file://%s/%s", dir, names[i]);
 			uris[i] = strdup(full);
 		}
+		if (!uris[i]) {
+			for (int j = 0; j < i; j++)
+				free(uris[j]);
+			free(uris);
+			for (int j = 0; j < ndb; j++)
+				free(db[j]);
+			if (ndb > 0)
+				free(db);
+			free(rel);
+			return -1;
+		}
 	}
 	for (int i = 0; i < ndb; i++)
 		free(db[i]);
@@ -571,16 +642,31 @@ static int recv_values(struct mpd_connection *c, const char *key, const char *wh
 	struct mpd_pair *p;
 	char **v = NULL;
 	int n = 0, cap = 0;
+	bool ok = true;
 
 	while ((p = mpd_recv_pair_named(c, key))) {
-		if (n == cap) {
-			cap = cap ? cap * 2 : 16;
-			v = realloc(v, cap * sizeof(char *));
+		if (ok) {
+			if (n == cap) {
+				int ncap = cap ? cap * 2 : 16;
+				char **nv = realloc(v, (size_t)ncap * sizeof(char *));
+				if (!nv)
+					ok = false;
+				else {
+					v = nv;
+					cap = ncap;
+				}
+			}
+			if (ok) {
+				char *dup = strdup(p->value);
+				if (!dup)
+					ok = false;
+				else
+					v[n++] = dup;
+			}
 		}
-		v[n++] = strdup(p->value);
 		mpd_return_pair(c, p);
 	}
-	if (!mpdc_check(what)) {
+	if (!mpdc_check(what) || !ok) {
 		for (int i = 0; i < n; i++)
 			free(v[i]);
 		free(v);
@@ -622,40 +708,67 @@ int mpdc_dir_tracks(const char *rel, char ***names, char ***labels)
 {
 	struct mpd_connection *c = app.mpd.connected ? mpdc() : NULL;
 	struct mpd_song *s;
+	char **nv_names = NULL, **nv_labels = NULL;
 	int n = 0, cap = 0;
+	bool ok = true;
 
 	*names = *labels = NULL;
 	if (!c || !mpd_send_list_meta(c, rel))
 		return -1;
 	while ((s = mpd_recv_song(c))) {
-		const char *uri = mpd_song_get_uri(s), *slash = strrchr(uri, '/');
-		const char *title = mpd_song_get_tag(s, MPD_TAG_TITLE, 0), *track = mpd_song_get_tag(s, MPD_TAG_TRACK, 0);
-		char label[600];
-		int nr = track ? atoi(track) : 0;
+		if (ok) {
+			const char *uri = mpd_song_get_uri(s), *slash = strrchr(uri, '/');
+			const char *title = mpd_song_get_tag(s, MPD_TAG_TITLE, 0), *track = mpd_song_get_tag(s, MPD_TAG_TRACK, 0);
+			char label[600];
+			int nr = track ? atoi(track) : 0;
 
-		if (nr > 0)
-			snprintf(label, sizeof(label), "%02d. %s", nr, title ? title : "");
-		else
-			snprintf(label, sizeof(label), "%s", title ? title : slash ? slash + 1 : uri);
-		if (n == cap) {
-			cap = cap ? cap * 2 : 16;
-			*names = realloc(*names, cap * sizeof(char *));
-			*labels = realloc(*labels, cap * sizeof(char *));
+			if (nr > 0)
+				snprintf(label, sizeof(label), "%02d. %s", nr, title ? title : "");
+			else
+				snprintf(label, sizeof(label), "%s", title ? title : slash ? slash + 1 : uri);
+			if (n == cap) {
+				int ncap = cap ? cap * 2 : 16;
+				char **nn = realloc(nv_names, (size_t)ncap * sizeof(char *));
+				if (!nn) {
+					ok = false;
+				} else {
+					char **nl;
+					nv_names = nn;
+					nl = realloc(nv_labels, (size_t)ncap * sizeof(char *));
+					if (!nl)
+						ok = false;
+					else {
+						nv_labels = nl;
+						cap = ncap;
+					}
+				}
+			}
+			if (ok) {
+				char *dn = strdup(slash ? slash + 1 : uri);
+				char *dl = dn ? strdup(label) : NULL;
+				if (!dn || !dl) {
+					free(dn);
+					free(dl);
+					ok = false;
+				} else {
+					nv_names[n] = dn;
+					nv_labels[n++] = dl;
+				}
+			}
 		}
-		(*names)[n] = strdup(slash ? slash + 1 : uri);
-		(*labels)[n++] = strdup(label);
 		mpd_song_free(s);
 	}
-	if (!mpdc_check("lsinfo")) {
+	if (!mpdc_check("lsinfo") || !ok) {
 		for (int i = 0; i < n; i++) {
-			free((*names)[i]);
-			free((*labels)[i]);
+			free(nv_names[i]);
+			free(nv_labels[i]);
 		}
-		free(*names);
-		free(*labels);
-		*names = *labels = NULL;
+		free(nv_names);
+		free(nv_labels);
 		return -1;
 	}
+	*names = nv_names;
+	*labels = nv_labels;
 	return n;
 }
 
@@ -720,6 +833,8 @@ int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 	if (!c)
 		return -1;
 	ok = calloc(n ? n : 1, sizeof(bool));
+	if (!ok)
+		return -1;
 	mpd_run_clear(c);
 	mpdc_check("clear");
 	add_batch(c, uris, n, ok);
@@ -743,6 +858,8 @@ int mpdc_append_uris(char *const *uris, int n)
 	if (!c)
 		return -1;
 	ok = calloc(n ? n : 1, sizeof(bool));
+	if (!ok)
+		return -1;
 	added = add_batch(c, uris, n, ok);
 	free(ok);
 	return added;
@@ -866,14 +983,16 @@ static bool range_into(const char *playlist, unsigned start, unsigned end, struc
 	struct mpd_connection *c = mpdc();
 	const char *what = playlist ? "listplaylistinfo" : "playlistinfo";
 	struct mpd_song *s;
+	bool ok = true;
 
 	if (!c || !(playlist ? mpd_send_list_playlist_range_meta(c, playlist, start, end) : mpd_send_list_queue_range_meta(c, start, end)))
 		return mpdc_check(what);
 	while ((s = mpd_recv_song(c))) {
-		items_add(out, s);
+		if (ok)
+			ok = items_add(out, s);
 		mpd_song_free(s);
 	}
-	return mpdc_check(what);
+	return mpdc_check(what) && ok;
 }
 
 int mpdc_list_range(const char *playlist, unsigned start, unsigned end, struct items *out)
@@ -890,7 +1009,8 @@ static int list_all(const char *playlist, struct items *out)
 {
 	int n = mpdc_list_len(playlist);
 
-	items_pooled(out);
+	if (!items_pooled(out))
+		return -1;
 	for (int i = 0; i < n; i += PAGE)
 		if (!range_into(playlist, i, i + PAGE < n ? i + PAGE : n, out)) {
 			items_free(out);
@@ -952,9 +1072,29 @@ static int split_tabs(const char *s, char ***out)
 	char **v = NULL, *dup = strdup(s ? s : ""), *save = NULL, *tok;
 	int n = 0;
 
+	*out = NULL;
+	if (!dup)
+		return 0;
 	for (tok = strtok_r(dup, "\t", &save); tok; tok = strtok_r(NULL, "\t", &save)) {
-		v = realloc(v, (n + 1) * sizeof(char *));
-		v[n++] = strdup(tok);
+		char **nv = realloc(v, (size_t)(n + 1) * sizeof(char *));
+		char *t;
+		if (!nv) {
+			for (int i = 0; i < n; i++)
+				free(v[i]);
+			free(v);
+			free(dup);
+			return 0;
+		}
+		v = nv;
+		t = strdup(tok);
+		if (!t) {
+			for (int i = 0; i < n; i++)
+				free(v[i]);
+			free(v);
+			free(dup);
+			return 0;
+		}
+		v[n++] = t;
 	}
 	free(dup);
 	*out = v;
@@ -967,17 +1107,34 @@ int mpdc_playlists(char ***names)
 	struct mpd_playlist *p;
 	char **v = NULL;
 	int n = 0;
+	bool ok = true;
 
 	*names = NULL;
 	if (!c || !mpd_send_list_playlists(c))
 		return mpdc_check("listplaylists"), -1;
 	while ((p = mpd_recv_playlist(c))) {
-		v = realloc(v, (n + 1) * sizeof(char *));
-		v[n++] = strdup(mpd_playlist_get_path(p));
+		if (ok) {
+			char **nv = realloc(v, (size_t)(n + 1) * sizeof(char *));
+			if (!nv) {
+				ok = false;
+			} else {
+				char *dup;
+				v = nv;
+				dup = strdup(mpd_playlist_get_path(p));
+				if (!dup)
+					ok = false;
+				else
+					v[n++] = dup;
+			}
+		}
 		mpd_playlist_free(p);
 	}
-	if (!mpdc_check("listplaylists"))
+	if (!mpdc_check("listplaylists") || !ok) {
+		for (int i = 0; i < n; i++)
+			free(v[i]);
+		free(v);
 		return -1;
+	}
 	pl_order_n = split_tabs(state_get("pl.order"), &pl_order);
 	if (n > 1)
 		qsort(v, n, sizeof(char *), cmp_pl);
@@ -997,6 +1154,8 @@ void mpdc_playlist_order_set(char **names, int n)
 	for (int i = 0; i < n; i++)
 		len += strlen(names[i]) + 1;
 	s = calloc(1, len);
+	if (!s)
+		return;
 	for (int i = 0; i < n; i++) {
 		strcat(s, names[i]);
 		if (i + 1 < n)
@@ -1153,9 +1312,16 @@ static int cmp_key(const void *a, const void *b)
 
 static void names_order(struct names *nm)
 {
-	int *idx = malloc((nm->n + 1) * sizeof(int)), k = 0;
-	char **v = malloc((nm->n + 1) * sizeof(char *)), **key = malloc((nm->n + 1) * sizeof(char *));
+	int *idx = malloc((size_t)(nm->n + 1) * sizeof(int)), k = 0;
+	char **v = malloc((size_t)(nm->n + 1) * sizeof(char *));
+	char **key = malloc((size_t)(nm->n + 1) * sizeof(char *));
 
+	if (!idx || !v || !key) {
+		free(idx);
+		free(v);
+		free(key);
+		return;
+	}
 	for (int i = 0; i < nm->n; i++)
 		idx[i] = i;
 	sort_names = nm;
@@ -1188,6 +1354,7 @@ int mpdc_list_tag(enum mpd_tag_type tag, enum mpd_tag_type sort_tag, const char 
 	const char *name = mpd_tag_name(tag);
 	char key[512] = "";
 	int cap = 0;
+	bool ok = true;
 
 	memset(out, 0, sizeof(*out));
 	if (!c || !mpd_search_db_tags(c, tag))
@@ -1199,20 +1366,44 @@ int mpdc_list_tag(enum mpd_tag_type tag, enum mpd_tag_type sort_tag, const char 
 	if (!mpd_search_commit(c))
 		return mpdc_check("list"), -1;
 	while ((p = mpd_recv_pair(c))) {
-		if (strcasecmp(p->name, name)) {
-			snprintf(key, sizeof(key), "%s", p->value);
-		} else if (p->value[0]) {
-			if (out->n == cap) {
-				cap = cap ? cap * 2 : 64;
-				out->v = realloc(out->v, cap * sizeof(char *));
-				out->key = realloc(out->key, cap * sizeof(char *));
+		if (ok) {
+			if (strcasecmp(p->name, name)) {
+				snprintf(key, sizeof(key), "%s", p->value);
+			} else if (p->value[0]) {
+				if (out->n == cap) {
+					int ncap = cap ? cap * 2 : 64;
+					char **nv = realloc(out->v, (size_t)ncap * sizeof(char *));
+					if (!nv) {
+						ok = false;
+					} else {
+						char **nk;
+						out->v = nv;
+						nk = realloc(out->key, (size_t)ncap * sizeof(char *));
+						if (!nk)
+							ok = false;
+						else {
+							out->key = nk;
+							cap = ncap;
+						}
+					}
+				}
+				if (ok) {
+					char *dv = strdup(p->value);
+					char *dk = dv ? strdup(key[0] ? key : p->value) : NULL;
+					if (!dv || !dk) {
+						free(dv);
+						free(dk);
+						ok = false;
+					} else {
+						out->v[out->n] = dv;
+						out->key[out->n++] = dk;
+					}
+				}
 			}
-			out->v[out->n] = strdup(p->value);
-			out->key[out->n++] = strdup(key[0] ? key : p->value);
 		}
 		mpd_return_pair(c, p);
 	}
-	if (!mpdc_check("list")) {
+	if (!mpdc_check("list") || !ok) {
 		names_free(out);
 		return -1;
 	}
@@ -1243,6 +1434,7 @@ static bool list_albums(struct mpd_connection *c, const char *expr, struct album
 	struct mpd_pair *p;
 	char artist[512] = "";
 	int year = 0;
+	bool ok = true;
 
 	if (!mpd_search_db_tags(c, MPD_TAG_ALBUM))
 		return false;
@@ -1253,20 +1445,38 @@ static bool list_albums(struct mpd_connection *c, const char *expr, struct album
 	if (!mpd_search_commit(c))
 		return false;
 	while ((p = mpd_recv_pair(c))) {
-		if (!strcasecmp(p->name, "AlbumArtist")) {
-			snprintf(artist, sizeof(artist), "%s", p->value);
-		} else if (!strcasecmp(p->name, "Date")) {
-			year = year_of(p->value);
-		} else if (!strcasecmp(p->name, "Album") && p->value[0]) {
-			if (out->n == out->cap) {
-				out->cap = out->cap ? out->cap * 2 : 64;
-				out->v = realloc(out->v, out->cap * sizeof(*out->v));
+		if (ok) {
+			if (!strcasecmp(p->name, "AlbumArtist")) {
+				snprintf(artist, sizeof(artist), "%s", p->value);
+			} else if (!strcasecmp(p->name, "Date")) {
+				year = year_of(p->value);
+			} else if (!strcasecmp(p->name, "Album") && p->value[0]) {
+				if (out->n == out->cap) {
+					int ncap = out->cap ? out->cap * 2 : 64;
+					struct album *nv = realloc(out->v, (size_t)ncap * sizeof(*out->v));
+					if (!nv)
+						ok = false;
+					else {
+						out->v = nv;
+						out->cap = ncap;
+					}
+				}
+				if (ok) {
+					char *dn = strdup(p->value);
+					char *da = dn ? strdup(artist) : NULL;
+					if (!dn || !da) {
+						free(dn);
+						free(da);
+						ok = false;
+					} else {
+						out->v[out->n++] = (struct album){ dn, da, year };
+					}
+				}
 			}
-			out->v[out->n++] = (struct album){ strdup(p->value), strdup(artist), year };
 		}
 		mpd_return_pair(c, p);
 	}
-	return mpd_connection_get_error(c) == MPD_ERROR_SUCCESS;
+	return mpd_connection_get_error(c) == MPD_ERROR_SUCCESS && ok;
 }
 
 int mpdc_albums(const char *const *exprs, int n_exprs, struct albums *out)
@@ -1345,6 +1555,7 @@ static bool fetch(struct mpd_connection *c, const char *expr, unsigned window, s
 
 	for (;;) {
 		unsigned end = window ? window : start + PAGE, got = 0;
+		bool ok = true;
 		if (!mpd_search_db_songs(c, true))
 			return false;
 		mpd_search_add_expression(c, expr);
@@ -1352,11 +1563,12 @@ static bool fetch(struct mpd_connection *c, const char *expr, unsigned window, s
 		if (!mpd_search_commit(c))
 			return false;
 		while ((s = mpd_recv_song(c))) {
-			items_add(out, s);
+			if (ok)
+				ok = items_add(out, s);
 			mpd_song_free(s);
 			got++;
 		}
-		if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS)
+		if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS || !ok)
 			return false;
 		if (window || got < end - start)
 			return true;
@@ -1370,7 +1582,8 @@ static int songs_of(const char *const *exprs, int n_exprs, unsigned window, stru
 	struct mpd_connection *c = mpdc();
 	int k = 0;
 
-	items_pooled(out);
+	if (!items_pooled(out))
+		return -1;
 	for (int i = 0; i < n_exprs; i++)
 		if (!c || !fetch(c, exprs[i], window, out)) {
 			mpdc_check("find");
@@ -1400,19 +1613,33 @@ int mpdc_songs_any(const char *const *exprs, int n_exprs, struct items *out)
 	return songs_of(exprs, n_exprs, 0, out, cmp_album_order);
 }
 
-static void item_from_db(struct items *it, struct item *x, const struct mpddb_song *s)
+static bool item_from_db(struct items *it, struct item *x, const struct mpddb_song *s)
 {
+	memset(x, 0, sizeof(*x));
 	x->uri = item_str(it, s->uri);
-	x->title = s->title ? item_str(it, s->title) : NULL;
+	if (s->title) {
+		x->title = item_str(it, s->title);
+		if (!x->title) {
+			item_free(it, x);
+			memset(x, 0, sizeof(*x));
+			return false;
+		}
+	}
 	x->artist = item_shared(it, s->artist);
 	x->album = item_shared(it, s->album);
 	x->albumartist = item_shared(it, s->albumartist);
+	if (!x->uri || !x->artist || !x->album || !x->albumartist) {
+		item_free(it, x);
+		memset(x, 0, sizeof(*x));
+		return false;
+	}
 	x->year = s->date ? year_of(s->date) : 0;
 	x->dur_ms = s->dur_ms;
 	x->added = s->added;
 	x->id = 0;
 	x->disc = s->disc ? atoi(s->disc) : 0;
 	x->track = s->track ? atoi(s->track) : 0;
+	return true;
 }
 
 static void item_swap(struct item *a, struct item *b)
@@ -1448,6 +1675,7 @@ struct scan {
 	struct items *out;
 	bool (*keep)(const struct mpddb_song *s);
 	int newest;
+	bool oom;
 };
 
 static void scan_song(void *ctx, const struct mpddb_song *s)
@@ -1455,34 +1683,51 @@ static void scan_song(void *ctx, const struct mpddb_song *s)
 	struct scan *sc = ctx;
 	struct items *it = sc->out;
 
-	if (sc->keep && !sc->keep(s))
+	if (sc->oom || (sc->keep && !sc->keep(s)))
 		return;
 	if (!sc->newest || it->n < sc->newest) {
-		item_from_db(it, items_grow(it), s);
+		struct item *x = items_grow(it);
+		if (!x) {
+			sc->oom = true;
+			return;
+		}
+		if (!item_from_db(it, x, s)) {
+			it->n--;
+			sc->oom = true;
+			return;
+		}
 		if (sc->newest)
 			heap_up(it->v, it->n - 1);
 	} else if (s->added > it->v[0].added) {
+		struct item tmp;
+		if (!item_from_db(it, &tmp, s)) {
+			sc->oom = true;
+			return;
+		}
 		item_free(it, &it->v[0]);
-		item_from_db(it, &it->v[0], s);
+		it->v[0] = tmp;
 		heap_down(it->v, it->n, 0);
 	}
 }
 
 static int scan_db(bool (*keep)(const struct mpddb_song *), int newest, struct items *out)
 {
-	struct scan sc = { out, keep, newest };
+	struct scan sc = { out, keep, newest, false };
 	FILE *f = fopen(disc_data_path("mpd/database"), "r");
 	int n = -1;
 
-	if (newest)
+	if (newest) {
 		memset(out, 0, sizeof(*out));
-	else
-		items_pooled(out);
+	} else if (!items_pooled(out)) {
+		if (f)
+			fclose(f);
+		return -1;
+	}
 	if (f) {
 		n = mpddb_read(f, scan_song, &sc);
 		fclose(f);
 	}
-	if (n < 0) {
+	if (n < 0 || sc.oom) {
 		items_free(out);
 		return -1;
 	}
