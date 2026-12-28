@@ -154,7 +154,7 @@ static void update_heart(struct np *n)
 
 	lv_obj_set_hidden(n->heart, !uri[0]);
 	lv_label_set_text(n->heart_lbl, on ? "♥" : "♡");
-	lv_obj_set_style_text_color(n->heart_lbl, on ? app.accent : lv_color_hex(0x8a8a8a), 0);
+	lv_obj_set_style_text_color(n->heart_lbl, on ? app.accent : ui_color_or(0x8a8a8a, ui_color_muted()), 0);
 }
 
 static void heart_click(lv_event_t *e)
