@@ -112,6 +112,7 @@ static void test_crlf_prefix_and_relative(void)
 		n = sor_m3u_format(single, 1, &strip_opts, buf, sizeof(buf), &st);
 		assert(n > 0);
 		assert(strcmp(buf, "#EXTM3U\n#EXTINF:300,Blue\nJazz/blue.flac\n") == 0);
+	}
 	/* Remote URLs must not be prefixed with "../" when base_dir is set. */
 	{
 		const struct sor_m3u_export_opts rel_opts = {
