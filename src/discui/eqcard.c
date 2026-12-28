@@ -1,4 +1,4 @@
-﻿#include "cardio.h"
+#include "cardio.h"
 #include "ui.h"
 #include <disc/eq.h>
 #include <disc/paths.h>
@@ -102,4 +102,101 @@ void eqcard_export(const char *id)
 	}
 	if (dir >= 0) close(dir);
 	export_run(false);
+}
+
+#include <math.h>
+#include <stdlib.h>
+#include <strings.h>
+
+static bool trailing(const char *s)
+{
+	while (*s == ' ' || *s == '\t' || *s == '\r') s++;
+	return !*s;
+}
+
+static bool validate(char *text, const char **error)
+{
+	char *line, *save;
+	int filters = 0, graphic = 0, bands = 0, pre = 0;
+	for (line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+		int idx, end = 0, n;
+		char state[8], type[16];
+		double fc, gain = 0, q, value;
+		while (*line == ' ' || *line == '\t') line++;
+		if (strlen(line) > 510) { *error = "EQ line is too long"; return false; }
+		if (!*line || *line == '\r') continue;
+		if (*line == '#') {
+			if (!strcmp(line, "# discfw: graphic") || !strcmp(line, "# discfw: graphic\r")) {
+				if (graphic) { *error = "Invalid graphic bands"; return false; }
+				graphic = 1;
+			}
+			continue;
+		}
+		if (!strncasecmp(line, "Preamp:", 7)) {
+			if (pre++ || sscanf(line, "Preamp: %lf dB %n", &value, &end) != 1 || !end || !trailing(line + end) ||
+			    !isfinite(value) || value < EQ_PREAMP_MIN || value > EQ_PREAMP_MAX) {
+				*error = "Invalid preamp"; return false;
+			}
+			continue;
+		}
+		n = sscanf(line, "Filter %d: %7s %15s Fc %lf Hz Gain %lf dB Q %lf %n", &idx, state, type, &fc, &gain, &q, &end);
+		if (n != 6 || !end || !trailing(line + end)) {
+			end = 0;
+			n = sscanf(line, "Filter %d: %7s %15s Fc %lf Hz Q %lf %n", &idx, state, type, &fc, &q, &end);
+			if (n != 5 || !end || !trailing(line + end) || (strcasecmp(type, "LPQ") && strcasecmp(type, "HPQ"))) {
+				*error = "Unsupported or invalid filter"; return false;
+			}
+		} else if (strcasecmp(type, "PK") && strcasecmp(type, "LSC") && strcasecmp(type, "HSC")) {
+			*error = "Unsupported filter type"; return false;
+		}
+		if (idx < 1 || (strcasecmp(state, "ON") && strcasecmp(state, "OFF")) || !isfinite(fc) || fc < 10 || fc > 22000 ||
+		    !isfinite(gain) || gain < -24 || gain > 24 || !isfinite(q) || q < 0.1 || q > 10) {
+			*error = "Filter value out of range"; return false;
+		}
+		if (graphic) {
+			struct eq_filter band;
+			if (bands >= EQ_BANDS) { *error = "Too many graphic bands"; return false; }
+			eq_band_filter(bands++, gain, &band);
+			if (strcasecmp(state, "ON") || strcasecmp(type, eq_type_names[band.type]) || fc != band.fc || q != band.q || fabs(gain) > EQ_BAND_DB) {
+				*error = "Invalid graphic bands"; return false;
+			}
+		} else if (++filters > EQ_MAX_PARAM) { *error = "Too many filters"; return false; }
+	}
+	if (graphic && bands != EQ_BANDS) { *error = "Invalid graphic bands"; return false; }
+	if (!pre && !filters && !bands) { *error = "No EQ settings found"; return false; }
+	return true;
+}
+
+void eqcard_import(const char *id)
+{
+	char text[8193], copy[8193], name[EQ_NAME_MAX], newid[EQ_NAME_MAX + 4];
+	const char *error = "Cannot read EQ file";
+	struct eq_preset p;
+	struct stat st;
+	ssize_t used = 0, n;
+	int dir, fd;
+	if (!card_present()) { ui_toast("No SD card"); return; }
+	if (strncmp(id, "sd:", 3) || strchr(id + 3, '/') || id[3] == '.') { ui_toast(error); return; }
+	dir = eqdir(false);
+	if (dir < 0) { ui_toast(error); return; }
+	fd = openat(dir, id + 3, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	close(dir);
+	if (fd < 0) { ui_toast(error); return; }
+	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > 8192) { close(fd); ui_toast("EQ file is too large or invalid"); return; }
+	while (used < 8193 && (n = read(fd, text + used, 8193 - used)) > 0) used += n;
+	close(fd);
+	if (used > 8192 || n < 0 || memchr(text, 0, used)) { ui_toast("EQ file is too large or invalid"); return; }
+	for (ssize_t i = 0; i < used; i++)
+		if ((unsigned char)text[i] < 32 && text[i] != '\n' && text[i] != '\r' && text[i] != '\t') {
+			ui_toast("Invalid EQ text"); return;
+		}
+	text[used] = 0;
+	memcpy(copy, text, used + 1);
+	if (!validate(copy, &error)) { ui_toast(error); return; }
+	eq_parse(text, &p);
+	eq_id_name(id, name, sizeof(name));
+	if (!eq_name_valid(name)) { ui_toast("Invalid preset name"); return; }
+	eq_unique_name(name, name, sizeof(name));
+	snprintf(newid, sizeof(newid), "my:%s", name);
+	eq_open_new(newid, &p);
 }
