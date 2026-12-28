@@ -18,6 +18,7 @@
 #include <sorane/m3u_export.h>
 
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +112,23 @@ static void test_crlf_prefix_and_relative(void)
 		n = sor_m3u_format(single, 1, &strip_opts, buf, sizeof(buf), &st);
 		assert(n > 0);
 		assert(strcmp(buf, "#EXTM3U\n#EXTINF:300,Blue\nJazz/blue.flac\n") == 0);
+	/* Remote URLs must not be prefixed with "../" when base_dir is set. */
+	{
+		const struct sor_m3u_export_opts rel_opts = {
+			.base_dir = "Playlists"
+		};
+		const struct sor_m3u_entry mixed[] = {
+			{ "Alpha/01.flac", "Local", 60 },
+			{ "Playlists/sub/02.flac", "Sub", 90 },
+			{ "http://radio.example/live.mp3", "Radio", -1 }
+		};
+		n = sor_m3u_format(mixed, 3, &rel_opts, buf, sizeof(buf), &st);
+		assert(n > 0);
+		assert(strcmp(buf,
+			      "#EXTM3U\n"
+			      "#EXTINF:60,Local\n../Alpha/01.flac\n"
+			      "#EXTINF:90,Sub\nsub/02.flac\n"
+			      "#EXTINF:-1,Radio\nhttp://radio.example/live.mp3\n") == 0);
 	}
 }
 
@@ -205,6 +223,34 @@ static void test_atomic_file_write_roundtrip(void)
 	remove_file_quiet(path);
 }
 
+static void test_write_error_mapping(void)
+{
+	const struct sor_m3u_entry entries[] = {
+		{ "Rock/one.flac", "One", 100 }
+	};
+	int rc;
+
+	errno = 0;
+	rc = sor_m3u_write_file("/nonexistent_sorane_dir_xyz/list.m3u8", entries, 1, NULL, NULL);
+	assert(rc == -SOR_ERR_NOT_FOUND);
+	assert(errno == ENOENT);
+
+#if !defined(_WIN32)
+	{
+		FILE *f = fopen("/dev/full", "wb");
+		if (f) {
+			/* Disable buffering so the write hits ENOSPC inside sor_m3u_write_fp. */
+			setvbuf(f, NULL, _IONBF, 0);
+			errno = 0;
+			rc = sor_m3u_write_fp(entries, 1, NULL, f, NULL);
+			assert(rc == -SOR_ERR_IO);
+			assert(errno == ENOSPC);
+			fclose(f);
+		}
+	}
+#endif
+}
+
 int main(void)
 {
 	test_basic_export_and_extinf_sanitization();
@@ -212,6 +258,7 @@ int main(void)
 	test_partial_skip_control_and_empty_uris();
 	test_buffer_too_small_and_invalid_args();
 	test_atomic_file_write_roundtrip();
+	test_write_error_mapping();
 	puts("test_m3u_export: ok");
 	return 0;
 }
