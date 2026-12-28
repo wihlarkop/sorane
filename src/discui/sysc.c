@@ -22,19 +22,39 @@ static void update_events(void)
 		loop_events(conn.fd, POLLIN | (lc_pending(&conn) ? POLLOUT : 0));
 }
 
-void sysc_send(const char *fmt, ...)
+/* Lines the UI sends on its own; everything else is something the user asked for. */
+static bool automatic(const char *fmt)
+{
+	return !strncmp(fmt, "screen ", 7) || !strncmp(fmt, "pong", 4) || !strcmp(fmt, "drawn") || !strncmp(fmt, "hello", 5);
+}
+
+/* Long work on the UI thread: tell the watchdog the UI is still making progress. */
+void sysc_alive(void)
+{
+	if (conn.fd < 0)
+		return;
+	lc_puts(&conn, "pong 0\n");
+	lc_flush(&conn);
+	update_events();
+}
+
+bool sysc_send(const char *fmt, ...)
 {
 	char buf[1024];
 	va_list ap;
 
-	if (conn.fd < 0)
-		return;
+	if (conn.fd < 0) {
+		if (!automatic(fmt))
+			ui_toast("System service not running");
+		return false;
+	}
 	va_start(ap, fmt);
 	vsnprintf(buf, sizeof(buf) - 1, fmt, ap);
 	va_end(ap);
 	strcat(buf, "\n");
 	lc_puts(&conn, buf);
 	update_events();
+	return true;
 }
 
 void sysc_send_line(const char *line)
@@ -50,10 +70,6 @@ void sysc_send_line(const char *line)
 
 void sysc_set(const char *key, const char *val)
 {
-	if (conn.fd < 0) {
-		ui_toast("System service not running");
-		return;
-	}
 	sysc_send("set %s %s", key, val);
 }
 
@@ -291,6 +307,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	} else if (!strcmp(tag, "!shutdown")) {
 		app.sys.shutting_down = true;
 		state_save();
+		favs_save();
 		ui_shutdown_overlay(kv_get_int(line, "reboot", 0));
 	} else if (!strcmp(tag, "!key")) {
 		kv_get(line, "action", v, sizeof(v));

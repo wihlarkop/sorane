@@ -21,6 +21,7 @@
 
 #include <sorane/m3u_export.h>
 
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -196,6 +197,18 @@ static bool make_relative_uri(const char *base_dir, const char *uri,
 	return true;
 }
 
+static bool has_uri_scheme(const char *s)
+{
+	const char *p = s;
+
+	if (!p || !((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')))
+		return false;
+	while ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+	       (*p >= '0' && *p <= '9') || *p == '+' || *p == '-' || *p == '.')
+		p++;
+	return p - s >= 2 && strncmp(p, "://", 3) == 0;
+}
+
 static const char *normalize_uri(const char *uri,
 				 const struct sor_m3u_export_opts *opts,
 				 char *rel_buf, size_t rel_cap)
@@ -211,7 +224,8 @@ static const char *normalize_uri(const char *uri,
 		if (strncmp(u, opts->strip_prefix, plen) == 0)
 			u += plen;
 	}
-	if (opts && opts->base_dir && opts->base_dir[0] != '\0') {
+	if (opts && opts->base_dir && opts->base_dir[0] != '\0' &&
+	    !has_uri_scheme(u)) {
 		if (make_relative_uri(opts->base_dir, u, rel_buf, rel_cap))
 			return rel_buf;
 	}
@@ -309,6 +323,22 @@ int sor_m3u_format(const struct sor_m3u_entry *entries, size_t count,
 	return (int)w.pos;
 }
 
+static int errno_to_sor_err(int err)
+{
+	switch (err) {
+	case EROFS:
+		return -SOR_ERR_READ_ONLY;
+	case ENOENT:
+	case ENODEV:
+		return -SOR_ERR_NOT_FOUND;
+	case EACCES:
+	case EPERM:
+		return -SOR_ERR_READ_ONLY;
+	default:
+		return -SOR_ERR_IO;
+	}
+}
+
 int sor_m3u_write_fp(const struct sor_m3u_entry *entries, size_t count,
 		     const struct sor_m3u_export_opts *opts,
 		     FILE *f,
@@ -326,8 +356,10 @@ int sor_m3u_write_fp(const struct sor_m3u_entry *entries, size_t count,
 	if (!f || (!entries && count > 0))
 		return -SOR_ERR_INVALID_ARG;
 	emit_playlist(entries, count, opts, &w, stats);
-	if (w.io_err || ferror(f))
-		return -SOR_ERR_IO;
+	if (w.io_err || ferror(f)) {
+		int saved = errno;
+		return errno_to_sor_err(saved);
+	}
 	return 0;
 }
 
@@ -373,6 +405,7 @@ int sor_m3u_write_file(const char *path,
 	char *io_buf;
 	FILE *f;
 	int rc;
+	int saved_errno = 0;
 
 	if (!path || path[0] == '\0' || (!entries && count > 0))
 		return -SOR_ERR_INVALID_ARG;
@@ -382,26 +415,40 @@ int sor_m3u_write_file(const char *path,
 		return -SOR_ERR_NO_MEMORY;
 	snprintf(tmp, plen + 16u, "%s.tmp", path);
 
-	f = fopen(tmp, "wb");
+	/* A fresh file only: never write through a link left at that name. */
+	file_unlink_quiet(tmp);
+	f = fopen(tmp, "wbx");
 	if (!f) {
+		saved_errno = errno;
 		free(tmp);
-		return -SOR_ERR_IO;
+		errno = saved_errno;
+		return errno_to_sor_err(saved_errno);
 	}
 	io_buf = (char *)malloc(M3U_IO_BUF);
 	if (io_buf)
 		setvbuf(f, io_buf, _IOFBF, M3U_IO_BUF);
 
 	rc = sor_m3u_write_fp(entries, count, opts, f, stats);
-	if (rc == 0 && file_sync_handle(f) != 0)
-		rc = -SOR_ERR_IO;
-	if (fclose(f) != 0 && rc == 0)
-		rc = -SOR_ERR_IO;
+	if (rc != 0)
+		saved_errno = errno;
+	if (rc == 0 && file_sync_handle(f) != 0) {
+		saved_errno = errno;
+		rc = errno_to_sor_err(saved_errno);
+	}
+	if (fclose(f) != 0 && rc == 0) {
+		saved_errno = errno;
+		rc = errno_to_sor_err(saved_errno);
+	}
 	free(io_buf);
 
-	if (rc == 0 && file_atomic_replace(tmp, path) != 0)
-		rc = -SOR_ERR_IO;
+	if (rc == 0 && file_atomic_replace(tmp, path) != 0) {
+		saved_errno = errno;
+		rc = errno_to_sor_err(saved_errno);
+	}
 	if (rc != 0)
 		file_unlink_quiet(tmp);
 	free(tmp);
+	if (rc != 0)
+		errno = saved_errno;
 	return rc;
 }

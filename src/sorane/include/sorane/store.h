@@ -116,6 +116,7 @@ int sor_store_hist_record(sor_store *s, const char *uri, int64_t played_at);
 const struct sor_hist_entry *sor_store_hist_get(const sor_store *s,
 						const char *uri);
 bool sor_store_hist_remove(sor_store *s, const char *uri);
+void sor_store_hist_clear(sor_store *s);
 size_t sor_store_hist_count(const sor_store *s);
 
 /*

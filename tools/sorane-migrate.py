@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Sorane Next legacy data migration tool (Python 3 stdlib only).
 
-Converts legacy diskOS / stock FiiO exported playlists (.m3u/.m3u8), favorites
-lists, and optional EQ reference notes into Sorane Next formats:
-  - MPD-relative UTF-8 .m3u8 playlists (no BOM, LF newlines, valid #EXTINF kept)
-  - `sorane_state 1` favorites import file (`fav\\t<uri>\\t<added_at>`, matching `src/sorane/store.c` percent-escaping!)
+Converts a legacy diskOS / stock FiiO song.db, exported playlists (.m3u/.m3u8),
+favorites lists, and optional EQ reference notes into Sorane Next formats:
+  - UTF-8 .m3u8 playlists for the card's Playlists/ folder (paths relative to it, no BOM, LF)
+  - `sorane.state` favorites (`fav\\t<uri>\\t<added_at>`, matching `src/sorane/store.c` percent-escaping)
   - Optional EQ reference notes copy
 
 Dry-run is the default. Use `--apply` to write output files atomically.
@@ -17,6 +17,7 @@ import json
 import os
 import posixpath
 import re
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ from urllib.parse import unquote
 
 # Known device mount prefixes mapped to the MPD music root.
 DEFAULT_STRIP_PREFIXES = (
+    "/tmp/sdcard/",  # diskOS
     "/media/sd/",
     "/mnt/sd/",
     "/mnt/ext_sd/",
@@ -39,6 +41,11 @@ URL_SCHEME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)")
 EXTINF_RE = re.compile(r"^#EXTINF:-?\d+(?:\.\d+)?,.*$")
 
 FAV_HEADER = "sorane_state 1"
+STATE_FILE = "sorane.state"
+# SOR_STORE_MAX_FAV and SOR_STORE_MAX_URI in src/sorane/include/sorane/store.h
+MAX_FAV = 4096
+MAX_URI_BYTES = 1024
+NAME_UNSAFE_RE = re.compile(r'[\x00-\x1f\\/:*?"<>|]')
 
 
 @dataclass
@@ -274,10 +281,31 @@ def verify_against_sd_root(rel_uri: str, sd_root: Path) -> tuple[str, str]:
     return "case_mismatch", f"found on disk as '{actual}'"
 
 
+def resolve_relative(entry: str, base: str | None, sd_root: Path | None) -> str:
+    """Join a relative playlist entry to the folder of its playlist.
+
+    `base` is that folder below the card root, or None when unknown. An unknown
+    folder is taken to be one level deep (Playlists/), so one `../` is accepted.
+    """
+    s = entry.replace("\\", "/")
+    if s.startswith("/") or WIN_DRIVE_RE.match(s) or "://" in s or s.lower().startswith("file:"):
+        return entry
+    if base is None and not s.startswith("../"):
+        return entry
+    joined = posixpath.normpath(posixpath.join("Playlists" if base is None else base, s))
+    if joined == ".." or joined.startswith("../"):
+        return entry
+    if base and not s.startswith("../") and sd_root is not None:
+        if not sd_root.joinpath(*joined.split("/")).exists() and sd_root.joinpath(*s.split("/")).exists():
+            return entry
+    return joined
+
+
 def parse_m3u_content(
     text: str,
     strip_prefixes: tuple[str, ...],
     sd_root: Path | None,
+    base: str | None = None,
 ) -> tuple[list[EntryOutcome], int, int]:
     """Parse M3U/M3U8 text, returning outcomes plus (extinf_kept, extinf_dropped)."""
     outcomes: list[EntryOutcome] = []
@@ -301,7 +329,7 @@ def parse_m3u_content(
             # Other #EXT* or comments are skipped cleanly.
             continue
 
-        norm, status, detail = normalize_track_path(line, strip_prefixes)
+        norm, status, detail = normalize_track_path(resolve_relative(line, base, sd_root), strip_prefixes)
         extinf_for_entry: str | None = None
         if norm is not None and status == "ok":
             if sd_root is not None:
@@ -336,7 +364,7 @@ def parse_m3u_content(
 
 
 def render_m3u8(outcomes: list[EntryOutcome]) -> str:
-    """Render normalized UTF-8 LF .m3u8 content."""
+    """Render UTF-8 LF .m3u8 content, paths relative to the card's Playlists/ folder."""
     lines = ["#EXTM3U"]
     for item in outcomes:
         if item.normalized is None:
@@ -344,7 +372,7 @@ def render_m3u8(outcomes: list[EntryOutcome]) -> str:
         if item.status in ("kept", "verified", "missing", "case_mismatch"):
             if item.extinf:
                 lines.append(item.extinf)
-            lines.append(item.normalized)
+            lines.append("../" + item.normalized)
     return "\n".join(lines) + "\n"
 
 
@@ -399,6 +427,77 @@ def render_favorites_state(uris: list[str], added_at: int = 0) -> str:
     return "\n".join(lines) + "\n"
 
 
+def read_song_db(path: Path, fallback_encoding: str | None) -> tuple[list[str], list[tuple[str, str]], list[str]]:
+    """Read favorites and custom playlists from a diskOS / stock FiiO `song.db` (read-only).
+
+    Returns (favorite paths, [(playlist name, m3u text)], CUE/ISO tracks left out).
+    """
+    con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    con.text_factory = bytes
+    skipped: list[str] = []
+
+    def text(value: Any) -> str:
+        if not isinstance(value, bytes):
+            return "" if value is None else str(value)
+        try:
+            return value.decode("utf-8")
+        except UnicodeDecodeError:
+            return value.decode(fallback_encoding or "utf-8", errors="strict" if fallback_encoding else "replace")
+
+    def columns(table: str) -> set[str]:
+        return {text(r[1]).upper() for r in con.execute(f"PRAGMA table_info({table})")}
+
+    def paths(table: str, where: str, args: tuple[Any, ...] = ()) -> list[str]:
+        have = columns(table)
+        if "PATH" not in have:
+            return []
+        flags = ["IS_CUE" if "IS_CUE" in have else "0", "IS_ISO" if "IS_ISO" in have else "0"]
+        order = "ID" if "ID" in have else "rowid"
+        sql = f"SELECT PATH, {flags[0]}, {flags[1]} FROM {table} WHERE {where} ORDER BY {order}"
+        out = []
+        for raw, is_cue, is_iso in con.execute(sql, args):
+            value = text(raw)
+            if not value:
+                continue
+            # A CUE/ISO track is a slice of one file; its path alone would add the whole image.
+            if is_cue in (1, b"1") or is_iso in (1, b"1"):
+                skipped.append(value)
+            else:
+                out.append(value)
+        return out
+
+    try:
+        if not columns("MY_LOVE") and not columns("SONG") and not columns("PLAYLIST_INFO"):
+            raise ValueError(f"{path} has no diskOS / FiiO song tables")
+        favorites = paths("MY_LOVE", "1") if columns("MY_LOVE") else []
+        if "IS_LOVE" in columns("SONG"):
+            favorites += paths("SONG", "IS_LOVE = 1")
+
+        names: dict[int, str] = {}
+        if columns("PLAYLIST_INFO"):
+            for pid, name in con.execute("SELECT ID, NAME FROM PLAYLIST_INFO ORDER BY ID"):
+                names[int(pid)] = text(name)
+        if columns("CUSTOM_PLAYLIST_INDEX"):
+            for pid, name in con.execute("SELECT LIST_ID, LIST_NAME FROM CUSTOM_PLAYLIST_INDEX ORDER BY LIST_ID"):
+                names.setdefault(int(pid), text(name))
+        playlists = []
+        for pid, name in sorted(names.items()):
+            # Negative ids are diskOS's scratch queue, a leading 0x01 marks its hidden lists.
+            if pid < 0 or name.startswith("\x01") or not columns("CUSTOM_PLAYLIST"):
+                continue
+            entries = paths("CUSTOM_PLAYLIST", "PLAYLIST_ID = ?", (pid,))
+            if entries:
+                playlists.append((name or f"Playlist {pid}", "".join(e + "\n" for e in entries)))
+        return favorites, playlists, skipped
+    finally:
+        con.close()
+
+
+def safe_stem(name: str) -> str:
+    """A file name FAT/exFAT accepts."""
+    return NAME_UNSAFE_RE.sub("_", name).strip().rstrip(". ").lstrip(".") or "playlist"
+
+
 def discover_playlists(inputs: list[Path]) -> list[Path]:
     found: list[Path] = []
     for p in inputs:
@@ -423,6 +522,7 @@ def migrate(
     encoding: str,
     fallback_encoding: str | None,
     apply: bool,
+    song_db: Path | None = None,
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
         "mode": "apply" if apply else "dry-run",
@@ -451,14 +551,29 @@ def migrate(
     pl_out_dir = out_dir / "playlists"
     used_names: set[str] = set()
 
+    db_favs: list[str] = []
+    sources: list[tuple[str, str, str, str, str | None]] = []  # (source, stem, text, encoding, base)
     for src in playlists:
         text, used_enc = read_text_with_bom(
             src, encoding=encoding, fallback_encoding=fallback_encoding
         )
+        base = None
+        if sd_root is not None and src.resolve().is_relative_to(sd_root.resolve()):
+            base = src.resolve().parent.relative_to(sd_root.resolve()).as_posix()
+            base = "" if base == "." else base
+        sources.append((str(src), src.stem, text, used_enc, base))
+    if song_db is not None:
+        if not song_db.is_file():
+            raise FileNotFoundError(f"song.db not found: {song_db}")
+        db_favs, db_playlists, cue_skipped = read_song_db(song_db, fallback_encoding)
+        report["cue_skipped"] = cue_skipped
+        for name, text in db_playlists:
+            sources.append((f"{song_db}: {name}", safe_stem(name), text, "sqlite", None))
+
+    for source, stem, text, used_enc, base in sources:
         outcomes, extinf_kept, extinf_dropped = parse_m3u_content(
-            text, strip_prefixes, sd_root
+            text, strip_prefixes, sd_root, base
         )
-        stem = src.stem
         out_name = f"{stem}.m3u8"
         counter = 2
         while out_name.casefold() in used_names:
@@ -468,7 +583,7 @@ def migrate(
         dest = pl_out_dir / out_name
 
         pl_rep = PlaylistReport(
-            source=str(src),
+            source=source,
             output=str(dest),
             encoding_used=used_enc,
             total_entries=len(outcomes),
@@ -525,13 +640,15 @@ def migrate(
         t["traversal_rejected"] += pl_rep.traversal_rejected
         t["unmapped"] += pl_rep.unmapped_entries
 
-    if favorites_path is not None:
-        if not favorites_path.is_file():
-            raise FileNotFoundError(f"Favorites input not found: {favorites_path}")
-        raw_favs = parse_favorites_file(favorites_path, encoding, fallback_encoding)
-        dest = out_dir / "favorites.sorane_state"
+    if favorites_path is not None or db_favs:
+        raw_favs = list(db_favs)
+        if favorites_path is not None:
+            if not favorites_path.is_file():
+                raise FileNotFoundError(f"Favorites input not found: {favorites_path}")
+            raw_favs += parse_favorites_file(favorites_path, encoding, fallback_encoding)
+        dest = out_dir / STATE_FILE
         fav_rep = FavoritesReport(
-            source=str(favorites_path),
+            source=" + ".join(str(p) for p in (song_db if db_favs else None, favorites_path) if p),
             output=str(dest),
             total_entries=len(raw_favs),
         )
@@ -554,6 +671,13 @@ def migrate(
                 fav_rep.deduplicated += 1
                 continue
             seen.add(norm)
+            if len(norm.encode("utf-8")) >= MAX_URI_BYTES or len(kept_uris) >= MAX_FAV:
+                fav_rep.unmapped_entries += 1
+                fav_rep.issues.append(
+                    {"status": "over_limit", "raw": raw, "normalized": norm,
+                     "detail": f"the store holds {MAX_FAV} favorites with paths under {MAX_URI_BYTES} bytes"}
+                )
+                continue
             if sd_root is not None:
                 v_status, v_detail = verify_against_sd_root(norm, sd_root)
                 if v_status == "verified":
@@ -638,6 +762,9 @@ def format_text_report(report: dict[str, Any]) -> str:
         )
         for iss in fav["issues"]:
             lines.append(f"  [{iss['status']}] {iss['raw']} {iss['detail']}".rstrip())
+
+    for raw in report.get("cue_skipped", []):
+        lines.append(f"  [cue_skipped] {raw} (CUE/ISO track: add it again on the player)")
 
     eq = report["eq_notes"]
     if eq:
@@ -778,12 +905,12 @@ def _run_self_test() -> int:
                 self.assertNotIn(b"\r", out_pl)
                 out_pl_text = out_pl.decode("utf-8")
                 self.assertIn("#EXTM3U\n", out_pl_text)
-                self.assertIn("#EXTINF:180,Track One\nRock/01.flac\n", out_pl_text)
-                self.assertIn("#EXTINF:240,Summer\nMusic/久石譲/01.flac\n", out_pl_text)
+                self.assertIn("#EXTINF:180,Track One\n../Rock/01.flac\n", out_pl_text)
+                self.assertIn("#EXTINF:240,Summer\n../Music/久石譲/01.flac\n", out_pl_text)
                 self.assertNotIn("http://radio.example/live", out_pl_text)
                 self.assertNotIn("secret", out_pl_text)
 
-                out_fav = (out / "favorites.sorane_state").read_text(encoding="utf-8")
+                out_fav = (out / STATE_FILE).read_text(encoding="utf-8")
                 fav_lines = out_fav.strip().split("\n")
                 self.assertEqual(fav_lines[0], "sorane_state 1")
                 self.assertEqual(fav_lines[1], "fav\tRock/01.flac\t0")
@@ -807,6 +934,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Input .m3u/.m3u8 files or directories containing them.",
     )
+    p.add_argument("--song-db", help="diskOS / stock FiiO song.db copied from /usr/data/fiio/db/ (favorites and playlists).")
     p.add_argument("--favorites", help="Legacy favorites list (.txt, .m3u/.m3u8, .json, or sorane_state TSV).")
     p.add_argument("--eq-notes", help="Optional legacy EQ notes file to copy with reference header.")
     p.add_argument("--out", default="./sorane-migrated", help="Output directory (used when --apply is set).")
@@ -839,8 +967,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_test:
         return _run_self_test()
 
-    if not args.playlists and not args.favorites and not args.eq_notes:
-        parser.error("Provide at least one of --playlists, --favorites, or --eq-notes (or use --self-test).")
+    if not (args.playlists or args.favorites or args.eq_notes or args.song_db):
+        parser.error("Provide at least one of --song-db, --playlists, --favorites, or --eq-notes (or use --self-test).")
 
     strip_prefixes = tuple(args.strip_prefix) + DEFAULT_STRIP_PREFIXES
     try:
@@ -854,6 +982,7 @@ def main(argv: list[str] | None = None) -> int:
             encoding=args.encoding,
             fallback_encoding=args.fallback_encoding,
             apply=bool(args.apply),
+            song_db=Path(args.song_db) if args.song_db else None,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -24,6 +24,7 @@ struct job {
 	enum mode mode;
 	bool open, automatic;
 	int status, n, missing;
+	bool queue_failed;
 	struct m3u_result added;
 };
 
@@ -186,6 +187,8 @@ static void manual_result(struct job *j)
 		snprintf(msg, sizeof(msg), "Could not save the playlist");
 		break;
 	}
+	if (j->queue_failed)
+		snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), ", queue not updated");
 	ui_toast(msg);
 }
 
@@ -218,7 +221,7 @@ static void forget_failed(void)
 	n_failed = 0;
 }
 
-static void queue_append(const struct m3u_result *entries)
+static bool queue_append(const struct m3u_result *entries)
 {
 	struct m3u_result uris = { 0 };
 	char buf[4200];
@@ -227,8 +230,10 @@ static void queue_append(const struct m3u_result *entries)
 		snprintf(buf, sizeof(buf), "%s%s", entries->uris[i][0] == '/' ? "file://" : "", entries->uris[i]);
 		m3u_result_add(&uris, buf);
 	}
-	mpdc_append_uris(uris.uris, uris.n);
+	bool ok = mpdc_append_uris(uris.uris, uris.n) == uris.n;
+
 	m3u_result_free(&uris);
+	return ok;
 }
 
 static void finish(struct job *j)
@@ -237,7 +242,7 @@ static void finish(struct job *j)
 		return;
 	if (!strcmp(j->name, app_loaded_playlist())) {
 		if (j->mode == MODE_MERGE)
-			queue_append(&j->added);
+			j->queue_failed = !queue_append(&j->added);
 		else
 			mpdc_set_origin("");
 	}

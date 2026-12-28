@@ -1,4 +1,5 @@
 #include "app.h"
+#include "dtsguard.h"
 #include "mpdc.h"
 #include "theme_opensky.h"
 #include "ui.h"
@@ -111,6 +112,7 @@ static void on_wake(int fd, short revents, void *ctx)
 	cover_poll();
 	lyrics_poll();
 	plimport_poll();
+	dtsguard_poll();
 }
 
 static void owner_deleted(lv_event_t *e)
@@ -300,6 +302,7 @@ int main(int argc, char **argv)
 	lyrics_init();
 	through_init();
 	plimport_init();
+	favs_init();
 	mpdc_init();
 	sysc_init();
 	dbg_init();
@@ -315,6 +318,7 @@ int main(int argc, char **argv)
 		int r = poll(pfd, n, timeout);
 		if (terminate) {
 			state_save();
+			favs_save();
 			return 0;
 		}
 		if (r <= 0)

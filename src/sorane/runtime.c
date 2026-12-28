@@ -4,7 +4,7 @@
  */
 #include <sorane/runtime.h>
 
-#include "dts_detect.h"
+#include <sorane/dts_detect.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -512,7 +512,8 @@ enum sor_status sor_rt_scan_wav_dts(const struct sor_runtime *rt,
 	if (out_dts)
 		*out_dts = dts;
 
-	if (st == SOR_DTS_DETECTED) {
+	switch (st) {
+	case SOR_DTS_DETECTED: {
 		char detail[96];
 		snprintf(detail, sizeof(detail), "dts-cd blocked: %s",
 			 sor_dts_kind_name(dts.kind));
@@ -520,9 +521,27 @@ enum sor_status sor_rt_scan_wav_dts(const struct sor_runtime *rt,
 			       SOR_ERR_UNSUPPORTED_MODE, detail);
 		return SOR_REJECTED;
 	}
+	case SOR_DTS_MAYBE: {
+		char detail[96];
+		snprintf(detail, sizeof(detail), "dts-cd unconfirmed: %s",
+			 sor_dts_kind_name(dts.kind));
+		sor_result_init(out_result, 0u, SOR_PARTIAL,
+				SOR_ERR_PARTIAL_ITEMS, 1, 0, false, detail);
+		return SOR_PARTIAL;
+	}
+	case SOR_DTS_INCONCLUSIVE:
+		sor_result_init(out_result, 0u, SOR_PARTIAL,
+				SOR_ERR_PARTIAL_ITEMS, 1, 0, false,
+				"dts-cd scan inconclusive");
+		return SOR_PARTIAL;
+	case SOR_DTS_NONE:
+		sor_result_ok(out_result, 0u, 1, 1, false);
+		return SOR_DONE;
+	}
 
-	sor_result_ok(out_result, 0u, 1, 1, false);
-	return SOR_DONE;
+	sor_result_err(out_result, 0u, SOR_UNKNOWN, SOR_ERR_INTERNAL,
+		       "dts-cd scan unknown status");
+	return SOR_UNKNOWN;
 }
 
 enum sor_status sor_rt_check_ota_manifest(

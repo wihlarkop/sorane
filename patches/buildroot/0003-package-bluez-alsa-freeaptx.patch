@@ -1,0 +1,19 @@
+package/bluez-alsa: add libfreeaptx support
+
+aptX and aptX HD with the LGPL-2.1+ libfreeaptx instead of the GPL-3.0+
+libopenaptx, using bluez-alsa's own --with-libfreeaptx.
+
+--- a/package/bluez-alsa/bluez-alsa.mk
++++ b/package/bluez-alsa/bluez-alsa.mk
+@@ -87,7 +87,10 @@
+ BLUEZ_ALSA_CONF_OPTS += --disable-ldac
+ endif
+ 
+-ifeq ($(BR2_PACKAGE_LIBOPENAPTX),y)
++ifeq ($(BR2_PACKAGE_LIBFREEAPTX),y)
++BLUEZ_ALSA_DEPENDENCIES += libfreeaptx
++BLUEZ_ALSA_CONF_OPTS += --with-libfreeaptx --enable-aptx --enable-aptx-hd
++else ifeq ($(BR2_PACKAGE_LIBOPENAPTX),y)
+ BLUEZ_ALSA_DEPENDENCIES += libopenaptx
+ BLUEZ_ALSA_CONF_OPTS += --with-libopenaptx --enable-aptx --enable-aptx-hd
+ else

@@ -1,3 +1,4 @@
+#include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
 
@@ -8,6 +9,7 @@
 #include <disc/strpool.h>
 #include <disc/text.h>
 #include <poll.h>
+#include <sorane/types.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +18,8 @@
 
 #define TIMEOUT_MS 3000
 #define LOAD_TIMEOUT_MS 30000
+#define LOAD_QUICK_MS 300
+#define STALL_MS 2000
 #define CONNECT_MS 200
 #define BATCH 500
 #define PAGE 1000
@@ -24,7 +28,20 @@
 static struct mpd_connection *cmd, *idle;
 static lv_timer_t *retry;
 static unsigned expected_queue_version;
+static int next_pos = -1;
 static char origin[1100];
+static enum sor_status last_status;
+static int64_t stalled_until;
+
+static struct {
+	struct mpd_connection *c;
+	lv_timer_t *timer, *dots;
+	lv_obj_t *spin;
+	const struct screen_ops *from;
+	char name[512], order[16];
+	int pos;
+	bool show_np;
+} load;
 
 static char *xstrdup(const char *s)
 {
@@ -168,9 +185,18 @@ struct mpd_connection *mpdc(void)
 {
 	int64_t now = mono_ms();
 
-	if (!idle)
+	if (!idle || now < stalled_until) {
+		last_status = SOR_UNAVAILABLE;
 		return NULL;
+	}
 	if (cmd && mpd_connection_get_error(cmd) == MPD_ERROR_SUCCESS && now - cmd_used > IDLE_PING_MS && !(mpd_send_command(cmd, "ping", NULL) && mpd_response_finish(cmd))) {
+		if (mpd_connection_get_error(cmd) == MPD_ERROR_TIMEOUT) {
+			stalled_until = mono_ms() + STALL_MS;
+			mpd_connection_free(cmd);
+			cmd = NULL;
+			last_status = SOR_UNAVAILABLE;
+			return NULL;
+		}
 		mpd_connection_free(cmd);
 		cmd = NULL;
 	}
@@ -183,12 +209,27 @@ struct mpd_connection *mpdc(void)
 		mpd_connection_free(cmd);
 	cmd = mpd_connection_new(MPD_SOCK, 0, TIMEOUT_MS);
 	if (cmd && mpd_connection_get_error(cmd) != MPD_ERROR_SUCCESS) {
+		if (mpd_connection_get_error(cmd) == MPD_ERROR_TIMEOUT)
+			stalled_until = mono_ms() + STALL_MS;
 		mpd_connection_free(cmd);
 		cmd = NULL;
 	}
 	if (cmd)
 		mpd_connection_set_keepalive(cmd, true);
+	else
+		last_status = SOR_UNAVAILABLE;
 	return cmd;
+}
+
+static enum sor_status status_of(struct mpd_connection *c)
+{
+	enum mpd_error e = mpd_connection_get_error(c);
+
+	if (e == MPD_ERROR_SERVER)
+		return SOR_REJECTED;
+	if (e == MPD_ERROR_TIMEOUT)
+		stalled_until = mono_ms() + STALL_MS;
+	return e == MPD_ERROR_TIMEOUT || e == MPD_ERROR_CLOSED || e == MPD_ERROR_SYSTEM ? SOR_UNKNOWN : SOR_FAILED;
 }
 
 bool mpdc_check(const char *what)
@@ -197,12 +238,44 @@ bool mpdc_check(const char *what)
 		return false;
 	if (mpd_connection_get_error(cmd) == MPD_ERROR_SUCCESS)
 		return true;
+	last_status = status_of(cmd);
 	fprintf(stderr, "mpd %s: %s\n", what, mpd_connection_get_error_message(cmd));
 	snprintf(app.mpd.error, sizeof(app.mpd.error), "%s", mpd_connection_get_error_message(cmd));
 	if (!mpd_connection_clear_error(cmd)) {
 		mpd_connection_free(cmd);
 		cmd = NULL;
 	}
+	return false;
+}
+
+static void toast_failure(const char *doing)
+{
+	char msg[160];
+
+	if (last_status == SOR_UNKNOWN)
+		snprintf(msg, sizeof(msg), "No reply: result unknown");
+	else if (last_status == SOR_UNAVAILABLE)
+		snprintf(msg, sizeof(msg), idle ? "Music service not responding" : "Music service not running");
+	else
+		snprintf(msg, sizeof(msg), "Could not %s", doing);
+	ui_toast(msg);
+}
+
+/* Outcome of a command the user asked for: true, or one toast saying why not. */
+static bool done(const char *what, const char *doing)
+{
+	if (mpdc_check(what))
+		return true;
+	toast_failure(doing);
+	return false;
+}
+
+/* Every start of playback goes through the DTS guard, which has already run mpdc_check when it fails. */
+static bool start_play(int pos, const char *doing)
+{
+	if (dtsguard_play(pos))
+		return true;
+	toast_failure(doing);
 	return false;
 }
 
@@ -237,6 +310,8 @@ void mpdc_refresh(void)
 	app.mpd.total_ms = mpd_status_get_total_time(s) * 1000;
 	app.mpd.song_pos = mpd_status_get_song_pos(s);
 	app.mpd.song_id = mpd_status_get_song_id(s);
+	int prev_next = next_pos;
+	next_pos = mpd_status_get_next_song_pos(s);
 	app.mpd.queue_len = mpd_status_get_queue_length(s);
 	app.mpd.queue_version = mpd_status_get_queue_version(s);
 	app.mpd.repeat = mpd_status_get_repeat(s);
@@ -286,6 +361,8 @@ void mpdc_refresh(void)
 	    prev_opts[3] != app.mpd.consume)
 		ev |= EV_OPTIONS;
 	app_notify(ev);
+	if (app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv || next_pos != prev_next)
+		dtsguard_watch(app.mpd.song_pos, next_pos);
 }
 
 static void idle_lost(void);
@@ -308,12 +385,17 @@ static void on_idle(int fd, short revents, void *ctx)
 	}
 	if (ev & MPD_IDLE_STORED_PLAYLIST)
 		out |= EV_PLAYLISTS;
-	if (ev & MPD_IDLE_DATABASE)
+	if (ev & MPD_IDLE_DATABASE) {
 		out |= EV_DB;
+		dtsguard_flush();
+	}
 	if (out)
 		app_notify(out);
 	if (ev & (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS | MPD_IDLE_QUEUE | MPD_IDLE_UPDATE))
 		mpdc_refresh();
+	/* A short scan can end before the status is read; whoever waits for it still has to hear. */
+	if (ev & MPD_IDLE_UPDATE)
+		app_notify(EV_UPDATE);
 	if (!mpd_send_idle_mask(idle, IDLE_MASK))
 		idle_lost();
 }
@@ -362,53 +444,55 @@ void mpdc_init(void)
 		perror(link);
 	snprintf(origin, sizeof(origin), "%s", o ? o : "");
 	app.mpd.song_id = -2;
+	dtsguard_init();
 	retry = lv_timer_create(try_connect, 1000, NULL);
 	try_connect(NULL);
 }
 
-void mpdc_toggle(void)
+bool mpdc_toggle(void)
 {
 	struct mpd_connection *c = mpdc();
 
-	if (!c)
-		return;
-	if (app.mpd.state == PS_PLAY)
-		mpd_run_pause(c, true);
-	else if (app.mpd.state == PS_PAUSE)
-		mpd_run_pause(c, false);
-	else
-		mpd_run_play(c);
-	mpdc_check("toggle");
+	if (c) {
+		dtsguard_cancel();
+		if (app.mpd.state == PS_PLAY)
+			mpd_run_pause(c, true);
+		else if (app.mpd.state == PS_PAUSE)
+			mpd_run_pause(c, false);
+		else
+			return start_play(-1, "play");
+	}
+	return done("toggle", app.mpd.state == PS_PLAY ? "pause" : "play");
 }
 
-void mpdc_next(void)
+bool mpdc_next(void)
 {
-	if (mpdc())
+	if (mpdc() && !dtsguard_takes(next_pos))
 		mpd_run_next(cmd);
-	mpdc_check("next");
+	return done("next", "skip");
 }
 
-void mpdc_prev(void)
+bool mpdc_prev(void)
 {
-	if (mpdc())
+	if (mpdc() && !(!app.mpd.random && app.mpd.song_pos > 0 && dtsguard_takes(app.mpd.song_pos - 1)))
 		mpd_run_previous(cmd);
-	mpdc_check("previous");
+	return done("previous", "skip");
 }
 
-void mpdc_play_pos(int pos)
+bool mpdc_play_pos(int pos)
 {
-	if (mpdc())
-		mpd_run_play_pos(cmd, pos);
-	mpdc_check("play");
+	return start_play(pos, "play");
 }
 
-void mpdc_seek_ms(unsigned ms)
+bool mpdc_seek_ms(unsigned ms)
 {
 	if (mpdc())
 		mpd_run_seek_current(cmd, ms / 1000.0f, false);
-	mpdc_check("seek");
+	if (!done("seek", "seek"))
+		return false;
 	app.mpd.elapsed_ms = ms;
 	app.mpd.elapsed_at = mono_ms();
+	return true;
 }
 
 const char *mpdc_order(void)
@@ -420,19 +504,19 @@ const char *mpdc_order(void)
 	return app.mpd.repeat ? "seq" : "noloop";
 }
 
-void mpdc_set_order(const char *o)
+bool mpdc_set_order(const char *o)
 {
 	struct mpd_connection *c = mpdc();
 
 	if (!c)
-		return;
+		return done("order", "change the play order");
 	mpd_command_list_begin(c, false);
 	mpd_send_repeat(c, !strcmp(o, "seq") || !strcmp(o, "random") || !strcmp(o, "single"));
 	mpd_send_random(c, !strcmp(o, "random"));
 	mpd_send_single(c, !strcmp(o, "single") || !strcmp(o, "once"));
 	mpd_command_list_end(c);
 	mpd_response_finish(c);
-	mpdc_check("order");
+	return done("order", "change the play order");
 }
 
 char *mpdc_uri_for_path(const char *abs)
@@ -772,14 +856,18 @@ int mpdc_dir_tracks(const char *rel, char ***names, char ***labels)
 	return n;
 }
 
-void mpdc_update(const char *abs_dir)
+bool mpdc_update(const char *abs_dir)
 {
 	char *rel = mpdc_uri_for_path(abs_dir);
+	bool ok;
 
-	if (rel && mpdc())
+	if (!rel)
+		return false;
+	if (mpdc())
 		mpd_run_update(cmd, rel[0] ? rel : NULL);
-	mpdc_check("update");
+	ok = done("update", "start the scan");
 	free(rel);
+	return ok;
 }
 
 static int add_batch(struct mpd_connection *c, char *const *uris, int n, bool *ok)
@@ -792,6 +880,7 @@ static int add_batch(struct mpd_connection *c, char *const *uris, int n, bool *o
 		for (int j = 0; j < m; j++)
 			mpd_send_add(c, uris[i + j]);
 		mpd_command_list_end(c);
+		sysc_alive();
 		if (!mpd_response_finish(c)) {
 			if (mpd_connection_get_error(c) != MPD_ERROR_SERVER) {
 				mpdc_check("add");
@@ -824,29 +913,56 @@ unsigned mpdc_set_origin(const char *o)
 	return expected_queue_version;
 }
 
+void mpdc_append_report(int added, int requested)
+{
+	char msg[96];
+
+	if (added >= 0 && added >= requested)
+		snprintf(msg, sizeof(msg), "Added %d to queue", added);
+	else if (last_status == SOR_UNKNOWN && added >= 0)
+		snprintf(msg, sizeof(msg), "No reply: %d of %d added, rest unknown", added, requested);
+	else if (added > 0)
+		snprintf(msg, sizeof(msg), "Added %d of %d to queue", added, requested);
+	else {
+		toast_failure("add to the queue");
+		return;
+	}
+	ui_toast(msg);
+}
+
 int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 {
 	struct mpd_connection *c = mpdc();
 	bool *ok;
-	int pos = 0;
+	int pos = 0, added;
 
 	if (!c)
-		return -1;
+		return toast_failure("start playback"), -1;
 	ok = calloc(n ? n : 1, sizeof(bool));
 	if (!ok)
-		return -1;
+		return ui_toast("Out of memory"), -1;
 	mpd_run_clear(c);
-	mpdc_check("clear");
-	add_batch(c, uris, n, ok);
+	if (!done("clear", "start playback")) {
+		free(ok);
+		return -1;
+	}
+	added = add_batch(c, uris, n, ok);
 	for (int i = 0; i < start && i < n; i++)
 		pos += ok[i];
 	free(ok);
+	if (!added && n) {
+		toast_failure("start playback");
+		return -1;
+	}
 	mpdc_set_origin(o);
-	if (start < 0)
-		mpd_run_play(c);
-	else
-		mpd_run_play_pos(c, pos);
-	return mpdc_check("play") ? 0 : -1;
+	if (!start_play(start < 0 ? -1 : pos, "start playback"))
+		return -1;
+	if (added < n) {
+		char msg[64];
+		snprintf(msg, sizeof(msg), "Only %d of %d songs added", added, n);
+		ui_toast(msg);
+	}
+	return 0;
 }
 
 int mpdc_append_uris(char *const *uris, int n)
@@ -860,9 +976,26 @@ int mpdc_append_uris(char *const *uris, int n)
 	ok = calloc(n ? n : 1, sizeof(bool));
 	if (!ok)
 		return -1;
+	last_status = SOR_DONE;
 	added = add_batch(c, uris, n, ok);
 	free(ok);
 	return added;
+}
+
+bool mpdc_play_next(const char *uri)
+{
+	struct mpd_connection *c = mpdc();
+	int pos = app.mpd.song_pos, id;
+
+	if (!c)
+		return false;
+	id = pos >= 0 && pos < app.mpd.queue_len ? mpd_run_add_id_to(c, uri, pos + 1) : mpd_run_add_id(c, uri);
+	if (id < 0)
+		return mpdc_check("addid");
+	/* In shuffle order the queue position means nothing, priority does. */
+	if (app.mpd.random && !mpd_run_prio_id(c, 255, id))
+		mpdc_check("prioid");
+	return true;
 }
 
 static bool playlist_write(const char *name, char *const *uris, int n, bool append)
@@ -871,6 +1004,8 @@ static bool playlist_write(const char *name, char *const *uris, int n, bool appe
 
 	if (ok)
 		app_notify(EV_PLAYLISTS);
+	else
+		ui_toast("Could not save the playlist");
 	return ok;
 }
 
@@ -899,6 +1034,7 @@ static bool queue_reorder(const struct items *it)
 		for (int j = i; j < it->n && j < i + BATCH; j++)
 			mpd_send_move_id(c, it->v[j].id, j);
 		mpd_command_list_end(c);
+		sysc_alive();
 		if (!mpd_response_finish(c))
 			return mpdc_check("moveid");
 	}
@@ -912,13 +1048,15 @@ bool mpdc_sort_queue(const char *criteria)
 	bool ok;
 
 	if (mpdc_queue(&q) < 0)
-		return false;
+		return toast_failure("sort"), false;
 	items_sort(&q, criteria);
 	snprintf(loaded, sizeof(loaded), "%s", app_loaded_playlist());
 	snprintf(o, sizeof(o), "%s", origin);
 	ok = queue_reorder(&q);
 	if (ok && loaded[0])
 		ok = playlist_rewrite(loaded, &q);
+	if (!ok)
+		toast_failure("sort");
 	mpdc_set_origin(o);
 	items_free(&q);
 	return ok;
@@ -932,7 +1070,7 @@ bool mpdc_sort_playlist(const char *name, const char *criteria)
 	if (!strcmp(name, app_loaded_playlist()))
 		return mpdc_sort_queue(criteria);
 	if (mpdc_playlist_songs(name, &it) < 0)
-		return false;
+		return toast_failure("sort"), false;
 	items_sort(&it, criteria);
 	ok = playlist_rewrite(name, &it);
 	items_free(&it);
@@ -1011,7 +1149,7 @@ static int list_all(const char *playlist, struct items *out)
 
 	if (!items_pooled(out))
 		return -1;
-	for (int i = 0; i < n; i += PAGE)
+	for (int i = 0; i < n; i += PAGE, sysc_alive())
 		if (!range_into(playlist, i, i + PAGE < n ? i + PAGE : n, out)) {
 			items_free(out);
 			return -1;
@@ -1026,24 +1164,41 @@ int mpdc_queue(struct items *out)
 
 bool mpdc_queue_delete(int pos)
 {
-	return mpdc() && mpd_run_delete(cmd, pos) ? true : mpdc_check("delete");
+	if (mpdc())
+		mpd_run_delete(cmd, pos);
+	return done("delete", "remove from the queue");
 }
 
 bool mpdc_queue_delete_range(int start, int end)
 {
-	return mpdc() && mpd_run_delete_range(cmd, start, end) ? true : mpdc_check("delete");
+	if (mpdc())
+		mpd_run_delete_range(cmd, start, end);
+	return done("delete", "remove from the queue");
 }
 
 bool mpdc_queue_move(int from, int to)
 {
-	return mpdc() && mpd_run_move(cmd, from, to) ? true : mpdc_check("move");
+	if (mpdc())
+		mpd_run_move(cmd, from, to);
+	return done("move", "move the song");
 }
 
 bool mpdc_queue_clear(void)
 {
-	bool r = mpdc() && mpd_run_clear(cmd) ? true : mpdc_check("clear");
+	dtsguard_cancel();
+	if (mpdc())
+		mpd_run_clear(cmd);
+	if (!done("clear", "clear the queue"))
+		return false;
 	mpdc_set_origin("");
-	return r;
+	return true;
+}
+
+bool mpdc_queue_shuffle(void)
+{
+	if (mpdc())
+		mpd_run_shuffle(cmd);
+	return done("shuffle", "shuffle the queue");
 }
 
 static int pl_rank(const char *name, char **order, int n)
@@ -1170,12 +1325,20 @@ int mpdc_playlist_songs(const char *name, struct items *out)
 	return list_all(name, out);
 }
 
-int mpdc_playlist_append(const char *name, char *const *uris, int n)
+int mpdc_playlist_append(const char *name, char *const *uris, int n, int requested)
 {
+	char msg[700];
+	bool queued = true;
+
 	if (!playlist_write(name, uris, n, true))
 		return -1;
 	if (!strcmp(name, app_loaded_playlist()))
-		mpdc_append_uris(uris, n);
+		queued = mpdc_append_uris(uris, n) == n;
+	if (n < requested)
+		snprintf(msg, sizeof(msg), "Added %d of %d to \"%s\" (rest not in library)", n, requested, name);
+	else
+		snprintf(msg, sizeof(msg), "Added %d to \"%s\"%s", n, name, queued ? "" : ", queue not updated");
+	ui_toast(msg);
 	return n;
 }
 
@@ -1186,70 +1349,177 @@ int mpdc_playlist_create(const char *name, char *const *uris, int n)
 
 bool mpdc_playlist_rename(const char *from, const char *to)
 {
-	bool r = mpdc() && mpd_run_rename(cmd, from, to) ? true : mpdc_check("rename");
-	if (r && !strcmp(app_loaded_playlist(), from))
+	if (mpdc())
+		mpd_run_rename(cmd, from, to);
+	if (!done("rename", "rename the playlist"))
+		return false;
+	if (!strcmp(app_loaded_playlist(), from))
 		remember_queue_name(to);
-	return r;
+	return true;
 }
 
 bool mpdc_playlist_delete(const char *name)
 {
-	return mpdc() && mpd_run_rm(cmd, name) ? true : mpdc_check("rm");
+	if (mpdc())
+		mpd_run_rm(cmd, name);
+	return done("rm", "delete the playlist");
 }
 
 bool mpdc_playlist_remove(const char *name, int pos)
 {
-	bool r = mpdc() && mpd_run_playlist_delete(cmd, name, pos) ? true : mpdc_check("playlistdelete");
-	if (r && !strcmp(name, app_loaded_playlist()))
-		mpdc_queue_delete(pos);
-	return r;
+	if (mpdc())
+		mpd_run_playlist_delete(cmd, name, pos);
+	if (!done("playlistdelete", "remove the song"))
+		return false;
+	return strcmp(name, app_loaded_playlist()) || mpdc_queue_delete(pos);
 }
 
 bool mpdc_playlist_move(const char *name, int from, int to)
 {
-	bool r = mpdc() && mpd_run_playlist_move(cmd, name, from, to) ? true : mpdc_check("playlistmove");
-	if (r && !strcmp(name, app_loaded_playlist()))
-		mpdc_queue_move(from, to);
-	return r;
+	if (mpdc())
+		mpd_run_playlist_move(cmd, name, from, to);
+	if (!done("playlistmove", "move the song"))
+		return false;
+	return strcmp(name, app_loaded_playlist()) || mpdc_queue_move(from, to);
 }
 
-bool mpdc_playlist_play(const char *name, int pos)
+static void load_ui_end(void)
 {
-	struct mpd_connection *c = mpdc();
-	char key[300], buf[1100];
-	const char *mode;
-	bool ok;
+	if (load.timer)
+		lv_timer_delete(load.timer);
+	if (load.dots)
+		lv_timer_delete(load.dots);
+	if (load.spin)
+		lv_obj_delete(load.spin);
+	load.timer = load.dots = NULL;
+	load.spin = NULL;
+}
 
-	if (!c)
-		return false;
-	mpd_run_clear(c);
-	mpd_connection_set_timeout(c, LOAD_TIMEOUT_MS);
-	ok = mpd_run_load(c, name);
-	mpd_connection_set_timeout(c, TIMEOUT_MS);
-	if (!ok)
-		return mpdc_check("load");
-	snprintf(buf, sizeof(buf), "playlist:%s", name);
+static void load_loaded(void)
+{
+	char key[600], buf[1100];
+	const char *mode = load.order;
+
+	snprintf(buf, sizeof(buf), "playlist:%s", load.name);
 	mpdc_set_origin(buf);
-	snprintf(key, sizeof(key), "pl.mode.%s", name);
-	mode = state_get(key);
+	if (!mode[0]) {
+		snprintf(key, sizeof(key), "pl.mode.%s", load.name);
+		mode = state_get(key);
+	}
 	if (mode && *mode)
 		mpdc_set_order(mode);
-	mpd_run_play_pos(c, pos < 0 ? 0 : pos);
-	return mpdc_check("play");
+	if (start_play(load.pos, "start playback") && load.show_np && nav_top() == load.from)
+		nav_push(&scr_np, NULL);
+}
+
+static void load_reply(void)
+{
+	struct mpd_connection *c = load.c;
+	bool ok;
+
+	loop_unwatch(mpd_connection_get_fd(c));
+	load_ui_end();
+	ok = mpd_response_finish(c);
+	if (!ok) {
+		last_status = status_of(c);
+		fprintf(stderr, "mpd load: %s\n", mpd_connection_get_error_message(c));
+	}
+	load.c = NULL;
+	if (!cmd && (ok || mpd_connection_clear_error(c)))
+		cmd = c;
+	else
+		mpd_connection_free(c);
+	if (ok) {
+		load_loaded();
+	} else {
+		if (last_status == SOR_REJECTED)
+			mpdc_set_origin("");
+		toast_failure("load the playlist");
+	}
+}
+
+static void on_load(int fd, short revents, void *ctx)
+{
+	(void)fd;
+	(void)revents;
+	(void)ctx;
+	load_reply();
+}
+
+static void load_timed_out(lv_timer_t *t)
+{
+	(void)t;
+	loop_unwatch(mpd_connection_get_fd(load.c));
+	load_ui_end();
+	mpd_connection_free(load.c);
+	load.c = NULL;
+	stalled_until = mono_ms() + STALL_MS;
+	ui_toast("No reply: playlist load result unknown");
+}
+
+static void load_dots(lv_timer_t *t)
+{
+	static int i;
+	static const char *const text[] = { "Loading playlist", "Loading playlist.", "Loading playlist..", "Loading playlist..." };
+
+	(void)t;
+	ui_toast(text[i++ % 4]);
+}
+
+/* Clear and load on a connection of its own, so a slow MPD never stops the UI from answering discsys. */
+void mpdc_playlist_play(const char *name, int pos, const char *order, bool show_np)
+{
+	struct mpd_connection *c;
+	struct pollfd pfd;
+
+	if (load.c) {
+		ui_toast("Still loading a playlist");
+		return;
+	}
+	if (!(c = mpdc()) || !mpd_command_list_begin(c, false) || !mpd_send_clear(c) || !mpd_send_load(c, name) ||
+	    !mpd_command_list_end(c)) {
+		done("load", "load the playlist");
+		return;
+	}
+	dtsguard_cancel();
+	snprintf(load.name, sizeof(load.name), "%s", name);
+	snprintf(load.order, sizeof(load.order), "%s", order ? order : "");
+	load.pos = pos < 0 ? 0 : pos;
+	load.show_np = show_np;
+	load.from = nav_top();
+	load.c = c;
+	cmd = NULL;
+	expected_queue_version = 0;
+	pfd = (struct pollfd){ mpd_connection_get_fd(c), POLLIN, 0 };
+	if (poll(&pfd, 1, LOAD_QUICK_MS) > 0) {
+		loop_watch(pfd.fd, POLLIN, on_load, NULL);
+		load_reply();
+		return;
+	}
+	load.spin = lv_spinner_create(lv_layer_top());
+	lv_obj_set_size(load.spin, 72, 72);
+	lv_obj_center(load.spin);
+	lv_obj_set_clickable(load.spin, false);
+	load.dots = lv_timer_create(load_dots, 500, NULL);
+	load_dots(NULL);
+	load.timer = lv_timer_create(load_timed_out, LOAD_TIMEOUT_MS, NULL);
+	lv_timer_set_repeat_count(load.timer, 1);
+	lv_timer_set_auto_delete(load.timer, false);
+	loop_watch(pfd.fd, POLLIN, on_load, NULL);
 }
 
 bool mpdc_playlist_save_queue(const char *name)
 {
 	struct mpd_connection *c = mpdc();
 
-	if (!c)
-		return false;
-	if (mpd_run_save_queue(c, name, MPD_QUEUE_SAVE_MODE_CREATE))
+	if (c && mpd_run_save_queue(c, name, MPD_QUEUE_SAVE_MODE_CREATE))
 		return true;
-	if (mpd_connection_get_server_error(c) != MPD_SERVER_ERROR_EXIST)
-		return mpdc_check("save");
-	mpdc_check("save");
-	return (c = mpdc()) && mpd_run_save_queue(c, name, MPD_QUEUE_SAVE_MODE_REPLACE) ? true : mpdc_check("save");
+	if (c && mpd_connection_get_server_error(c) == MPD_SERVER_ERROR_EXIST) {
+		mpdc_check("save");
+		if ((c = mpdc()))
+			mpd_run_save_queue(c, name, MPD_QUEUE_SAVE_MODE_REPLACE);
+	}
+	return done("save", "save the playlist");
 }
 
 void mpdc_playlist_name_for(char *out, size_t len, const char *rel)
@@ -1774,6 +2044,107 @@ int mpdc_all_songs(struct items *out)
 	return n;
 }
 
+#define FIND_MAX 64
+
+struct wanted {
+	const char *uri;
+	int i;
+};
+
+static struct wanted *wanted;
+static int n_wanted;
+
+static int cmp_wanted(const void *a, const void *b)
+{
+	return strcmp(((const struct wanted *)a)->uri, ((const struct wanted *)b)->uri);
+}
+
+static bool is_wanted(const struct mpddb_song *s)
+{
+	const struct wanted key = { s->uri, 0 };
+
+	return bsearch(&key, wanted, n_wanted, sizeof(*wanted), cmp_wanted) != NULL;
+}
+
+/* One pass over the database file instead of a lookup per song. */
+static int scan_uris(const char *const *uris, int n, struct items *out)
+{
+	struct item *v = calloc((size_t)n, sizeof(*v));
+	int k = 0, found = -1;
+
+	wanted = malloc((size_t)n * sizeof(*wanted));
+	if (v && wanted) {
+		for (int i = 0; i < n; i++)
+			wanted[i] = (struct wanted){ uris[i], i };
+		n_wanted = n;
+		qsort(wanted, n, sizeof(*wanted), cmp_wanted);
+		found = scan_db(is_wanted, 0, out);
+	}
+	if (found >= 0) {
+		for (int i = 0; i < out->n; i++) {
+			const struct wanted key = { out->v[i].uri, 0 };
+			const struct wanted *w = bsearch(&key, wanted, n_wanted, sizeof(*wanted), cmp_wanted);
+			v[w->i] = out->v[i];
+		}
+		for (int i = 0; i < n; i++)
+			if (v[i].uri)
+				out->v[k++] = v[i];
+		out->n = found = k;
+	}
+	free(wanted);
+	wanted = NULL;
+	free(v);
+	return found;
+}
+
+static int find_uris(const char *const *uris, int n, struct items *out)
+{
+	struct mpd_connection *c = mpdc();
+	struct mpd_song *s;
+	bool ok = true;
+
+	if (!items_pooled(out))
+		return -1;
+	for (int i = 0; c && ok && i < n; i += BATCH) {
+		mpd_command_list_begin(c, false);
+		for (int j = i; j < n && j < i + BATCH; j++) {
+			char q[2100], expr[2120];
+			if (!filter_quote(q, sizeof(q), uris[j]))
+				continue;
+			snprintf(expr, sizeof(expr), "(file == %s)", q);
+			mpd_search_db_songs(c, true);
+			mpd_search_add_expression(c, expr);
+			mpd_search_commit(c);
+		}
+		mpd_command_list_end(c);
+		while ((s = mpd_recv_song(c))) {
+			if (ok)
+				ok = items_add(out, s);
+			mpd_song_free(s);
+		}
+		if (!mpd_response_finish(c))
+			ok = false;
+	}
+	if (!c || !mpdc_check("find") || !ok) {
+		items_free(out);
+		return -1;
+	}
+	return out->n;
+}
+
+/* The songs for uris, in that order; ones the database does not have are left out. */
+int mpdc_songs_by_uri(const char *const *uris, int n, struct items *out)
+{
+	int found;
+
+	memset(out, 0, sizeof(*out));
+	if (!n)
+		return 0;
+	if (n > FIND_MAX && (found = scan_uris(uris, n, out)) >= 0)
+		return found;
+	return find_uris(uris, n, out);
+}
+
 int mpdc_queue_len(void)
 {
 	struct mpd_connection *c = mpdc();
@@ -1787,10 +2158,11 @@ int mpdc_queue_len(void)
 	return n;
 }
 
-static void add_all(void)
+static bool add_all(void)
 {
-	if (mpdc() && !mpd_run_add(cmd, ""))
-		mpdc_check("add");
+	if (mpdc())
+		mpd_run_add(cmd, "");
+	return done("add", "add the songs");
 }
 
 int mpdc_append_all(void)
@@ -1798,25 +2170,28 @@ int mpdc_append_all(void)
 	int before = mpdc_queue_len(), after;
 
 	if (before < 0)
+		return toast_failure("add to the queue"), -1;
+	if (!add_all())
 		return -1;
-	add_all();
 	after = mpdc_queue_len();
-	return after < 0 ? -1 : after - before;
+	if (after < 0)
+		return toast_failure("add to the queue"), -1;
+	return after - before;
 }
 
 int mpdc_play_all(const char *o)
 {
 	int n;
 
-	if (!mpdc_queue_clear())
+	if (!mpdc_queue_clear() || !add_all())
 		return -1;
-	add_all();
-	if ((n = mpdc_queue_len()) <= 0)
+	if ((n = mpdc_queue_len()) <= 0) {
+		if (n < 0)
+			toast_failure("start playback");
 		return n;
+	}
 	mpdc_set_origin(o);
-	if (!mpdc() || !mpd_run_play(cmd))
-		return mpdc_check("play"), -1;
-	return n;
+	return start_play(-1, "start playback") ? n : -1;
 }
 
 bool mpdc_stats(unsigned *songs, unsigned *albums, unsigned *artists, unsigned long *db_update, unsigned long *play_time)
