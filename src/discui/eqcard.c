@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 static char selected[EQ_ID_MAX];
@@ -67,7 +68,7 @@ static void export_run(bool replace)
 			struct stat st;
 			if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) && !S_ISREG(st.st_mode)) err = EINVAL;
 			else if (renameat(dir, tmp, dir, name)) err = errno;
-		} else if (linkat(dir, tmp, dir, name, 0)) err = errno;
+		} else if (syscall(SYS_renameat2, dir, tmp, dir, name, 1)) err = errno;
 	}
 	unlinkat(dir, tmp, 0);
  done:

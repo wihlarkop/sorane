@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "cardio.h"
 
 void eqcard_export(const char *id);
 void eqcard_import(const char *id);
@@ -491,8 +492,12 @@ static void import_picked(int idx, void *ctx)
 
 static void import_menu(struct plist *p)
 {
-	const char **items = calloc(p->n + 1, sizeof(*items));
+	const char **items;
 	int n = 0;
+	if (!card_present()) { ui_toast("No SD card"); return; }
+	plist_build(p);
+	vlist_reload(p->list);
+	items = calloc(p->n + 1, sizeof(*items));
 	if (!items) { ui_toast("Out of memory"); return; }
 	for (int i = 0; i < p->n; i++)
 		if (p->v[i].sd && !strchr(p->v[i].id + 3, '/'))
@@ -527,7 +532,7 @@ static void plist_click(void *ctx, int idx)
 
 static void plist_hold(void *ctx, int idx)
 {
-	static const char *const items[] = { "Rename...", "Duplicate", "Export to card", "Delete..." };
+	static const char *const items[] = { "Rename…", "Duplicate", "Export to card", "Delete…" };
 	struct plist *p = ctx;
 	int e = p->rows[idx].entry;
 
