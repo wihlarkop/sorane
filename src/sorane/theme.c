@@ -61,7 +61,7 @@ static const struct sor_theme_tokens PRESETS[] = {
 		.label = "Open Sky Light",
 		.is_dark = false,
 		.allow_accent_override = true,
-		.bg = 0xF8FCFF, .bg_grad_top = 0x1689D5,
+		.bg = 0xF8FCFF, .bg_grad_top = 0x08649E,
 		.surface = 0xFFFFFF, .surface_alt = 0xEAF6FC, .border = 0xB7D7E8,
 		.text_primary = 0x082E51, .text_muted = 0x315B78, .text_faint = 0x5E7E95,
 		.accent = 0x06628E, .accent_soft = 0xD3EAF5, .on_accent = 0xFFFFFF,
