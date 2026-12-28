@@ -198,8 +198,8 @@ int main(void)
 		mk(name);
 	}
 
-	CHECK(fsdir_is_audio("a.FLAC") && fsdir_is_audio("b.m4b") && fsdir_is_audio("c.wv") && fsdir_is_audio(".opus"));
-	CHECK(!fsdir_is_audio("a.flac.txt") && !fsdir_is_audio("flac") && !fsdir_is_audio("a.cue") && !fsdir_is_audio("a.dsf"));
+	CHECK(fsdir_is_audio("a.FLAC") && fsdir_is_audio("b.m4b") && fsdir_is_audio("c.wv") && fsdir_is_audio(".opus") && fsdir_is_audio("a.dsf") && fsdir_is_audio("a.dff"));
+	CHECK(!fsdir_is_audio("a.flac.txt") && !fsdir_is_audio("flac") && !fsdir_is_audio("a.cue"));
 
 	l = fsdir_get(at("A"));
 	CHECK(l->ok && l->ndirs == 4 && names_are(l, a_names, NF(a_names)));
