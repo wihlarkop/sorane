@@ -20,7 +20,7 @@ static struct dirlist cache[CACHE];
 static unsigned clock_age;
 
 static const char *const exts[] = { ".flac", ".mp3", ".mp2", ".wav", ".ogg", ".oga", ".opus", ".aif", ".aiff", ".aifc", ".m4a", ".m4b",
-				    ".mp4", ".aac", ".ape", ".wv", ".wma", ".mka", ".tta", ".caf", ".w64", NULL };
+				    ".mp4", ".aac", ".ape", ".wv", ".wma", ".mka", ".tta", ".caf", ".w64", ".dsf", ".dff", NULL };
 
 bool fsdir_is_audio(const char *name)
 {
