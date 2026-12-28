@@ -1,9 +1,14 @@
-# discfw
+# discfw (Sorane Next)
 
-[![Build status](https://img.shields.io/github/actions/workflow/status/olegantonyan/discfw/build.yml?branch=master&label=build)](https://github.com/olegantonyan/discfw/actions/workflows/build.yml?query=branch%3Amaster)
-[![Test status](https://img.shields.io/github/actions/workflow/status/olegantonyan/discfw/test.yml?branch=master&label=tests)](https://github.com/olegantonyan/discfw/actions/workflows/test.yml?query=branch%3Amaster)
-[![Latest release](https://img.shields.io/github/v/release/olegantonyan/discfw)](https://github.com/olegantonyan/discfw/releases/latest)
-[![License](https://img.shields.io/github/license/olegantonyan/discfw)](LICENSE)
+> [!NOTE]
+> This branch (`next`) is **Sorane Next**, a downstream fork of [discfw](https://github.com/olegantonyan/discfw) (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) maintained in [`wihlarkop/sorane`](https://github.com/wihlarkop/sorane). Initial Sorane Next builds are **English-first**, run on stock FiiO Linux 4.4.94 (`MAINLINE=0`), and have **OTA disabled** pending detached signature verification (`#75`). See [`sorane/README.md`](sorane/README.md) for Sorane Next status, V2.73 notes, and migration/restore gates.
+>
+> All upstream `discfw` documentation, attribution, and GPL-3.0-or-later notices are preserved below.
+
+[![Build status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/build.yml?branch=next&label=build)](https://github.com/wihlarkop/sorane/actions/workflows/build.yml?query=branch%3Anext)
+[![Test status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/test.yml?branch=next&label=tests)](https://github.com/wihlarkop/sorane/actions/workflows/test.yml?query=branch%3Anext)
+[![Latest release](https://img.shields.io/github/v/release/wihlarkop/sorane)](https://github.com/wihlarkop/sorane/releases/latest)
+[![License](https://img.shields.io/github/license/wihlarkop/sorane)](LICENSE)
 
 Open-source firmware for the [FiiO Snowsky Disc](https://www.fiio.com/disc) music player, with better performance and a longer battery life.
 
@@ -63,8 +68,8 @@ You must have:
 Procedure:
 
 1. Get `discfw-flasher`:
-   - Linux: the packages for [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) and [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
-   - macOS and Windows: the [latest release](https://github.com/olegantonyan/discfw/releases/latest).
+   - Linux: build from `flasher-app/` or check releases; upstream `discfw` Linux packages (not Sorane Next builds) are on [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) and [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
+   - macOS and Windows: the [latest release](https://github.com/wihlarkop/sorane/releases/latest).
 2. Get the image `discfw-VERSION.squashfs` from the latest release. Alternatively, the flasher can download the latest image.
 3. Start `discfw-flasher`.
 4. Choose **Install**. Select **Use an image file (*.squashfs)** and choose the image, or select **Download the newest image from GitHub**, select **Stable** and click **Download**.
@@ -85,7 +90,7 @@ discfw-flasher install --latest
 
 The command waits for the player in mask-ROM mode. Do steps 5–8. To write an image file, use `discfw-flasher install discfw-VERSION.squashfs`.
 
-Nightly builds have the newest changes from `master`. Refer to [Nightly builds](docs/DEVELOPMENT.md#nightly-builds).
+Nightly builds have the newest changes from `next` (when enabled). Refer to [Nightly builds](docs/DEVELOPMENT.md#nightly-builds).
 
 USB access:
 

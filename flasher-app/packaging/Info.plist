@@ -7,7 +7,7 @@
 	<key>CFBundleIconFile</key>
 	<string>icon</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.olegantonyan.discfw-flasher</string>
+	<string>io.github.wihlarkop.sorane-flasher</string>
 	<key>CFBundleName</key>
 	<string>discfw flasher</string>
 	<key>CFBundlePackageType</key>

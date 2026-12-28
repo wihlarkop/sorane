@@ -29,7 +29,7 @@ After a full write:
 Each task writes only the system partition (`mtd2`). The flasher never writes the boot loader, the kernels or the
 recovery system. If a write fails, do the write again in mask-ROM mode.
 
-The macOS and Windows binaries and the discfw image `discfw-VERSION.squashfs` are in the [latest release](https://github.com/olegantonyan/discfw/releases/latest). For Linux, refer to [packages](#linux-packages). For nightly builds, refer to [DEVELOPMENT.md](../docs/DEVELOPMENT.md#nightly-builds).
+The macOS and Windows binaries and the image `discfw-VERSION.squashfs` are in the [latest release](https://github.com/wihlarkop/sorane/releases/latest) (note: Sorane Next pre-releases are **unsigned** until `#75` detached signature verification is implemented). The OmniPackage badges above and [packages](#linux-packages) below point to upstream `discfw-flasher` repositories, not Sorane Next builds. For nightly builds, refer to [DEVELOPMENT.md](../docs/DEVELOPMENT.md#nightly-builds).
 
 ## Commands
 

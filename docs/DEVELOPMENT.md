@@ -72,8 +72,8 @@ sudo apt install build-essential bc bzip2 cpio curl file git patch perl python3 
 If you have only Docker or Podman, refer to [Build in a container](#build-in-a-container).
 
 ```
-git clone https://github.com/olegantonyan/discfw.git
-cd discfw
+git clone https://github.com/wihlarkop/sorane.git
+cd sorane
 make
 ```
 
@@ -155,20 +155,20 @@ A PC build and a container build cannot use the same `output/` (or `output-mainl
 - It does a check of the image with a command-line build of the flasher for Linux.
 - It builds the Linux 7.4 image (`MAINLINE=1`), except for a release. That image stays in the artifacts of the run.
 
-On each push to `master`, the result replaces the [nightly release](https://github.com/olegantonyan/discfw/releases/tag/nightly). The release contains the image `discfw-DATE-COMMIT.squashfs`, the flasher files and `sha256sums.txt`. The image is the `rootfs.squashfs` of the build. Its date and commit come from its `/etc/discfw-release`.
+On each manual dispatch with `publish_nightly` enabled (and `vars.ENABLE_RELEASE == 'true'`), the result replaces the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly). The release contains the image `discfw-DATE-COMMIT.squashfs`, the flasher files and `sha256sums.txt`. The image is the `rootfs.squashfs` of the build. Its date and commit come from its `/etc/discfw-release`.
 
-The workflow also runs on each pull request, with an image from the commit of the pull request. You can also start it manually on any branch: Actions → build → Run workflow, or `gh workflow run build.yml --ref BRANCH`. For these runs, the files stay in the artifacts of the run, and the release does not change. GitHub keeps `dl/` and ccache in its cache between runs. A push or a pull request that changes only `*.md` files and `docs/` starts no build and no tests.
+The workflow also runs manually on any branch: Actions → build → Run workflow, or `gh workflow run build.yml --ref BRANCH`. For these runs, the files stay in the artifacts of the run, and the release does not change. GitHub keeps `dl/` and ccache in its cache between runs.
 
-`.github/workflows/flasher-packages.yml` builds the Linux packages of the flasher with [omnipackage](https://omnipackage.org) (`flasher-app/.omnipackage/`). It builds them for each configured distribution, for x86_64 and aarch64. It publishes them to the [nightly package repository](https://repositories.omnipackage.org/discfw-flasher/nightly/install.html). It runs on each push to `master` that changes `flasher-app/` (not only `*.md` files), or manually. Its `.env` file (signing key, storage credentials) comes from the `OMNIPACKAGE_DOTENV` secret.
+`.github/workflows/flasher-packages.yml` (inherited from upstream `discfw`) is disabled for automatic triggers on Sorane Next and requires manual `workflow_dispatch` with `vars.ENABLE_RELEASE == 'true'`. It configures Linux package builds with [omnipackage](https://omnipackage.org) (`flasher-app/.omnipackage/`). Its `.env` file (signing key, storage credentials) comes from the `OMNIPACKAGE_DOTENV` secret.
 
 ### Releases
 
-The firmware version is in the file `VERSION`. To make a release, set the version in `VERSION` and the date of its section in `CHANGELOG.md`. Then publish a release on GitHub: Releases → Draft a new release. Make a new tag on `master` with the same version, for example `1.0.0`. The build does not read the tag. Copy the section from `CHANGELOG.md` into the release notes.
+The firmware version is in the file `VERSION`. To make a release, set the version in `VERSION` and the date of its section in `CHANGELOG.md`. Then publish a release on GitHub: Releases → Draft a new release. Make a new tag on `next` with the same version, for example `1.0.0`. The build does not read the tag. Copy the section from `CHANGELOG.md` into the release notes.
 
-When you publish the release, both workflows start:
+When you publish the release (with `vars.ENABLE_RELEASE == 'true'`), `build.yml` starts:
 
 - `build.yml` builds the image with the version from `VERSION`, and the flasher app for macOS and Windows from the same commit. It adds these files and `sha256sums.txt` to the release. This takes approximately 40 minutes. Until then, the flasher app ignores the release, because it has no image.
-- `flasher-packages.yml` publishes the Linux packages of the flasher app to the [stable package repository](https://repositories.omnipackage.org/discfw-flasher/stable/install.html).
+- `flasher-packages.yml` (upstream Linux package publishing) is **not** triggered automatically on Sorane Next.
 
 Only a build with `DISCFW_RELEASE=1` reads `VERSION`. `build.yml` sets this variable for a published release. All other builds are nightly builds:
 
@@ -195,10 +195,10 @@ A version that you release must read the data in `/usr/data/discfw` of the previ
 
 ### Nightly builds
 
-Each push to `master` makes a nightly build. Nightly builds have the newest changes, before a release.
+In Sorane Next, nightly builds are produced only when triggered manually on `next` (with `publish_nightly` enabled and `vars.ENABLE_RELEASE == 'true'`).
 
-- The image `discfw-DATE-COMMIT.squashfs` and the flasher app for macOS and Windows are in the [nightly release](https://github.com/olegantonyan/discfw/releases/tag/nightly).
-- The Linux packages of the flasher app are in the nightly package repositories for [x86_64](https://repositories.omnipackage.org/discfw-flasher/nightly/install.html) and [aarch64](https://repositories.omnipackage.org/discfw-flasher/nightly-aarch64/install.html). Use them in place of the stable repositories.
+- The image `discfw-DATE-COMMIT.squashfs` and the flasher app for macOS and Windows are in the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly) (when published).
+- Upstream `discfw` Linux packages (not Sorane Next builds) remain at the upstream OmniPackage repositories.
 - To download the newest nightly image in the flasher app, select **Download the newest image from GitHub**, select **Nightly** and click **Download**.
 - In a terminal, use `--nightly` in place of the image file: `discfw-flasher install --nightly` or `discfw-flasher update --nightly`.
 

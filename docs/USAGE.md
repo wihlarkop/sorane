@@ -272,7 +272,7 @@ The player can download and install new versions from GitHub. It sends no reques
 2. Go to Settings → About and tap **Version**.
 3. Select the **Channel**:
    - **Stable**: releases. The player shows a release only if its version is newer than the installed version.
-   - **Nightly**: the newest build of `master`. The player shows it only if it is newer than the installed build.
+   - **Nightly**: the newest build of `next`. The player shows it only if it is newer than the installed build. (In Sorane Next, OTA is currently disabled pending `#75` signing.)
 4. Tap **Check for updates**. If there is a newer version, the player asks you to install it. After a check, the Version row on the About page shows "Update available" until you change the channel or restart the player.
    - **What's new** (in that question and on the Version page) shows the changelog of the new version, as it is on GitHub. If GitHub has no changelog for that version, the button is not shown.
 5. Tap **Install**. The battery must be at more than 40 %, or USB must be connected.
@@ -304,7 +304,7 @@ On the player: `discfw ota status | check | install | cancel`.
   - The USB shell does not ask for it.
 - **Keys:** there are 3 ways to add a key:
   - After you set the SSH password, run `ssh-copy-id -o AddressFamily=inet root@snowsky-disk-XXXX.local`.
-  - Put the public key file, for example `id_ed25519.pub`, into the folder `SSH` on the microSD card. When the player mounts the microSD card, it adds all new keys from that folder. The player does not remove keys. To remove a key, delete its file from the microSD card. Then delete its line from `/usr/data/discfw/ssh/root/authorized_keys`.
+  - Put the public key file, for example `id_ed25519.pub`, into the folder `SSH` on the microSD card. In Sorane Next, SD key auto-import is **disabled by default** for safety; create `/usr/data/discfw/ssh/allow-sd-import` (or run `ssh-import --force`) to allow importing keys from `/media/sd/SSH/`. Once enabled, the player adds new keys when the card mounts and does not remove keys. To remove a key, delete its file from the microSD card. Then delete its line from `/usr/data/discfw/ssh/root/authorized_keys`.
   - On the PC, run `scripts/disc-ssh-key [PUBKEY]` over USB. The default key is `~/.ssh/id_ed25519.pub`, `id_ecdsa.pub` or `id_rsa.pub`.
 - SFTP starts in `/root`. There are links to the microSD card (`sd`) and to the settings and state (`discfw`).
 - With kio-zeroconf, KDE Dolphin shows the player under Network. On openSUSE, the package is `kdnssd`.
@@ -312,7 +312,7 @@ On the player: `discfw ota status | check | install | cancel`.
 
 ## MPD
 
-- MPD listens on TCP port 6600 and on `/run/mpd.sock`. `net.mpd` controls the TCP port. `net.mpd_password` sets an optional password.
+- MPD listens on `/run/mpd.sock` locally, and optionally on TCP port 6600. `net.mpd` controls the TCP port and **defaults to off (`0`)** in Sorane Next (local Unix socket only until enabled). `net.mpd_password` sets an optional password.
 - Any MPD client can control the player.
 - The volume is the MPD volume, and all clients control it. `audio.dac_range` (dB) and `audio.vol_max` map it to the DAC.
 - The player keeps a separate volume for each output, each set of Bluetooth headphones and each external USB DAC.

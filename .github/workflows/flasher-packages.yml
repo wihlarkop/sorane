@@ -1,18 +1,25 @@
+# Upstream discfw Linux package publishing workflow.
+# Disabled for automatic triggers on Sorane Next: requires manual
+# workflow_dispatch AND repository variable ENABLE_RELEASE == 'true'
+# (keep unset/false until Sorane signing and package channels are configured).
+
 name: flasher packages
 
 on:
-  push:
-    branches: [master]
-    paths: ["flasher-app/**", "flasher-app/.omnipackage/**", "!flasher-app/**.md", ".github/workflows/flasher-packages.yml"]
-  release:
-    types: [published]
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Package channel to publish (requires vars.ENABLE_RELEASE == 'true')"
+        type: choice
+        options: [nightly, stable]
+        default: nightly
 
 env:
-  CHANNEL: ${{ github.event_name == 'release' && 'stable' || 'nightly' }}
+  CHANNEL: ${{ inputs.channel || 'nightly' }}
 
 jobs:
   distros:
+    if: github.event_name == 'workflow_dispatch' && vars.ENABLE_RELEASE == 'true'
     runs-on: ubuntu-latest
     outputs:
       distros: ${{ steps.list.outputs.distros }}
@@ -27,6 +34,7 @@ jobs:
 
   release:
     needs: distros
+    if: github.event_name == 'workflow_dispatch' && vars.ENABLE_RELEASE == 'true'
     strategy:
       fail-fast: false
       matrix:

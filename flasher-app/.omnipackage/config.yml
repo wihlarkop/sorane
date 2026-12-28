@@ -1,3 +1,6 @@
+# Inherited from upstream discfw; automated publishing is disabled on Sorane Next
+# (see .github/workflows/flasher-packages.yml). package_name remains
+# "discfw-flasher" to match packaging/discfw-flasher.desktop and the Cargo binary.
 version_extractors:
   - name: nightly
     provider: shell
@@ -13,7 +16,7 @@ version_extractors:
 common: &common
   package_name: discfw-flasher
   maintainer: "Oleg Antonyan <oleg.b.antonyan@gmail.com>"
-  homepage: https://github.com/olegantonyan/discfw
+  homepage: https://github.com/wihlarkop/sorane
   summary: Installs discfw on the FiiO Snowsky Disc
   description: Installs discfw, an open firmware, on the FiiO Snowsky Disc, updates it, or restores the stock firmware. Window or command line.
   COMMIT: "${GITHUB_SHA}"
@@ -34,7 +37,7 @@ repositories:
     provider: s3
     gpg_private_key_base64: "${GPG_PRIVATE_KEY_BASE64}"
     <<: *common
-    description: "Builds from the master branch"
+    description: "Builds from the next branch"
     retain_packages: 3
     s3:
       <<: *r2
@@ -44,7 +47,7 @@ repositories:
     provider: s3
     gpg_private_key_base64: "${GPG_PRIVATE_KEY_BASE64}"
     <<: *common
-    description: "Builds from the master branch (aarch64)"
+    description: "Builds from the next branch (aarch64)"
     retain_packages: 3
     s3:
       <<: *r2
