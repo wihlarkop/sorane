@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <stdio.h>
@@ -107,7 +108,7 @@ lv_obj_t *ui_text_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, v
 		lv_obj_set_style_text_color(l, ui_color_on_accent(), 0);
 	}
 	lv_obj_set_style_text_font(l, app.font.m, 0);
-	lv_label_set_text(l, text);
+	lv_label_set_text(l, tr(text));
 	lv_obj_center(l);
 	if (cb)
 		lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
@@ -146,7 +147,7 @@ void ui_toast(const char *text)
 		lv_obj_set_style_max_width(toast, 250, 0);
 		lv_obj_set_clickable(toast, false);
 	}
-	lv_label_set_text(toast, text);
+	lv_label_set_text(toast, tr(text));
 	toasts++;
 	lv_obj_set_width(toast, LV_SIZE_CONTENT);
 	lv_obj_align(toast, LV_ALIGN_BOTTOM_MID, 0, -46);
@@ -473,7 +474,7 @@ static int text_width(const lv_font_t *f, const char *s)
 
 static int button_width(const char *a, const char *b)
 {
-	return LV_MAX(110, LV_MAX(text_width(app.font.m, a), text_width(app.font.m, b)) + 32);
+	return LV_MAX(110, LV_MAX(text_width(app.font.m, tr(a)), text_width(app.font.m, tr(b))) + 32);
 }
 
 static void dialog_button(struct modal *m, const char *text, int result, int w, int x, int y, bool grey)
@@ -538,7 +539,7 @@ static struct modal *question(const char *kind, const char *text, int y, int wid
 	char wrapped[512];
 	lv_obj_t *l;
 
-	snprintf(wrapped, sizeof(wrapped), "%s", text);
+	snprintf(wrapped, sizeof(wrapped), "%s", tr(text));
 	wrap_at_spaces(wrapped, app.font.l, width);
 	l = ui_label(m->root, app.font.l, wrapped);
 	snprintf(m->title, sizeof(m->title), "%s", text);

@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -105,7 +106,7 @@ static void root_row(void *ctx, int idx, struct vrow *r)
 {
 	(void)ctx;
 	r->icon = pages[idx].icon;
-	snprintf(r->text, sizeof(r->text), "%s", pages[idx].title);
+	snprintf(r->text, sizeof(r->text), "%s", tr(pages[idx].title));
 }
 
 static void root_click(void *ctx, int idx)
@@ -118,7 +119,7 @@ static const struct vlist_ops root_ops = { .count = root_count, .row = root_row,
 
 static lv_obj_t *root_create(void *arg)
 {
-	lv_obj_t *scr = ui_screen("Settings", NULL), *list;
+	lv_obj_t *scr = ui_screen(tr("Settings"), NULL), *list;
 
 	(void)arg;
 	list = vlist_create(scr, &root_ops, NULL);
@@ -160,7 +161,7 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 
 	switch (d->type) {
 	case SET_BOOL:
-		snprintf(out, len, "%s", v[0] == '1' ? "On" : "Off");
+		snprintf(out, len, "%s", tr(v[0] == '1' ? "On" : "Off"));
 		break;
 	case SET_INT:
 		if (!strcmp(v, "0") && !strcmp(d->key, "play.crossfade"))
@@ -173,6 +174,11 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 	case SET_ENUM:
 		if (!set_choice_label(d, set_choice_index(d, v), out, len))
 			snprintf(out, len, "%s", v);
+		else if (strcmp(d->key, "ui.language")) {
+			char buf[160];
+			snprintf(buf, sizeof(buf), "%s", tr(out));
+			snprintf(out, len, "%s", buf);
+		}
 		break;
 	case SET_STR:
 		snprintf(out, len, "%s", strstr(d->key, "password") && v[0] ? "••••" : v[0] ? v : "(empty)");
@@ -654,7 +660,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 
 	switch (s->kind) {
 	case R_SET:
-		snprintf(r->text, sizeof(r->text), "%s", set_defs[s->def].label);
+		snprintf(r->text, sizeof(r->text), "%s", tr(set_defs[s->def].label));
 		if (!strcmp(set_defs[s->def].key, "time.zone"))
 			snprintf(r->sub, sizeof(r->sub), "%s", set_get("time.zone"));
 		else
@@ -666,7 +672,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 		r->disabled = !set_needs_met(&set_defs[s->def]);
 		break;
 	case R_INFO:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		r->dim = true;
 		break;
 	case R_KV:
@@ -679,7 +685,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 		break;
 	case R_ACTION:
 	case R_PAGE:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		r->icon = LV_SYMBOL_RIGHT;
 		r->active = s->accent;
@@ -767,13 +773,18 @@ static void edit_setting(const struct set_def *d)
 		for (int i = 0; i < n; i++) {
 			labels[i] = malloc(96);
 			set_choice_label(d, i, labels[i], 96);
+			if (strcmp(d->key, "ui.language")) {
+				char *translated = strdup(tr(labels[i]));
+				free(labels[i]);
+				labels[i] = translated;
+			}
 		}
 		if (!strcmp(d->key, "ui.accent")) {
 			swatches = calloc(n, sizeof(*swatches));
 			for (int i = 0; i < n; i++)
 				swatches[i] = accent_color(i);
 		}
-		ui_pick_swatches(d->label, (const char *const *)labels, swatches, n, set_get_enum(d->key), enum_picked, (void *)d);
+		ui_pick_swatches(tr(d->label), (const char *const *)labels, swatches, n, set_get_enum(d->key), enum_picked, (void *)d);
 		for (int i = 0; i < n; i++)
 			free(labels[i]);
 		free(labels);
@@ -1073,7 +1084,7 @@ static lv_obj_t *page_create(void *arg)
 	struct spage *p = calloc(1, sizeof(*p));
 
 	snprintf(p->id, sizeof(p->id), "%s", (const char *)arg);
-	p->scr = ui_screen(page_title(p->id), NULL);
+	p->scr = ui_screen(tr(page_title(p->id)), NULL);
 	lv_obj_set_user_data(p->scr, p);
 	p->list = vlist_create(p->scr, &page_ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <string.h>
 
@@ -52,7 +53,7 @@ static lv_obj_t *create(void *arg)
 		icon = ui_label(b, app.font.icon, tiles[i].sym);
 		lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 4);
 		lv_obj_set_style_text_color(icon, app.accent, 0);
-		label = ui_label(b, app.font.s, tiles[i].label);
+		label = ui_label(b, app.font.s, tr(tiles[i].label));
 		if (!ui_theme_is_default())
 			lv_obj_set_style_text_color(label, ui_color_text(), 0);
 		lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -2);
