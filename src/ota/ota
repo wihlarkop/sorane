@@ -8,7 +8,7 @@ MNT=$R/ota.mnt
 NOTES=$R/ota.changelog.md
 MAX=100663296
 NOTES_MAX=262144
-REQUIRED="linuxrc sbin/init etc/inittab etc/discfw-release usr/sbin/discflash usr/sbin/discreset usr/libexec/discfw/ota etc/init.d/S99ota"
+REQUIRED="linuxrc sbin/init etc/inittab etc/discfw-release usr/sbin/discflash usr/sbin/discreset usr/libexec/discfw/ota usr/libexec/discfw/sorane-verify etc/init.d/S99ota"
 set -f
 
 log() { logger -t ota "$*" 2>/dev/null; }
@@ -18,8 +18,10 @@ sha_of() { set -- $(nice -n 10 sha256sum "$1" 2>/dev/null); echo "$1"; }
 marker() { sed -n "s/^$1 //p" $B/ota 2>/dev/null; }
 phase() { echo "$1 blocks=$((($(size_of $B/rootfs.sqfs) + 131071) / 131072))${2:+ $2}" > $R/ota.installing.new && mv $R/ota.installing.new $R/ota.installing; }
 
+VERIFY=${DISC_OTA_VERIFY:-/usr/libexec/discfw/sorane-verify}
 TEST= ON_FAIL=
-[ -s $R/ota.url ] && TEST=1
+# Another server, over plain HTTP: only for the PC tests, whose verifier is built to say so.
+[ -s $R/ota.url ] && $VERIFY dev 2> /dev/null && TEST=1
 
 base_url() {
 	if [ -n "$TEST" ]; then
@@ -70,9 +72,22 @@ channel_path() {
 	esac
 }
 
-parse_manifest() {
-	NAME= SHA= SIZE= BUILT= COMMIT= VERSION=
-	for f in $(dd if="$1" bs=1024 count=1 2> /dev/null | head -n 1 | tr -d '\r'); do
+installed_seq() {
+	n=$(sed -n 's/^seq //p' "${DISC_RELEASE:-/etc/discfw-release}" 2> /dev/null)
+	echo "${n:-0}"
+}
+
+# Only a manifest signed by a key of the root file system sets these.
+trusted_manifest() {
+	NAME= SHA= SIZE= BUILT= COMMIT= VERSION= SEQ=
+	fields=$($VERIFY "$1" "$(installed_seq)" 2> $R/ota.verify)
+	rc=$?
+	if [ $rc != 0 ] || [ -z "$fields" ]; then
+		log "manifest refused: $(tail -n 1 $R/ota.verify 2> /dev/null)"
+		[ $rc = 3 ] && return 3
+		return 1
+	fi
+	for f in $fields; do
 		case $f in
 		name=*) NAME=${f#name=} ;;
 		sha256=*) SHA=${f#sha256=} ;;
@@ -80,29 +95,31 @@ parse_manifest() {
 		built=*) BUILT=${f#built=} ;;
 		commit=*) COMMIT=${f#commit=} ;;
 		version=*) VERSION=${f#version=} ;;
+		seq=*) SEQ=${f#seq=} ;;
 		esac
 	done
-	echo "$NAME" | grep -qE '^discfw-[0-9A-Za-z.-]+\.squashfs$' &&
-		echo "$SHA" | grep -qE '^[0-9a-f]{64}$' &&
-		echo "$SIZE" | grep -qE '^[0-9]{1,9}$' && [ "$SIZE" -gt 0 ] && [ "$SIZE" -le $MAX ] &&
-		echo "$BUILT" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' &&
-		echo "$COMMIT" | grep -qE '^[0-9a-f]{7,40}(-dirty)?$' &&
-		{ [ -z "$VERSION" ] || echo "$VERSION" | grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$'; }
+	[ -n "$NAME" ] && [ -n "$SHA" ] && [ "${SIZE:-0}" -gt 0 ] && [ "$SIZE" -le $MAX ]
 }
 
 manifest() {
-	tmp=$R/ota.manifest.$$
+	MANIFEST=$R/ota.manifest.$$
 	wait_clock
-	get "$URL/$(channel_path "$1")/ota.txt" $tmp
+	LIMIT=4096
+	get "$URL/$(channel_path "$1")/ota.txt" $MANIFEST
 	rc=$?
+	LIMIT=
 	if [ $rc != 0 ]; then
-		rm -f $tmp
+		rm -f $MANIFEST
 		fail "$(kind $rc)"
 	fi
-	parse_manifest $tmp
+	trusted_manifest $MANIFEST
 	rc=$?
-	rm -f $tmp
-	[ $rc = 0 ] || fail net
+	[ $rc = 0 ] || rm -f $MANIFEST
+	case $rc in
+	0) ;;
+	3) fail older ;;
+	*) fail sign ;;
+	esac
 }
 
 release_line() { echo "discfw $BUILT $COMMIT${VERSION:+ $VERSION}"; }
@@ -152,6 +169,7 @@ cmd_fetch() {
 	[ -n "$URL" ] || fail off
 	rm -f $NOTES $NOTES.part
 	manifest "$1"
+	rm -f $MANIFEST
 	notes=0
 	fetch_notes && notes=1
 	echo "release name=$NAME sha256=$SHA size=$SIZE built=$BUILT commit=$COMMIT version=$VERSION notes=$notes"
@@ -160,7 +178,7 @@ cmd_fetch() {
 cleanup_download() {
 	[ -n "$CURL" ] && kill "$CURL" 2> /dev/null
 	grep -q " $MNT " /proc/mounts && umount $MNT
-	rm -f $B/ota.part $B/ota.new
+	rm -f $B/ota.part $B/ota.new $B/ota.txt.new $MANIFEST
 }
 
 cmd_download() {
@@ -169,11 +187,11 @@ cmd_download() {
 	lock -n
 	on_our_trial || [ -n "$(root_loop)" ] && fail trial
 	manifest "$1"
-	[ "$SHA" = "$2" ] || fail changed
+	[ "$SHA" = "$2" ] || { rm -f $MANIFEST; fail changed; }
 	trap cleanup_download EXIT
 	trap 'exit 1' INT TERM
 	ON_FAIL=cleanup_download
-	rm -f $B/ota.part $B/ota.new $B/ota $B/try $B/rootfs.sqfs $B/rootfs.sqfs.new
+	rm -f $B/ota.part $B/ota.new $B/ota $B/ota.txt $B/try $B/rootfs.sqfs $B/rootfs.sqfs.new
 	avail=$(df -k $S | awk 'END { print $(NF - 2) }')
 	need=$((SIZE / 1024 + 2048))
 	[ "${avail:-0}" -ge $need ] || fail space "need=$((need / 1024 + 1))"
@@ -207,16 +225,20 @@ cmd_download() {
 			[ -e "$MNT/$f" ] || { umount $MNT; fail old; }
 		done
 		line=$(head -n 1 $MNT/etc/discfw-release)
+		seq=$(sed -n 's/^seq //p' $MNT/etc/discfw-release)
 		umount $MNT
-		[ "$line" = "$(release_line)" ] || fail image
+		[ "$line" = "$(release_line)" ] && [ "${seq:-0}" = "$SEQ" ] || fail image
 	fi
 	printf 'sha256 %s\nrelease %s\ntries 0\n' "$SHA" "$(release_line)" > $B/ota.new
+	cp $MANIFEST $B/ota.txt.new
+	mv $B/ota.txt.new $B/ota.txt
 	mv $B/ota.new $B/ota
 	mv $B/ota.part $B/rootfs.sqfs
 	touch $B/try
 	sync
 	trap - EXIT
 	ON_FAIL=
+	rm -f $MANIFEST
 	log "armed $(release_line)"
 	echo ready
 }
@@ -277,14 +299,25 @@ cmd_finish() {
 		/usr/sbin/discreset --disarm
 		log "new image did not start cleanly"
 		result start
-		rm -f $B/try $B/rootfs.sqfs $B/ota
+		rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
 		reboot_now
 	fi
 	/usr/sbin/discreset --disarm
 	if ! battery_ok; then
 		result battery
-		rm -f $B/try $B/rootfs.sqfs $B/ota
+		rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
 		reboot_now
+	fi
+	# Once a write began the NAND may be half written and this copy is the only one that starts: never drop it then.
+	if [ -z "$(marker writing)" ]; then
+		if ! trusted_manifest $B/ota.txt || [ "$SHA" != "$(marker sha256)" ] || [ "$(size_of $B/rootfs.sqfs)" != "$SIZE" ]; then
+			log "the update is not signed by a trusted key; not writing it"
+			result start
+			rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
+			reboot_now
+		fi
+		echo "writing 1" >> $B/ota
+		sync
 	fi
 	phase write
 	while :; do
@@ -312,10 +345,10 @@ nand_result() {
 	rel=$(marker release)
 	if [ "$(head -n 1 /etc/discfw-release)" = "$rel" ]; then
 		result ok
-		rm -f $B/try $B/rootfs.sqfs $B/ota
+		rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
 	elif [ "$(marker tries)" -ge 3 ] 2> /dev/null; then
 		result write
-		rm -f $B/try $B/rootfs.sqfs $B/ota
+		rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
 	elif [ -e $B/rootfs.sqfs ] && [ "$(sha_of $B/rootfs.sqfs)" = "$(marker sha256)" ]; then
 		dmesg > $S/ota.log 2> /dev/null
 		if [ -e $B/try ] && [ -z "$(marker retried)" ]; then
@@ -324,7 +357,7 @@ nand_result() {
 			reboot_now
 		fi
 		result start
-		rm -f $B/try $B/rootfs.sqfs $B/ota
+		rm -f $B/try $B/rootfs.sqfs $B/ota $B/ota.txt
 	else
 		rm -f $B/ota $R/ota.installing
 		notify

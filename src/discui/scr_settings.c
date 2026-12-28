@@ -361,6 +361,10 @@ static const char *ota_status(void)
 	}
 	if (!strcmp(e, "sha"))
 		return "Download damaged; try again";
+	if (!strcmp(e, "sign"))
+		return "Refused: not signed by Sorane";
+	if (!strcmp(e, "older"))
+		return "Refused: older than this version";
 	if (!strcmp(e, "changed"))
 		return "The release changed; check again";
 	if (!strcmp(e, "image"))
