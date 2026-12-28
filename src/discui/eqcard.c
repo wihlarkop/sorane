@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 #include <unistd.h>
 
 static char selected[EQ_ID_MAX];
@@ -64,13 +63,14 @@ static void export_run(bool replace)
 	if (close(fd) && !err) err = errno;
 	fd = -1;
 	if (!err) {
-		if (replace) {
-			struct stat st;
-			if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) && !S_ISREG(st.st_mode)) err = EINVAL;
-			else if (renameat(dir, tmp, dir, name)) err = errno;
-		} else if (syscall(SYS_renameat2, dir, tmp, dir, name, 1)) err = errno;
+		struct stat st;
+		if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW)) {
+			if (!S_ISREG(st.st_mode)) err = EINVAL;
+			else if (!replace) err = EEXIST;
+		} else if (errno != ENOENT) err = errno;
+		if (!err && renameat(dir, tmp, dir, name)) err = errno;
 	}
-	unlinkat(dir, tmp, 0);
+	if (err) unlinkat(dir, tmp, 0);
  done:
 	if (dir >= 0) close(dir);
 	card_restore(remounted);
