@@ -4,7 +4,7 @@
  */
 #include <sorane/runtime.h>
 
-#include "dts_detect.h"
+#include <sorane/dts_detect.h>
 
 #include <stdio.h>
 #include <string.h>

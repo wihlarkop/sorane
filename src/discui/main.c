@@ -1,4 +1,5 @@
 #include "app.h"
+#include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
 
@@ -110,6 +111,7 @@ static void on_wake(int fd, short revents, void *ctx)
 	cover_poll();
 	lyrics_poll();
 	plimport_poll();
+	dtsguard_poll();
 }
 
 static void owner_deleted(lv_event_t *e)

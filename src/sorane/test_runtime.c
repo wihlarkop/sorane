@@ -6,7 +6,7 @@
  */
 #include <sorane/runtime.h>
 
-#include "dts_detect.h"
+#include <sorane/dts_detect.h>
 
 #include <stdint.h>
 #include <stdio.h>

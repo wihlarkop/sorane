@@ -1,4 +1,4 @@
-#include "dts_detect.h"
+#include <sorane/dts_detect.h>
 
 #include <math.h>
 #include <stdint.h>

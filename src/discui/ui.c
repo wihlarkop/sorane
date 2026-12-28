@@ -138,6 +138,10 @@ void ui_toast(const char *text)
 	lv_obj_set_width(toast, LV_SIZE_CONTENT);
 	lv_obj_align(toast, LV_ALIGN_BOTTOM_MID, 0, -46);
 	lv_obj_set_hidden(toast, false);
+	lv_obj_update_layout(toast);
+	/* a wrapped label only gets its full height with a fixed width */
+	if (lv_obj_get_width(toast) >= 250)
+		lv_obj_set_width(toast, 250);
 	lv_obj_move_foreground(toast);
 	if (toast_timer)
 		lv_timer_delete(toast_timer);

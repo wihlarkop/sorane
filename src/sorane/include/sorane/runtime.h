@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-/* Forward declaration from src/sorane/dts_detect.h (include it to inspect). */
+/* Forward declaration from <sorane/dts_detect.h> (include it to inspect). */
 struct sor_dts_result;
 
 /* Policy parameters for fail-closed OTA manifest admission. */
