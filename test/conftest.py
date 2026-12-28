@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from harness.media import ensure_media
+from harness.media import ensure_media, unexpected_media_files
 from harness.stack import OUT, Stack, build_database
 
 PATCHED_MPD = os.environ.get("DISC_PATCHED_MPD") == "1"
@@ -34,7 +34,11 @@ def pytest_runtest_makereport(item, call):
 
 @pytest.fixture(scope="session")
 def media():
-    return ensure_media(os.path.join(OUT, "media"))
+    root = ensure_media(os.path.join(OUT, "media"))
+    yield root
+    unexpected = unexpected_media_files(root)
+    if unexpected:
+        pytest.fail("unexpected files in shared media library:\n" + "\n".join(unexpected), pytrace=False)
 
 
 @pytest.fixture(scope="session")

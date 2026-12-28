@@ -1,10 +1,11 @@
 import fcntl
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 ALBUMS = [
     ("Alpha Band", "Alpha Band", "First Light", "2001", "Rock", "J. Alpha", "flac", 44100,
@@ -121,6 +122,17 @@ def media_key():
     return h.hexdigest()[:16]
 
 
+def media_files(root):
+    return sorted(os.path.relpath(os.path.join(base, name), root)
+                  for base, _, files in os.walk(root) for name in files)
+
+
+def unexpected_media_files(root):
+    with open(os.path.join(os.path.dirname(root), "manifest.json")) as f:
+        generated = set(json.load(f))
+    return sorted(set(media_files(root)) - generated)
+
+
 def ensure_media(cache_dir):
     os.makedirs(cache_dir, exist_ok=True)
     root = os.path.join(cache_dir, media_key())
@@ -131,6 +143,8 @@ def ensure_media(cache_dir):
             tmp = root + ".tmp"
             shutil.rmtree(tmp, ignore_errors=True)
             generate(os.path.join(tmp, "music"))
+            with open(os.path.join(tmp, "manifest.json"), "w") as f:
+                json.dump(media_files(os.path.join(tmp, "music")), f)
             open(os.path.join(tmp, ".done"), "w").close()
             os.rename(tmp, root)
     return os.path.join(root, "music")

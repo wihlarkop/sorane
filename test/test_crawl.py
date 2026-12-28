@@ -4,7 +4,7 @@ import pytest
 
 from harness.crawl import Crawler, Fatal, save
 
-pytestmark = pytest.mark.crawl
+pytestmark = [pytest.mark.crawl, pytest.mark.stack(copy_music=True)]
 
 GOTO = ["folders", "nowplaying", "queue", "playlists", "library", "settings", "wifi", "bluetooth", "eq"]
 PAGES = ["playback", "audio", "display", "lock", "buttons", "power", "power.performance", "power.balanced",
