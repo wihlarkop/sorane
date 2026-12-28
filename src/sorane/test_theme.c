@@ -18,8 +18,8 @@ static void test_presets_and_accents(void)
 	const struct sor_theme_tokens *osd;
 	struct sor_theme_tokens copy;
 
-	assert(sor_theme_preset_count() == 3);
-	assert(sor_theme_preset_at(3) == NULL);
+	assert(sor_theme_preset_count() == 17);
+	assert(sor_theme_preset_at(17) == NULL);
 	assert(sor_theme_preset_find(NULL) == NULL);
 	assert(sor_theme_preset_find("") == NULL);
 	assert(sor_theme_preset_find("nonexistent") == NULL);
@@ -27,9 +27,25 @@ static void test_presets_and_accents(void)
 	dfw = sor_theme_preset_find("discfw-dark");
 	osl = sor_theme_preset_find("opensky-light");
 	osd = sor_theme_preset_find("opensky-dark");
-	assert(dfw && dfw->is_dark);
-	assert(osl && !osl->is_dark);
-	assert(osd && osd->is_dark);
+	assert(dfw && dfw->is_dark && dfw->bg == 0x000000 && dfw->bg_grad_top == 0x000000);
+	assert(osl && !osl->is_dark && osl->bg_grad_top != osl->bg);
+	assert(osd && osd->is_dark && osd->bg_grad_top != osd->bg);
+	assert(sor_theme_preset_find("something-dark") && sor_theme_preset_find("something-dark")->is_dark);
+	assert(sor_theme_preset_find("something-light") && !sor_theme_preset_find("something-light")->is_dark);
+	assert(sor_theme_preset_find("hifi-dark") && sor_theme_preset_find("hifi-light"));
+	assert(sor_theme_preset_find("terminal-dark") && sor_theme_preset_find("terminal-light"));
+	assert(sor_theme_preset_find("bauhaus-dark") && sor_theme_preset_find("bauhaus-light"));
+	assert(sor_theme_preset_find("blueprint-dark") && sor_theme_preset_find("blueprint-light"));
+	assert(sor_theme_preset_find("stone-dark") && sor_theme_preset_find("stone-light"));
+	assert(sor_theme_preset_find("zine-dark") && sor_theme_preset_find("zine-light"));
+
+	/* Only Open Sky presets carry a vertical gradient. */
+	for (size_t i = 0; i < sor_theme_preset_count(); i++) {
+		const struct sor_theme_tokens *t = sor_theme_preset_at(i);
+		bool is_sky = strcmp(t->id, "opensky-light") == 0 ||
+			      strcmp(t->id, "opensky-dark") == 0;
+		assert((t->bg_grad_top != t->bg) == is_sky);
+	}
 
 	assert(dfw->screen_w == 360 && dfw->screen_h == 360);
 	assert(dfw->screen_cx == 180 && dfw->screen_cy == 180);
@@ -61,6 +77,15 @@ static void test_presets_and_accents(void)
 	assert(copy.accent_soft != dfw->accent_soft);
 	assert(copy.accent_soft != copy.accent);
 	assert(copy.accent_soft != copy.surface);
+	assert(sor_color_contrast(copy.on_accent, copy.accent) >= 4.5);
+
+	assert(sor_theme_apply_accent_index(&copy, 7)); /* Amber needs dark text */
+	assert(copy.on_accent == 0x000000U);
+	assert(sor_color_contrast(copy.on_accent, copy.accent) >= 4.5);
+
+	assert(sor_theme_apply_accent_index(&copy, 3)); /* Purple needs white text */
+	assert(copy.on_accent == 0xFFFFFFU);
+	assert(sor_color_contrast(copy.on_accent, copy.accent) >= 4.5);
 }
 
 static void test_wcag_contrast(void)
@@ -73,18 +98,22 @@ static void test_wcag_contrast(void)
 	assert(fabs(sor_color_contrast(0x777777, 0x777777) - 1.0) < 1e-6);
 
 	/* Every built-in preset must meet WCAG AA (4.5:1) for primary and muted text
-	 * on bg and surface. */
+	 * on bg and surface, and keep on_accent legible over accent. */
 	for (size_t i = 0; i < sor_theme_preset_count(); i++) {
 		const struct sor_theme_tokens *t = sor_theme_preset_at(i);
 		double cp_bg = sor_color_contrast(t->text_primary, t->bg);
 		double cp_sf = sor_color_contrast(t->text_primary, t->surface);
 		double cm_bg = sor_color_contrast(t->text_muted, t->bg);
 		double cm_sf = sor_color_contrast(t->text_muted, t->surface);
+		double co_ac = sor_color_contrast(t->on_accent, t->accent);
 
 		assert(cp_bg >= 4.5);
 		assert(cp_sf >= 4.5);
 		assert(cm_bg >= 4.5);
 		assert(cm_sf >= 4.5);
+		assert(co_ac >= 4.0);
+		assert(t->text_faint != t->bg);
+		assert(t->text_faint != t->surface);
 	}
 }
 

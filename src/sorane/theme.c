@@ -24,150 +24,229 @@ static const struct sor_theme_accent DISCUI_ACCENTS[] = {
 
 /*
  * Built-in English-first presets.
- * Open Sky colors are taken from Sorane's PRESET_OPEN_SKY_DARK and
- * PRESET_OPEN_SKY_LIGHT (ui/theme_presets.inc) plus DECOR_1 sky zenith.
+ * Open Sky and legacy diskOS preset colors are taken from legacy
+ * ui/theme_presets.inc. Only Open Sky sets bg_grad_top != bg.
  */
+#define SOR_GEOM_FLAT \
+	.radius_compact = 12, .radius_card = 18, .radius_pill = 999, \
+	.space_xs = 4, .space_sm = 8, .space_md = 12, .space_lg = 16, .space_xl = 24, \
+	.font_xs = 13, .font_sm = 16, .font_md = 19, .font_lg = 23, .font_title = 22, .font_clock = 72, \
+	.screen_w = SOR_SCREEN_W, .screen_h = SOR_SCREEN_H, .screen_cx = SOR_SCREEN_CX, .screen_cy = SOR_SCREEN_CY, \
+	.screen_radius = SOR_SCREEN_RADIUS, .safe_margin = SOR_SAFE_MARGIN_DEF, .min_touch_px = SOR_MIN_TOUCH_PX, \
+	.ring_radius = 175, .ring_stroke = 6, .ring_start_deg = 127, .ring_end_deg = 413
+
+#define SOR_GEOM_OPENSKY \
+	.radius_compact = 12, .radius_card = 22, .radius_pill = 999, \
+	.space_xs = 4, .space_sm = 8, .space_md = 12, .space_lg = 16, .space_xl = 24, \
+	.font_xs = 13, .font_sm = 14, .font_md = 16, .font_lg = 20, .font_title = 22, .font_clock = 72, \
+	.screen_w = SOR_SCREEN_W, .screen_h = SOR_SCREEN_H, .screen_cx = SOR_SCREEN_CX, .screen_cy = SOR_SCREEN_CY, \
+	.screen_radius = SOR_SCREEN_RADIUS, .safe_margin = SOR_SAFE_MARGIN_DEF, .min_touch_px = SOR_MIN_TOUCH_PX, \
+	.ring_radius = 166, .ring_stroke = 3, .ring_start_deg = 127, .ring_end_deg = 413
+
 static const struct sor_theme_tokens PRESETS[] = {
 	{
 		.id = "discfw-dark",
 		.label = "discFW Dark",
 		.is_dark = true,
 		.allow_accent_override = true,
-
-		.bg = 0x000000,
-		.bg_grad_top = 0x000000,
-		.surface = 0x1A1A1A,
-		.surface_alt = 0x262626,
-		.border = 0x3A3A3A,
-		.text_primary = 0xFFFFFF,
-		.text_muted = 0xA0A0A0,
-		.accent = 0x009688,
-		.accent_soft = 0x143D39,
-		.danger = 0xFF453A,
-		.warning = 0xFFC400,
-		.ok = 0x4CAF50,
-
-		.radius_compact = 12,
-		.radius_card = 18,
-		.radius_pill = 999,
-		.space_xs = 4,
-		.space_sm = 8,
-		.space_md = 12,
-		.space_lg = 16,
-		.space_xl = 24,
-
-		.font_xs = 13,
-		.font_sm = 16,
-		.font_md = 19,
-		.font_lg = 23,
-		.font_title = 22,
-		.font_clock = 72,
-
-		.screen_w = SOR_SCREEN_W,
-		.screen_h = SOR_SCREEN_H,
-		.screen_cx = SOR_SCREEN_CX,
-		.screen_cy = SOR_SCREEN_CY,
-		.screen_radius = SOR_SCREEN_RADIUS,
-		.safe_margin = SOR_SAFE_MARGIN_DEF,
-		.min_touch_px = SOR_MIN_TOUCH_PX,
-		.ring_radius = 175,
-		.ring_stroke = 6,
-		.ring_start_deg = 127,
-		.ring_end_deg = 413,
+		.bg = 0x000000, .bg_grad_top = 0x000000,
+		.surface = 0x1A1A1A, .surface_alt = 0x262626, .border = 0x383838,
+		.text_primary = 0xFFFFFF, .text_muted = 0x9A9A9A, .text_faint = 0x6A6A6A,
+		.accent = 0x009688, .accent_soft = 0x143D39, .on_accent = 0x000000,
+		.danger = 0xF44336, .warning = 0xFFC107, .ok = 0x4CAF50,
+		SOR_GEOM_FLAT,
 	},
 	{
 		.id = "opensky-light",
 		.label = "Open Sky Light",
 		.is_dark = false,
 		.allow_accent_override = true,
-
-		.bg = 0xF8FCFF,
-		.bg_grad_top = 0x1689D5,
-		.surface = 0xFFFFFF,
-		.surface_alt = 0xEAF6FC,
-		.border = 0xB7D7E8,
-		.text_primary = 0x082E51,
-		.text_muted = 0x315B78,
-		.accent = 0x06628E,
-		.accent_soft = 0xD3EAF5,
-		.danger = 0xC4121E,
-		.warning = 0xA93C00,
-		.ok = 0x1B7A34,
-
-		.radius_compact = 12,
-		.radius_card = 22,
-		.radius_pill = 999,
-		.space_xs = 4,
-		.space_sm = 8,
-		.space_md = 12,
-		.space_lg = 16,
-		.space_xl = 24,
-
-		.font_xs = 13,
-		.font_sm = 14,
-		.font_md = 16,
-		.font_lg = 20,
-		.font_title = 22,
-		.font_clock = 72,
-
-		.screen_w = SOR_SCREEN_W,
-		.screen_h = SOR_SCREEN_H,
-		.screen_cx = SOR_SCREEN_CX,
-		.screen_cy = SOR_SCREEN_CY,
-		.screen_radius = SOR_SCREEN_RADIUS,
-		.safe_margin = SOR_SAFE_MARGIN_DEF,
-		.min_touch_px = SOR_MIN_TOUCH_PX,
-		.ring_radius = 166,
-		.ring_stroke = 3,
-		.ring_start_deg = 127,
-		.ring_end_deg = 413,
+		.bg = 0xF8FCFF, .bg_grad_top = 0x1689D5,
+		.surface = 0xFFFFFF, .surface_alt = 0xEAF6FC, .border = 0xB7D7E8,
+		.text_primary = 0x082E51, .text_muted = 0x315B78, .text_faint = 0x5E7E95,
+		.accent = 0x06628E, .accent_soft = 0xD3EAF5, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_OPENSKY,
 	},
 	{
 		.id = "opensky-dark",
 		.label = "Open Sky Dark",
 		.is_dark = true,
 		.allow_accent_override = true,
-
-		.bg = 0x1C5278,
-		.bg_grad_top = 0x071B42,
-		.surface = 0x103C60,
-		.surface_alt = 0x17476B,
-		.border = 0x43718D,
-		.text_primary = 0xF1FAFF,
-		.text_muted = 0xA2C6D7,
-		.accent = 0x51CEE3,
-		.accent_soft = 0x2B6384,
-		.danger = 0xFF6D65,
-		.warning = 0xFF716E,
-		.ok = 0x34C759,
-
-		.radius_compact = 12,
-		.radius_card = 22,
-		.radius_pill = 999,
-		.space_xs = 4,
-		.space_sm = 8,
-		.space_md = 12,
-		.space_lg = 16,
-		.space_xl = 24,
-
-		.font_xs = 13,
-		.font_sm = 14,
-		.font_md = 16,
-		.font_lg = 20,
-		.font_title = 22,
-		.font_clock = 72,
-
-		.screen_w = SOR_SCREEN_W,
-		.screen_h = SOR_SCREEN_H,
-		.screen_cx = SOR_SCREEN_CX,
-		.screen_cy = SOR_SCREEN_CY,
-		.screen_radius = SOR_SCREEN_RADIUS,
-		.safe_margin = SOR_SAFE_MARGIN_DEF,
-		.min_touch_px = SOR_MIN_TOUCH_PX,
-		.ring_radius = 166,
-		.ring_stroke = 3,
-		.ring_start_deg = 127,
-		.ring_end_deg = 413,
+		.bg = 0x1C5278, .bg_grad_top = 0x071B42,
+		.surface = 0x103C60, .surface_alt = 0x17476B, .border = 0x43718D,
+		.text_primary = 0xF1FAFF, .text_muted = 0xA2C6D7, .text_faint = 0x7BA3B8,
+		.accent = 0x51CEE3, .accent_soft = 0x2B6384, .on_accent = 0x071B42,
+		.danger = 0xFF6D65, .warning = 0xFF716E, .ok = 0x34C759,
+		SOR_GEOM_OPENSKY,
+	},
+	{
+		.id = "something-dark",
+		.label = "Something Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x000000, .bg_grad_top = 0x000000,
+		.surface = 0x0D0D0D, .surface_alt = 0x1F1F1F, .border = 0x2F2F2F,
+		.text_primary = 0xFFFFFF, .text_muted = 0x9A9493, .text_faint = 0x636366,
+		.accent = 0xE63224, .accent_soft = 0x4A1812, .on_accent = 0xFFFFFF,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "something-light",
+		.label = "Something Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xF9F9F9, .bg_grad_top = 0xF9F9F9,
+		.surface = 0xFFFFFF, .surface_alt = 0xE8E8E8, .border = 0xE3E3E3,
+		.text_primary = 0x181818, .text_muted = 0x656565, .text_faint = 0x8A8A8F,
+		.accent = 0xE63224, .accent_soft = 0xFAD9DC, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "hifi-dark",
+		.label = "Hi-Fi Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x15120E, .bg_grad_top = 0x15120E,
+		.surface = 0x1E1A15, .surface_alt = 0x26221D, .border = 0x2E2922,
+		.text_primary = 0xF2E9DC, .text_muted = 0x9C8F80, .text_faint = 0x69696C,
+		.accent = 0xFFA630, .accent_soft = 0x3A2A12, .on_accent = 0x000000,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "hifi-light",
+		.label = "Hi-Fi Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xE6E2DA, .bg_grad_top = 0xE6E2DA,
+		.surface = 0xEFEBE4, .surface_alt = 0xD3CEC4, .border = 0xC5BFB3,
+		.text_primary = 0x1E1B17, .text_muted = 0x5C554C, .text_faint = 0x7F7F84,
+		.accent = 0x854A07, .accent_soft = 0xD8C9B2, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "terminal-dark",
+		.label = "Terminal Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x050A06, .bg_grad_top = 0x050A06,
+		.surface = 0x07100A, .surface_alt = 0x0C1A10, .border = 0x0F3A1E,
+		.text_primary = 0x3DFF7A, .text_muted = 0x1F9F4A, .text_faint = 0x636366,
+		.accent = 0x3DFF7A, .accent_soft = 0x0F3A1E, .on_accent = 0x050A06,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "terminal-light",
+		.label = "Terminal Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xF2EFE4, .bg_grad_top = 0xF2EFE4,
+		.surface = 0xF7F5EE, .surface_alt = 0xE6E2D4, .border = 0xD8D3C2,
+		.text_primary = 0x1B1B1B, .text_muted = 0x55554C, .text_faint = 0x848489,
+		.accent = 0x1B1B1B, .accent_soft = 0xD8D3C2, .on_accent = 0xF2EFE4,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "bauhaus-dark",
+		.label = "Bauhaus Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x111111, .bg_grad_top = 0x111111,
+		.surface = 0x1A1A1A, .surface_alt = 0x1E1E1E, .border = 0x2E2E2E,
+		.text_primary = 0xF5F1E6, .text_muted = 0x9A968C, .text_faint = 0x69696C,
+		.accent = 0xD8412F, .accent_soft = 0x3D1E19, .on_accent = 0xFFFFFF,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "bauhaus-light",
+		.label = "Bauhaus Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xF3EEE2, .bg_grad_top = 0xF3EEE2,
+		.surface = 0xEAE4D6, .surface_alt = 0xE6DFD0, .border = 0xD2CAB8,
+		.text_primary = 0x111111, .text_muted = 0x5E5A52, .text_faint = 0x7F7F84,
+		.accent = 0xC8331F, .accent_soft = 0xE5C7BE, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "blueprint-dark",
+		.label = "Blueprint Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x0B1A2E, .bg_grad_top = 0x0B1A2E,
+		.surface = 0x0F2138, .surface_alt = 0x11243F, .border = 0x1A3558,
+		.text_primary = 0xD9ECFF, .text_muted = 0x6F95BD, .text_faint = 0x6F6F72,
+		.accent = 0x5CC8FF, .accent_soft = 0x1A3558, .on_accent = 0x0B1A2E,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "blueprint-light",
+		.label = "Blueprint Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xF4F8FC, .bg_grad_top = 0xF4F8FC,
+		.surface = 0xFFFFFF, .surface_alt = 0xE2EBF5, .border = 0xC7D7EA,
+		.text_primary = 0x0B2545, .text_muted = 0x516986, .text_faint = 0x8A8A8F,
+		.accent = 0x1565C0, .accent_soft = 0xC7D7EA, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "stone-dark",
+		.label = "Stone Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x1C1F22, .bg_grad_top = 0x1C1F22,
+		.surface = 0x2A2F34, .surface_alt = 0x353B41, .border = 0x40474E,
+		.text_primary = 0xEEF1F4, .text_muted = 0xA3ADB8, .text_faint = 0x7B7B7D,
+		.accent = 0x7FE0B0, .accent_soft = 0x28473C, .on_accent = 0x0E2A1E,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "stone-light",
+		.label = "Stone Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xEFEDE8, .bg_grad_top = 0xEFEDE8,
+		.surface = 0xFFFFFF, .surface_alt = 0xE4E1DA, .border = 0xD6D2C9,
+		.text_primary = 0x2B2F36, .text_muted = 0x5B616D, .text_faint = 0x848489,
+		.accent = 0xBA5538, .accent_soft = 0xE5D0C7, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "zine-dark",
+		.label = "Zine Dark",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x0E0E0E, .bg_grad_top = 0x0E0E0E,
+		.surface = 0x161616, .surface_alt = 0x1B1B1B, .border = 0x2A2A2A,
+		.text_primary = 0xEDEDED, .text_muted = 0x9A9A9A, .text_faint = 0x636366,
+		.accent = 0xFF3DA5, .accent_soft = 0x451A31, .on_accent = 0x000000,
+		.danger = 0xFF453A, .warning = 0xFF5E5B, .ok = 0x34C759,
+		SOR_GEOM_FLAT,
+	},
+	{
+		.id = "zine-light",
+		.label = "Zine Light",
+		.is_dark = false,
+		.allow_accent_override = true,
+		.bg = 0xF1EDE2, .bg_grad_top = 0xF1EDE2,
+		.surface = 0xFFFFFF, .surface_alt = 0xE6E1D3, .border = 0xD6D0BF,
+		.text_primary = 0x111111, .text_muted = 0x555555, .text_faint = 0x848489,
+		.accent = 0xDD0079, .accent_soft = 0xF3CFE1, .on_accent = 0xFFFFFF,
+		.danger = 0xC4121E, .warning = 0xA93C00, .ok = 0x1B7A34,
+		SOR_GEOM_FLAT,
 	},
 };
 
@@ -237,12 +316,17 @@ const struct sor_theme_accent *sor_theme_accent_find(const char *id)
 
 bool sor_theme_apply_accent(struct sor_theme_tokens *tokens, uint32_t accent_rgb24)
 {
+	double c_black, c_white;
+
 	if (!tokens || accent_rgb24 > 0xFFFFFFU)
 		return false;
 	tokens->accent = accent_rgb24;
 	/* Soft tint: 28% accent over surface for dark themes, 18% for light themes. */
 	tokens->accent_soft = blend_rgb24(accent_rgb24, tokens->surface,
 					  tokens->is_dark ? 28U : 18U);
+	c_black = sor_color_contrast(0x000000U, accent_rgb24);
+	c_white = sor_color_contrast(0xFFFFFFU, accent_rgb24);
+	tokens->on_accent = c_black >= c_white ? 0x000000U : 0xFFFFFFU;
 	return true;
 }
 
