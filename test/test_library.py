@@ -11,7 +11,7 @@ from harness.util import until
 pytestmark = pytest.mark.ui
 
 
-ROOT = ["Search…", "Favorites", "Recently played", "Most played", "Artists", "Albums", "Songs", "Genres", "Composers", "Years", "Recently added", "Hi-res", "",
+ROOT = ["Search…", "Favorites", "Recently played", "Most played", "Artists", "Albums", "Cover Flow", "Songs", "Genres", "Composers", "Years", "Recently added", "Hi-res", "",
         "Scan for changes"]
 VIEW_MENU = ["Play", "Shuffle", "Add to queue", "Add to playlist…"]
 ONCE = pytest.mark.stack(settings={"play.order": "once"})

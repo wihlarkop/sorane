@@ -16,7 +16,7 @@
 #define SEARCH_ALBUMS 30
 #define SEARCH_SONGS 100
 
-enum view { V_ROOT, V_SEARCH, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS,
+enum view { V_ROOT, V_SEARCH, V_COVERFLOW, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS,
 	    V_FAVS, V_PLAYED, V_MOST, V_BOOKS };
 enum kind { K_ROOT, K_GAP, K_SCAN, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE };
 
@@ -55,7 +55,7 @@ static const struct {
 } roots[] = {
 	{ "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
 	{ "Most played", V_MOST },  { "Continue listening", V_BOOKS },
-	{ "Artists", V_ARTISTS }, { "Albums", V_ALBUMS },
+	{ "Artists", V_ARTISTS }, { "Albums", V_ALBUMS }, { "Cover Flow", V_COVERFLOW },
 	{ "Songs", V_SONGS },     { "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
 	{ "Years", V_YEARS },     { "Recently added", V_RECENT }, { "Hi-res", V_HIRES },
 };
@@ -394,6 +394,8 @@ static void load(struct lib *l)
 			l->songs = 0;
 		break;
 	}
+	case V_COVERFLOW:
+		break;
 	case V_ARTISTS:
 	case V_GENRES:
 	case V_COMPOSERS:
@@ -585,6 +587,17 @@ static void push_tracks(struct lib *l, const char *album, const char *artist, co
 	push(l, &n);
 }
 
+static void coverflow_selected(void *ctx, const char *album, const char *artist)
+{
+	struct lib *l = ctx;
+	char a[256], b[256];
+
+	snprintf(a, sizeof(a), "%s", album);
+	snprintf(b, sizeof(b), "%s", artist);
+	nav_back();
+	push_tracks(l, a, b, "");
+}
+
 static void play(char *const *uris, int n, int start, bool shuffle, const char *origin)
 {
 	if (!n) {
@@ -698,6 +711,10 @@ static void click(void *ctx, int idx)
 		break;
 	case K_ROOT:
 		n.v = roots[w->i].v;
+		if (n.v == V_COVERFLOW) {
+			coverflow_open(coverflow_selected, l);
+			return;
+		}
 		if (n.v == V_SEARCH) {
 			ui_text_input("Search", last_query, false, searched, l);
 			return;

@@ -150,6 +150,7 @@ void cover_request(const char *uri);
 void cover_thumbs_clear(void);
 bool cover_thumb_request(int slot, const char *uri);
 const lv_image_dsc_t *cover_thumb(int slot);
+void coverflow_open(void (*selected)(void *, const char *, const char *), void *ctx);
 const lv_image_dsc_t *cover_current(void);
 const lv_image_dsc_t *cover_placeholder(void);
 const lv_image_dsc_t *vinyl_disc(void);
