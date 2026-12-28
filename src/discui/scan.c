@@ -1,3 +1,4 @@
+#include "app.h"
 #include "mpdc.h"
 
 #include <dirent.h>

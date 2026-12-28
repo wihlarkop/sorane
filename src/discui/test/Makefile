@@ -1,9 +1,7 @@
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2
-HOST_LVGL ?=
-LV_CONF_DIR ?=
 ICONV_LIBS ?=
-override CFLAGS += -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -I.. -I../../common/test -I$(HOST_LVGL)/include -I$(LV_CONF_DIR) -DLV_KCONFIG_IGNORE -DLV_CONF_INCLUDE_SIMPLE $(shell $(PKG_CONFIG) --cflags libmpdclient) $(EXTRA_CFLAGS)
+override CFLAGS += -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -I.. -I../../common/test $(shell $(PKG_CONFIG) --cflags libmpdclient) $(EXTRA_CFLAGS)
 override LDFLAGS += $(EXTRA_LDFLAGS)
 TESTS := test_sort test_pager test_groups test_fsdir test_disctrack test_md
 

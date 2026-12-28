@@ -1,7 +1,8 @@
 #pragma once
-#include "app.h"
+#include "core_types.h"
 
 #include <mpd/client.h>
+#include <stddef.h>
 
 struct item {
 	char *uri, *title, *artist, *album, *albumartist;
