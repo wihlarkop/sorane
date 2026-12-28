@@ -1,3 +1,4 @@
+#include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
 
@@ -24,6 +25,7 @@
 static struct mpd_connection *cmd, *idle;
 static lv_timer_t *retry;
 static unsigned expected_queue_version;
+static int next_pos = -1;
 static char origin[1100];
 
 static char *xstrdup(const char *s)
@@ -237,6 +239,8 @@ void mpdc_refresh(void)
 	app.mpd.total_ms = mpd_status_get_total_time(s) * 1000;
 	app.mpd.song_pos = mpd_status_get_song_pos(s);
 	app.mpd.song_id = mpd_status_get_song_id(s);
+	int prev_next = next_pos;
+	next_pos = mpd_status_get_next_song_pos(s);
 	app.mpd.queue_len = mpd_status_get_queue_length(s);
 	app.mpd.queue_version = mpd_status_get_queue_version(s);
 	app.mpd.repeat = mpd_status_get_repeat(s);
@@ -286,6 +290,8 @@ void mpdc_refresh(void)
 	    prev_opts[3] != app.mpd.consume)
 		ev |= EV_OPTIONS;
 	app_notify(ev);
+	if (app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv || next_pos != prev_next)
+		dtsguard_watch(app.mpd.song_pos, next_pos);
 }
 
 static void idle_lost(void);
@@ -308,8 +314,10 @@ static void on_idle(int fd, short revents, void *ctx)
 	}
 	if (ev & MPD_IDLE_STORED_PLAYLIST)
 		out |= EV_PLAYLISTS;
-	if (ev & MPD_IDLE_DATABASE)
+	if (ev & MPD_IDLE_DATABASE) {
 		out |= EV_DB;
+		dtsguard_flush();
+	}
 	if (out)
 		app_notify(out);
 	if (ev & (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS | MPD_IDLE_QUEUE | MPD_IDLE_UPDATE))
@@ -362,6 +370,7 @@ void mpdc_init(void)
 		perror(link);
 	snprintf(origin, sizeof(origin), "%s", o ? o : "");
 	app.mpd.song_id = -2;
+	dtsguard_init();
 	retry = lv_timer_create(try_connect, 1000, NULL);
 	try_connect(NULL);
 }
@@ -372,34 +381,33 @@ void mpdc_toggle(void)
 
 	if (!c)
 		return;
+	dtsguard_cancel();
 	if (app.mpd.state == PS_PLAY)
 		mpd_run_pause(c, true);
 	else if (app.mpd.state == PS_PAUSE)
 		mpd_run_pause(c, false);
 	else
-		mpd_run_play(c);
+		dtsguard_play(-1);
 	mpdc_check("toggle");
 }
 
 void mpdc_next(void)
 {
-	if (mpdc())
+	if (mpdc() && !dtsguard_takes(next_pos))
 		mpd_run_next(cmd);
 	mpdc_check("next");
 }
 
 void mpdc_prev(void)
 {
-	if (mpdc())
+	if (mpdc() && !(!app.mpd.random && app.mpd.song_pos > 0 && dtsguard_takes(app.mpd.song_pos - 1)))
 		mpd_run_previous(cmd);
 	mpdc_check("previous");
 }
 
 void mpdc_play_pos(int pos)
 {
-	if (mpdc())
-		mpd_run_play_pos(cmd, pos);
-	mpdc_check("play");
+	dtsguard_play(pos);
 }
 
 void mpdc_seek_ms(unsigned ms)
@@ -842,11 +850,7 @@ int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 		pos += ok[i];
 	free(ok);
 	mpdc_set_origin(o);
-	if (start < 0)
-		mpd_run_play(c);
-	else
-		mpd_run_play_pos(c, pos);
-	return mpdc_check("play") ? 0 : -1;
+	return dtsguard_play(start < 0 ? -1 : pos) ? 0 : -1;
 }
 
 int mpdc_append_uris(char *const *uris, int n)
@@ -1041,6 +1045,7 @@ bool mpdc_queue_move(int from, int to)
 
 bool mpdc_queue_clear(void)
 {
+	dtsguard_cancel();
 	bool r = mpdc() && mpd_run_clear(cmd) ? true : mpdc_check("clear");
 	mpdc_set_origin("");
 	return r;
@@ -1234,8 +1239,7 @@ bool mpdc_playlist_play(const char *name, int pos)
 	mode = state_get(key);
 	if (mode && *mode)
 		mpdc_set_order(mode);
-	mpd_run_play_pos(c, pos < 0 ? 0 : pos);
-	return mpdc_check("play");
+	return dtsguard_play(pos < 0 ? 0 : pos);
 }
 
 bool mpdc_playlist_save_queue(const char *name)
@@ -1814,9 +1818,7 @@ int mpdc_play_all(const char *o)
 	if ((n = mpdc_queue_len()) <= 0)
 		return n;
 	mpdc_set_origin(o);
-	if (!mpdc() || !mpd_run_play(cmd))
-		return mpdc_check("play"), -1;
-	return n;
+	return dtsguard_play(-1) ? n : -1;
 }
 
 bool mpdc_stats(unsigned *songs, unsigned *albums, unsigned *artists, unsigned long *db_update, unsigned long *play_time)

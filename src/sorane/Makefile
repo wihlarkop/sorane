@@ -70,7 +70,6 @@ check-no-lvgl:
 install-staging: libsorane_core.a
 	install -D -m 0644 libsorane_core.a $(DESTDIR)/usr/lib/libsorane_core.a
 	for h in include/sorane/*.h; do install -D -m 0644 $$h $(DESTDIR)/usr/$$h; done
-	install -D -m 0644 dts_detect.h $(DESTDIR)/usr/include/sorane/dts_detect.h
 
 clean:
 	rm -f $(CORE_OBJS) libsorane_core.a $(TESTS)

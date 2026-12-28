@@ -26,8 +26,9 @@ extern "C" {
 
 enum sor_dts_status {
 	SOR_DTS_NONE = 0,
-	SOR_DTS_MAYBE = 1,    /* >= 1 valid sync candidate seen, not yet confirmed */
-	SOR_DTS_DETECTED = 2, /* >= min_frames consecutive sync-spaced matches */
+	SOR_DTS_MAYBE = 1,        /* >= 1 valid sync candidate seen, not yet confirmed */
+	SOR_DTS_DETECTED = 2,     /* >= min_frames consecutive sync-spaced matches */
+	SOR_DTS_INCONCLUSIVE = 3, /* truncated/incomplete input; data chunk or enough bytes not reached */
 };
 
 enum sor_dts_kind {
@@ -98,7 +99,11 @@ void sor_dts_get_result(const struct sor_dts_detector *d, struct sor_dts_result 
  * Convenience helper to scan a 16-bit stereo PCM LE buffer, optionally starting
  * with a RIFF/WAVE header. If a RIFF/WAVE header is present, only the "data"
  * chunk payload of a 16-bit 2-channel PCM (or WAVE_FORMAT_EXTENSIBLE PCM)
- * stream is scanned; truncated RIFF headers return SOR_DTS_NONE safely.
+ * stream is scanned. Returns SOR_DTS_INCONCLUSIVE when input is too short or
+ * a RIFF/WAVE header does not reach a valid "fmt " + "data" payload, or the
+ * "data" chunk is cut off by the buffer before anything was found;
+ * SOR_DTS_NONE only after a completed scan with no DTS candidate (or a valid
+ * non-PCM16-stereo WAV).
  * On match, out->first_offset is relative to buf[0].
  */
 enum sor_dts_status sor_dts_scan_pcm16_le(const uint8_t *buf, size_t len, struct sor_dts_result *out);
