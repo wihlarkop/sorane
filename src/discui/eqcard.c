@@ -119,12 +119,13 @@ static bool validate(char *text, const char **error)
 {
 	char *line, *save;
 	int filters = 0, graphic = 0, bands = 0, pre = 0;
+	if (!strncmp(text, "\xef\xbb\xbf", 3)) text += 3;
 	for (line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
 		int idx, end = 0, n;
 		char state[8], type[16];
 		double fc, gain = 0, q, value;
-		while (*line == ' ' || *line == '\t') line++;
 		if (strlen(line) > 510) { *error = "EQ line is too long"; return false; }
+		while (*line == ' ' || *line == '\t') line++;
 		if (!*line || *line == '\r') continue;
 		if (*line == '#') {
 			if (!strcmp(line, "# discfw: graphic") || !strcmp(line, "# discfw: graphic\r")) {
@@ -140,10 +141,10 @@ static bool validate(char *text, const char **error)
 			}
 			continue;
 		}
-		n = sscanf(line, "Filter %d: %7s %15s Fc %lf Hz Gain %lf dB Q %lf %n", &idx, state, type, &fc, &gain, &q, &end);
+		n = sscanf(line, "Filter %9d: %7s %15s Fc %lf Hz Gain %lf dB Q %lf %n", &idx, state, type, &fc, &gain, &q, &end);
 		if (n != 6 || !end || !trailing(line + end)) {
 			end = 0;
-			n = sscanf(line, "Filter %d: %7s %15s Fc %lf Hz Q %lf %n", &idx, state, type, &fc, &q, &end);
+			n = sscanf(line, "Filter %9d: %7s %15s Fc %lf Hz Q %lf %n", &idx, state, type, &fc, &q, &end);
 			if (n != 5 || !end || !trailing(line + end) || (strcasecmp(type, "LPQ") && strcasecmp(type, "HPQ"))) {
 				*error = "Unsupported or invalid filter"; return false;
 			}
@@ -170,7 +171,7 @@ static bool validate(char *text, const char **error)
 
 void eqcard_import(const char *id)
 {
-	char text[8193], copy[8193], name[EQ_NAME_MAX], newid[EQ_NAME_MAX + 4];
+	char text[8193], copy[8193], name[EQ_NAME_MAX], newid[EQ_NAME_MAX + 4], path[512];
 	const char *error = "Cannot read EQ file";
 	struct eq_preset p;
 	struct stat st;
@@ -199,5 +200,6 @@ void eqcard_import(const char *id)
 	if (!eq_name_valid(name)) { ui_toast("Invalid preset name"); return; }
 	eq_unique_name(name, name, sizeof(name));
 	snprintf(newid, sizeof(newid), "my:%s", name);
+	if (!eq_id_path(newid, path, sizeof(path)) || !access(path, F_OK)) { ui_toast("No available preset name"); return; }
 	eq_open_new(newid, &p);
 }
