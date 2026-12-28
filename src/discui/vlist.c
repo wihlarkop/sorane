@@ -305,6 +305,19 @@ static void layout(struct vl *vl, bool force)
 		int y = idx * ROW_PITCH;
 		int center = c.y1 + y - sy + ROW_PITCH / 2;
 		int hw = half_width_at(center) - 10;
+		if (!ui_theme_is_default()) {
+			int top = c.y1 + y - sy + 2;
+			int bottom = top + ROW_PITCH - 4;
+			int edge_hw;
+
+			if (top < c.y1 || bottom > c.y2 + 1 || bottom > SCR_H - 12) {
+				lv_obj_set_hidden(r->obj, true);
+				continue;
+			}
+			edge_hw = half_width_at(top) < half_width_at(bottom) ?
+				half_width_at(top) : half_width_at(bottom);
+			hw = edge_hw - 10;
+		}
 		int x0 = SCR_R - hw - c.x1, x1 = SCR_R + hw - c.x1;
 		if (x0 < 6)
 			x0 = 6;
