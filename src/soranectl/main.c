@@ -1,0 +1,1120 @@
+/*
+ * soranectl - headless diagnostic and inspection CLI for Sorane / discfw.
+ *
+ * CRITICAL SAFETY INVARIANT:
+ *   When speaking to discsys on DISCSYS_SOCK (/run/discsys.sock), this tool
+ *   MUST send plain "hello" and NEVER "hello ui".
+ *   Sending "hello ui" hijacks the active UI slot in discsys/server.c, clears
+ *   cl->ui on the real UI client, calls screen_ui_started(), and subscribes
+ *   this process to server_ping_ui()'s SIGKILL watchdog (~20 s: PING_S=5,
+ *   UI_MISSES=3).
+ *
+ * This CLI is read-only by default: it does not modify settings, state files,
+ * playlists, or playback state.
+ *
+ * Exit codes (matching Report C sections 4.4 / 4.5):
+ *   0 = DONE    (all requested operations/checks confirmed)
+ *   1 = FAILED  (usage error, connect refused, service error reply)
+ *   2 = UNKNOWN (timeout or disconnect after sending a request; do not retry blindly)
+ *   3 = PARTIAL (connected/succeeded partially, missing fields, or diagnostic warnings)
+ */
+
+#include <disc/conn.h>
+#include <disc/kv.h>
+#include <disc/paths.h>
+
+#include <errno.h>
+#include <netdb.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/types.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+
+#ifdef DISCFW_SYS_SOCK
+#define DEFAULT_SYS_SOCK DISCFW_SYS_SOCK
+#else
+#define DEFAULT_SYS_SOCK DISCSYS_SOCK
+#endif
+
+#define EXIT_DONE    0
+#define EXIT_FAILED  1
+#define EXIT_UNKNOWN 2
+#define EXIT_PARTIAL 3
+
+#define DEFAULT_TIMEOUT_MS 3000
+#define LINE_BUF_CAP       8192
+#define MAX_KV_PAIRS       128
+#define HIGH_ATOMIC_WARN_KB (8UL * 1024UL)
+#define MEM_WARN_KB        (25UL * 1024UL)
+#define MEM_CRIT_KB        (12UL * 1024UL)
+
+static volatile sig_atomic_t g_stop = 0;
+
+static void on_sig(int sig)
+{
+	(void)sig;
+	g_stop = 1;
+}
+
+static int64_t mono_ms(void)
+{
+	struct timespec ts;
+
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+		return 0;
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void mono_timespec(struct timespec *ts)
+{
+	if (clock_gettime(CLOCK_MONOTONIC, ts) != 0) {
+		ts->tv_sec = 0;
+		ts->tv_nsec = 0;
+	}
+}
+
+/* Guardrail: refuse to ever transmit "hello ui" over a discsys socket. */
+static bool is_forbidden_hello_ui(const char *cmd)
+{
+	const char *p = cmd;
+
+	while (*p == ' ' || *p == '\t')
+		p++;
+	if (strncmp(p, "hello", 5) != 0)
+		return false;
+	p += 5;
+	if (*p != ' ' && *p != '\t')
+		return false;
+	while (*p == ' ' || *p == '\t')
+		p++;
+	return strncmp(p, "ui", 2) == 0 &&
+	       (p[2] == '\0' || p[2] == '\n' || p[2] == '\r' || p[2] == ' ' || p[2] == '\t');
+}
+
+/* Send all bytes with deadline. Returns: 0 ok, 1 failed before send, 2 unknown mid-send. */
+static int send_all(int fd, const char *data, size_t len, int timeout_ms)
+{
+	size_t off = 0;
+	int64_t deadline = mono_ms() + timeout_ms;
+
+	if (is_forbidden_hello_ui(data)) {
+		fprintf(stderr, "soranectl: internal safety block: refusing to send 'hello ui'\n");
+		return EXIT_FAILED;
+	}
+	while (off < len) {
+		int64_t rem = deadline - mono_ms();
+		if (rem <= 0)
+			return off == 0 ? EXIT_FAILED : EXIT_UNKNOWN;
+		struct pollfd pfd = { .fd = fd, .events = POLLOUT };
+		int pr = poll(&pfd, 1, (int)rem);
+		if (pr < 0) {
+			if (errno == EINTR)
+				continue;
+			return off == 0 ? EXIT_FAILED : EXIT_UNKNOWN;
+		}
+		if (pr == 0)
+			return off == 0 ? EXIT_FAILED : EXIT_UNKNOWN;
+		ssize_t n = send(fd, data + off, len - off, MSG_NOSIGNAL);
+		if (n < 0) {
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+				continue;
+			return off == 0 ? EXIT_FAILED : EXIT_UNKNOWN;
+		}
+		if (n == 0)
+			return off == 0 ? EXIT_FAILED : EXIT_UNKNOWN;
+		off += (size_t)n;
+	}
+	return EXIT_DONE;
+}
+
+struct line_reader {
+	int fd;
+	char buf[LINE_BUF_CAP];
+	size_t len;
+	bool eof;
+};
+
+static void lr_init(struct line_reader *lr, int fd)
+{
+	lr->fd = fd;
+	lr->len = 0;
+	lr->eof = false;
+	lr->buf[0] = '\0';
+}
+
+/*
+ * Read one '\n'-terminated line (without trailing '\r'/'\n') before deadline_ms.
+ * Returns:
+ *   1  line available in *out (points into lr->buf until next lr_readline call)
+ *   0  timeout (or interrupted by g_stop)
+ *  -1  EOF or read error
+ */
+static int lr_readline(struct line_reader *lr, char *out, size_t out_cap, int64_t deadline_ms)
+{
+	for (;;) {
+		char *nl = memchr(lr->buf, '\n', lr->len);
+		if (nl) {
+			size_t line_len = (size_t)(nl - lr->buf);
+			size_t copy = line_len;
+			if (copy > 0 && lr->buf[copy - 1] == '\r')
+				copy--;
+			if (copy >= out_cap)
+				copy = out_cap - 1;
+			memcpy(out, lr->buf, copy);
+			out[copy] = '\0';
+			size_t consume = line_len + 1;
+			memmove(lr->buf, lr->buf + consume, lr->len - consume);
+			lr->len -= consume;
+			lr->buf[lr->len] = '\0';
+			return 1;
+		}
+		if (lr->eof)
+			return -1;
+		if (lr->len >= sizeof(lr->buf) - 1) {
+			/* Line longer than buffer: emit truncated chunk and continue. */
+			size_t copy = lr->len < out_cap - 1 ? lr->len : out_cap - 1;
+			memcpy(out, lr->buf, copy);
+			out[copy] = '\0';
+			lr->len = 0;
+			lr->buf[0] = '\0';
+			return 1;
+		}
+		int wait_ms;
+		if (deadline_ms <= 0) {
+			wait_ms = 250;
+		} else {
+			int64_t rem = deadline_ms - mono_ms();
+			if (rem <= 0)
+				return 0;
+			wait_ms = rem > 250 ? 250 : (int)rem;
+		}
+		struct pollfd pfd = { .fd = lr->fd, .events = POLLIN };
+		int pr = poll(&pfd, 1, wait_ms);
+		if (g_stop)
+			return 0;
+		if (pr < 0) {
+			if (errno == EINTR)
+				continue;
+			return -1;
+		}
+		if (pr == 0) {
+			if (deadline_ms > 0 && mono_ms() >= deadline_ms)
+				return 0;
+			continue;
+		}
+		ssize_t n = read(lr->fd, lr->buf + lr->len, sizeof(lr->buf) - 1 - lr->len);
+		if (n < 0) {
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+				continue;
+			return -1;
+		}
+		if (n == 0) {
+			lr->eof = true;
+			if (lr->len == 0)
+				return -1;
+			continue;
+		}
+		lr->len += (size_t)n;
+		lr->buf[lr->len] = '\0';
+	}
+}
+
+/* JSON string printer (RFC 8259). */
+static void json_str(const char *s)
+{
+	putchar('"');
+	for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p; p++) {
+		switch (*p) {
+		case '"':  fputs("\\\"", stdout); break;
+		case '\\': fputs("\\\\", stdout); break;
+		case '\b': fputs("\\b", stdout); break;
+		case '\f': fputs("\\f", stdout); break;
+		case '\n': fputs("\\n", stdout); break;
+		case '\r': fputs("\\r", stdout); break;
+		case '\t': fputs("\\t", stdout); break;
+		default:
+			if (*p < 0x20)
+				printf("\\u%04x", *p);
+			else
+				putchar((int)*p);
+			break;
+		}
+	}
+	putchar('"');
+}
+
+struct kv_pair {
+	char key[64];
+	char val[256];
+};
+
+static int parse_kv_line(const char *line, struct kv_pair *pairs, int max_pairs)
+{
+	const char *p = line;
+	int count = 0;
+
+	/* Skip leading protocol tag ("!state", "=", "ok", etc.). */
+	while (*p == ' ')
+		p++;
+	while (*p && *p != ' ')
+		p++;
+
+	while (*p && count < max_pairs) {
+		while (*p == ' ')
+			p++;
+		if (!*p)
+			break;
+		const char *e = p;
+		while (*e && *e != ' ')
+			e++;
+		const char *eq = memchr(p, '=', (size_t)(e - p));
+		if (eq && eq > p) {
+			size_t kl = (size_t)(eq - p);
+			if (kl >= sizeof(pairs[count].key))
+				kl = sizeof(pairs[count].key) - 1;
+			memcpy(pairs[count].key, p, kl);
+			pairs[count].key[kl] = '\0';
+			kv_decode(eq + 1, (size_t)(e - (eq + 1)),
+				  pairs[count].val, sizeof(pairs[count].val));
+			count++;
+		}
+		p = e;
+	}
+	return count;
+}
+
+static const char *kv_find(const struct kv_pair *pairs, int count, const char *key, const char *def)
+{
+	for (int i = 0; i < count; i++) {
+		if (strcmp(pairs[i].key, key) == 0)
+			return pairs[i].val;
+	}
+	return def;
+}
+
+/* Check whether a feature token is absent from the space-separated missing list. */
+static bool feature_available(const char *missing, const char *feature)
+{
+	const char *p = missing ? missing : "";
+	size_t n = strlen(feature);
+
+	while (*p) {
+		while (*p == ' ')
+			p++;
+		if (!*p)
+			break;
+		size_t tok = strcspn(p, " ");
+		if (tok == n && strncmp(p, feature, n) == 0)
+			return false;
+		p += tok;
+	}
+	return true;
+}
+
+/* Socket reachability probe (connect + close; sends no protocol bytes). */
+struct sock_probe {
+	const char *name;
+	char path[256];
+	bool exists;
+	bool reachable;
+	int err;
+};
+
+static void probe_unix(struct sock_probe *sp, const char *name, const char *path)
+{
+	struct stat st;
+
+	sp->name = name;
+	snprintf(sp->path, sizeof(sp->path), "%s", path ? path : "");
+	sp->exists = (path && stat(path, &st) == 0);
+	sp->reachable = false;
+	sp->err = 0;
+	if (!sp->exists) {
+		sp->err = errno;
+		return;
+	}
+	int fd = unix_connect(path, 500);
+	if (fd >= 0) {
+		sp->reachable = true;
+		close(fd);
+	} else {
+		sp->err = errno;
+	}
+}
+
+static void probe_mpd(struct sock_probe *sp)
+{
+	const char *host = getenv("MPD_HOST");
+	const char *port = getenv("MPD_PORT");
+
+	if (host && *host) {
+		/* Strip optional password@ prefix without printing secrets. */
+		const char *at = strchr(host, '@');
+		const char *target = at ? at + 1 : host;
+		if (target[0] == '/') {
+			probe_unix(sp, "mpd", target);
+			return;
+		}
+		sp->name = "mpd";
+		snprintf(sp->path, sizeof(sp->path), "%s:%s", target, port && *port ? port : "6600");
+		sp->exists = true;
+		sp->reachable = false;
+		sp->err = 0;
+		struct addrinfo hints;
+		struct addrinfo *res = NULL;
+		memset(&hints, 0, sizeof(hints));
+		hints.ai_socktype = SOCK_STREAM;
+		if (getaddrinfo(target, port && *port ? port : "6600", &hints, &res) != 0) {
+			sp->exists = false;
+			sp->err = EHOSTUNREACH;
+			return;
+		}
+		for (struct addrinfo *rp = res; rp; rp = rp->ai_next) {
+			int fd = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
+			if (fd < 0)
+				continue;
+			if (connect(fd, rp->ai_addr, rp->ai_addrlen) == 0) {
+				sp->reachable = true;
+				close(fd);
+				break;
+			}
+			sp->err = errno;
+			close(fd);
+		}
+		freeaddrinfo(res);
+		return;
+	}
+	probe_unix(sp, "mpd", MPD_SOCK);
+}
+
+/* Memory info from /proc/meminfo and HighAtomic reservation from /proc/pagetypeinfo. */
+struct mem_info {
+	bool available;
+	unsigned long total_kb;
+	unsigned long free_kb;
+	unsigned long mem_avail_kb;
+	unsigned long buffers_kb;
+	unsigned long cached_kb;
+	unsigned long swap_total_kb;
+	bool pagetype_available;
+	unsigned long high_atomic_kb;
+	bool high_atomic_warn;
+	unsigned long usable_est_kb;
+};
+
+static void read_mem_info(struct mem_info *mi)
+{
+	memset(mi, 0, sizeof(*mi));
+
+	FILE *f = fopen("/proc/meminfo", "r");
+	if (f) {
+		char line[256];
+		mi->available = true;
+		while (fgets(line, sizeof(line), f)) {
+			unsigned long v = 0;
+			if (sscanf(line, "MemTotal: %lu kB", &v) == 1)
+				mi->total_kb = v;
+			else if (sscanf(line, "MemFree: %lu kB", &v) == 1)
+				mi->free_kb = v;
+			else if (sscanf(line, "MemAvailable: %lu kB", &v) == 1)
+				mi->mem_avail_kb = v;
+			else if (sscanf(line, "Buffers: %lu kB", &v) == 1)
+				mi->buffers_kb = v;
+			else if (sscanf(line, "Cached: %lu kB", &v) == 1)
+				mi->cached_kb = v;
+			else if (sscanf(line, "SwapTotal: %lu kB", &v) == 1)
+				mi->swap_total_kb = v;
+		}
+		fclose(f);
+	}
+
+	/* Parse Linux /proc/pagetypeinfo for HighAtomic pageblock counts. */
+	f = fopen("/proc/pagetypeinfo", "r");
+	if (f) {
+		char line[512];
+		long page_sz = sysconf(_SC_PAGESIZE);
+		if (page_sz <= 0)
+			page_sz = 4096;
+		unsigned long total_pages = 0;
+		bool saw_high_atomic = false;
+
+		while (fgets(line, sizeof(line), f)) {
+			char *ha = strstr(line, "HighAtomic");
+			if (!ha)
+				continue;
+			saw_high_atomic = true;
+			char *p = ha + strlen("HighAtomic");
+			unsigned order = 0;
+			while (*p && order < 20) {
+				while (*p == ' ' || *p == '\t')
+					p++;
+				if (*p == '\n' || *p == '\r' || *p == '\0')
+					break;
+				char *end = NULL;
+				unsigned long cnt = strtoul(p, &end, 10);
+				if (end == p)
+					break;
+				total_pages += cnt * (1UL << order);
+				order++;
+				p = end;
+			}
+		}
+		fclose(f);
+		if (saw_high_atomic) {
+			mi->pagetype_available = true;
+			mi->high_atomic_kb = (total_pages * (unsigned long)page_sz) / 1024UL;
+			mi->high_atomic_warn = (mi->high_atomic_kb >= HIGH_ATOMIC_WARN_KB);
+		}
+	}
+
+	if (mi->available) {
+		unsigned long base = mi->mem_avail_kb ? mi->mem_avail_kb : (mi->free_kb + mi->buffers_kb + mi->cached_kb);
+		mi->usable_est_kb = base > mi->high_atomic_kb ? base - mi->high_atomic_kb : 0;
+	}
+}
+
+/*
+ * Open discsys socket, send plain "hello\n" (NEVER "hello ui\n"), and read the
+ * "ok" reply followed by the "!state ..." snapshot line.
+ *
+ * Returns EXIT_DONE, EXIT_FAILED, EXIT_UNKNOWN, or EXIT_PARTIAL.
+ * On EXIT_DONE / EXIT_PARTIAL, *out_fd is left open if keep_fd is true.
+ */
+static int discsys_hello_snapshot(const char *sock, int timeout_ms, bool keep_fd,
+				  int *out_fd, struct line_reader *out_lr,
+				  char *state_line, size_t state_cap,
+				  char *err_msg, size_t err_cap)
+{
+	int fd = unix_connect(sock, timeout_ms);
+	if (fd < 0) {
+		if (err_msg)
+			snprintf(err_msg, err_cap, "connect %s: %s", sock, strerror(errno));
+		return EXIT_FAILED;
+	}
+
+	int sr = send_all(fd, "hello\n", 6, timeout_ms);
+	if (sr != EXIT_DONE) {
+		if (err_msg)
+			snprintf(err_msg, err_cap, "send hello: %s", strerror(errno));
+		close(fd);
+		return sr;
+	}
+
+	struct line_reader lr;
+	lr_init(&lr, fd);
+	int64_t deadline = mono_ms() + timeout_ms;
+	char line[LINE_BUF_CAP];
+	bool got_ok = false;
+	bool got_state = false;
+	if (state_line && state_cap)
+		state_line[0] = '\0';
+
+	while (!got_state) {
+		int rr = lr_readline(&lr, line, sizeof(line), deadline);
+		if (rr == 0) {
+			if (err_msg)
+				snprintf(err_msg, err_cap,
+					 got_ok ? "timed out waiting for !state snapshot" : "timed out waiting for hello reply");
+			close(fd);
+			return got_ok ? EXIT_PARTIAL : EXIT_UNKNOWN;
+		}
+		if (rr < 0) {
+			if (err_msg)
+				snprintf(err_msg, err_cap, "connection closed after sending hello");
+			close(fd);
+			return got_ok ? EXIT_PARTIAL : EXIT_UNKNOWN;
+		}
+		if (!strncmp(line, "err", 3)) {
+			if (err_msg) {
+				if (!kv_get(line, "msg", err_msg, err_cap))
+					snprintf(err_msg, err_cap, "%s", line);
+			}
+			close(fd);
+			return EXIT_FAILED;
+		}
+		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+			got_ok = true;
+			continue;
+		}
+		if (!strncmp(line, "!state ", 7) || !strcmp(line, "!state")) {
+			if (state_line && state_cap)
+				snprintf(state_line, state_cap, "%s", line);
+			got_state = true;
+			break;
+		}
+		/* Ignore any other asynchronous '!' event lines. */
+	}
+
+	if (!got_ok) {
+		close(fd);
+		if (err_msg)
+			snprintf(err_msg, err_cap, "received !state without ok");
+		return EXIT_PARTIAL;
+	}
+
+	if (keep_fd && out_fd && out_lr) {
+		*out_fd = fd;
+		*out_lr = lr;
+	} else {
+		close(fd);
+	}
+	return EXIT_DONE;
+}
+
+static const char *status_name(int code)
+{
+	switch (code) {
+	case EXIT_DONE:    return "DONE";
+	case EXIT_FAILED:  return "FAILED";
+	case EXIT_UNKNOWN: return "UNKNOWN";
+	case EXIT_PARTIAL: return "PARTIAL";
+	default:           return "FAILED";
+	}
+}
+
+static const char *env_or_def(const char *name, const char *def)
+{
+	const char *v = getenv(name);
+	return (v && *v) ? v : def;
+}
+
+static int cmd_status(const char *sock, int timeout_ms, bool as_json)
+{
+	char state_line[LINE_BUF_CAP] = "";
+	char err_msg[256] = "";
+	struct kv_pair pairs[MAX_KV_PAIRS];
+	int npairs = 0;
+	struct mem_info mi;
+	struct sock_probe probes[5];
+
+	int rc = discsys_hello_snapshot(sock, timeout_ms, false, NULL, NULL,
+					state_line, sizeof(state_line),
+					err_msg, sizeof(err_msg));
+	if (state_line[0])
+		npairs = parse_kv_line(state_line, pairs, MAX_KV_PAIRS);
+
+	read_mem_info(&mi);
+	probe_unix(&probes[0], "discsys", sock);
+	probe_unix(&probes[1], "discd", DISCD_SOCK);
+	probe_unix(&probes[2], "discui", DISCUI_SOCK);
+	probe_unix(&probes[3], "discrtp", DISCRTP_SOCK);
+	probe_mpd(&probes[4]);
+
+	if (as_json) {
+		fputs("{\"schema\":\"soranectl.status.v1\",\"exit_status\":", stdout);
+		json_str(status_name(rc));
+		fputs(",\"exit_code\":", stdout);
+		printf("%d", rc);
+		fputs(",\"hello_mode\":\"plain\"", stdout);
+
+		fputs(",\"discsys\":{\"connected\":", stdout);
+		fputs((rc == EXIT_DONE || rc == EXIT_PARTIAL) ? "true" : "false", stdout);
+		fputs(",\"sock\":", stdout);
+		json_str(sock);
+		if (err_msg[0]) {
+			fputs(",\"error\":", stdout);
+			json_str(err_msg);
+		}
+		fputs(",\"state\":{", stdout);
+		for (int i = 0; i < npairs; i++) {
+			if (i > 0)
+				putchar(',');
+			json_str(pairs[i].key);
+			putchar(':');
+			json_str(pairs[i].val);
+		}
+		fputs("}}", stdout);
+
+		fputs(",\"sockets\":{", stdout);
+		for (int i = 0; i < 5; i++) {
+			if (i > 0)
+				putchar(',');
+			json_str(probes[i].name);
+			fputs(":{\"path\":", stdout);
+			json_str(probes[i].path);
+			printf(",\"exists\":%s,\"reachable\":%s}",
+			       probes[i].exists ? "true" : "false",
+			       probes[i].reachable ? "true" : "false");
+		}
+		putchar('}');
+
+		fputs(",\"memory\":{\"available\":", stdout);
+		fputs(mi.available ? "true" : "false", stdout);
+		if (mi.available) {
+			printf(",\"mem_total_kb\":%lu,\"mem_free_kb\":%lu,"
+			       "\"mem_available_kb\":%lu,\"buffers_kb\":%lu,"
+			       "\"cached_kb\":%lu,\"swap_total_kb\":%lu,"
+			       "\"pagetype_available\":%s,\"high_atomic_kb\":%lu,"
+			       "\"high_atomic_warning\":%s,\"usable_est_kb\":%lu",
+			       mi.total_kb, mi.free_kb, mi.mem_avail_kb,
+			       mi.buffers_kb, mi.cached_kb, mi.swap_total_kb,
+			       mi.pagetype_available ? "true" : "false",
+			       mi.high_atomic_kb,
+			       mi.high_atomic_warn ? "true" : "false",
+			       mi.usable_est_kb);
+		}
+		putchar('}');
+
+		fputs(",\"paths\":{\"run_dir\":", stdout);
+		json_str(env_or_def("DISC_RUN_DIR", "/run"));
+		fputs(",\"data_dir\":", stdout);
+		json_str(env_or_def("DISC_DATA_DIR", "/usr/data/discfw"));
+		fputs(",\"share_dir\":", stdout);
+		json_str(env_or_def("DISC_SHARE_DIR", "/usr/share/discfw"));
+		fputs(",\"libexec_dir\":", stdout);
+		json_str(env_or_def("DISC_LIBEXEC_DIR", "/usr/libexec/discfw"));
+		fputs(",\"music_root\":", stdout);
+		json_str(disc_music_root());
+		fputs(",\"boot_mode\":", stdout);
+		json_str(disc_boot_mode());
+		fputs(",\"missing\":", stdout);
+		json_str(kv_find(pairs, npairs, "missing", disc_missing()));
+		fputs("}}\n", stdout);
+		return rc;
+	}
+
+	printf("status: %s (%d)\n", status_name(rc), rc);
+	printf("hello_mode: plain (safe, non-UI)\n");
+	if (err_msg[0])
+		printf("discsys_error: %s\n", err_msg);
+	if (npairs > 0) {
+		printf("discsys: connected (%s)\n", sock);
+		printf("  mode=%s screen=%s locked=%s vol=%s out=%s jack=%s mpd=%s sleep=%s\n",
+		       kv_find(pairs, npairs, "mode", "?"),
+		       kv_find(pairs, npairs, "screen", "?"),
+		       kv_find(pairs, npairs, "locked", "?"),
+		       kv_find(pairs, npairs, "vol", "?"),
+		       kv_find(pairs, npairs, "out", "?"),
+		       kv_find(pairs, npairs, "jack", "?"),
+		       kv_find(pairs, npairs, "mpd", "?"),
+		       kv_find(pairs, npairs, "sleep", "?"));
+		const char *miss = kv_find(pairs, npairs, "missing", "");
+		if (*miss)
+			printf("  missing=%s\n", miss);
+	}
+	puts("sockets:");
+	for (int i = 0; i < 5; i++) {
+		printf("  %-8s %-30s %s\n", probes[i].name, probes[i].path,
+		       probes[i].reachable ? "reachable" : (probes[i].exists ? "refused/error" : "absent"));
+	}
+	if (mi.available) {
+		printf("memory: total=%lu KiB avail=%lu KiB free=%lu KiB cached=%lu KiB swap=%lu KiB\n",
+		       mi.total_kb, mi.mem_avail_kb, mi.free_kb, mi.cached_kb, mi.swap_total_kb);
+		if (mi.pagetype_available)
+			printf("  HighAtomic=%lu KiB usable_est=%lu KiB%s\n",
+			       mi.high_atomic_kb, mi.usable_est_kb,
+			       mi.high_atomic_warn ? " [WARN]" : "");
+	} else {
+		puts("memory: unavailable (/proc/meminfo not readable)");
+	}
+	return rc;
+}
+
+static void print_env_row(const char *name, const char *def)
+{
+	const char *v = getenv(name);
+
+	if (v && *v)
+		printf("  %-18s = %s (override; default %s)\n", name, v, def);
+	else
+		printf("  %-18s = %s (default)\n", name, def);
+}
+
+static int cmd_doctor(const char *sock, int timeout_ms)
+{
+	struct sock_probe probes[5];
+	struct mem_info mi;
+	int warnings = 0;
+	int failures = 0;
+
+	puts("== soranectl doctor ==");
+	puts("env overrides:");
+	print_env_row("DISC_RUN_DIR", "/run");
+	print_env_row("DISC_DATA_DIR", "/usr/data/discfw");
+	print_env_row("DISC_SHARE_DIR", "/usr/share/discfw");
+	print_env_row("DISC_LIBEXEC_DIR", "/usr/libexec/discfw");
+	print_env_row("DISC_MUSIC_ROOT", "/media/sd");
+	print_env_row("DISC_FAKE_HW", "0");
+	print_env_row("MPD_HOST", "(unix MPD_SOCK)");
+	print_env_row("MPD_PORT", "6600");
+
+	puts("sockets:");
+	probe_unix(&probes[0], "discsys", sock);
+	probe_unix(&probes[1], "discd", DISCD_SOCK);
+	probe_unix(&probes[2], "discui", DISCUI_SOCK);
+	probe_unix(&probes[3], "discrtp", DISCRTP_SOCK);
+	probe_mpd(&probes[4]);
+	for (int i = 0; i < 5; i++) {
+		const char *tag = probes[i].reachable ? "OK" : (probes[i].exists ? "FAIL" : "MISSING");
+		printf("  %-8s %-30s [%s]", probes[i].name, probes[i].path, tag);
+		if (!probes[i].reachable && probes[i].err)
+			printf(" (%s)", strerror(probes[i].err));
+		putchar('\n');
+	}
+	if (!probes[0].reachable)
+		failures++;
+	if (!probes[1].reachable)
+		warnings++; /* discd is absent under --fake-hw */
+	if (!probes[4].reachable)
+		warnings++;
+
+	puts("discsys handshake (plain hello):");
+	char state_line[LINE_BUF_CAP] = "";
+	char err_msg[256] = "";
+	int hrc = discsys_hello_snapshot(sock, timeout_ms, false, NULL, NULL,
+					 state_line, sizeof(state_line),
+					 err_msg, sizeof(err_msg));
+	if (hrc == EXIT_DONE) {
+		struct kv_pair pairs[MAX_KV_PAIRS];
+		int npairs = parse_kv_line(state_line, pairs, MAX_KV_PAIRS);
+		printf("  OK mode=%s mpd=%s missing=%s\n",
+		       kv_find(pairs, npairs, "mode", "?"),
+		       kv_find(pairs, npairs, "mpd", "?"),
+		       kv_find(pairs, npairs, "missing", "(none)"));
+		if (strcmp(kv_find(pairs, npairs, "mpd", "0"), "1") != 0)
+			warnings++;
+	} else if (hrc == EXIT_UNKNOWN) {
+		printf("  UNKNOWN (%s)\n", err_msg);
+		return EXIT_UNKNOWN;
+	} else if (hrc == EXIT_PARTIAL) {
+		printf("  PARTIAL (%s)\n", err_msg);
+		warnings++;
+	} else {
+		printf("  FAIL (%s)\n", err_msg);
+		failures++;
+	}
+
+	puts("paths:");
+	const char *data_dir = env_or_def("DISC_DATA_DIR", "/usr/data/discfw");
+	if (access(data_dir, R_OK) == 0) {
+		printf("  data_dir  %-26s [OK readable]\n", data_dir);
+	} else {
+		printf("  data_dir  %-26s [FAIL %s]\n", data_dir, strerror(errno));
+		failures++;
+	}
+	const char *music_root = disc_music_root();
+	if (access(music_root, R_OK) == 0) {
+		struct statvfs sv;
+		if (statvfs(music_root, &sv) == 0) {
+			unsigned long long free_mb =
+				((unsigned long long)sv.f_bavail * (unsigned long long)sv.f_frsize) / (1024ULL * 1024ULL);
+			printf("  music_dir %-26s [OK readable, %llu MiB free]\n", music_root, free_mb);
+		} else {
+			printf("  music_dir %-26s [OK readable]\n", music_root);
+		}
+	} else {
+		printf("  music_dir %-26s [WARN %s]\n", music_root, strerror(errno));
+		warnings++;
+	}
+
+	puts("memory:");
+	read_mem_info(&mi);
+	if (!mi.available) {
+		puts("  /proc/meminfo unavailable (non-Linux host?)");
+		warnings++;
+	} else {
+		printf("  MemTotal=%lu KiB MemAvailable=%lu KiB SwapTotal=%lu KiB\n",
+		       mi.total_kb, mi.mem_avail_kb, mi.swap_total_kb);
+		if (mi.pagetype_available) {
+			printf("  HighAtomic=%lu KiB usable_est=%lu KiB\n",
+			       mi.high_atomic_kb, mi.usable_est_kb);
+			if (mi.high_atomic_warn) {
+				printf("  WARN: HighAtomic reservation is %lu KiB (>= %lu KiB); kernel may hold memory unavailable to userspace\n",
+				       mi.high_atomic_kb, HIGH_ATOMIC_WARN_KB);
+				warnings++;
+			}
+		} else {
+			puts("  /proc/pagetypeinfo unavailable or no HighAtomic line");
+		}
+		if (mi.usable_est_kb < MEM_CRIT_KB) {
+			printf("  WARN: usable memory %lu KiB < %lu KiB critical threshold\n",
+			       mi.usable_est_kb, MEM_CRIT_KB);
+			warnings++;
+		} else if (mi.usable_est_kb < MEM_WARN_KB) {
+			printf("  WARN: usable memory %lu KiB < %lu KiB idle budget\n",
+			       mi.usable_est_kb, MEM_WARN_KB);
+			warnings++;
+		} else {
+			printf("  OK: usable memory %lu KiB >= %lu KiB idle budget\n",
+			       mi.usable_est_kb, MEM_WARN_KB);
+		}
+	}
+
+	int rc = failures ? EXIT_FAILED : (warnings ? EXIT_PARTIAL : EXIT_DONE);
+	printf("result: %s (%d) failures=%d warnings=%d\n", status_name(rc), rc, failures, warnings);
+	return rc;
+}
+
+static int cmd_watch(const char *sock, int timeout_ms)
+{
+	struct sigaction sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sa_handler = on_sig;
+	sigaction(SIGINT, &sa, NULL);
+	sigaction(SIGTERM, &sa, NULL);
+
+	int fd = unix_connect(sock, timeout_ms);
+	if (fd < 0) {
+		fprintf(stderr, "soranectl watch: connect %s: %s\n", sock, strerror(errno));
+		return EXIT_FAILED;
+	}
+
+	int sr = send_all(fd, "hello\n", 6, timeout_ms);
+	if (sr != EXIT_DONE) {
+		fprintf(stderr, "soranectl watch: send hello failed: %s\n", strerror(errno));
+		close(fd);
+		return sr;
+	}
+
+	struct line_reader lr;
+	lr_init(&lr, fd);
+	char line[LINE_BUF_CAP];
+	bool saw_ok = false;
+
+	while (!g_stop) {
+		int rr = lr_readline(&lr, line, sizeof(line), 0);
+		if (g_stop)
+			break;
+		if (rr == 0)
+			continue;
+		if (rr < 0) {
+			close(fd);
+			fprintf(stderr, "soranectl watch: disconnected\n");
+			return saw_ok ? EXIT_UNKNOWN : EXIT_FAILED;
+		}
+		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+			saw_ok = true;
+			continue;
+		}
+		if (!strncmp(line, "err", 3)) {
+			fprintf(stderr, "soranectl watch: %s\n", line);
+			close(fd);
+			return EXIT_FAILED;
+		}
+		if (line[0] == '!') {
+			struct timespec ts;
+			mono_timespec(&ts);
+			printf("[%ld.%03ld] %s\n", (long)ts.tv_sec, ts.tv_nsec / 1000000L, line);
+			fflush(stdout);
+		}
+	}
+
+	close(fd);
+	return EXIT_DONE;
+}
+
+struct schema_summary {
+	int total;
+	int n_bool;
+	int n_int;
+	int n_enum;
+	int n_str;
+	int n_needs;
+	char needs_keys[64][64];
+	char needs_expr[64][64];
+};
+
+static int cmd_caps(const char *sock, int timeout_ms, bool as_json)
+{
+	static const char *const modes[] = { "player", "storage", "usbdac", "btrx", "airplay", "rtp" };
+	int fd = -1;
+	struct line_reader lr;
+	char state_line[LINE_BUF_CAP] = "";
+	char err_msg[256] = "";
+	struct kv_pair pairs[MAX_KV_PAIRS];
+	int npairs = 0;
+
+	int rc = discsys_hello_snapshot(sock, timeout_ms, true, &fd, &lr,
+					state_line, sizeof(state_line),
+					err_msg, sizeof(err_msg));
+	if (rc == EXIT_FAILED || rc == EXIT_UNKNOWN) {
+		if (as_json) {
+			fputs("{\"schema\":\"soranectl.caps.v1\",\"exit_status\":", stdout);
+			json_str(status_name(rc));
+			printf(",\"exit_code\":%d,\"error\":", rc);
+			json_str(err_msg);
+			puts("}");
+		} else {
+			fprintf(stderr, "soranectl caps: %s (%s)\n", status_name(rc), err_msg);
+		}
+		return rc;
+	}
+
+	if (state_line[0])
+		npairs = parse_kv_line(state_line, pairs, MAX_KV_PAIRS);
+
+	const char *mode = kv_find(pairs, npairs, "mode", disc_boot_mode());
+	const char *missing = kv_find(pairs, npairs, "missing", disc_missing());
+	bool mpd_up = strcmp(kv_find(pairs, npairs, "mpd", "0"), "1") == 0;
+
+	struct schema_summary sum;
+	memset(&sum, 0, sizeof(sum));
+	if (fd < 0) {
+		rc = EXIT_PARTIAL;
+	} else {
+		int sr = send_all(fd, "schema\n", 7, timeout_ms);
+		if (sr != EXIT_DONE) {
+			close(fd);
+			rc = EXIT_PARTIAL;
+		} else {
+			int64_t deadline = mono_ms() + timeout_ms;
+			char line[LINE_BUF_CAP];
+			bool done = false;
+			while (!done) {
+				int rr = lr_readline(&lr, line, sizeof(line), deadline);
+				if (rr <= 0) {
+					rc = EXIT_PARTIAL;
+					break;
+				}
+				if (line[0] == '!')
+					continue;
+				if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+					done = true;
+					break;
+				}
+				if (!strncmp(line, "err", 3)) {
+					rc = EXIT_PARTIAL;
+					break;
+				}
+				if (line[0] == '=') {
+					char type[16] = "", key[64] = "", needs[64] = "";
+					kv_get(line, "type", type, sizeof(type));
+					kv_get(line, "key", key, sizeof(key));
+					kv_get(line, "needs", needs, sizeof(needs));
+					sum.total++;
+					if (!strcmp(type, "bool")) sum.n_bool++;
+					else if (!strcmp(type, "int")) sum.n_int++;
+					else if (!strcmp(type, "enum")) sum.n_enum++;
+					else if (!strcmp(type, "str")) sum.n_str++;
+					if (needs[0] && sum.n_needs < 64) {
+						snprintf(sum.needs_keys[sum.n_needs], sizeof(sum.needs_keys[0]), "%s", key);
+						snprintf(sum.needs_expr[sum.n_needs], sizeof(sum.needs_expr[0]), "%s", needs);
+						sum.n_needs++;
+					}
+				}
+			}
+			close(fd);
+		}
+	}
+
+	if (as_json) {
+		fputs("{\"schema\":\"soranectl.caps.v1\",\"exit_status\":", stdout);
+		json_str(status_name(rc));
+		printf(",\"exit_code\":%d,\"mode\":", rc);
+		json_str(mode);
+		fputs(",\"missing\":", stdout);
+		json_str(missing);
+		printf(",\"mpd_connected\":%s,\"modes\":{", mpd_up ? "true" : "false");
+		for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+			if (i > 0)
+				putchar(',');
+			json_str(modes[i]);
+			printf(":%s", feature_available(missing, modes[i]) ? "true" : "false");
+		}
+		printf("},\"settings_schema\":{\"total\":%d,\"bool\":%d,\"int\":%d,\"enum\":%d,\"str\":%d,\"conditional\":%d}}\n",
+		       sum.total, sum.n_bool, sum.n_int, sum.n_enum, sum.n_str, sum.n_needs);
+		return rc;
+	}
+
+	printf("mode: %s\n", mode);
+	printf("missing: %s\n", *missing ? missing : "(none)");
+	printf("mpd_connected: %s\n", mpd_up ? "yes" : "no");
+	puts("modes:");
+	for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+		bool avail = feature_available(missing, modes[i]);
+		printf("  %-10s %s%s\n", modes[i],
+		       avail ? "available" : "unavailable (in missing list)",
+		       !strcmp(modes[i], mode) ? " [active]" : "");
+	}
+	printf("settings_schema: total=%d (bool=%d int=%d enum=%d str=%d conditional=%d)\n",
+	       sum.total, sum.n_bool, sum.n_int, sum.n_enum, sum.n_str, sum.n_needs);
+	for (int i = 0; i < sum.n_needs; i++)
+		printf("  conditional: %-28s needs=%s\n", sum.needs_keys[i], sum.needs_expr[i]);
+	return rc;
+}
+
+static void usage(void)
+{
+	fputs("usage: soranectl <status|doctor|watch|caps> [options]\n"
+	      "\n"
+	      "Read-only diagnostic CLI for Sorane / discfw (always sends plain 'hello',\n"
+	      "never 'hello ui', so it cannot hijack the UI role or watchdog).\n"
+	      "\n"
+	      "Commands:\n"
+	      "  status [--json]   Show discsys snapshot, socket reachability, and memory\n"
+	      "  doctor            Check sockets, DISC_* overrides, paths, and memory headroom\n"
+	      "  watch             Stream '!' events from discsys with monotonic timestamps\n"
+	      "  caps [--json]     Print mode/feature capabilities and settings schema summary\n"
+	      "\n"
+	      "Options:\n"
+	      "  --sock PATH       Override discsys socket path (default: $DISC_RUN_DIR/discsys.sock)\n"
+	      "  --timeout MS      Request timeout in milliseconds (default: 3000)\n"
+	      "  --json            Emit JSON output (status, caps)\n"
+	      "\n"
+	      "Exit codes: 0=DONE  1=FAILED  2=UNKNOWN  3=PARTIAL\n",
+	      stderr);
+}
+
+int main(int argc, char **argv)
+{
+	const char *cmd = NULL;
+	const char *sock = DEFAULT_SYS_SOCK;
+	int timeout_ms = DEFAULT_TIMEOUT_MS;
+	bool as_json = false;
+
+	if (argc < 2) {
+		usage();
+		return EXIT_FAILED;
+	}
+	cmd = argv[1];
+	if (!strcmp(cmd, "-h") || !strcmp(cmd, "--help") || !strcmp(cmd, "help")) {
+		usage();
+		return EXIT_DONE;
+	}
+
+	for (int i = 2; i < argc; i++) {
+		if (!strcmp(argv[i], "--json")) {
+			as_json = true;
+		} else if (!strcmp(argv[i], "--sock") && i + 1 < argc) {
+			sock = argv[++i];
+		} else if (!strcmp(argv[i], "--timeout") && i + 1 < argc) {
+			timeout_ms = atoi(argv[++i]);
+			if (timeout_ms < 50)
+				timeout_ms = 50;
+		} else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+			usage();
+			return EXIT_DONE;
+		} else {
+			fprintf(stderr, "soranectl: unknown option '%s'\n", argv[i]);
+			usage();
+			return EXIT_FAILED;
+		}
+	}
+
+	if (!strcmp(cmd, "status"))
+		return cmd_status(sock, timeout_ms, as_json);
+	if (!strcmp(cmd, "doctor"))
+		return cmd_doctor(sock, timeout_ms);
+	if (!strcmp(cmd, "watch"))
+		return cmd_watch(sock, timeout_ms);
+	if (!strcmp(cmd, "caps"))
+		return cmd_caps(sock, timeout_ms, as_json);
+
+	fprintf(stderr, "soranectl: unknown command '%s'\n", cmd);
+	usage();
+	return EXIT_FAILED;
+}
