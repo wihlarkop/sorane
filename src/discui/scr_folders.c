@@ -127,7 +127,8 @@ static void load(struct folders *f, const char *path, const char *select)
 	const char *name;
 	int first = 0;
 
-	snprintf(f->path, sizeof(f->path), "%s", path);
+	if (path != f->path)
+		snprintf(f->path, sizeof(f->path), "%s", path);
 	l = dl(f);
 	name = strrchr(f->path, '/');
 	lv_label_set_text(f->title, at_root(f) ? "SD card" : name ? name + 1 : f->path);
@@ -172,10 +173,8 @@ static int collect(const char *dir, bool recursive, char ***uris)
 	if (recursive && fsdir_get(dir)->ndirs >= 8)
 		ui_busy("Adding…");
 	n = fsdir_collect(dir, recursive, uris, &missing);
-	if (missing && !scan_requested(dir)) {
-		mpdc_update(dir);
+	if (missing && !scan_requested(dir) && mpdc_update(dir))
 		ui_toast("Folder not in library yet, scanning in background");
-	}
 	return n;
 }
 
@@ -199,8 +198,6 @@ static void play_dir(struct folders *f, const char *dir, int start_file, bool sh
 	mpdc_set_order(shuffle ? "random" : set_get("play.order"));
 	if (mpdc_play_uris(uris, n, shuffle ? -1 : start_file < 0 ? 0 : start_file, origin) == 0)
 		nav_push(&scr_np, NULL);
-	else
-		ui_toast("Could not start playback");
 	fsdir_free_strv(uris, n);
 }
 
@@ -234,16 +231,17 @@ static void run_pending(struct folders *f)
 	} else if (op == PEND_CREATE) {
 		if (mpdc_playlist_create(f->pend_name, uris, k) >= 0) {
 			char msg[600];
+			bool sorted = true;
 			if (!strcmp(set_get("lib.playlist_sort"), "tags") && k <= SORT_MAX)
-				mpdc_sort_playlist(f->pend_name, "DIRECTORY / DISCNUMBER / TRACKNUMBER");
-			snprintf(msg, sizeof(msg), "Created playlist \"%s\" (%d)", f->pend_name, k);
+				sorted = mpdc_sort_playlist(f->pend_name, "DIRECTORY / DISCNUMBER / TRACKNUMBER");
+			if (k < n)
+				snprintf(msg, sizeof(msg), "Created playlist \"%s\" (%d of %d in library)", f->pend_name, k, n);
+			else
+				snprintf(msg, sizeof(msg), "Created playlist \"%s\" (%d)%s", f->pend_name, k, sorted ? "" : ", not sorted");
 			ui_toast(msg);
 		}
 	} else if (op == PEND_APPEND) {
-		char msg[600];
-		int added = mpdc_playlist_append(f->pend_name, uris, k);
-		snprintf(msg, sizeof(msg), "Added %d to \"%s\"", added < 0 ? 0 : added, f->pend_name);
-		ui_toast(msg);
+		mpdc_playlist_append(f->pend_name, uris, k, n);
 	}
 	fsdir_free_strv(uris, k);
 }
@@ -260,8 +258,10 @@ static void to_playlist(struct folders *f, const char *dir, enum pending_op op, 
 	n = fsdir_collect(dir, true, &uris, &missing);
 	fsdir_free_strv(uris, n);
 	if (missing) {
-		mpdc_update(dir);
-		ui_toast("Scanning folder first…");
+		if (mpdc_update(dir))
+			ui_toast("Scanning folder first…");
+		else
+			f->pend = PEND_NONE;
 		return;
 	}
 	run_pending(f);
@@ -355,8 +355,7 @@ static int menu_map[12];
 static void append_queue(const char *dir, bool recursive, const char *file)
 {
 	char **uris;
-	int n, added;
-	char msg[64];
+	int n = 1, added;
 
 	if (file) {
 		char *dir_copy = strdup(file), *slash = strrchr(dir_copy, '/'), **one;
@@ -371,8 +370,7 @@ static void append_queue(const char *dir, bool recursive, const char *file)
 		added = mpdc_append_uris(uris, n);
 		fsdir_free_strv(uris, n);
 	}
-	snprintf(msg, sizeof(msg), "Added %d to queue", added < 0 ? 0 : added);
-	ui_toast(msg);
+	mpdc_append_report(added, n);
 }
 
 static void menu_picked(int idx, void *ctx)
@@ -407,8 +405,8 @@ static void menu_picked(int idx, void *ctx)
 		to_playlist(f, m->path, PEND_APPEND, loaded);
 		break;
 	case M_RESCAN:
-		mpdc_update(m->path);
-		ui_toast("Scanning…");
+		if (mpdc_update(m->path))
+			ui_toast("Scanning…");
 		break;
 	case M_INFO:
 		ui_info("Path", m->path);

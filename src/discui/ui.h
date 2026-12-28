@@ -36,6 +36,8 @@ lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, const char *text);
 lv_obj_t *ui_round_button(lv_obj_t *parent, const char *sym, int size, lv_event_cb_t cb, void *ud);
 lv_obj_t *ui_text_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *ud);
 void ui_toast(const char *text);
+void plexport_one(const char *name);
+void plexport_all(void);
 void ui_busy(const char *text);
 void ui_volume_overlay(void);
 const char *ui_out_symbol(void);

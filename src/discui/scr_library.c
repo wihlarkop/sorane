@@ -548,8 +548,6 @@ static void play(char *const *uris, int n, int start, bool shuffle, const char *
 	mpdc_set_order(shuffle ? "random" : set_get("play.order"));
 	if (mpdc_play_uris(uris, n, shuffle ? -1 : start, origin) == 0)
 		nav_push(&scr_np, NULL);
-	else
-		ui_toast("Could not start playback");
 }
 
 static void shuffle_all(void)
@@ -560,8 +558,8 @@ static void shuffle_all(void)
 	n = mpdc_play_all("library:Songs");
 	if (n > 0)
 		nav_push(&scr_np, NULL);
-	else
-		ui_toast(n ? "Could not start playback" : "No music here");
+	else if (!n)
+		ui_toast("No music here");
 }
 
 static char **uris_of(const struct items *it)
@@ -607,8 +605,8 @@ static void click(void *ctx, int idx)
 		if (app.mpd.updating) {
 			ui_toast("Already scanning");
 		} else {
-			sysc_send("library scan");
-			ui_toast("Scanning in background");
+			if (sysc_send("library scan"))
+				ui_toast("Scanning in background");
 		}
 		break;
 	case K_ROOT:
@@ -754,9 +752,8 @@ static void menu_picked(int idx, void *ctx)
 		return;
 	}
 	if (menu.src == V_SONGS && menu.map[idx] == A_QUEUE) {
-		added = mpdc_append_all();
-		snprintf(msg, sizeof(msg), "Added %d to queue", added < 0 ? 0 : added);
-		ui_toast(msg);
+		if ((added = mpdc_append_all()) >= 0)
+			mpdc_append_report(added, added);
 		return;
 	}
 	n = menu_songs(&tmp, &uris);
@@ -768,8 +765,7 @@ static void menu_picked(int idx, void *ctx)
 		break;
 	case A_QUEUE:
 		added = n ? mpdc_append_uris(uris, n) : 0;
-		snprintf(msg, sizeof(msg), "Added %d to queue", added < 0 ? 0 : added);
-		ui_toast(msg);
+		mpdc_append_report(added, n);
 		break;
 	case A_PLAYLIST:
 		playlist_add_uris(uris, n, menu.label);

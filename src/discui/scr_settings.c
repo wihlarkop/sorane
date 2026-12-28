@@ -928,12 +928,12 @@ static void click(void *ctx, int idx)
 		return;
 	switch (s->action) {
 	case A_SCAN:
-		sysc_send("library scan");
-		ui_toast("Scanning in background");
+		if (sysc_send("library scan"))
+			ui_toast("Scanning in background");
 		break;
 	case A_RESCAN:
-		sysc_send("library rescan");
-		ui_toast("Rescanning all files in background");
+		if (sysc_send("library rescan"))
+			ui_toast("Rescanning all files in background");
 		break;
 	case A_LIB_RESET:
 		ui_confirm("Delete the library database and scan again?", "Reset", lib_reset, NULL);
