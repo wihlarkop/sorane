@@ -1,18 +1,38 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # libsorane build and LVGL-free contract checks.
-#
-# Optional module note: dts_detect.c is developed separately and is NOT added
-# to CORE_SRCS by default so libsorane_core.a builds standalone. Opt in with:
-#   make EXTRA_CORE_SRCS=dts_detect.c
 
 SORANE_CHECK_CFLAGS ?= -Wall -Wextra -Werror -std=c11
 CFLAGS ?= -O2
-override CFLAGS += $(SORANE_CHECK_CFLAGS) -Iinclude
+override CFLAGS += $(SORANE_CHECK_CFLAGS) -Iinclude -I.
 
-CORE_SRCS := result.c $(EXTRA_CORE_SRCS)
+CORE_SRCS := \
+	result.c \
+	ops.c \
+	events.c \
+	caps.c \
+	store.c \
+	m3u_export.c \
+	membudget.c \
+	theme.c \
+	ota_manifest.c \
+	dts_detect.c \
+	$(EXTRA_CORE_SRCS)
+
 CORE_OBJS := $(CORE_SRCS:.c=.o)
-HDRS := $(wildcard include/sorane/*.h)
+HDRS := $(wildcard include/sorane/*.h) $(wildcard *.h)
+
+TESTS := \
+	test_result \
+	test_ops \
+	test_events \
+	test_caps \
+	test_store \
+	test_m3u_export \
+	test_membudget \
+	test_theme \
+	test_ota_manifest \
+	test_dts_detect
 
 all: libsorane_core.a
 
@@ -22,11 +42,13 @@ libsorane_core.a: $(CORE_OBJS)
 %.o: %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-test_result: test_result.c libsorane_core.a $(HDRS)
-	$(CC) $(CFLAGS) -o $@ test_result.c libsorane_core.a $(LDFLAGS)
+test_%: test_%.c libsorane_core.a $(HDRS)
+	$(CC) $(CFLAGS) -o $@ $< libsorane_core.a $(LDFLAGS)
 
-test: check-no-lvgl test_result
-	UBSAN_OPTIONS=$${UBSAN_OPTIONS:-halt_on_error=1:print_stacktrace=1} ./test_result
+test: check-no-lvgl $(TESTS)
+	@for t in $(TESTS); do \
+		UBSAN_OPTIONS=$${UBSAN_OPTIONS:-halt_on_error=1:print_stacktrace=1} ./$$t || exit 1; \
+	done
 
 # Fails if any C source or header under src/sorane/ includes lvgl.h.
 # Matches preprocessor #include lines so comments noting "no lvgl.h" are allowed.
@@ -38,6 +60,6 @@ check-no-lvgl:
 	@echo "check-no-lvgl: ok"
 
 clean:
-	rm -f $(CORE_OBJS) libsorane_core.a test_result
+	rm -f $(CORE_OBJS) libsorane_core.a $(TESTS)
 
 .PHONY: all test check-no-lvgl clean
