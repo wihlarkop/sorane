@@ -547,11 +547,21 @@ enum sor_dts_status sor_dts_scan_pcm16_le(const uint8_t *buf, size_t len, struct
 	struct sor_dts_detector d;
 	size_t data_off = 0u;
 	size_t data_len = len;
+	bool cut = false;
 
 	if (out)
 		zero_bytes(out, sizeof(*out));
-	if (!buf || len < IEC_HDR_BYTES)
-		return SOR_DTS_NONE;
+	if (!buf || len < IEC_HDR_BYTES) {
+		if (out)
+			out->status = SOR_DTS_INCONCLUSIVE;
+		return SOR_DTS_INCONCLUSIVE;
+	}
+
+	if (len < 12u && bytes_eq4(buf, "RIFF")) {
+		if (out)
+			out->status = SOR_DTS_INCONCLUSIVE;
+		return SOR_DTS_INCONCLUSIVE;
+	}
 
 	if (len >= 12u && bytes_eq4(buf, "RIFF") && bytes_eq4(buf + 8u, "WAVE")) {
 		bool have_fmt = false;
@@ -567,25 +577,41 @@ enum sor_dts_status sor_dts_scan_pcm16_le(const uint8_t *buf, size_t len, struct
 			size_t padded;
 
 			if (bytes_eq4(cid, "fmt ")) {
-				if (csize < 16u || avail < 16u)
-					return SOR_DTS_NONE;
+				if (csize < 16u || avail < 16u) {
+					if (out)
+						out->status = SOR_DTS_INCONCLUSIVE;
+					return SOR_DTS_INCONCLUSIVE;
+				}
 				uint16_t afmt = read_u16_le(buf + payload);
 				uint16_t ch = read_u16_le(buf + payload + 2u);
 				uint16_t bits = read_u16_le(buf + payload + 14u);
 				have_fmt = true;
 				if (afmt == 1u && ch == 2u && bits == 16u) {
 					is_pcm16_stereo = true;
-				} else if (afmt == 0xFFFEu && csize >= 40u && avail >= 40u &&
-					   ch == 2u && bits == 16u &&
-					   is_pcm_subtype_guid(buf + payload + 24u)) {
-					is_pcm16_stereo = true;
+				} else if (afmt == 0xFFFEu && csize >= 40u) {
+					if (avail < 40u) {
+						if (out)
+							out->status = SOR_DTS_INCONCLUSIVE;
+						return SOR_DTS_INCONCLUSIVE;
+					}
+					if (ch == 2u && bits == 16u &&
+					    is_pcm_subtype_guid(buf + payload + 24u))
+						is_pcm16_stereo = true;
+					else
+						is_pcm16_stereo = false;
 				} else {
 					is_pcm16_stereo = false;
 				}
 			} else if (bytes_eq4(cid, "data")) {
 				if (have_fmt && !is_pcm16_stereo)
 					return SOR_DTS_NONE;
+				if (csize > 0u && avail == 0u) {
+					if (out)
+						out->status = SOR_DTS_INCONCLUSIVE;
+					return SOR_DTS_INCONCLUSIVE;
+				}
 				data_off = payload;
+				cut = (size_t)csize > avail;
 				data_len = ((size_t)csize < avail) ? (size_t)csize : avail;
 				found_data = true;
 				break;
@@ -598,16 +624,24 @@ enum sor_dts_status sor_dts_scan_pcm16_le(const uint8_t *buf, size_t len, struct
 				break;
 			pos = payload + padded;
 		}
-		if (!found_data || !have_fmt || !is_pcm16_stereo)
+		if (!found_data || !have_fmt) {
+			if (out)
+				out->status = SOR_DTS_INCONCLUSIVE;
+			return SOR_DTS_INCONCLUSIVE;
+		}
+		if (!is_pcm16_stereo)
 			return SOR_DTS_NONE;
 	}
 
 	sor_dts_init(&d);
 	sor_dts_feed(&d, buf + data_off, data_len);
 	sor_dts_finish(&d);
+	/* nothing found in a cut-off data chunk says nothing about the rest */
+	if (cut && d.result.status == SOR_DTS_NONE)
+		d.result.status = SOR_DTS_INCONCLUSIVE;
 	if (out) {
 		sor_dts_get_result(&d, out);
-		if (out->status != SOR_DTS_NONE)
+		if (out->status == SOR_DTS_MAYBE || out->status == SOR_DTS_DETECTED)
 			out->first_offset += (uint64_t)data_off;
 	}
 	return d.result.status;

@@ -363,13 +363,61 @@ static void test_wav_and_truncation(void)
 	CHECK(res.kind == SOR_DTS_KIND_DTS14_LE, "WAV DTS-CD kind == DTS14_LE");
 	CHECK(res.first_offset == 44u, "WAV DTS-CD first_offset includes header (44)");
 
-	/* Truncated WAV header and tiny buffers must be completely safe */
+	/* Truncated WAV header and tiny buffers must be INCONCLUSIVE safely */
 	for (size_t n = 0; n <= 44u; n++) {
-		CHECK(sor_dts_scan_pcm16_le(wav, n, &res) == SOR_DTS_NONE,
-		      "truncated WAV returns NONE safely");
+		CHECK(sor_dts_scan_pcm16_le(wav, n, &res) == SOR_DTS_INCONCLUSIVE,
+		      "truncated WAV returns INCONCLUSIVE safely");
+		CHECK(res.status == SOR_DTS_INCONCLUSIVE,
+		      "truncated WAV populates out->status = INCONCLUSIVE");
 	}
-	CHECK(sor_dts_scan_pcm16_le(NULL, 0u, &res) == SOR_DTS_NONE, "NULL buffer safe");
-	CHECK(sor_dts_scan_pcm16_le(NULL, 100u, &res) == SOR_DTS_NONE, "NULL with len safe");
+	CHECK(sor_dts_scan_pcm16_le(NULL, 0u, &res) == SOR_DTS_INCONCLUSIVE, "NULL buffer inconclusive");
+	CHECK(sor_dts_scan_pcm16_le(NULL, 100u, &res) == SOR_DTS_INCONCLUSIVE, "NULL with len inconclusive");
+
+	/* RIFF with large junk chunk whose data chunk is beyond the buffer */
+	{
+		uint8_t junk_wav[256];
+		memset(junk_wav, 0, sizeof(junk_wav));
+		memcpy(junk_wav + 0u, "RIFF", 4u);
+		write_u32_le(junk_wav + 4u, 4096u);
+		memcpy(junk_wav + 8u, "WAVE", 4u);
+		memcpy(junk_wav + 12u, "fmt ", 4u);
+		write_u32_le(junk_wav + 16u, 16u);
+		write_u16_le(junk_wav + 20u, 1u);
+		write_u16_le(junk_wav + 22u, 2u);
+		write_u32_le(junk_wav + 24u, 44100u);
+		write_u32_le(junk_wav + 28u, 176400u);
+		write_u16_le(junk_wav + 32u, 4u);
+		write_u16_le(junk_wav + 34u, 16u);
+		memcpy(junk_wav + 36u, "JUNK", 4u);
+		write_u32_le(junk_wav + 40u, 2048u);
+		CHECK(sor_dts_scan_pcm16_le(junk_wav, sizeof(junk_wav), &res) == SOR_DTS_INCONCLUSIVE,
+		      "RIFF missing data chunk returns INCONCLUSIVE");
+	}
+
+	/* RIFF with WAVE_FORMAT_EXTENSIBLE truncated before 40 bytes */
+	{
+		uint8_t ext_wav[48];
+		memset(ext_wav, 0, sizeof(ext_wav));
+		memcpy(ext_wav + 0u, "RIFF", 4u);
+		write_u32_le(ext_wav + 4u, 40u);
+		memcpy(ext_wav + 8u, "WAVE", 4u);
+		memcpy(ext_wav + 12u, "fmt ", 4u);
+		write_u32_le(ext_wav + 16u, 40u);
+		write_u16_le(ext_wav + 20u, 0xFFFEu);
+		write_u16_le(ext_wav + 22u, 2u);
+		write_u16_le(ext_wav + 34u, 16u);
+		CHECK(sor_dts_scan_pcm16_le(ext_wav, sizeof(ext_wav), &res) == SOR_DTS_INCONCLUSIVE,
+		      "truncated WAVE_FORMAT_EXTENSIBLE returns INCONCLUSIVE");
+	}
+
+	/* Clean data chunk cut off by the buffer is not a completed scan */
+	memset(wav, 0, sizeof(wav));
+	make_wav_pcm16_stereo(wav, 8192u);
+	CHECK(sor_dts_scan_pcm16_le(wav, sizeof(wav), &res) == SOR_DTS_NONE,
+	      "complete clean WAV returns NONE");
+	CHECK(sor_dts_scan_pcm16_le(wav, 4096u, &res) == SOR_DTS_INCONCLUSIVE &&
+	      res.status == SOR_DTS_INCONCLUSIVE,
+	      "cut-off clean data chunk returns INCONCLUSIVE");
 
 	/* min_frames clamp: asking for 0 or 1 still enforces >= 2 */
 	sor_dts_init_ex(&d, 1u);

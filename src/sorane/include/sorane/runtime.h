@@ -185,8 +185,12 @@ enum sor_mem_verdict sor_rt_check_cover(const struct sor_runtime *rt,
 /*
  * Scans a PCM16-LE / RIFF WAVE buffer for disguised DTS-CD / IEC 61937 audio.
  * Returns SOR_REJECTED (with out_result->code = SOR_ERR_UNSUPPORTED_MODE) when
- * DTS-CD is detected; returns SOR_DONE (SOR_ERR_NONE) when no DTS is detected;
- * returns SOR_REJECTED (SOR_ERR_INVALID_ARG) when buf == NULL && len > 0.
+ * DTS-CD is detected; SOR_PARTIAL (SOR_ERR_PARTIAL_ITEMS) when a candidate
+ * sync word is seen without confirmation (SOR_DTS_MAYBE) or the scan is
+ * incomplete/truncated (SOR_DTS_INCONCLUSIVE); SOR_DONE (SOR_ERR_NONE) only
+ * after a completed scan with no DTS detected; SOR_REJECTED
+ * (SOR_ERR_INVALID_ARG) when buf == NULL && len > 0; SOR_UNKNOWN on an
+ * unrecognized detector status.
  * out_result and out_dts may be NULL.
  */
 enum sor_status sor_rt_scan_wav_dts(const struct sor_runtime *rt,

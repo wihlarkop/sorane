@@ -363,6 +363,50 @@ int main(void)
 		CHECK(sor_rt_scan_wav_dts(&rt, wav_buf, wav_len, &res, &dts) ==
 		      SOR_DONE && res.code == SOR_ERR_NONE,
 		      "clean PCM WAV passes pre-flight");
+
+		/* Single stray DTS sync -> SOR_DTS_MAYBE -> SOR_PARTIAL (never SOR_DONE). */
+		{
+			uint8_t hdr[9];
+			wav_len = build_clean_pcm_wav(wav_buf, 16384u);
+			make_dts_core_hdr(hdr, 31u, 2047u, 8u);
+			memcpy(wav_buf + 44u + 128u, hdr, sizeof(hdr));
+			CHECK(sor_rt_scan_wav_dts(&rt, wav_buf, wav_len, &res, &dts) ==
+			      SOR_PARTIAL && res.status == SOR_PARTIAL &&
+			      dts.status == SOR_DTS_MAYBE,
+			      "SOR_DTS_MAYBE returns SOR_PARTIAL");
+		}
+
+		/* Truncated RIFF (data chunk not reached) -> SOR_DTS_INCONCLUSIVE -> SOR_PARTIAL. */
+		wav_len = build_dts_cd_wav(wav_buf, 16384u);
+		CHECK(sor_rt_scan_wav_dts(&rt, wav_buf, 36u, &res, &dts) ==
+		      SOR_PARTIAL && res.status == SOR_PARTIAL &&
+		      dts.status == SOR_DTS_INCONCLUSIVE,
+		      "truncated RIFF header returns SOR_PARTIAL");
+		CHECK(sor_rt_scan_wav_dts(&rt, wav_buf, 44u, &res, &dts) ==
+		      SOR_PARTIAL && res.status == SOR_PARTIAL &&
+		      dts.status == SOR_DTS_INCONCLUSIVE,
+		      "RIFF ending before data payload returns SOR_PARTIAL");
+
+		/* RIFF with large JUNK chunk preventing data chunk from being reached -> SOR_PARTIAL. */
+		memset(wav_buf, 0, 256u);
+		memcpy(wav_buf + 0, "RIFF", 4u);
+		write_u32_le(wav_buf + 4, 4096u);
+		memcpy(wav_buf + 8, "WAVE", 4u);
+		memcpy(wav_buf + 12, "fmt ", 4u);
+		write_u32_le(wav_buf + 16, 16u);
+		write_u16_le(wav_buf + 20, 1u);
+		write_u16_le(wav_buf + 22, 2u);
+		write_u32_le(wav_buf + 24, 44100u);
+		write_u32_le(wav_buf + 28, 176400u);
+		write_u16_le(wav_buf + 32, 4u);
+		write_u16_le(wav_buf + 34, 16u);
+		memcpy(wav_buf + 36, "JUNK", 4u);
+		write_u32_le(wav_buf + 40, 2048u);
+		CHECK(sor_rt_scan_wav_dts(&rt, wav_buf, 256u, &res, &dts) ==
+		      SOR_PARTIAL && res.status == SOR_PARTIAL &&
+		      dts.status == SOR_DTS_INCONCLUSIVE,
+		      "RIFF with unreached data chunk returns SOR_PARTIAL");
+
 		free(wav_buf);
 	}
 
