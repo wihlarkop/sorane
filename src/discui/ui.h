@@ -123,6 +123,21 @@ int state_get_int(const char *k, int def);
 void state_set(const char *k, const char *v);
 void state_set_int(const char *k, int v);
 
+enum favs_list { FAVS_FAVORITES, FAVS_RECENT, FAVS_MOST, FAVS_BOOKS };
+void favs_init(void);
+void favs_save(void);
+unsigned favs_gen(void);
+bool favs_has(const char *uri);
+const char *favs_label(const char *uri);
+void favs_toggle(const char *uri);
+int favs_uris(enum favs_list list, const char ***uris);
+int favs_books(void);
+uint32_t favs_position(const char *uri);
+void favs_forget(const char *uri);
+void favs_resuming(const char *uri);
+void favs_history_clear(void);
+void ui_play_next(const char *uri);
+
 void cover_init(void);
 void through_init(void);
 void plimport_init(void);
