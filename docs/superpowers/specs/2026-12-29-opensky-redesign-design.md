@@ -6,7 +6,7 @@ Status: visuals (Library added the same day) approved by the owner on 2026-12-29
 A Sorane theme must differ in layout and function, not only in colour. Base: the old diskOS Open Sky mockups (`main:docs/design/`), reworked for `discui` on the 360x360 round screen. Goal: the sky stays visible and content follows the circle.
 
 ## Scope
-Open Sky Light and Dark only. discFW Dark keeps its layout and stays the default. Other presets stay colour variants. No layout differences between Light and Dark.
+Open Sky only. discFW Dark keeps its layout and stays the default. Other presets stay colour variants. No layout differences between sky phases.
 
 ## Approaches considered
 - Home: A old single-icon carousel (hidden items); **B carousel with neighbours, dots and mini player (chosen)**; C four-shortcut dock and B+C paged dock (rejected: looks bad with odd item counts).
@@ -26,6 +26,13 @@ Open Sky Light and Dark only. discFW Dark keeps its layout and stays the default
 - Glass capsule rows following the circle, initial or icon circle on the left, item counts on Library categories.
 - A to Z arc on the right edge to jump. "Shuffle all" first in album, artist and song lists. Hold a row: Play next, queue, favorite, add to playlist.
 - The same row style applies to Folders, Queue, Playlists and Settings.
+
+## Living sky (all four ideas approved, `assets/opensky-living-sky.png`)
+1. The sky follows the clock: dawn, day, dusk, night (stars at night). On Home the sun or moon on the edge ring shows the time of day. Replaces the manual Light/Dark switch; the user can still lock one. With no valid clock, use day.
+2. On Now Playing the knob of the progress ring is the sun, the moon at night; it is what you drag to seek.
+3. The horizon (lower part of the sky) takes a colour from the current cover, only as far as text contrast stays at 4.5:1; no cover, no tint.
+4. Screensaver: large clock with the sun's arc and position.
+Static gradients and circles only; change the sky at phase changes, not every frame.
 
 ## Constraints
 - Left-edge swipe stays Back and top swipe stays quick settings.
