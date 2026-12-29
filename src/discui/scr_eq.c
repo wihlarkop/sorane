@@ -470,7 +470,7 @@ static void my_action(int idx, void *ctx)
 	char text[160];
 
 	if (idx == 0) {
-		ui_text_input("Rename", p->sel + 3, false, renamed, p);
+		ui_text_input(tr("Rename"), p->sel + 3, false, renamed, p);
 	} else if (idx == 1) {
 		duplicate(p);
 	} else if (idx == 2) {
@@ -503,7 +503,7 @@ static void import_menu(struct plist *p)
 	for (int i = 0; i < p->n; i++)
 		if (p->v[i].sd && !strchr(p->v[i].id + 3, '/'))
 			items[n++] = p->v[i].name;
-	if (n) ui_pick("Import from card", items, n, -1, import_picked, p);
+	if (n) ui_pick(tr("Import from card"), items, n, -1, import_picked, p);
 	else ui_toast("No EQ files on the card");
 	free(items);
 }
@@ -524,7 +524,7 @@ static void plist_click(void *ctx, int idx)
 		import_menu(p);
 		break;
 	case P_NEW:
-		ui_text_input("Preset name", "", false, new_named, p);
+		ui_text_input(tr("Preset name"), "", false, new_named, p);
 		break;
 	default:
 		break;

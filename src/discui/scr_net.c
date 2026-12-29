@@ -170,7 +170,7 @@ static void wifi_details(struct wifi *w)
 		kv_get(w->status, keys[i], v, sizeof(v));
 		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s: %s\n", tr(labels[i]), v[0] ? v : "—");
 	}
-	ui_info("Wi-Fi status", buf);
+	ui_info(tr("Wi-Fi status"), buf);
 }
 
 static void wifi_refresh(struct wifi *w)
@@ -324,7 +324,7 @@ static void wifi_title_picked(int idx, void *ctx)
 	} else if (idx == 1) {
 		sysc_set("wifi.enabled", set_get_bool("wifi.enabled") ? "0" : "1");
 	} else if (idx == 2) {
-		ui_text_input("Network name", "", false, hidden_entered, w);
+		ui_text_input(tr("Network name"), "", false, hidden_entered, w);
 	} else if (idx == 3) {
 		wifi_details(w);
 	}
@@ -538,7 +538,7 @@ static void bt_details(struct bt *b)
 		 tr("Name: %s\nAddress: %s\nPaired: %s\nConnected: %s\nAudio output: %s\nCodec: %s\nCodec setting: %s\nAbsolute volume: %s\nBattery: %s\nSignal: %s"),
 		 d->name, d->mac, tr(d->paired ? "yes" : "no"), tr(d->connected ? "yes" : "no"), tr(d->audio ? "yes" : "no"),
 		 d->codec[0] ? codec_label(d->codec) : "—", codec_label(d->codec_pref), d->absvol, bat, rssi);
-	ui_info("Device", buf);
+	ui_info(tr("Device"), buf);
 }
 
 static bool codec_offered(const struct dev *d, const char *name)
@@ -583,7 +583,7 @@ static void bt_codec_menu(struct bt *b)
 		if (!strcmp(b->codec_opts[i], d->codec_pref))
 			sel = i;
 	}
-	ui_pick("Codec", labels, n, sel, bt_codec_picked, b);
+	ui_pick(tr("Codec"), labels, n, sel, bt_codec_picked, b);
 }
 
 static void bt_item_picked(int choice, void *ctx)

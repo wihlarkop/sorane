@@ -317,7 +317,7 @@ static void playlist_picked(int idx, void *ctx)
 	if (idx == 0) {
 		rel_of(p->dir, rel, sizeof(rel));
 		mpdc_playlist_name_for(name, sizeof(name), rel);
-		ui_text_input("New playlist", name, false, new_playlist_named, p);
+		ui_text_input(tr("New playlist"), name, false, new_playlist_named, p);
 		return;
 	}
 	to_playlist(p->f, p->dir, PEND_APPEND, p->names[idx - 1]);
@@ -338,7 +338,7 @@ static void choose_playlist(struct folders *f, const char *dir)
 	items[0] = tr(LV_SYMBOL_PLUS " New playlist…");
 	for (int i = 0; i < p->n; i++)
 		items[i + 1] = p->names[i];
-	ui_menu("Add to playlist", items, p->n + 1, playlist_picked, p);
+	ui_menu(tr("Add to playlist"), items, p->n + 1, playlist_picked, p);
 	free(items);
 }
 
@@ -426,7 +426,7 @@ static void menu_picked(int idx, void *ctx)
 			ui_toast("Scanning…");
 		break;
 	case M_INFO:
-		ui_info("Path", m->path);
+		ui_info(tr("Path"), m->path);
 		break;
 	case M_GOTO_PLAYING:
 		if (f->playing[0]) {
@@ -505,7 +505,7 @@ static void list_picked(int idx, void *ctx)
 	if (idx == 0 || idx == 1)
 		plimport_file(list_path, idx == 1);
 	else if (idx == 2)
-		ui_info("Path", list_path);
+		ui_info(tr("Path"), list_path);
 }
 
 static void hold(void *ctx, int idx)

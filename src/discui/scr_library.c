@@ -718,7 +718,7 @@ static void click(void *ctx, int idx)
 			return;
 		}
 		if (n.v == V_SEARCH) {
-			ui_text_input("Search", last_query, false, searched, l);
+			ui_text_input(tr("Search"), last_query, false, searched, l);
 			return;
 		}
 		if (n.v == V_ARTISTS)
