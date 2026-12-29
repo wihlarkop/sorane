@@ -79,3 +79,10 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Timed lyrics: current line large in the middle, others fade with the circle; tap a line to seek. Untimed: scrolling text. No lyrics: song info (format, sample rate, bitrate, album, year; play count once listening statistics exist).
 - Sideways swipe between lyrics and info, swipe down to return, dimmed sky behind.
 - Wanted: online lyrics. Order: SD card file, embedded tag, then lrclib.net (no API key; as the diskOS `ui/lyrics.c` already does). Setting to turn it off; save results to avoid refetching. discui has no online fetch yet; TLS on the discfw image is not verified.
+
+## Connect page (approved 2026-12-29)
+
+- Wi-Fi status at the top, then two groups: audio out (headphone/line, Bluetooth, Cast speaker, AirPlay speaker) and audio in (AirPlay, Bluetooth, USB DAC).
+- One active output, marked; tap to switch, hold for device settings; scan starts when the page opens.
+- Now Playing shows a small label while playing to a speaker; tapping it opens Connect.
+- Only inputs the firmware really supports are listed (to be checked at implementation).
