@@ -16,8 +16,34 @@ static lv_obj_t *screen, *status, *list, *retry;
 static lv_obj_t *player, *title, *state, *song, *artist, *volume, *play_label;
 static struct beamproc *proc;
 static struct speaker selected;
+static unsigned generation;
+static bool playing, ended;
+static struct {
+	struct speaker speaker;
+	unsigned generation;
+} takeover;
 
 static void start_play(bool replace);
+static void scan(void);
+
+static void take_over(void *ctx)
+{
+	(void)ctx;
+	if (!screen || takeover.generation != generation)
+		return;
+	selected = takeover.speaker;
+	start_play(true);
+}
+
+static void show_end(const char *message)
+{
+	lv_obj_set_hidden(player, true);
+	lv_obj_set_hidden(list, true);
+	lv_obj_set_hidden(status, false);
+	lv_label_set_text(status, message);
+	lv_label_set_text(lv_obj_get_child(retry, 0), playing ? "Speakers" : "Search again");
+	lv_obj_set_hidden(retry, false);
+}
 
 static int count(void *ctx)
 {
@@ -52,8 +78,19 @@ static void line(void *ctx, char *kind, char **f, int n)
 		snprintf(s->port, sizeof(s->port), "%s", f[3]);
 		vlist_reload(list);
 	} else if (!strcmp(kind, "end") && n >= 2) {
-		lv_label_set_text(status, !strcmp(f[0], "found") ? "Speakers" : f[1]);
-		lv_obj_set_hidden(retry, !strcmp(f[0], "found"));
+		ended = true;
+		if (!playing && !strcmp(f[0], "found")) {
+			lv_label_set_text(status, "Speakers");
+		} else if (playing && !strcmp(f[0], "busy")) {
+			beamproc_stop(proc);
+			proc = NULL;
+			takeover.speaker = selected;
+			takeover.generation = generation;
+			show_end(f[1]);
+			ui_confirm(f[1], "Take over", take_over, &takeover);
+		} else {
+			show_end(f[1]);
+		}
 	} else if (!strcmp(kind, "state") && n >= 1) {
 		lv_label_set_text(state, f[0]);
 		lv_label_set_text(play_label, !strcmp(f[0], "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
@@ -69,6 +106,8 @@ static void closed(void *ctx)
 {
 	(void)ctx;
 	proc = NULL;
+	if (!ended)
+		show_end("Beam stopped unexpectedly");
 }
 
 static const struct beamproc_ops ops = { .line = line, .closed = closed };
@@ -85,6 +124,9 @@ static void start_play(bool replace)
 		replace ? selected.model : NULL, NULL };
 	beamproc_stop(proc);
 	proc = NULL;
+	generation++;
+	playing = true;
+	ended = false;
 	lv_obj_set_hidden(list, true);
 	lv_obj_set_hidden(status, true);
 	lv_obj_set_hidden(retry, true);
@@ -97,7 +139,7 @@ static void start_play(bool replace)
 	lv_label_set_text(play_label, LV_SYMBOL_PLAY);
 	proc = beamproc_start(argv, true, &ops, NULL);
 	if (!proc)
-		lv_label_set_text(state, "Could not start Beam");
+		show_end("Could not start Beam");
 }
 
 static void scan(void)
@@ -105,6 +147,9 @@ static void scan(void)
 	char *argv[] = { "", "scan", NULL };
 	beamproc_stop(proc);
 	proc = NULL;
+	generation++;
+	playing = false;
+	ended = false;
 	nspeakers = 0;
 	lv_obj_set_hidden(player, true);
 	lv_obj_set_hidden(list, false);
@@ -112,6 +157,7 @@ static void scan(void)
 	vlist_reload(list);
 	lv_label_set_text(status, "Looking for speakers…");
 	lv_obj_set_hidden(retry, true);
+	lv_label_set_text(lv_obj_get_child(retry, 0), "Search again");
 	proc = beamproc_start(argv, false, &ops, NULL);
 	if (!proc) {
 		lv_label_set_text(status, "Could not search for speakers");
@@ -138,6 +184,7 @@ static void on_retry(lv_event_t *e)
 static void on_delete(lv_event_t *e)
 {
 	(void)e;
+	generation++;
 	beamproc_stop(proc);
 	proc = NULL;
 	screen = NULL;
