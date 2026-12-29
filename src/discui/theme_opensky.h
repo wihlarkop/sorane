@@ -16,6 +16,8 @@
 extern "C" {
 #endif
 
+void opensky_sky_create(lv_obj_t *screen);
+
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */
 enum sor_theme_id {
 	SOR_THEME_DISCFW_DARK = 0,

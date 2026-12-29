@@ -30,7 +30,7 @@ const struct set_def set_defs[] = {
 	E("ui.rotation", "0", "0=0°|90=90°|180=180°|270=270°", "display", "Screen rotation"),
 	E("ui.font", "medium", "small=Small|medium=Medium|large=Large", "display", "Font size"),
 	E("ui.theme", "discfw-dark",
-	  "discfw-dark=discFW Dark|opensky-light=Open Sky Light|opensky-dark=Open Sky Dark",
+	  "discfw-dark=discFW Dark|opensky=Open Sky Auto|opensky-light=Open Sky Light|opensky-dark=Open Sky Dark",
 	  "display", "Theme"),
 	E("ui.accent", "theme",
 	  "theme=Theme default|teal=Teal|cyan=Cyan|blue=Blue|purple=Purple|pink=Pink|red=Red|orange=Orange|amber=Amber|green=Green",

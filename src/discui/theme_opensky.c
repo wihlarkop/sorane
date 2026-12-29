@@ -9,6 +9,7 @@
 #include <disc/settings.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static struct sor_theme_tokens active_tokens;
 static uint32_t preset_native_accent;
@@ -52,8 +53,21 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	struct sor_theme_tokens file_tokens;
 	char path[1024], err[128], norm[64];
 	bool ok = true;
+	bool automatic = id && !strcmp(id, "opensky");
+	bool sky = automatic || (id && (!strcmp(id, "opensky-light") || !strcmp(id, "opensky-dark")));
+	int sky_hour = 12;
 
 	base = NULL;
+	if (sky) {
+		time_t now = time(NULL);
+		struct tm *tm = localtime(&now);
+		if (tm && tm->tm_year + 1900 >= 2024)
+			sky_hour = tm->tm_hour;
+	}
+	if (automatic) {
+		id = (sky_hour < 6 || sky_hour >= 18) ?
+			"opensky-dark" : "opensky-light";
+	}
 	if (id && !strncmp(id, "sd:", 3)) {
 		if (set_normalize(set_lookup("ui.theme"), id, norm, sizeof(norm)))
 			snprintf(err, sizeof(err), "invalid theme identifier");
@@ -76,13 +90,48 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		return false;
 
 	active_tokens = *base;
-	preset_native_accent = base->accent;
+	if (sky) {
+		static const uint32_t top[2][4] = {
+			{ 0xF8C9A4, 0xB4DFF4, 0xDAC3CB, 0xB4C9DE },
+			{ 0x58445B, 0x16395D, 0x44305C, 0x091932 },
+		};
+		static const uint32_t bottom[2][4] = {
+			{ 0xFFF1DC, 0xF3FAFF, 0xF2C4A9, 0xD6E8F1 },
+			{ 0x6B4A50, 0x275175, 0x69435F, 0x193C59 },
+		};
+		int phase = sky_hour < 6 ? 3 : sky_hour < 9 ? 0 : sky_hour < 18 ? 1 : sky_hour < 21 ? 2 : 3;
+		int dark = active_tokens.is_dark ? 1 : 0;
+		active_tokens.bg_grad_top = top[dark][phase];
+		active_tokens.bg = bottom[dark][phase];
+		active_tokens.text_muted = active_tokens.text_primary;
+		active_tokens.text_faint = active_tokens.text_primary;
+		active_tokens.accent = dark ? 0xBCF5FF : 0x064568;
+		active_tokens.danger = dark ? 0xFFD5D1 : 0x85000B;
+		active_tokens.warning = dark ? 0xFFF1AD : 0x6C3100;
+		active_tokens.ok = dark ? 0xBCF5C8 : 0x1B5630;
+	}
+	preset_native_accent = active_tokens.accent;
 	active_ready = true;
 
 	if (accent_idx >= 0) {
 		if (!active_tokens.allow_accent_override ||
 		    !sor_theme_apply_accent_index(&active_tokens, accent_idx))
 			ok = false;
+		if (sky && ok) {
+			static const uint32_t backgrounds[2][8] = {
+				{ 0xF8C9A4, 0xFFF1DC, 0xB4DFF4, 0xF3FAFF,
+				  0xDAC3CB, 0xF2C4A9, 0xB4C9DE, 0xD6E8F1 },
+				{ 0x58445B, 0x6B4A50, 0x16395D, 0x275175,
+				  0x44305C, 0x69435F, 0x091932, 0x193C59 },
+			};
+			int family = active_tokens.is_dark ? 1 : 0;
+			for (int i = 0; i < 8; i++) {
+				if (sor_color_contrast(active_tokens.accent, backgrounds[family][i]) < 4.5) {
+					sor_theme_apply_accent(&active_tokens, preset_native_accent);
+					break;
+				}
+			}
+		}
 	}
 	return ok;
 }
