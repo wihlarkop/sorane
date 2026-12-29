@@ -174,7 +174,7 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 		break;
 	case SET_ENUM:
 		if (!set_choice_label(d, set_choice_index(d, v), out, len))
-			snprintf(out, len, "%s", v);
+			snprintf(out, len, !strcmp(d->key, "ui.theme") && !strncmp(v, "sd:", 3) ? "%s (SD)" : "%s", !strcmp(d->key, "ui.theme") && !strncmp(v, "sd:", 3) ? v + 3 : v);
 		else if (strcmp(d->key, "ui.language")) {
 			char buf[160];
 			snprintf(buf, sizeof(buf), "%s", tr(out));
