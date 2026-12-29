@@ -67,3 +67,9 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Default: sky stays, large clock, small song title, the sun arc shows song position while playing (time of day when idle).
 - Alternative in Settings: round cover in the middle with a small clock above.
 - Vinyl and analog-clock savers are dropped from scope (recommended with the choice; owner may still object).
+
+## Settings (approved 2026-12-29: 13 pages become 6)
+
+- Sound (Playback, Audio), Display (Display, Lock screen, theme, screensaver), Buttons, Battery & power, Library, System (Time, System, About).
+- Wi-Fi and Bluetooth move into the Connect page.
+- Capsule rows as in Library, each showing its current value.
