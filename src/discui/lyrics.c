@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lyrics_online.h"
 
 #include <disc/charset.h>
 #include <disc/conn.h>
@@ -17,7 +18,7 @@
 struct job {
 	char *uri, *path, *title, *artist, *albumartist, *album, *track, *root;
 	int id, force, prior;
-	bool flush;
+	bool flush, online;
 };
 
 struct res {
@@ -173,6 +174,8 @@ static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, st
 	memset(r, 0, sizeof(*r));
 	r->uri = strdup(j->uri);
 	r->ok = q.path && lyrics_find(cx, &q, &r->f);
+	if (!r->ok && j->online)
+		r->ok = lyrics_online(&q, &r->f);
 	r->ms = (unsigned)(mono_ms() - t0);
 	fprintf(stderr, "discui: lyrics %s%s%s %s %d lines %lld ms: %s\n", r->ok ? r->f.src : "none",
 		r->ok ? " " : "", r->ok ? r->f.cs : "", r->ok && r->f.l.synced ? "synced" : "", r->ok ? r->f.l.n : 0,
@@ -276,6 +279,7 @@ static void post(const struct song *s, bool flush)
 	j->force = cs && strcmp(cs, "auto") ? cs_by_name(cs) : CS_NONE;
 	j->prior = cs_prior(hint);
 	j->flush = flush;
+	j->online = set_get_bool("lyrics.online");
 	pthread_mutex_lock(&mu);
 	if (job)
 		j->flush |= job->flush;

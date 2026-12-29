@@ -1,0 +1,169 @@
+#include "lyrics_online.h"
+
+#define JSMN_STATIC
+#include "jsmn.h"
+#include <curl/curl.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define LIMIT (256 * 1024)
+
+struct response { char *data; size_t len; };
+struct miss { char *artist, *title; struct miss *next; };
+static struct miss *misses;
+
+static size_t receive(char *data, size_t size, size_t count, void *arg)
+{
+	struct response *r = arg;
+	size_t n;
+	char *p;
+	if (size && count > (LIMIT - r->len) / size)
+		return 0;
+	n = size * count;
+	p = realloc(r->data, r->len + n + 1);
+	if (!p)
+		return 0;
+	r->data = p;
+	memcpy(p + r->len, data, n);
+	r->len += n;
+	p[r->len] = 0;
+	return n;
+}
+
+static int hex4(const char *p)
+{
+	int v = 0;
+	for (int i = 0; i < 4; i++) {
+		char c = p[i];
+		int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+		if (d < 0) return -1;
+		v = v * 16 + d;
+	}
+	return v;
+}
+
+static char *decode(const char *s, const jsmntok_t *t)
+{
+	const char *p = s + t->start, *end = s + t->end;
+	char *out = malloc((size_t)(end - p) + 1), *d = out;
+	if (!out) return NULL;
+	while (p < end) {
+		unsigned cp;
+		if (*p != '\\') { *d++ = *p++; continue; }
+		p++;
+		if (p == end) goto bad;
+		if (*p != 'u') {
+			char c = *p++;
+			*d++ = c == 'n' ? '\n' : c == 'r' ? '\r' : c == 't' ? '\t' : c == 'b' ? '\b' : c == 'f' ? '\f' : c;
+			continue;
+		}
+		if (end - p < 5 || (int)(cp = (unsigned)hex4(p + 1)) < 0) goto bad;
+		p += 5;
+		if (cp >= 0xd800 && cp <= 0xdbff) {
+			int lo;
+			if (end - p < 6 || p[0] != '\\' || p[1] != 'u' || (lo = hex4(p + 2)) < 0xdc00 || lo > 0xdfff) goto bad;
+			cp = 0x10000 + ((cp - 0xd800) << 10) + (unsigned)(lo - 0xdc00);
+			p += 6;
+		} else if (cp >= 0xdc00 && cp <= 0xdfff) goto bad;
+		if (!cp) goto bad;
+		if (cp < 0x80) *d++ = (char)cp;
+		else if (cp < 0x800) { *d++ = (char)(0xc0 | (cp >> 6)); *d++ = (char)(0x80 | (cp & 63)); }
+		else if (cp < 0x10000) { *d++ = (char)(0xe0 | (cp >> 12)); *d++ = (char)(0x80 | ((cp >> 6) & 63)); *d++ = (char)(0x80 | (cp & 63)); }
+		else { *d++ = (char)(0xf0 | (cp >> 18)); *d++ = (char)(0x80 | ((cp >> 12) & 63)); *d++ = (char)(0x80 | ((cp >> 6) & 63)); *d++ = (char)(0x80 | (cp & 63)); }
+	}
+	*d = 0;
+	return out;
+bad:
+	free(out);
+	return NULL;
+}
+
+static char *extract(const char *json, size_t len, bool *valid)
+{
+	jsmn_parser p;
+	jsmntok_t tok[2048];
+	int n;
+	char *plain = NULL, *sync = NULL;
+	jsmn_init(&p);
+	n = jsmn_parse(&p, json, len, tok, 2048);
+	if (n < 1 || tok[0].type != JSMN_ARRAY) return NULL;
+	*valid = true;
+	if (n < 2 || tok[1].type != JSMN_OBJECT) return NULL;
+	for (int i = 2; i + 1 < n && tok[i].start < tok[1].end;) {
+		jsmntok_t *k = &tok[i], *v = &tok[i + 1];
+		int end = v->end;
+		if (k->type != JSMN_STRING) { *valid = false; break; }
+		if (v->type == JSMN_STRING && k->end - k->start == 12 && !strncmp(json + k->start, "syncedLyrics", 12)) sync = decode(json, v);
+		if (v->type == JSMN_STRING && k->end - k->start == 11 && !strncmp(json + k->start, "plainLyrics", 11)) plain = decode(json, v);
+		i += 2;
+		while (i < n && tok[i].start < end) i++;
+	}
+	if (sync && *sync) { free(plain); return sync; }
+	free(sync);
+	return plain;
+}
+
+static void save(const struct lyr_query *q, const char *text)
+{
+	char path[2048];
+	const char *dot;
+	int fd;
+	FILE *f;
+	if (!q->path || q->image || !strrchr(q->path, '/') || !(dot = strrchr(q->path, '.')) || dot < strrchr(q->path, '/')) return;
+	if (snprintf(path, sizeof(path), "%.*s.lrc", (int)(dot - q->path), q->path) >= (int)sizeof(path)) return;
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
+	if (fd < 0) return;
+	f = fdopen(fd, "w");
+	if (!f) { close(fd); unlink(path); return; }
+	int failed = fputs(text, f) < 0;
+	if (fclose(f)) failed = 1;
+	if (failed) unlink(path);
+}
+
+bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
+{
+	CURL *c;
+	char *a, *t, *url = NULL, *text = NULL;
+	struct response r = { 0 };
+	struct miss *m;
+	CURLcode rc;
+	long status = 0;
+	bool valid = false, ok = false;
+	if (!q->artist || !*q->artist || !q->title || !*q->title) return false;
+	for (m = misses; m; m = m->next)
+		if (!strcmp(m->artist, q->artist) && !strcmp(m->title, q->title)) return false;
+	c = curl_easy_init();
+	if (!c) return false;
+	a = curl_easy_escape(c, q->artist, 0);
+	t = curl_easy_escape(c, q->title, 0);
+	if (!a || !t || asprintf(&url, "https://lrclib.net/api/search?artist_name=%s&track_name=%s", a, t) < 0) goto done;
+	curl_easy_setopt(c, CURLOPT_URL, url);
+	curl_easy_setopt(c, CURLOPT_USERAGENT, "Sorane");
+	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 5L);
+	curl_easy_setopt(c, CURLOPT_TIMEOUT, 12L);
+	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, receive);
+	curl_easy_setopt(c, CURLOPT_WRITEDATA, &r);
+	rc = curl_easy_perform(c);
+	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+	if (rc != CURLE_OK || status != 200 || !r.data) goto done;
+	text = extract(r.data, r.len, &valid);
+	if (text && *text && lrc_parse(text, &out->l)) {
+		snprintf(out->src, sizeof(out->src), "lrclib.net");
+		snprintf(out->cs, sizeof(out->cs), "UTF-8");
+		save(q, text);
+		ok = true;
+	} else if (valid && (!text || !*text)) {
+		m = calloc(1, sizeof(*m));
+		if (m) {
+			m->artist = strdup(q->artist); m->title = strdup(q->title);
+			if (m->artist && m->title) { m->next = misses; misses = m; }
+			else { free(m->artist); free(m->title); free(m); }
+		}
+	}
+done:
+	free(text); free(r.data); free(url); curl_free(a); curl_free(t); curl_easy_cleanup(c);
+	return ok;
+}

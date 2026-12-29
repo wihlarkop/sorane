@@ -5,7 +5,7 @@ override LDFLAGS += $(EXTRA_LDFLAGS)
 DESTDIR ?=
 SRCS := $(wildcard *.c)
 HDRS := $(wildcard *.h)
-LIBS := libmpdclient libpng libjpeg zlib
+LIBS := libmpdclient libpng libjpeg zlib libcurl
 ICONV_LIBS ?=
 
 all: discui
