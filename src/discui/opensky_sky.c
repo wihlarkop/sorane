@@ -51,15 +51,13 @@ static void sky_update(struct sky *s)
 	for (int i = 0; i < 5; i++) {
 		lv_obj_set_hidden(s->stars[i], phase != 3);
 	}
-	if (!valid) {
-		lv_obj_set_hidden(s->orb, true);
-	} else {
-		double angle = ((hour % 12 * 60 + tm->tm_min) / 720.0) * 6.283185307179586;
-		int x = 171 + (int)(150 * sin(angle));
-		int y = 171 - (int)(150 * cos(angle));
+	{
+		double angle = ((hour % 12 * 60 + (valid ? tm->tm_min : 0)) / 720.0) * 6.283185307179586;
+		int x = 173 + (int)(168 * sin(angle));
+		int y = 173 - (int)(168 * cos(angle));
 		lv_obj_set_pos(s->orb, x, y);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
-		lv_obj_set_hidden(s->orb, y < 105 && x > 66 && x < 276);
+		lv_obj_set_hidden(s->orb, false);
 	}
 }
 
@@ -99,7 +97,7 @@ void opensky_sky_create(lv_obj_t *screen)
 	lv_obj_set_style_border_opa(ring, LV_OPA_60, 0);
 	for (int i = 0; i < 5; i++)
 		s->stars[i] = sky_shape(s->root, stars[i][0], stars[i][1], 3, 0xFFFFFF);
-	s->orb = sky_shape(s->root, 0, 0, 18, 0xFFD678);
+	s->orb = sky_shape(s->root, 0, 0, 14, 0xFFD678);
 	lv_obj_set_style_shadow_width(s->orb, 4, 0);
 	lv_obj_set_style_shadow_spread(s->orb, 0, 0);
 	lv_obj_set_style_shadow_color(s->orb, ui_color_sky(0xFFDFA2), 0);

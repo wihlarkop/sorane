@@ -54,7 +54,7 @@ static void carousel_update(struct home *h)
 	}
 	for (int i = 0; i < 7; i++) {
 		lv_obj_set_size(h->dots[i], i == h->selected ? 10 : 6, i == h->selected ? 10 : 6);
-		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 15, -10);
+		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 15, -6);
 		lv_obj_set_style_bg_color(h->dots[i], i == h->selected ? ui_color_accent() : ui_color_muted(), 0);
 	}
 }
@@ -108,10 +108,13 @@ static void player_update(uint32_t evs, void *ctx)
 		lv_text_get_size(&size, ext + 1, app.font.s, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 		if (size.x > 32)
 			show_format = false;
+		lv_text_get_size(&size, app.mpd.cur.artist, app.font.s, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+		if (size.x > 88)
+			show_format = false;
 	}
 	if (cover) {
 		lv_image_set_src(h->cover, cover);
-		lv_image_set_scale(h->cover, 256 * 48 / (cover->header.w ? cover->header.w : 360));
+		lv_image_set_scale(h->cover, 256 * 42 / (cover->header.w ? cover->header.w : 360));
 	}
 	lv_obj_set_hidden(h->cover, !uri[0] || !cover);
 	lv_obj_set_hidden(h->note, uri[0] && cover);
@@ -121,7 +124,8 @@ static void player_update(uint32_t evs, void *ctx)
 	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Tap to play"));
 	lv_label_set_text(h->format, show_format ? ext + 1 : "");
 	lv_obj_set_hidden(h->format, !show_format);
-	lv_obj_set_width(h->artist, show_format ? 92 : 128);
+	lv_obj_set_width(h->artist, show_format ? 88 : 124);
+	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 54, uri[0] && !app.mpd.cur.artist[0] && !show_format ? (53 - lv_font_get_line_height(app.font.s)) / 2 : 7);
 	lv_label_set_text(h->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	lv_obj_align(h->play, LV_ALIGN_CENTER, app.mpd.state == PS_PLAY ? 0 : 2, 0);
 	lv_bar_set_value(h->progress, total ? (int)((uint64_t)mpd_elapsed_now() * 100 / total) : 0, LV_ANIM_OFF);
@@ -229,7 +233,7 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_add_event_cb(carousel, carousel_event, LV_EVENT_ALL, h);
 	focus = lv_obj_create(carousel);
 	lv_obj_remove_style_all(focus);
-	lv_obj_set_size(focus, 84, 89);
+	lv_obj_set_size(focus, 84, 84);
 	lv_obj_align(focus, LV_ALIGN_TOP_MID, 0, 0);
 	lv_obj_set_style_bg_color(focus, ui_theme_is_dark() ? ui_color_text() : ui_color_surface(), 0);
 	lv_obj_set_style_bg_opa(focus, ui_theme_is_dark() ? LV_OPA_20 : LV_OPA_80, 0);
@@ -256,7 +260,7 @@ lv_obj_t *opensky_home_create(void)
 	}
 	carousel_update(h);
 	player = lv_obj_create(scr);
-	lv_obj_set_size(player, 236, 64);
+	lv_obj_set_size(player, 224, 64);
 	lv_obj_align(player, LV_ALIGN_TOP_MID, 0, 229);
 	lv_obj_set_scrollable(player, false);
 	discui_opensky_style_card(player);
@@ -264,28 +268,28 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_add_event_cb(player, player_event, LV_EVENT_ALL, h);
 	cover_box = lv_obj_create(player);
 	lv_obj_remove_style_all(cover_box);
-	lv_obj_set_size(cover_box, 48, 48);
-	lv_obj_align(cover_box, LV_ALIGN_LEFT_MID, 7, 0);
+	lv_obj_set_size(cover_box, 42, 42);
+	lv_obj_align(cover_box, LV_ALIGN_LEFT_MID, 6, 0);
 	lv_obj_set_scrollable(cover_box, false);
 	h->cover = lv_image_create(cover_box);
 	lv_obj_center(h->cover);
 	h->note = ui_label(cover_box, app.font.icon, LV_SYMBOL_AUDIO);
 	lv_obj_center(h->note);
 	h->title = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->title, 128, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->title, 124, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->title, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
+	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 54, 7);
 	h->artist = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->artist, 128, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->artist, 124, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
+	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 54, 26);
 	h->format = ui_label(player, app.font.s, "");
 	lv_obj_set_size(h->format, 32, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->format, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 158, 26);
+	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 146, 26);
 	h->progress = lv_bar_create(player);
-	lv_obj_set_size(h->progress, 128, 3);
-	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 62, -8);
+	lv_obj_set_size(h->progress, 124, 3);
+	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 54, -8);
 	button = ui_round_button(player, LV_SYMBOL_PLAY, 32, player_play, NULL);
 	lv_obj_align(button, LV_ALIGN_RIGHT_MID, -7, 0);
 	h->play = lv_obj_get_child(button, 0);
