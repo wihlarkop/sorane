@@ -609,6 +609,31 @@ bool lyrics_find(struct lyr_ctx *cx, const struct lyr_query *q, struct lyr_found
 				lrc_free(&l);
 			}
 		}
+	if (!found && ps) {
+		out->l = plain_side;
+		plain_side.n = 0;
+		plain_side.v = NULL;
+		set_src(out, ext_src[ps->ext], ps_cs, ps->path, q->root);
+		found = true;
+	}
+	if (!found) {
+		for (int i = 0; i < c.n && !found; i++) {
+			size_t n;
+			char *b, *t;
+			if (!c.v[i].doc || !(b = slurp(c.v[i].path, DOC_CAP, &n)))
+				continue;
+			t = doc_text(b, n, c.v[i].path, q->force, prior, &cs);
+			free(b);
+			char *part = t ? doc_section(t, sec.title, track, (const char *const *)sec.others, sec.n) : NULL;
+			if (part && lrc_parse(part, &out->l)) {
+				out->l.synced = false;
+				set_src(out, "album doc", cs, c.v[i].path, q->root);
+				found = true;
+			}
+			free(part);
+			free(t);
+		}
+	}
 	if (!found && tagread_lyrics(q->path, &tr) > 0) {
 		for (int pass = 0; pass < 2 && !found; pass++)
 			for (int i = 0; i < tr.n && !found; i++) {
@@ -634,37 +659,12 @@ bool lyrics_find(struct lyr_ctx *cx, const struct lyr_query *q, struct lyr_found
 				}
 			}
 	}
-	if (!found && ps) {
-		out->l = plain_side;
-		plain_side.n = 0;
-		plain_side.v = NULL;
-		set_src(out, ext_src[ps->ext], ps_cs, ps->path, q->root);
-		found = true;
-	}
 	if (!found && pe) {
 		out->l = plain_emb;
 		plain_emb.n = 0;
 		plain_emb.v = NULL;
 		set_src(out, pe->src, pe_cs, NULL, NULL);
 		found = true;
-	}
-	if (!found) {
-		for (int i = 0; i < c.n && !found; i++) {
-			size_t n;
-			char *b, *t;
-			if (!c.v[i].doc || !(b = slurp(c.v[i].path, DOC_CAP, &n)))
-				continue;
-			t = doc_text(b, n, c.v[i].path, q->force, prior, &cs);
-			free(b);
-			char *part = t ? doc_section(t, sec.title, track, (const char *const *)sec.others, sec.n) : NULL;
-			if (part && lrc_parse(part, &out->l)) {
-				out->l.synced = false;
-				set_src(out, "album doc", cs, c.v[i].path, q->root);
-				found = true;
-			}
-			free(part);
-			free(t);
-		}
 	}
 	for (int i = 0; i < sec.n; i++)
 		free(sec.others[i]);
