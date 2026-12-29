@@ -101,11 +101,11 @@ static void player_update(uint32_t evs, void *ctx)
 	lv_obj_set_hidden(h->cover, !uri[0] || !cover);
 	lv_obj_set_hidden(h->note, uri[0] && cover);
 	lv_obj_set_hidden(h->progress, !uri[0]);
-	lv_label_set_long_mode(h->title, strcmp(set_get("ui.marquee"), "off") ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS);
+	lv_label_set_long_mode(h->title, uri[0] && strcmp(set_get("ui.marquee"), "off") ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS);
 	lv_label_set_text(h->title, uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : uri) : tr("Nothing playing"));
 	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Tap to play"));
 	lv_label_set_text(h->format, uri[0] && ext ? ext + 1 : "");
-	lv_obj_set_width(h->artist, uri[0] && ext ? 78 : 122);
+	lv_obj_set_width(h->artist, uri[0] && ext ? 106 : 142);
 	lv_label_set_text(h->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	lv_obj_align(h->play, LV_ALIGN_CENTER, app.mpd.state == PS_PLAY ? 0 : 2, 0);
 	lv_bar_set_value(h->progress, total ? (int)((uint64_t)mpd_elapsed_now() * 100 / total) : 0, LV_ANIM_OFF);
@@ -237,7 +237,7 @@ lv_obj_t *opensky_home_create(void)
 	}
 	carousel_update(h);
 	player = lv_obj_create(scr);
-	lv_obj_set_size(player, 230, 64);
+	lv_obj_set_size(player, 250, 64);
 	lv_obj_align(player, LV_ALIGN_TOP_MID, 0, 238);
 	lv_obj_set_scrollable(player, false);
 	discui_opensky_style_card(player);
@@ -253,19 +253,19 @@ lv_obj_t *opensky_home_create(void)
 	h->note = ui_label(cover_box, app.font.icon, LV_SYMBOL_AUDIO);
 	lv_obj_center(h->note);
 	h->title = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->title, 122, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->title, 142, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->title, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
 	h->artist = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->artist, 122, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->artist, 142, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
 	h->format = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->format, 40, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->format, 32, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->format, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 144, 26);
+	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 172, 26);
 	h->progress = lv_bar_create(player);
-	lv_obj_set_size(h->progress, 122, 3);
+	lv_obj_set_size(h->progress, 142, 3);
 	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 62, -8);
 	button = ui_round_button(player, LV_SYMBOL_PLAY, 32, player_play, NULL);
 	lv_obj_align(button, LV_ALIGN_RIGHT_MID, -7, 0);

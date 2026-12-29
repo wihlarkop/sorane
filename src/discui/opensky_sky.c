@@ -55,9 +55,11 @@ static void sky_update(struct sky *s)
 		lv_obj_set_hidden(s->orb, true);
 	} else {
 		double angle = ((hour * 60 + tm->tm_min) / 1440.0) * 6.283185307179586 + 1.570796326794897;
-		lv_obj_set_pos(s->orb, 174 + (int)(166 * cos(angle)), 174 + (int)(166 * sin(angle)));
+		int x = 174 + (int)(166 * cos(angle));
+		int y = 174 + (int)(166 * sin(angle));
+		lv_obj_set_pos(s->orb, x, y);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
-		lv_obj_set_hidden(s->orb, false);
+		lv_obj_set_hidden(s->orb, y < 35 && x > 95 && x < 255);
 	}
 }
 
@@ -76,7 +78,7 @@ static void sky_delete(lv_event_t *event)
 
 void opensky_sky_create(lv_obj_t *screen)
 {
-	static const int stars[5][2] = { { 82, 92 }, { 138, 50 }, { 254, 85 }, { 284, 142 }, { 70, 176 } };
+	static const int stars[5][2] = { { 60, 92 }, { 82, 55 }, { 290, 85 }, { 310, 142 }, { 48, 176 } };
 	struct sky *s;
 	lv_obj_t *ring;
 	if (!screen || !(s = calloc(1, sizeof(*s))))
@@ -90,7 +92,7 @@ void opensky_sky_create(lv_obj_t *screen)
 	lv_obj_set_style_bg_opa(s->root, LV_OPA_COVER, 0);
 	lv_obj_set_style_bg_grad_dir(s->root, LV_GRAD_DIR_VER, 0);
 	lv_obj_move_to_index(s->root, 0);
-	ring = sky_shape(s->root, 13, 13, 334, 0xFFFFFF);
+	ring = sky_shape(s->root, 5, 5, 350, 0xFFFFFF);
 	lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(ring, 1, 0);
 	lv_obj_set_style_border_color(ring, ui_color_sky(0xFFFFFF), 0);
