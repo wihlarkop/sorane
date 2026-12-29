@@ -11,7 +11,7 @@ J=-j$(nproc)
 SAN="-fsanitize=address,undefined"
 mkdir -p "$O"
 SKIP="--exclude compile_flags.txt --exclude *.o --exclude *.a --exclude *.so --include test_*.c --exclude test_* --exclude lyricsdump"
-rsync -a --delete $SKIP --exclude /discd/discd --exclude /discd/discctl --exclude /discd/discuac --exclude /discsys/discsys --exclude /discsys/discfw --exclude /discrtp/discrtp --exclude /discrtp/test/rtpsend --exclude /discrtp/test/rtpcmp --exclude /discui/discui --exclude /soranectl/soranectl "$TOP/src/" "$O/src/"
+rsync -a --delete $SKIP --exclude /discd/discd --exclude /discd/discctl --exclude /discd/discuac --exclude /discsys/discsys --exclude /discsys/discfw --exclude /discrtp/discrtp --exclude /beam/discbeam --exclude /discrtp/test/rtpsend --exclude /discrtp/test/rtpcmp --exclude /discui/discui --exclude /soranectl/soranectl "$TOP/src/" "$O/src/"
 EXTRA="EXTRA_CFLAGS=-I$O/src/common/include -I$O/src/sorane/include -g -O0 $SAN"
 LDX="EXTRA_LDFLAGS=-L$O/libsan $SAN"
 make -s -C "$O/src/common" $J CFLAGS="-g -O1" all test
@@ -76,6 +76,15 @@ discrtp() {
 	make -s -B -C "$O/src/discrtp" $J "$EXTRA" "$LDX" discrtp test/rtpsend test/rtpcmp
 }
 
+beam() {
+	libsan
+	make -s -B -C "$O/src/beam" $J "$EXTRA" "$LDX" discbeam
+}
+
+beam_test() {
+	make -s -C "$O/src/beam" "EXTRA_CFLAGS=-I$O/src/common/include -g -O1 $SAN" "EXTRA_LDFLAGS=$SAN" test
+}
+
 discrtp_test() {
 	libsan
 	make -s -C "$O/src/discrtp" "EXTRA_CFLAGS=-I$O/src/common/include -g -O1 $SAN" "$LDX" test
@@ -98,6 +107,7 @@ test)
 	verifier
 	discd_test
 	discrtp_test
+	beam_test
 	if [ -d "$O/src/discui/test" ]; then discui_test; fi
 	;;
 test-asan)
@@ -110,6 +120,7 @@ discsys)
 	make -s -B -C "$O/src/discsys" $J "$EXTRA" "$LDX"
 	;;
 discrtp) discrtp ;;
+beam) beam ;;
 discui) discui ;;
 all)
 	libsan
@@ -118,6 +129,7 @@ all)
 	make -s -B -C "$O/src/discsys" $J "$EXTRA" "$LDX"
 	discrtp
 	soranectl
+	beam
 	verifier
 	discui
 	;;
