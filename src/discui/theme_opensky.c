@@ -9,6 +9,7 @@
 #include <disc/settings.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static struct sor_theme_tokens active_tokens;
 static uint32_t preset_native_accent;
@@ -54,6 +55,13 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	bool ok = true;
 
 	base = NULL;
+	if (id && !strcmp(id, "opensky")) {
+		time_t now = time(NULL);
+		struct tm *tm = localtime(&now);
+		id = tm && tm->tm_year + 1900 >= 2024 &&
+			(tm->tm_hour < 6 || tm->tm_hour >= 18) ?
+			"opensky-dark" : "opensky-light";
+	}
 	if (id && !strncmp(id, "sd:", 3)) {
 		if (set_normalize(set_lookup("ui.theme"), id, norm, sizeof(norm)))
 			snprintf(err, sizeof(err), "invalid theme identifier");

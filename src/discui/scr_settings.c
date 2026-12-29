@@ -747,14 +747,15 @@ static void zone_picked(int idx, void *ctx)
 }
 
 #define MAX_SD_THEMES 64
-static char theme_ids[MAX_SD_THEMES + 3][36];
-static char theme_labels[MAX_SD_THEMES + 3][96];
-static const char *theme_items[MAX_SD_THEMES + 3];
+#define BUILTIN_THEMES 4
+static char theme_ids[MAX_SD_THEMES + BUILTIN_THEMES][36];
+static char theme_labels[MAX_SD_THEMES + BUILTIN_THEMES][96];
+static const char *theme_items[MAX_SD_THEMES + BUILTIN_THEMES];
 
 static void theme_picked(int idx, void *ctx)
 {
 	(void)ctx;
-	if (idx >= 0 && idx < MAX_SD_THEMES + 3 && theme_ids[idx][0])
+	if (idx >= 0 && idx < MAX_SD_THEMES + BUILTIN_THEMES && theme_ids[idx][0])
 		sysc_set("ui.theme", theme_ids[idx]);
 }
 
@@ -767,8 +768,8 @@ static void pick_theme(const struct set_def *d)
 	int n = set_choice_count(d), cur = -1;
 
 	memset(theme_ids, 0, sizeof(theme_ids));
-	if (n > 3)
-		n = 3;
+	if (n > BUILTIN_THEMES)
+		n = BUILTIN_THEMES;
 	for (int i = 0; i < n; i++) {
 		set_choice(d, i, theme_ids[i], sizeof(theme_ids[i]));
 		set_choice_label(d, i, theme_labels[i], sizeof(theme_labels[i]));
@@ -780,7 +781,7 @@ static void pick_theme(const struct set_def *d)
 		}
 	}
 	if (snprintf(dir, sizeof(dir), "%s/.discfw/themes", disc_music_root()) < (int)sizeof(dir) && (dp = opendir(dir))) {
-		while (n < MAX_SD_THEMES + 3 && (entry = readdir(dp))) {
+		while (n < MAX_SD_THEMES + BUILTIN_THEMES && (entry = readdir(dp))) {
 			size_t len = strlen(entry->d_name);
 			if (len <= 6 || len > 38 || strcmp(entry->d_name + len - 6, ".theme"))
 				continue;
