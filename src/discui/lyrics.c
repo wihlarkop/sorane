@@ -149,7 +149,7 @@ static char *sheet_entry(struct mpd_connection **cp, const char *sheet, int n, u
 static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, struct res *r)
 {
 	struct lyr_query q = { .title = j->title, .artist = j->artist, .albumartist = j->albumartist, .album = j->album,
-			       .track = j->track, .root = j->root, .force = j->force, .prior = j->prior };
+			       .track = j->track, .root = j->root, .force = j->force, .prior = j->prior, .prefer_file = true };
 	char *parent = NULL, *real = NULL, buf[2048];
 	struct stat st;
 	int n;
