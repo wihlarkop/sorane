@@ -1,14 +1,17 @@
 #include "ui.h"
 #include "lang.h"
+#include "mpdc.h"
 
 #include <disc/settings.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct home {
 	lv_obj_t *clock, *date;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
+	lv_obj_t *cover, *title, *artist, *format, *progress, *play;
 	int selected, press_x, press_y;
-	bool moved;
+	bool moved, held;
 };
 
 static const struct {
@@ -64,6 +67,82 @@ static void carousel_event(lv_event_t *e)
 	}
 }
 
+static void player_update(uint32_t evs, void *ctx)
+{
+	struct home *h = ctx;
+	const lv_image_dsc_t *cover = cover_current();
+	const char *uri = app.mpd.cur.uri, *ext = strrchr(uri, '.');
+	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
+
+	(void)evs;
+	if (!cover)
+		cover = cover_placeholder();
+	lv_image_set_src(h->cover, cover);
+	lv_image_set_scale(h->cover, 256 * 48 / (cover->header.w ? cover->header.w : 360));
+	lv_label_set_text(h->title, uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : uri) : tr("Nothing playing"));
+	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Resume or shuffle all"));
+	lv_label_set_text(h->format, uri[0] && ext ? ext + 1 : "");
+	lv_label_set_text(h->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+	lv_bar_set_value(h->progress, total ? (int)((uint64_t)mpd_elapsed_now() * 100 / total) : 0, LV_ANIM_OFF);
+}
+
+static void idle_pick(int idx, void *ctx)
+{
+	(void)ctx;
+	if (idx == 0) {
+		if (app.mpd.queue_len > 0)
+			mpdc_toggle();
+		else
+			ui_toast(tr("No previous queue"));
+	} else if (idx == 1) {
+		if (mpdc_set_order("random") && mpdc_play_all("library:Songs") == 0)
+			ui_toast(tr("No music here"));
+	}
+}
+
+static void player_play(lv_event_t *e)
+{
+	(void)e;
+	if (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE)
+		mpdc_toggle();
+	else
+		ui_choice(tr("Nothing playing"), tr("Resume last"), tr("Shuffle all"), idle_pick, NULL);
+}
+
+static void player_event(lv_event_t *e)
+{
+	struct home *h = lv_event_get_user_data(e);
+	lv_event_code_t code = lv_event_get_code(e);
+	lv_point_t p;
+	lv_indev_t *in = lv_indev_active();
+
+	if (!in)
+		return;
+	lv_indev_get_point(in, &p);
+	if (code == LV_EVENT_PRESSED) {
+		h->press_x = p.x;
+		h->press_y = p.y;
+		h->moved = h->held = false;
+	} else if (code == LV_EVENT_LONG_PRESSED) {
+		h->held = true;
+		nav_push(&scr_queue, NULL);
+	} else if (code == LV_EVENT_RELEASED) {
+		int dx = p.x - h->press_x, dy = p.y - h->press_y;
+		if (!h->held && abs(dx) > 35 && abs(dx) > abs(dy)) {
+			h->moved = true;
+			if (dx < 0)
+				mpdc_next();
+			else
+				mpdc_prev();
+		}
+	} else if (code == LV_EVENT_CLICKED && !h->moved && !h->held) {
+		if (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE)
+			nav_push(&scr_np, NULL);
+		else
+			player_play(e);
+	}
+}
+
 __attribute__((weak)) void opensky_sky_create(lv_obj_t *scr)
 {
 	(void)scr;
@@ -92,7 +171,7 @@ static void deleted(lv_event_t *e)
 lv_obj_t *opensky_home_create(void)
 {
 	lv_obj_t *scr = ui_screen("", NULL);
-	lv_obj_t *carousel;
+	lv_obj_t *carousel, *player, *button;
 	struct home *h = calloc(1, sizeof(*h));
 
 	opensky_sky_create(scr);
@@ -124,6 +203,33 @@ lv_obj_t *opensky_home_create(void)
 		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 13, -2);
 	}
 	carousel_update(h);
+	player = lv_obj_create(scr);
+	lv_obj_set_size(player, 260, 68);
+	lv_obj_align(player, LV_ALIGN_BOTTOM_MID, 0, -36);
+	lv_obj_set_scrollable(player, false);
+	discui_opensky_style_card(player);
+	lv_obj_set_style_pad_all(player, 0, 0);
+	lv_obj_add_event_cb(player, player_event, LV_EVENT_ALL, h);
+	h->cover = lv_image_create(player);
+	lv_obj_align(h->cover, LV_ALIGN_LEFT_MID, 7, 0);
+	h->title = ui_label(player, app.font.s, "");
+	lv_obj_set_width(h->title, 135);
+	lv_label_set_long_mode(h->title, LV_LABEL_LONG_DOT);
+	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
+	h->artist = ui_label(player, app.font.s, "");
+	lv_obj_set_width(h->artist, 112);
+	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_DOT);
+	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
+	h->format = ui_label(player, app.font.s, "");
+	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 175, 26);
+	h->progress = lv_bar_create(player);
+	lv_obj_set_size(h->progress, 132, 3);
+	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 62, -8);
+	button = ui_round_button(player, LV_SYMBOL_PLAY, 44, player_play, NULL);
+	lv_obj_align(button, LV_ALIGN_RIGHT_MID, -4, 0);
+	h->play = lv_obj_get_child(button, 0);
+	app_listen(scr, EV_STATUS | EV_SONG | EV_COVER | EV_SECOND, player_update, h);
+	player_update(0, h);
 	app_listen(scr, EV_SECOND | EV_SETTINGS, update_clock, h);
 	lv_obj_add_event_cb(scr, deleted, LV_EVENT_DELETE, h);
 	update_clock(0, h);
