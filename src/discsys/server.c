@@ -84,9 +84,12 @@ bool server_ui_connected(void)
 static void snapshot(struct client *cl, const char *tag)
 {
 	struct kvbuf b;
+	char ssid[64], ip[20];
 
+	wifi_link(ssid, sizeof(ssid), ip, sizeof(ip));
 	kv_init(&b);
 	kv_raw(&b, tag);
+	kv_int(&b, "wifi_connected", ip[0] != 0);
 	kv_str(&b, "screen", sys.screen == SCR_ON ? "on" : sys.screen == SCR_DIM ? "dim" : "off");
 	kv_int(&b, "locked", sys.locked);
 	kv_int(&b, "vol", sys.volume);
@@ -452,6 +455,26 @@ void server_ping_ui(void)
 	}
 }
 
+static gboolean wifi_status_poll(gpointer data)
+{
+	static bool previous;
+	char ssid[64], ip[20];
+	struct kvbuf b;
+	bool connected;
+
+	(void)data;
+	wifi_link(ssid, sizeof(ssid), ip, sizeof(ip));
+	connected = ip[0] != 0;
+	if (connected != previous) {
+		previous = connected;
+		kv_init(&b);
+		kv_raw(&b, "!wifi");
+		kv_int(&b, "connected", connected);
+		ev_kv(&b);
+	}
+	return G_SOURCE_CONTINUE;
+}
+
 void server_init(void)
 {
 	int lfd = unix_listen(DISCSYS_SOCK, 0666);
@@ -462,4 +485,5 @@ void server_init(void)
 	}
 	g_unix_fd_add(lfd, G_IO_IN, on_accept, NULL);
 	g_timeout_add(100, flush_all, NULL);
+	g_timeout_add_seconds(2, wifi_status_poll, NULL);
 }

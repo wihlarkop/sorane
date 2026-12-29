@@ -48,7 +48,7 @@ struct mpdstate {
 enum out { OUT_DAC, OUT_BT, OUT_USB };
 
 struct sysstate {
-	bool connected;
+	bool connected, wifi_connected;
 	bool screen_on, dimmed, locked;
 	int volume;
 	enum out out;

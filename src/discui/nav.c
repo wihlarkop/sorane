@@ -177,6 +177,18 @@ static void status_update(uint32_t evs, void *ctx)
 	(void)ctx;
 	if (!app.sys.screen_on)
 		return;
+	if (ui_theme_is_opensky()) {
+		char bat[48] = "";
+		const char *pre = !strcmp(app.bat.state, "charging") ? LV_SYMBOL_CHARGE : powered ? LV_SYMBOL_USB : "";
+
+		if (app.bat.valid)
+			snprintf(bat, sizeof(bat), "%s%s%s %d%%", pre, pre[0] ? " " : "", battery_symbol(app.bat.cap), app.bat.cap);
+		lv_label_set_text_fmt(status, "%s%s%s%s%s", app.sys.wifi_connected ? LV_SYMBOL_WIFI : "",
+			app.sys.wifi_connected && (app.sys.bt_dev[0] || app.sys.out == OUT_BT) ? "  " : "",
+			app.sys.bt_dev[0] || app.sys.out == OUT_BT ? LV_SYMBOL_BLUETOOTH : "",
+			bat[0] && (app.sys.wifi_connected || app.sys.bt_dev[0] || app.sys.out == OUT_BT) ? "  " : "", bat);
+		goto color;
+	}
 	localtime_r(&now, &tm);
 	if (tm.tm_year >= 125 && (time_synced() || strcmp(set_get("lock.unsynced"), "hide")))
 		strftime(clock, sizeof(clock), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
@@ -186,6 +198,7 @@ static void status_update(uint32_t evs, void *ctx)
 		status_text(clock, mark, false, powered);
 	if (lv_obj_get_width(status) > STATUS_MAX_W)
 		status_text(clock, false, !powered, powered);
+color:
 	lv_obj_set_style_text_color(status,
 				    !powered && app.bat.valid && app.bat.cap <= 10 ? ui_color_danger()
 				    : ui_theme_has_grad() ? ui_color_header_text()

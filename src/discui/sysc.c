@@ -234,6 +234,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	if (!strcmp(tag, "!ping")) {
 		sysc_send("pong %ld", kv_get_int(line, "n", 0));
 	} else if (!strcmp(tag, "!state")) {
+		app.sys.wifi_connected = kv_get_int(line, "wifi_connected", 0);
 		parse_screen(line, "screen");
 		app.sys.volume = kv_get_int(line, "vol", 0);
 		app.sys.jack = kv_get_int(line, "jack", 35);
@@ -249,6 +250,9 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		app.sys.sleep_left = kv_get_int(line, "sleep", 0);
 		parse_ota(line);
 		parse_power(line);
+	} else if (!strcmp(tag, "!wifi")) {
+		app.sys.wifi_connected = kv_get_int(line, "connected", 0);
+		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!ota")) {
 		parse_ota(line);
 		app_notify(EV_SYS);
@@ -369,7 +373,10 @@ static void disconnect(void)
 	lc_close(&conn);
 	conn.fd = -1;
 	app.sys.connected = false;
+	app.sys.wifi_connected = false;
+	app.sys.bt_dev[0] = 0;
 	app.sys.bt_bat = -1;
+	app_notify(EV_SYS);
 	if (!app.sys.screen_on) {
 		app.sys.screen_on = true;
 		disp_set_active(true);
