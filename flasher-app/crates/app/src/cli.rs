@@ -28,6 +28,9 @@ pub struct Source {
     /// download the newest nightly discfw image from GitHub
     #[arg(long, conflicts_with = "image")]
     nightly: bool,
+    /// allow flashing an unverified image file after typed confirmation
+    #[arg(long)]
+    allow_unverified: bool,
 }
 
 #[derive(Subcommand)]
@@ -149,6 +152,16 @@ fn resolve(src: Source, rep: &Reporter) -> Result<Image, Error> {
     image::open(&path)
 }
 
+fn confirm_source(src: &Source) -> Result<(), Error> {
+    if src.image.is_some() {
+        if !src.allow_unverified {
+            return Err(Error::Image("This image file is unverified; use --allow-unverified and confirm to flash it".into()));
+        }
+        confirm("Unverified image: its origin and integrity have not been authenticated.", false)?;
+    }
+    Ok(())
+}
+
 fn full_write(job: Job, yes: bool, rep: &Reporter) -> Result<(), Error> {
     match &job {
         Job::Write { image: img, .. } => eprintln!("image: {} ({})\nsha256: {}", img.path.display(), img.describe(), img.sha256),
@@ -178,6 +191,7 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
             Ok(())
         }
         Cmd::Install { src, no_skip, yes } => {
+            confirm_source(&src)?;
             let img = resolve(src, &rep)?;
             if let Flavor::Stock(v) = img.flavor {
                 eprintln!("this is FiiO's stock {} rootfs", v.name);
@@ -190,6 +204,7 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
         }
         Cmd::RestoreStock { zip: None, yes } => full_write(Job::RestoreStock, yes, &rep),
         Cmd::Update { src, port, yes } => {
+            confirm_source(&src)?;
             let img = resolve(src, &rep)?;
             eprintln!("image: {} ({})", img.path.display(), img.describe());
             confirm("Copies the image to the player, restarts it into the image once, then writes the NAND blocks that differ.", yes)?;
