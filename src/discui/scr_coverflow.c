@@ -182,9 +182,17 @@ static void rebuild(struct flow *f, int offset, int index)
 	f->updating = true;
 	for (int i = 0; i < f->albums.n; i++)
 		lv_image_set_src(f->img[i], NULL);
-	cover_thumbs_clear();
-	for (int i = 0; i < 5; i++)
-		f->slot[i] = -1;
+	for (int i = 0; i < 5; i++) {
+		if (f->slot[i] >= 0) {
+			int n = f->slot[i] + f->offset - offset;
+			if (n < 0 || n >= PAGE || n < index - 2 || n > index + 2) {
+				cover_thumb_clear(i);
+				f->slot[i] = -1;
+			} else {
+				f->slot[i] = n;
+			}
+		}
+	}
 	lv_obj_clean(f->strip);
 	if (page(f, offset) < 0) {
 		lv_label_set_text(f->title, "Could not load albums");
@@ -227,6 +235,7 @@ static void rebuild(struct flow *f, int offset, int index)
 	lv_obj_scroll_to_x(f->strip, f->index * PITCH, LV_ANIM_OFF);
 	f->updating = false;
 	thumbnails(f);
+	update_images(f);
 }
 
 static void scroll_end(lv_event_t *e)
@@ -271,6 +280,7 @@ static void scrolling(lv_event_t *e)
 	f->index = n;
 	f->needs_thumbnails = true;
 	present(f);
+	thumbnails(f);
 }
 
 static void deleted(lv_event_t *e)
@@ -301,6 +311,8 @@ static lv_obj_t *create(void *arg)
 	}
 	f->selected = args->selected;
 	f->ctx = args->ctx;
+	for (int i = 0; i < 5; i++)
+		f->slot[i] = -1;
 	f->scr = ui_screen("Cover Flow", NULL);
 	f->strip = lv_obj_create(f->scr);
 	lv_obj_remove_style_all(f->strip);
