@@ -1,0 +1,34 @@
+# Open Sky redesign: Home and Now Playing
+
+Status: visuals approved by the owner on 2026-12-29. **Not to be implemented until the owner says so.**
+
+## Intent
+A Sorane theme must differ in layout and function, not only in colour. Base: the old diskOS Open Sky mockups (`main:docs/design/`), reworked for `discui` on the 360x360 round screen. Goal: the sky stays visible and content follows the circle.
+
+## Scope
+Open Sky Light and Dark only. discFW Dark keeps its layout and stays the default. Other presets stay colour variants. No layout differences between Light and Dark.
+
+## Approaches considered
+- Home: A old single-icon carousel (hidden items); **B carousel with neighbours, dots and mini player (chosen)**; C four-shortcut dock and B+C paged dock (rejected: looks bad with odd item counts).
+- Now Playing: A full-screen artwork (loses the sky); **B round cover on the sky (chosen)**.
+
+## Home (`assets/opensky-home.png`, option B)
+- Status, large clock, date.
+- Carousel: Library, Albums, Favorites, Playlists, Folders, Queue, Audio source, Settings. Current item large, neighbours dimmed, position dots. Swipe to move, tap to open.
+- Mini player: cover, title, artist, format, progress, play/pause. Swipe: previous/next. Hold: Queue. Tap: Now Playing. With nothing playing: resume last or shuffle all.
+
+## Now Playing (`assets/opensky-nowplaying.png`)
+- Time and battery, format line, round cover with a thin white frame, title, artist, previous / play / next, Queue button left, menu button right (EQ, Beam, Sleep timer and the existing items), progress ring at the edge.
+- Tap cover: play/pause. Double tap: favorite, a heart shows briefly. Hold and turn: seek (existing behaviour). Swipe on cover: previous/next. Swipe up: lyrics on the sky, song info if there are none. Swipe down: back to the player view.
+- No cover art: note icon in the circle. Cover is still by default; spinning stays a Cover style choice.
+
+## Constraints
+- Left-edge swipe stays Back and top swipe stays quick settings.
+- Touch targets at least 44 px, inside the circle. One cover decode, same memory use as today.
+- Existing behaviour stays reachable; discFW Dark stays pixel-identical.
+
+## Left to the implementer
+Animation timing, exact spacing, icons from the existing symbol set.
+
+## Later pages
+Lists, Library, Settings, screensaver, song info. Each needs its own mockup and approval.
