@@ -100,6 +100,15 @@ static void parse_screen(const char *line, const char *key)
 		sysc_send("drawn");
 	else
 		state_save();
+	if (!app.sys.screen_on && discui_opensky_restart_needed())
+		ui_restart();
+}
+
+static void theme_tick(lv_timer_t *timer)
+{
+	(void)timer;
+	if (!app.sys.screen_on && discui_opensky_restart_needed())
+		ui_restart();
 }
 
 static void parse_bat(const char *line)
@@ -373,5 +382,6 @@ void sysc_init(void)
 	app.sys.screen_on = true;
 	app.sys.bt_bat = -1;
 	retry = lv_timer_create(try_connect, 2000, NULL);
+	lv_timer_create(theme_tick, 1000, NULL);
 	try_connect(NULL);
 }
