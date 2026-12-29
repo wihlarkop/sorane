@@ -133,7 +133,7 @@ static lv_obj_t *create(void *arg)
 	const char *which = arg;
 
 	load(c, file_of(which));
-	c->scr = ui_screen(!strcmp(which, "blobs") ? "Stock firmware" : "Open source", NULL);
+	c->scr = ui_screen(tr(!strcmp(which, "blobs") ? "Stock firmware" : "Open source"), NULL);
 	c->list = vlist_create(c->scr, &ops, c);
 	lv_obj_set_size(c->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(c->list, 0, CONTENT_Y);
@@ -172,7 +172,7 @@ static void bullet(lv_obj_t *box, const char *text)
 static lv_obj_t *changelog_create(void *arg)
 {
 	bool offered = arg && !strcmp(arg, "update");
-	lv_obj_t *scr = ui_screen(offered ? "What's new" : "Changelog", NULL), *box = ui_text_box(scr), *l;
+	lv_obj_t *scr = ui_screen(tr(offered ? "What's new" : "Changelog"), NULL), *box = ui_text_box(scr), *l;
 	FILE *f = fopen(offered ? disc_run_path("ota.changelog.md") : disc_share_path("CHANGELOG.md"), "r");
 	struct md_block *v = NULL;
 	int n = 0;

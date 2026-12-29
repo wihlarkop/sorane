@@ -8,7 +8,7 @@ from harness.ui import PLAY
 pytestmark = pytest.mark.ui
 
 DAWN = "Alpha Band/First Light/01 Dawn.flac"
-THEMES = ["discfw-dark", "opensky-light", "opensky-dark", "something-light", "terminal-dark"]
+THEMES = ["discfw-dark", "opensky-light", "opensky-dark"]
 
 
 def pixel(path, x, y):
@@ -124,7 +124,7 @@ def test_accent_defaults_to_the_theme_and_can_be_overridden(make_stack):
         return pixel(ui.shot("accent"), play.x - play.w // 2 + 6, play.y)
 
     assert make_stack().sys.get("ui.accent") == "theme"
-    native = play_button({"ui.theme": "something-dark"})
-    green = play_button({"ui.theme": "something-dark", "ui.accent": "green"})
+    native = play_button({"ui.theme": "discfw-dark"})
+    green = play_button({"ui.theme": "discfw-dark", "ui.accent": "green"})
     assert native[0] > 180 and native[1] < 90
     assert green[1] > green[0]

@@ -202,7 +202,7 @@ static lv_obj_t *create(void *arg)
 {
 	lv_obj_t *controls, *b;
 	(void)arg;
-	screen = ui_screen("Beam", NULL);
+	screen = ui_screen(tr("Beam"), NULL);
 	status = ui_label(screen, app.font.s, "");
 	lv_obj_set_width(status, 260);
 	lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
