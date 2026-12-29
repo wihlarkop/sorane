@@ -114,3 +114,8 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - OS-4 Controls: Quick Settings, Connect, six-page Settings, EQ.
 - OS-5 Finish: screensaver, sunset sleep timer, constellation, boot and first run, default theme.
 - Each batch is shown as screenshots for approval. discFW theme stays unchanged. Recommended: device test after OS-1.
+
+## Lists are straight (owner decision 2026-12-29, replaces "rows following the circle")
+
+- Open Sky lists (Library, Folders, Queue, Playlists, Settings) use equal-width capsules in a straight column, fading at the top and bottom. No curved indent. The library PNG mockup is outdated on this point.
+- discFW theme keeps its curved rows.
