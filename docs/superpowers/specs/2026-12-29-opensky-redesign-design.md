@@ -61,3 +61,9 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Four round toggles: Wi-Fi, Bluetooth (hold opens their pages, as today), Sleep timer, EQ.
 - Charge limit toggle shows only while powered. Home and Settings buttons are removed.
 - Status line (time, battery) stays.
+
+## Screensaver (approved 2026-12-29: option C, selectable)
+
+- Default: sky stays, large clock, small song title, the sun arc shows song position while playing (time of day when idle).
+- Alternative in Settings: round cover in the middle with a small clock above.
+- Vinyl and analog-clock savers are dropped from scope (recommended with the choice; owner may still object).
