@@ -99,3 +99,9 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Hardware volume keys show the same left-edge arc as Quick Settings.
 - Boot shows a sunrise; first use asks language, then Wi-Fi.
 - Open Sky becomes the default theme once it passes on the device; discFW stays selectable.
+
+## EQ (approved 2026-12-29: cloud-shaped, three levels)
+
+- Pick a sound: swipe presets, heard immediately, the cloud shape follows; hold A/B to compare with flat.
+- Adjust: three drag points (Bass, Vocal, Treble), save under a name.
+- Advanced: the existing band editor and preset import/export. Presets stay per output device.
