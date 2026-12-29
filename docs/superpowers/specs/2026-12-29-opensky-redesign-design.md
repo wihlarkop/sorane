@@ -93,3 +93,9 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Tap a star for that day (minutes, top song, replay); swipe for other months; monthly total, top artist and album in the middle.
 - Stored only on the SD card, never sent anywhere; can be cleared or turned off.
 - Opened from Library, or by tapping the sun/moon on Home. No new Home menu entry. Builds on the listening statistics work (Batch C).
+
+## Volume indicator, first boot, default theme (approved 2026-12-29)
+
+- Hardware volume keys show the same left-edge arc as Quick Settings.
+- Boot shows a sunrise; first use asks language, then Wi-Fi.
+- Open Sky becomes the default theme once it passes on the device; discFW stays selectable.
