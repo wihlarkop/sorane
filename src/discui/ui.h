@@ -183,6 +183,7 @@ const char *eq_active_summary(char *buf, size_t len);
 
 void folders_open_at(const char *path, const char *select_name);
 void folders_open_uri(const char *uri);
+void library_open_category(bool albums);
 void playlist_add_uris(char *const *uris, int n, const char *suggest);
 void settings_open_page(const char *page);
 const char *settings_page_id(void);

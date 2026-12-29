@@ -1124,3 +1124,16 @@ static const char *describe(lv_obj_t *scr, int *level)
 }
 
 const struct screen_ops scr_library = { .name = "library", .create = create, .back = back, .shown = shown, .describe = describe };
+
+void library_open_category(bool albums)
+{
+	struct lib *l;
+	struct frame f = { .v = albums ? V_ALBUMS : V_FAVS };
+
+	nav_push(&scr_library, NULL);
+	if (nav_top() != &scr_library)
+		return;
+	l = lv_obj_get_user_data(lv_screen_active());
+	snprintf(f.title, sizeof(f.title), "%s", albums ? "Albums" : "Favorites");
+	push(l, &f);
+}
