@@ -38,7 +38,7 @@ static void sky_update(struct sky *s)
 	int phase = hour < 6 ? 3 : hour < 9 ? 0 : hour < 18 ? 1 : hour < 21 ? 2 : 3;
 	/* Keep the token family chosen at startup until the next UI start. */
 	static const unsigned top[2][4] = {
-		{ 0xF8C9A4, 0xB4DFF4, 0xDAC3CB, 0xB4C9DE },
+		{ 0xF8C9A4, 0x79B9DC, 0xDAC3CB, 0xB4C9DE },
 		{ 0x58445B, 0x16395D, 0x44305C, 0x091932 },
 	};
 	static const unsigned bottom[2][4] = {
@@ -55,11 +55,15 @@ static void sky_update(struct sky *s)
 		lv_obj_set_hidden(s->orb, true);
 	} else {
 		double angle = ((hour * 60 + tm->tm_min) / 1440.0) * 6.283185307179586 + 1.570796326794897;
-		int x = 174 + (int)(166 * cos(angle));
-		int y = 174 + (int)(166 * sin(angle));
+		int x = 168 + (int)(145 * cos(angle));
+		int y = 168 + (int)(145 * sin(angle));
+		if (y < 95 && x > 60 && x < 276) {
+			x = x < 168 ? 55 : 281;
+			y = 75;
+		}
 		lv_obj_set_pos(s->orb, x, y);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
-		lv_obj_set_hidden(s->orb, y < 35 && x > 95 && x < 255);
+		lv_obj_set_hidden(s->orb, false);
 	}
 }
 
@@ -99,7 +103,10 @@ void opensky_sky_create(lv_obj_t *screen)
 	lv_obj_set_style_border_opa(ring, LV_OPA_40, 0);
 	for (int i = 0; i < 5; i++)
 		s->stars[i] = sky_shape(s->root, stars[i][0], stars[i][1], 3, 0xFFFFFF);
-	s->orb = sky_shape(s->root, 0, 0, 12, 0xFFD678);
+	s->orb = sky_shape(s->root, 0, 0, 24, 0xFFD678);
+	lv_obj_set_style_shadow_width(s->orb, 18, 0);
+	lv_obj_set_style_shadow_color(s->orb, ui_color_sky(0xFFDFA2), 0);
+	lv_obj_set_style_shadow_opa(s->orb, LV_OPA_50, 0);
 	sky_update(s);
 	s->timer = lv_timer_create(sky_tick, 60000, s);
 	lv_obj_add_event_cb(s->root, sky_delete, LV_EVENT_DELETE, s);

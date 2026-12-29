@@ -51,8 +51,11 @@ static void carousel_update(struct home *h)
 		lv_label_set_text(h->icons[i], items[n].icon);
 		lv_label_set_text(h->labels[i], tr(items[n].label));
 	}
-	for (int i = 0; i < 7; i++)
+	for (int i = 0; i < 7; i++) {
+		lv_obj_set_size(h->dots[i], i == h->selected ? 10 : 6, i == h->selected ? 10 : 6);
+		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 15, -2);
 		lv_obj_set_style_bg_color(h->dots[i], i == h->selected ? ui_color_accent() : ui_color_muted(), 0);
+	}
 }
 
 static void carousel_event(lv_event_t *e)
