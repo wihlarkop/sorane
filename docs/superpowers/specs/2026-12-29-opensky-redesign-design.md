@@ -127,3 +127,4 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Off by default; fetch at most every 30-60 minutes and only on Wi-Fi; offline falls back to the clock sky.
 - diskOS `ui/weather.c` already uses wttr.in (no API key). HTTPS on the discfw image is not verified.
 - Note for the settings text: the weather service still sees the request's IP address, as any internet request does.
+- Map every weather code the service can return, each with day and night looks: clear, partly cloudy, cloudy, overcast, fog/mist, drizzle, rain, heavy rain, thunderstorm, sleet/freezing rain, ice pellets, snow, heavy snow/blizzard. An unknown code falls back to the clock sky.
