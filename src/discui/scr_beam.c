@@ -41,7 +41,7 @@ static void show_end(const char *message)
 	lv_obj_set_hidden(player, true);
 	lv_obj_set_hidden(list, true);
 	lv_obj_set_hidden(status, false);
-	lv_label_set_text(status, tr(message));
+	lv_label_set_text(status, message);
 	lv_label_set_text(lv_obj_get_child(retry, 0), tr(playing ? "Speakers" : "Search again"));
 	lv_obj_set_hidden(retry, false);
 }
@@ -114,7 +114,7 @@ static void closed(void *ctx)
 	(void)ctx;
 	proc = NULL;
 	if (!ended)
-		show_end("Beam stopped unexpectedly");
+		show_end(tr("Beam stopped unexpectedly"));
 }
 
 static const struct beamproc_ops ops = { .line = line, .closed = closed };
@@ -146,7 +146,7 @@ static void start_play(bool replace)
 	lv_label_set_text(play_label, LV_SYMBOL_PLAY);
 	proc = beamproc_start(argv, true, &ops, NULL);
 	if (!proc)
-		show_end("Could not start Beam");
+		show_end(tr("Could not start Beam"));
 }
 
 static void scan(void)
