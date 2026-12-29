@@ -73,3 +73,9 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Sound (Playback, Audio), Display (Display, Lock screen, theme, screensaver), Buttons, Battery & power, Library, System (Time, System, About).
 - Wi-Fi and Bluetooth move into the Connect page.
 - Capsule rows as in Library, each showing its current value.
+
+## Lyrics and song info (approved 2026-12-29)
+
+- Timed lyrics: current line large in the middle, others fade with the circle; tap a line to seek. Untimed: scrolling text. No lyrics: song info (format, sample rate, bitrate, album, year; play count once listening statistics exist).
+- Sideways swipe between lyrics and info, swipe down to return, dimmed sky behind.
+- Wanted: online lyrics. Order: SD card file, embedded tag, then lrclib.net (no API key; as the diskOS `ui/lyrics.c` already does). Setting to turn it off; save results to avoid refetching. discui has no online fetch yet; TLS on the discfw image is not verified.
