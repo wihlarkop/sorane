@@ -10,7 +10,7 @@
 struct home {
 	lv_obj_t *clock, *date;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
-	lv_obj_t *cover, *title, *artist, *format, *progress, *play;
+	lv_obj_t *cover, *note, *title, *artist, *format, *progress, *play;
 	int selected, press_x, press_y;
 	bool moved, held;
 };
@@ -97,11 +97,16 @@ static void player_update(uint32_t evs, void *ctx)
 	if (!cover)
 		cover = cover_placeholder();
 	lv_image_set_src(h->cover, cover);
+	lv_obj_set_hidden(h->cover, !uri[0]);
+	lv_obj_set_hidden(h->note, !!uri[0]);
+	lv_obj_set_hidden(h->progress, !uri[0]);
+	lv_label_set_long_mode(h->title, strcmp(set_get("ui.marquee"), "off") ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS);
 	lv_image_set_scale(h->cover, 256 * 48 / (cover->header.w ? cover->header.w : 360));
 	lv_label_set_text(h->title, uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : uri) : tr("Nothing playing"));
-	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Resume or shuffle all"));
+	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Tap to play"));
 	lv_label_set_text(h->format, uri[0] && ext ? ext + 1 : "");
 	lv_label_set_text(h->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+	lv_obj_align(h->play, LV_ALIGN_CENTER, app.mpd.state == PS_PLAY ? 0 : 2, 0);
 	lv_bar_set_value(h->progress, total ? (int)((uint64_t)mpd_elapsed_now() * 100 / total) : 0, LV_ANIM_OFF);
 }
 
@@ -215,10 +220,10 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_set_clickable(focus, false);
 	for (int i = 0; i < 3; i++) {
 		h->icons[i] = ui_label(carousel, i == 1 ? app.font.icon_big : app.font.icon, "");
-		lv_obj_align(h->icons[i], LV_ALIGN_TOP_MID, (i - 1) * 94, i == 1 ? 0 : 10);
+		lv_obj_align(h->icons[i], LV_ALIGN_TOP_MID, (i - 1) * 94, i == 1 ? 8 : 18);
 		lv_obj_set_style_text_color(h->icons[i], i == 1 ? ui_color_accent() : ui_color_muted(), 0);
 		h->labels[i] = ui_label(carousel, app.font.s, "");
-		lv_obj_align(h->labels[i], LV_ALIGN_TOP_MID, (i - 1) * 94, 64);
+		lv_obj_align(h->labels[i], LV_ALIGN_TOP_MID, (i - 1) * 94, 68);
 		lv_obj_set_style_text_color(h->labels[i], i == 1 ? ui_color_text() : ui_color_muted(), 0);
 	}
 	for (int i = 0; i < 7; i++) {
@@ -231,8 +236,8 @@ lv_obj_t *opensky_home_create(void)
 	}
 	carousel_update(h);
 	player = lv_obj_create(scr);
-	lv_obj_set_size(player, 260, 68);
-	lv_obj_align(player, LV_ALIGN_BOTTOM_MID, 0, -36);
+	lv_obj_set_size(player, 250, 68);
+	lv_obj_align(player, LV_ALIGN_BOTTOM_MID, 0, -51);
 	lv_obj_set_scrollable(player, false);
 	discui_opensky_style_card(player);
 	lv_obj_set_style_pad_all(player, 0, 0);
@@ -244,25 +249,28 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_set_scrollable(cover_box, false);
 	h->cover = lv_image_create(cover_box);
 	lv_obj_center(h->cover);
+	h->note = ui_label(cover_box, app.font.icon, LV_SYMBOL_AUDIO);
+	lv_obj_center(h->note);
 	h->title = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->title, 135, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->title, 145, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->title, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
 	h->artist = ui_label(player, app.font.s, "");
-	lv_obj_set_size(h->artist, 94, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(h->artist, 145, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
 	h->format = ui_label(player, app.font.s, "");
 	lv_obj_set_size(h->format, 38, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->format, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 160, 26);
+	lv_obj_set_hidden(h->format, true);
 	h->progress = lv_bar_create(player);
 	lv_obj_set_size(h->progress, 132, 3);
 	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 62, -8);
-	button = ui_round_button(player, LV_SYMBOL_PLAY, 44, player_play, NULL);
+	button = ui_round_button(player, LV_SYMBOL_PLAY, 32, player_play, NULL);
 	lv_obj_align(button, LV_ALIGN_RIGHT_MID, -4, 0);
 	h->play = lv_obj_get_child(button, 0);
-	app_listen(scr, EV_STATUS | EV_SONG | EV_COVER | EV_SECOND, player_update, h);
+	lv_obj_set_style_text_font(h->play, &lv_font_montserrat_20, 0);
+	app_listen(scr, EV_STATUS | EV_SONG | EV_COVER | EV_SECOND | EV_SETTINGS, player_update, h);
 	player_update(0, h);
 	app_listen(scr, EV_SECOND | EV_SETTINGS, update_clock, h);
 	lv_obj_add_event_cb(scr, deleted, LV_EVENT_DELETE, h);
