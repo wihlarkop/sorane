@@ -6,6 +6,7 @@ import re
 import time
 
 from .proto import ProtocolError
+from .stack import RESTART_KEYS
 from .ui import SIGNATURE, UIError
 
 DENY = ["Power off", "Reboot", "Restart", "Back to player", "USB storage", "USB DAC", "Bluetooth receiver",
@@ -111,6 +112,9 @@ class Crawler:
     def act(self, action):
         kind = action[0]
         ui = self.ui
+        mark = self.st.watch.mark()
+        starts = self.st.procs["discui"].starts
+        error = None
         try:
             if kind == "row":
                 ui.row(self.row_index(action), action[2], self.hold_ms)
@@ -124,12 +128,21 @@ class Crawler:
                 ui.back()
             elif kind == "shade":
                 ui.swipe(180, 6, 180, 200)
-            return True
+        except (ConnectionError, BrokenPipeError) as e:
+            error = e
         except UIError as e:
             if "timeout" in str(e):
                 raise Fatal(f"{action}: {e}")
             self.warnings.append(f"{self.cur_sig()}: {action}: {e}")
             return False
+        self.st.watch.mark()
+        changes = [kv for _, _, kv in self.st.watch.since(mark, "set") if kv.get("key") in RESTART_KEYS]
+        if changes:
+            self.ui = self.st.wait_respawn(starts)
+            self.warnings.append(f"UI restarted after {changes[-1]['key']}={changes[-1].get('val')}")
+        elif error:
+            raise error
+        return True
 
     def row_index(self, action):
         rows = self.ui.rows()

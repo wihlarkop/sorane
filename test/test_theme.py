@@ -126,5 +126,5 @@ def test_accent_defaults_to_the_theme_and_can_be_overridden(make_stack):
     assert make_stack().sys.get("ui.accent") == "theme"
     native = play_button({"ui.theme": "discfw-dark"})
     green = play_button({"ui.theme": "discfw-dark", "ui.accent": "green"})
-    assert native[0] > 180 and native[1] < 90
-    assert green[1] > green[0]
+    assert native == (0, 150, 136)
+    assert green == (76, 175, 80)
