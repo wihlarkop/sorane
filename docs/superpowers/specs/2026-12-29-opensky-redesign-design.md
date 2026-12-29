@@ -105,3 +105,12 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - Pick a sound: swipe presets, heard immediately, the cloud shape follows; hold A/B to compare with flat.
 - Adjust: three drag points (Bass, Vocal, Treble), save under a name.
 - Advanced: the existing band editor and preset import/export. Presets stay per output device.
+
+## Implementation batches (order approved 2026-12-29; start only when the owner says so)
+
+- OS-1 Foundation: sky by clock, sun/moon, capsule style, edge arcs, per-theme layout mechanism, Home.
+- OS-2 Playing: Now Playing, lyrics (with online fetch), song info, volume indicator.
+- OS-3 Finding music: Library, Albums with Cover Flow view, Folders, Queue, Playlists, Surprise me, resume after power-on.
+- OS-4 Controls: Quick Settings, Connect, six-page Settings, EQ.
+- OS-5 Finish: screensaver, sunset sleep timer, constellation, boot and first run, default theme.
+- Each batch is shown as screenshots for approval. discFW theme stays unchanged. Recommended: device test after OS-1.
