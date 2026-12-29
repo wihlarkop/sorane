@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/eq.h>
 #include <disc/kv.h>
@@ -216,12 +217,12 @@ static void gview_refresh(struct gview *v)
 	char buf[32];
 
 	fmt_db(eq_preamp_db(p), buf, sizeof(buf));
-	ui_spin_set(v->pre, buf, p->auto_preamp ? "Auto" : "Preamp");
+	ui_spin_set(v->pre, buf, tr(p->auto_preamp ? "Auto" : "Preamp"));
 	for (int i = 0; i < EQ_BANDS; i++) {
 		fmt_db(p->band[i], buf, sizeof(buf));
 		ui_spin_set(v->band[i], buf, band_names[i]);
 	}
-	lv_label_set_text_fmt(lv_obj_get_child(v->param, 0), "Parametric (%d)", p->nparam);
+	lv_label_set_text_fmt(lv_obj_get_child(v->param, 0), tr("Parametric (%d)"), p->nparam);
 	curve_update(&v->curve, p);
 }
 
@@ -334,18 +335,18 @@ static void pview_row(void *ctx, int idx, struct vrow *r)
 	int i = idx - pview_base(v);
 
 	if (v->ed->readonly && idx == 0) {
-		snprintf(r->text, sizeof(r->text), "Customize…");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Customize…"));
 		r->icon = LV_SYMBOL_EDIT;
 		return;
 	}
 	if (v->ed->readonly && idx == 1) {
 		fmt_db(eq_preamp_db(p), db, sizeof(db));
-		snprintf(r->text, sizeof(r->text), "Preamp %s dB%s", db, p->auto_preamp ? " (auto)" : "");
+		snprintf(r->text, sizeof(r->text), tr("Preamp %s dB%s"), db, p->auto_preamp ? tr(" (auto)") : "");
 		r->dim = true;
 		return;
 	}
 	if (i >= p->nparam) {
-		snprintf(r->text, sizeof(r->text), "Add filter");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Add filter"));
 		r->icon = LV_SYMBOL_PLUS;
 		return;
 	}
@@ -359,7 +360,7 @@ static void pview_row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->sub, sizeof(r->sub), "Q %.2f", f->q);
 	}
 	if (!f->on) {
-		snprintf(r->right, sizeof(r->right), "off");
+		snprintf(r->right, sizeof(r->right), "%s", tr("off"));
 		r->dim = true;
 	}
 }
@@ -435,10 +436,10 @@ static void pview_hold(void *ctx, int idx)
 	v->sel = idx - pview_base(v);
 	if (v->ed->readonly || v->sel < 0 || v->sel >= v->ed->p.nparam)
 		return;
-	items[0] = v->ed->p.param[v->sel].on ? "Turn off" : "Turn on";
-	items[1] = "Duplicate";
-	items[2] = "Delete";
-	snprintf(title, sizeof(title), "Filter %d", v->sel + 1);
+	items[0] = tr(v->ed->p.param[v->sel].on ? "Turn off" : "Turn on");
+	items[1] = tr("Duplicate");
+	items[2] = tr("Delete");
+	snprintf(title, sizeof(title), tr("Filter %d"), v->sel + 1);
 	ui_menu(title, items, 3, pview_action, v);
 }
 
@@ -453,7 +454,7 @@ static lv_obj_t *pview_create(void *arg)
 		free(v);
 		return NULL;
 	}
-	v->scr = ui_screen(v->ed->readonly ? v->ed->name : "Parametric", NULL);
+	v->scr = ui_screen(v->ed->readonly ? v->ed->name : tr("Parametric"), NULL);
 	attach(v->scr, v);
 	v->list = vlist_create(v->scr, &pview_ops, v);
 	lv_obj_set_size(v->list, SCR_W, SCR_H - CONTENT_Y);
@@ -497,7 +498,7 @@ static void fview_refresh(struct fview *v)
 	struct eq_filter *f = fview_filter(v);
 	char buf[32];
 
-	ui_spin_set(v->col[F_TYPE], eq_type_names[f->type], "Type");
+	ui_spin_set(v->col[F_TYPE], eq_type_names[f->type], tr("Type"));
 	fmt_hz(f->fc, buf, sizeof(buf));
 	ui_spin_set(v->col[F_FC], buf, "Hz");
 	if (eq_type_has_gain(f->type))
@@ -507,7 +508,7 @@ static void fview_refresh(struct fview *v)
 	ui_spin_set(v->col[F_GAIN], buf, "dB");
 	snprintf(buf, sizeof(buf), "%.2f", f->q);
 	ui_spin_set(v->col[F_Q], buf, "Q");
-	ui_spin_set(v->col[F_ON], f->on ? "On" : "Off", "");
+	ui_spin_set(v->col[F_ON], tr(f->on ? "On" : "Off"), "");
 	curve_update(&v->curve, &v->ed->p);
 }
 
@@ -558,7 +559,7 @@ static lv_obj_t *fview_create(void *arg)
 
 	v->ed = ed_get(a);
 	v->idx = a->idx;
-	snprintf(title, sizeof(title), "Filter %d", v->idx + 1);
+	snprintf(title, sizeof(title), tr("Filter %d"), v->idx + 1);
 	v->scr = ui_screen(title, NULL);
 	attach(v->scr, v);
 	curve_new(v->scr, &v->curve);
