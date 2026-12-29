@@ -37,14 +37,17 @@ static void sky_update(struct sky *s)
 	int hour = valid ? tm->tm_hour : 12;
 	int phase = hour < 6 ? 3 : hour < 9 ? 0 : hour < 18 ? 1 : hour < 21 ? 2 : 3;
 	/* Keep the token family chosen at startup until the next UI start. */
-	static const unsigned top[4] = { 0xF8C9A4, 0xB4DFF4, 0x44305C, 0x091932 };
-	static const unsigned bottom[4] = { 0xFFF1DC, 0xF3FAFF, 0x69435F, 0x193C59 };
-	if (ui_theme_is_dark() && phase < 2)
-		phase = 3;
-	else if (!ui_theme_is_dark() && phase >= 2)
-		phase = 1;
-	lv_obj_set_style_bg_color(s->root, ui_color_sky(top[phase]), 0);
-	lv_obj_set_style_bg_grad_color(s->root, ui_color_sky(bottom[phase]), 0);
+	static const unsigned top[2][4] = {
+		{ 0xF8C9A4, 0xB4DFF4, 0xDAC3CB, 0xB4C9DE },
+		{ 0x58445B, 0x16395D, 0x44305C, 0x091932 },
+	};
+	static const unsigned bottom[2][4] = {
+		{ 0xFFF1DC, 0xF3FAFF, 0xF2C4A9, 0xD6E8F1 },
+		{ 0x6B4A50, 0x275175, 0x69435F, 0x193C59 },
+	};
+	int dark = ui_theme_is_dark() ? 1 : 0;
+	lv_obj_set_style_bg_color(s->root, ui_color_sky(top[dark][phase]), 0);
+	lv_obj_set_style_bg_grad_color(s->root, ui_color_sky(bottom[dark][phase]), 0);
 	for (int i = 0; i < 5; i++) {
 		lv_obj_set_hidden(s->stars[i], phase != 3);
 	}
