@@ -147,7 +147,7 @@ static void item_picked(int choice, void *ctx)
 		mpdc_playlist_play(p->names[p->target], 0, "random", true);
 		break;
 	case 2:
-		ui_text_input("Rename", p->names[p->target], false, renamed, p);
+		ui_text_input(tr("Rename"), p->names[p->target], false, renamed, p);
 		break;
 	case 3:
 		mode_key(key, sizeof(key), p->names[p->target]);
@@ -219,7 +219,7 @@ static void title_picked(int idx, void *ctx)
 {
 	(void)ctx;
 	if (idx == 0)
-		ui_text_input("New playlist", "", false, new_named, NULL);
+		ui_text_input(tr("New playlist"), "", false, new_named, NULL);
 	else if (idx == 1)
 		plexport_all();
 	else if (idx == 2 && app_loaded_playlist()[0])
@@ -450,7 +450,7 @@ static void pl_title_picked(int idx, void *ctx)
 		}
 		sort_presets_free(p->labels, p->presets, p->n_presets);
 		p->n_presets = sort_presets(&p->labels, &p->presets);
-		ui_menu("Sort by", (const char *const *)p->labels, p->n_presets, pl_sort_picked, p);
+		ui_menu(tr("Sort by"), (const char *const *)p->labels, p->n_presets, pl_sort_picked, p);
 		break;
 	case 2:
 		for (int i = 0; i < 4; i++) translated[i] = tr(groups_labels[i]);
@@ -549,7 +549,7 @@ static void add_picked(int idx, void *ctx)
 	struct add_ctx *a = ctx;
 
 	if (idx == 0)
-		ui_text_input("New playlist", a->suggest, false, add_named, a);
+		ui_text_input(tr("New playlist"), a->suggest, false, add_named, a);
 	else
 		add_named(a->names[idx - 1], a);
 }
@@ -581,6 +581,6 @@ void playlist_add_uris(char *const *uris, int n, const char *suggest)
 	for (int i = 0; i < a->n_names; i++)
 		items[i + 1] = a->names[i];
 	pending_add = a;
-	ui_menu("Add to playlist", items, a->n_names + 1, add_picked, a);
+	ui_menu(tr("Add to playlist"), items, a->n_names + 1, add_picked, a);
 	free(items);
 }

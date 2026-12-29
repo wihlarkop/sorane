@@ -369,7 +369,7 @@ static void song_info(void)
 	info_line(buf, sizeof(buf), "Output", out);
 	info_line(buf, sizeof(buf), "Lyrics", lyr);
 	snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "\n%s", s->uri);
-	ui_info("Song info", buf);
+	ui_info(tr("Song info"), buf);
 }
 
 static void add_to_playlist(void)

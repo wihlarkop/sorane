@@ -757,7 +757,7 @@ static void edit_setting(const struct set_def *d)
 		for (int i = 0; i < n_zones; i++)
 			if (!strcmp(zones[i], set_get("time.zone")))
 				cur = i;
-		ui_pick("Timezone", (const char *const *)zones, n_zones, cur, zone_picked, NULL);
+		ui_pick(tr("Timezone"), (const char *const *)zones, n_zones, cur, zone_picked, NULL);
 		return;
 	}
 	switch (d->type) {
@@ -765,7 +765,7 @@ static void edit_setting(const struct set_def *d)
 		sysc_set(d->key, set_get_bool(d->key) ? "0" : "1");
 		break;
 	case SET_INT:
-		ui_number_input(d->label, set_get_int(d->key), d->min, d->max, d->step, d->unit, int_set, (void *)d);
+		ui_number_input(tr(d->label), set_get_int(d->key), d->min, d->max, d->step, d->unit, int_set, (void *)d);
 		break;
 	case SET_ENUM:
 		n = set_choice_count(d);
@@ -791,7 +791,7 @@ static void edit_setting(const struct set_def *d)
 		free(swatches);
 		break;
 	case SET_STR:
-		ui_text_input(d->label, str_value(d), strstr(d->key, "password"), str_set, (void *)d);
+		ui_text_input(tr(d->label), str_value(d), strstr(d->key, "password"), str_set, (void *)d);
 		break;
 	}
 }
@@ -853,7 +853,7 @@ static void set_time(void)
 			t = build;
 		fclose(f);
 	}
-	ui_datetime_input("Date and time", t, time_picked, NULL);
+	ui_datetime_input(tr("Date and time"), t, time_picked, NULL);
 }
 
 static bool ota_asked;
@@ -1018,7 +1018,7 @@ static void click(void *ctx, int idx)
 		about_qr();
 		break;
 	case A_LICENSE:
-		ui_info("License", gpl_notice);
+		ui_info(tr("License"), tr(gpl_notice));
 		break;
 	case A_BLOBS:
 		nav_push(&scr_credits, "blobs");

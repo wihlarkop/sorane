@@ -128,7 +128,7 @@ static void item_picked(int choice, void *ctx)
 		free(path);
 		break;
 	case Q_INFO:
-		ui_info("File", it->uri);
+		ui_info(tr("File"), it->uri);
 		break;
 	case Q_FAV:
 		favs_toggle(it->uri);
@@ -204,14 +204,14 @@ static void title_picked(int idx, void *ctx)
 		}
 		sort_presets_free(q->labels, q->presets, q->n_presets);
 		q->n_presets = sort_presets(&q->labels, &q->presets);
-		ui_menu("Sort by", (const char *const *)q->labels, q->n_presets, sort_picked, q);
+		ui_menu(tr("Sort by"), (const char *const *)q->labels, q->n_presets, sort_picked, q);
 		break;
 	case 5:
 		for (int i = 0; i < 4; i++) translated[i] = tr(groups_labels[i]);
 		ui_pick(tr("Group by"), translated, 4, set_get_enum("pl.group"), group_picked, NULL);
 		break;
 	case 1:
-		ui_text_input("Save as playlist", "", false, save_named, NULL);
+		ui_text_input(tr("Save as playlist"), "", false, save_named, NULL);
 		break;
 	case 2:
 		mpdc_queue_shuffle();
