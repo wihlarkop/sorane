@@ -1,6 +1,7 @@
 #include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/conn.h>
 #include <disc/m3u.h>
@@ -257,7 +258,7 @@ static void toast_failure(const char *doing)
 	else if (last_status == SOR_UNAVAILABLE)
 		snprintf(msg, sizeof(msg), idle ? "Music service not responding" : "Music service not running");
 	else
-		snprintf(msg, sizeof(msg), "Could not %s", doing);
+		snprintf(msg, sizeof(msg), tr("Could not %s"), tr(doing));
 	ui_toast(msg);
 }
 
@@ -918,11 +919,11 @@ void mpdc_append_report(int added, int requested)
 	char msg[96];
 
 	if (added >= 0 && added >= requested)
-		snprintf(msg, sizeof(msg), "Added %d to queue", added);
+		snprintf(msg, sizeof(msg), tr("Added %d to queue"), added);
 	else if (last_status == SOR_UNKNOWN && added >= 0)
-		snprintf(msg, sizeof(msg), "No reply: %d of %d added, rest unknown", added, requested);
+		snprintf(msg, sizeof(msg), tr("No reply: %d of %d added, rest unknown"), added, requested);
 	else if (added > 0)
-		snprintf(msg, sizeof(msg), "Added %d of %d to queue", added, requested);
+		snprintf(msg, sizeof(msg), tr("Added %d of %d to queue"), added, requested);
 	else {
 		toast_failure("add to the queue");
 		return;
@@ -959,7 +960,7 @@ int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 		return -1;
 	if (added < n) {
 		char msg[64];
-		snprintf(msg, sizeof(msg), "Only %d of %d songs added", added, n);
+		snprintf(msg, sizeof(msg), tr("Only %d of %d songs added"), added, n);
 		ui_toast(msg);
 	}
 	return 0;
@@ -1335,9 +1336,9 @@ int mpdc_playlist_append(const char *name, char *const *uris, int n, int request
 	if (!strcmp(name, app_loaded_playlist()))
 		queued = mpdc_append_uris(uris, n) == n;
 	if (n < requested)
-		snprintf(msg, sizeof(msg), "Added %d of %d to \"%s\" (rest not in library)", n, requested, name);
+		snprintf(msg, sizeof(msg), tr("Added %d of %d to \"%s\" (rest not in library)"), n, requested, name);
 	else
-		snprintf(msg, sizeof(msg), "Added %d to \"%s\"%s", n, name, queued ? "" : ", queue not updated");
+		snprintf(msg, sizeof(msg), tr("Added %d to \"%s\"%s"), n, name, queued ? "" : tr(", queue not updated"));
 	ui_toast(msg);
 	return n;
 }

@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/lyrics.h>
 #include <disc/settings.h>
@@ -167,7 +168,7 @@ static void set_page(struct cv *v, int p, bool anim)
 
 static void show_note(struct cv *v, const char *text)
 {
-	lv_label_set_text(v->note, text ? text : "");
+	lv_label_set_text(v->note, text ? tr(text) : "");
 	lv_obj_set_hidden(v->note, !text);
 }
 

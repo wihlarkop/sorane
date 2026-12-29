@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <stdio.h>
@@ -107,7 +108,7 @@ lv_obj_t *ui_text_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, v
 		lv_obj_set_style_text_color(l, ui_color_on_accent(), 0);
 	}
 	lv_obj_set_style_text_font(l, app.font.m, 0);
-	lv_label_set_text(l, text);
+	lv_label_set_text(l, tr(text));
 	lv_obj_center(l);
 	if (cb)
 		lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
@@ -146,7 +147,7 @@ void ui_toast(const char *text)
 		lv_obj_set_style_max_width(toast, 250, 0);
 		lv_obj_set_clickable(toast, false);
 	}
-	lv_label_set_text(toast, text);
+	lv_label_set_text(toast, tr(text));
 	toasts++;
 	lv_obj_set_width(toast, LV_SIZE_CONTENT);
 	lv_obj_align(toast, LV_ALIGN_BOTTOM_MID, 0, -46);
@@ -238,7 +239,7 @@ void ui_shutdown_overlay(bool reboot)
 {
 	if (!shutdown) {
 		shutdown = ui_fullscreen_overlay();
-		lv_obj_t *l = ui_label(shutdown, app.font.l, reboot ? "Restarting…" : "Powering off…");
+		lv_obj_t *l = ui_label(shutdown, app.font.l, tr(reboot ? "Restarting…" : "Powering off…"));
 		lv_obj_center(l);
 	}
 	lv_obj_move_foreground(shutdown);
@@ -259,7 +260,7 @@ void lowbat_update(void)
 		lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 		lv_obj_center(l);
 	}
-	lv_label_set_text_fmt(lv_obj_get_child(lowbat, 0), LV_SYMBOL_BATTERY_EMPTY "\nBattery empty\nPowering off in %d s\n\nConnect a charger", app.sys.lowbat);
+	lv_label_set_text_fmt(lv_obj_get_child(lowbat, 0), tr(LV_SYMBOL_BATTERY_EMPTY "\nBattery empty\nPowering off in %d s\n\nConnect a charger"), app.sys.lowbat);
 	lv_obj_set_hidden(lowbat, false);
 	lv_obj_move_foreground(lowbat);
 }
@@ -473,7 +474,7 @@ static int text_width(const lv_font_t *f, const char *s)
 
 static int button_width(const char *a, const char *b)
 {
-	return LV_MAX(110, LV_MAX(text_width(app.font.m, a), text_width(app.font.m, b)) + 32);
+	return LV_MAX(110, LV_MAX(text_width(app.font.m, tr(a)), text_width(app.font.m, tr(b))) + 32);
 }
 
 static void dialog_button(struct modal *m, const char *text, int result, int w, int x, int y, bool grey)
@@ -538,7 +539,7 @@ static struct modal *question(const char *kind, const char *text, int y, int wid
 	char wrapped[512];
 	lv_obj_t *l;
 
-	snprintf(wrapped, sizeof(wrapped), "%s", text);
+	snprintf(wrapped, sizeof(wrapped), "%s", tr(text));
 	wrap_at_spaces(wrapped, app.font.l, width);
 	l = ui_label(m->root, app.font.l, wrapped);
 	snprintf(m->title, sizeof(m->title), "%s", text);
@@ -956,7 +957,7 @@ static void dt_show(struct modal *m)
 	v[2] = t->tm_mday;
 	for (int i = 0; i < 5; i++) {
 		snprintf(buf, sizeof(buf), i ? "%02d" : "%d", v[i]);
-		ui_spin_set(m->spin[i], buf, caption[i]);
+		ui_spin_set(m->spin[i], buf, tr(caption[i]));
 	}
 }
 

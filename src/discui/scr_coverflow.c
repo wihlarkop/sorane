@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/text.h>
 #include <stdio.h>
@@ -154,7 +155,7 @@ static void thumbnails(struct flow *f)
 static void present(struct flow *f)
 {
 	if (!f->albums.n) {
-		lv_label_set_text(f->title, app.mpd.connected ? "No albums" : "Music service not running");
+		lv_label_set_text(f->title, tr(app.mpd.connected ? "No albums" : "Music service not running"));
 		lv_label_set_text(f->artist, "");
 		return;
 	}
@@ -195,7 +196,7 @@ static void rebuild(struct flow *f, int offset, int index)
 	}
 	lv_obj_clean(f->strip);
 	if (page(f, offset) < 0) {
-		lv_label_set_text(f->title, "Could not load albums");
+		lv_label_set_text(f->title, tr("Could not load albums"));
 		lv_label_set_text(f->artist, "");
 		f->updating = false;
 		return;
@@ -342,7 +343,7 @@ static lv_obj_t *create(void *arg)
 	lv_obj_add_event_cb(f->scr, deleted, LV_EVENT_DELETE, f);
 	app_listen(f->scr, EV_COVER, cover_event, f);
 	if (read_albums(f) < 0) {
-		lv_label_set_text(f->title, "Could not load albums");
+		lv_label_set_text(f->title, tr("Could not load albums"));
 	} else {
 		rebuild(f, 0, 0);
 	}

@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -83,13 +84,13 @@ static const char *page_title(const char *id)
 
 	for (int i = 0; i < N_PAGES; i++)
 		if (!strcmp(pages[i].id, id))
-			return pages[i].title;
+			return tr(pages[i].title);
 	if (!strcmp(id, "update"))
-		return "Update";
+		return tr("Update");
 	if (!strcmp(id, "crossfade"))
-		return "Crossfade";
+		return tr("Crossfade");
 	if (!strncmp(id, "power.", 6)) {
-		snprintf(buf, sizeof(buf), "Profile: %s", profile_label(id + 6));
+		snprintf(buf, sizeof(buf), tr("Profile: %s"), tr(profile_label(id + 6)));
 		return buf;
 	}
 	return id;
@@ -105,7 +106,7 @@ static void root_row(void *ctx, int idx, struct vrow *r)
 {
 	(void)ctx;
 	r->icon = pages[idx].icon;
-	snprintf(r->text, sizeof(r->text), "%s", pages[idx].title);
+	snprintf(r->text, sizeof(r->text), "%s", tr(pages[idx].title));
 }
 
 static void root_click(void *ctx, int idx)
@@ -118,7 +119,7 @@ static const struct vlist_ops root_ops = { .count = root_count, .row = root_row,
 
 static lv_obj_t *root_create(void *arg)
 {
-	lv_obj_t *scr = ui_screen("Settings", NULL), *list;
+	lv_obj_t *scr = ui_screen(tr("Settings"), NULL), *list;
 
 	(void)arg;
 	list = vlist_create(scr, &root_ops, NULL);
@@ -160,22 +161,27 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 
 	switch (d->type) {
 	case SET_BOOL:
-		snprintf(out, len, "%s", v[0] == '1' ? "On" : "Off");
+		snprintf(out, len, "%s", tr(v[0] == '1' ? "On" : "Off"));
 		break;
 	case SET_INT:
 		if (!strcmp(v, "0") && !strcmp(d->key, "play.crossfade"))
-			snprintf(out, len, "Off");
+			snprintf(out, len, "%s", tr("Off"));
 		else if (!strcmp(v, "0") && (strstr(d->label, "after") || strstr(d->label, "when") || strstr(d->label, "0 = off")))
-			snprintf(out, len, "Never / off");
+			snprintf(out, len, "%s", tr("Never / off"));
 		else
 			snprintf(out, len, "%s %s", v, d->unit ? d->unit : "");
 		break;
 	case SET_ENUM:
 		if (!set_choice_label(d, set_choice_index(d, v), out, len))
 			snprintf(out, len, "%s", v);
+		else if (strcmp(d->key, "ui.language")) {
+			char buf[160];
+			snprintf(buf, sizeof(buf), "%s", tr(out));
+			snprintf(out, len, "%s", buf);
+		}
 		break;
 	case SET_STR:
-		snprintf(out, len, "%s", strstr(d->key, "password") && v[0] ? "••••" : v[0] ? v : "(empty)");
+		snprintf(out, len, "%s", strstr(d->key, "password") && v[0] ? "••••" : v[0] ? v : tr("(empty)"));
 		break;
 	}
 }
@@ -223,9 +229,9 @@ static void crossfade_summary(char *out, size_t len)
 	int s = set_get_int("play.crossfade");
 
 	if (!s)
-		snprintf(out, len, "Off");
+		snprintf(out, len, "%s", tr("Off"));
 	else
-		snprintf(out, len, "%d s%s", s, set_get_bool("play.mixramp") ? " · MixRamp" : "");
+		snprintf(out, len, tr("%d s%s"), s, set_get_bool("play.mixramp") ? " · MixRamp" : "");
 }
 
 static void add_page(struct spage *p, const char *page)
@@ -260,7 +266,7 @@ static const char *word(const char *key, const char *const *map)
 {
 	for (int i = 0; map[i]; i += 2)
 		if (!strcmp(map[i], key))
-			return map[i + 1];
+			return tr(map[i + 1]);
 	return key;
 }
 
@@ -284,12 +290,12 @@ static void battery_rows(struct spage *p)
 	add_info(p, line);
 	snprintf(line, sizeof(line), "%s   %+d mA", word(st, states), ma);
 	add_info(p, line);
-	snprintf(line, sizeof(line), "%s · %s · %ld mA max", word(vbus, inputs), word(stage, stages), kv_get_int(b, "ichg", 0));
+	snprintf(line, sizeof(line), tr("%s · %s · %ld mA max"), word(vbus, inputs), word(stage, stages), kv_get_int(b, "ichg", 0));
 	add_info(p, line);
-	snprintf(line, sizeof(line), "Cycles %ld · health %s", kv_get_int(b, "cycles", -1), health[0] ? health : "?");
+	snprintf(line, sizeof(line), tr("Cycles %ld · health %s"), kv_get_int(b, "cycles", -1), health[0] ? health : "?");
 	add_info(p, line);
 	if (typec[0]) {
-		snprintf(line, sizeof(line), "Type-C: %s", typec);
+		snprintf(line, sizeof(line), tr("Type-C: %s"), typec);
 		add_info(p, line);
 	}
 }
@@ -325,7 +331,7 @@ static void version_text(char *out, size_t len)
 			line[strcspn(line, "\n")] = 0;
 		fclose(f);
 	}
-	snprintf(out, len, "%s", line[0] ? line : "unknown");
+	snprintf(out, len, "%s", line[0] ? line : tr("unknown"));
 }
 
 static bool ota_on(void)
@@ -356,7 +362,7 @@ static const char *ota_status(void)
 	if (!strcmp(e, "notyet"))
 		return "Not available yet; try again later";
 	if (!strcmp(e, "space")) {
-		snprintf(text, sizeof(text), "Not enough free space: needs %d MB", app.sys.ota.need);
+		snprintf(text, sizeof(text), tr("Not enough free space: needs %d MB"), app.sys.ota.need);
 		return text;
 	}
 	if (!strcmp(e, "sha"))
@@ -399,7 +405,7 @@ static bool space_text(const char *path, char *out, size_t len)
 		return false;
 	size_text(avail, sizeof(avail), (unsigned long long)vs.f_bavail * vs.f_frsize);
 	size_text(total, sizeof(total), (unsigned long long)vs.f_blocks * vs.f_frsize);
-	snprintf(out, len, "%s free of %s", avail, total);
+	snprintf(out, len, tr("%s free of %s"), avail, total);
 	return true;
 }
 
@@ -432,7 +438,7 @@ static void wlan_ip(char *out, size_t len)
 {
 	struct ifaddrs *ifs, *i;
 
-	snprintf(out, len, "Not connected");
+	snprintf(out, len, "%s", tr("Not connected"));
 	if (getifaddrs(&ifs))
 		return;
 	for (i = ifs; i; i = i->ifa_next)
@@ -491,7 +497,7 @@ static void about_rows(struct spage *p)
 	version_text(line, sizeof(line));
 	r = add_action(p, ota_on() ? A_UPDATE : A_CHANGELOG, "Version", NULL);
 	if (ota_on() && !strcmp(app.sys.ota.state, "available")) {
-		snprintf(r->sub, sizeof(r->sub), "Update available: %s", app.sys.ota.label);
+		snprintf(r->sub, sizeof(r->sub), tr("Update available: %s"), app.sys.ota.label);
 		r->accent = true;
 	} else {
 		snprintf(r->sub, sizeof(r->sub), "%s", line);
@@ -499,11 +505,11 @@ static void about_rows(struct spage *p)
 	r = add_action(p, A_SOURCE, "Source code", NULL);
 	snprintf(r->sub, sizeof(r->sub), "%s", DISCFW_REPO);
 	r = add_action(p, A_LICENSE, "License", NULL);
-	snprintf(r->sub, sizeof(r->sub), "GNU GPL v3 or later");
+	snprintf(r->sub, sizeof(r->sub), "%s", tr("GNU GPL v3 or later"));
 
 	add_header(p, "Device");
 	add_kv(p, "Model", "FiiO Snowsky Disc");
-	snprintf(line, sizeof(line), "Ingenic X2000 · %llu MB RAM", si.totalram * unit >> 20);
+	snprintf(line, sizeof(line), tr("Ingenic X2000 · %llu MB RAM"), si.totalram * unit >> 20);
 	add_kv(p, "Processor", line);
 	if (uname(&u) == 0) {
 		snprintf(line, sizeof(line), "Linux %s %s", u.release, u.version);
@@ -518,7 +524,7 @@ static void about_rows(struct spage *p)
 	add_kv(p, "IP address", line);
 	wlan_mac(line, sizeof(line));
 	add_kv(p, "Wi-Fi MAC", line);
-	add_kv(p, "Bluetooth address", p->bt_addr[0] ? p->bt_addr : "Bluetooth off");
+	add_kv(p, "Bluetooth address", p->bt_addr[0] ? p->bt_addr : tr("Bluetooth off"));
 
 	add_header(p, "Status");
 	if (d)
@@ -533,7 +539,7 @@ static void about_rows(struct spage *p)
 	if (space_text(disc_data_path("."), line, sizeof(line)))
 		add_kv(p, "Internal storage", line);
 	if (!is_mount(disc_music_root()) || !space_text(disc_music_root(), line, sizeof(line)))
-		snprintf(line, sizeof(line), "No card");
+		snprintf(line, sizeof(line), "%s", tr("No card"));
 	add_kv(p, "SD card", line);
 
 	add_header(p, "Legal");
@@ -558,11 +564,11 @@ static void update_rows(struct spage *p)
 	if (!strcmp(st, "checking")) {
 		add_info(p, "Checking…");
 	} else if (!strcmp(st, "available")) {
-		snprintf(line, sizeof(line), "Install %s", app.sys.ota.label);
+		snprintf(line, sizeof(line), tr("Install %s"), app.sys.ota.label);
 		r = add_action(p, A_OTA, line, NULL);
 		size_text(r->sub, sizeof(r->sub), (unsigned long long)app.sys.ota.size);
 	} else if (!strcmp(st, "downloading")) {
-		snprintf(line, sizeof(line), "Downloading… %d %%", app.sys.ota.pct);
+		snprintf(line, sizeof(line), tr("Downloading… %d %%"), app.sys.ota.pct);
 		add_action(p, A_OTA, line, NULL);
 	} else if (!strcmp(st, "verifying")) {
 		add_info(p, "Checking the download…");
@@ -584,12 +590,12 @@ static void library_rows(struct spage *p)
 	char line[128];
 
 	if (mpdc_stats(&songs, &albums, &artists, &upd, &play)) {
-		snprintf(line, sizeof(line), "%u songs · %u albums · %u artists", songs, albums, artists);
+		snprintf(line, sizeof(line), tr("%u songs · %u albums · %u artists"), songs, albums, artists);
 		add_info(p, line);
 		if (app.mpd.updating)
 			scan_status(line, sizeof(line));
 		else
-			snprintf(line, sizeof(line), "%s", upd ? "Library up to date" : "Never scanned");
+			snprintf(line, sizeof(line), "%s", tr(upd ? "Library up to date" : "Never scanned"));
 		add_info(p, line);
 	} else {
 		add_info(p, "Music service not running");
@@ -634,8 +640,8 @@ static void build(struct spage *p)
 	add_settings(p, p->id);
 	if (!strcmp(p->id, "power")) {
 		char line[64];
-		snprintf(line, sizeof(line), "Active now: %s (%s)", app.sys.profile[0] ? profile_label(app.sys.profile) : "?",
-			 app.sys.powered ? "charger" : "battery");
+		snprintf(line, sizeof(line), tr("Active now: %s (%s)"), app.sys.profile[0] ? tr(profile_label(app.sys.profile)) : "?",
+			 tr(app.sys.powered ? "charger" : "battery"));
 		add_info(p, line);
 		for (int i = 0; i < 4; i++)
 			add_action(p, A_PROFILE, profile_titles[i], profiles[i]);
@@ -654,7 +660,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 
 	switch (s->kind) {
 	case R_SET:
-		snprintf(r->text, sizeof(r->text), "%s", set_defs[s->def].label);
+		snprintf(r->text, sizeof(r->text), "%s", tr(set_defs[s->def].label));
 		if (!strcmp(set_defs[s->def].key, "time.zone"))
 			snprintf(r->sub, sizeof(r->sub), "%s", set_get("time.zone"));
 		else
@@ -666,20 +672,20 @@ static void row(void *ctx, int idx, struct vrow *r)
 		r->disabled = !set_needs_met(&set_defs[s->def]);
 		break;
 	case R_INFO:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		r->dim = true;
 		break;
 	case R_KV:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		break;
 	case R_HEADER:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		r->header = true;
 		break;
 	case R_ACTION:
 	case R_PAGE:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		r->icon = LV_SYMBOL_RIGHT;
 		r->active = s->accent;
@@ -751,7 +757,7 @@ static void edit_setting(const struct set_def *d)
 		for (int i = 0; i < n_zones; i++)
 			if (!strcmp(zones[i], set_get("time.zone")))
 				cur = i;
-		ui_pick("Timezone", (const char *const *)zones, n_zones, cur, zone_picked, NULL);
+		ui_pick(tr("Timezone"), (const char *const *)zones, n_zones, cur, zone_picked, NULL);
 		return;
 	}
 	switch (d->type) {
@@ -759,7 +765,7 @@ static void edit_setting(const struct set_def *d)
 		sysc_set(d->key, set_get_bool(d->key) ? "0" : "1");
 		break;
 	case SET_INT:
-		ui_number_input(d->label, set_get_int(d->key), d->min, d->max, d->step, d->unit, int_set, (void *)d);
+		ui_number_input(tr(d->label), set_get_int(d->key), d->min, d->max, d->step, d->unit, int_set, (void *)d);
 		break;
 	case SET_ENUM:
 		n = set_choice_count(d);
@@ -767,20 +773,25 @@ static void edit_setting(const struct set_def *d)
 		for (int i = 0; i < n; i++) {
 			labels[i] = malloc(96);
 			set_choice_label(d, i, labels[i], 96);
+			if (strcmp(d->key, "ui.language")) {
+				char *translated = strdup(tr(labels[i]));
+				free(labels[i]);
+				labels[i] = translated;
+			}
 		}
 		if (!strcmp(d->key, "ui.accent")) {
 			swatches = calloc(n, sizeof(*swatches));
 			for (int i = 0; i < n; i++)
 				swatches[i] = accent_color(i);
 		}
-		ui_pick_swatches(d->label, (const char *const *)labels, swatches, n, set_get_enum(d->key), enum_picked, (void *)d);
+		ui_pick_swatches(tr(d->label), (const char *const *)labels, swatches, n, set_get_enum(d->key), enum_picked, (void *)d);
 		for (int i = 0; i < n; i++)
 			free(labels[i]);
 		free(labels);
 		free(swatches);
 		break;
 	case SET_STR:
-		ui_text_input(d->label, str_value(d), strstr(d->key, "password"), str_set, (void *)d);
+		ui_text_input(tr(d->label), str_value(d), strstr(d->key, "password"), str_set, (void *)d);
 		break;
 	}
 }
@@ -842,7 +853,7 @@ static void set_time(void)
 			t = build;
 		fclose(f);
 	}
-	ui_datetime_input("Date and time", t, time_picked, NULL);
+	ui_datetime_input(tr("Date and time"), t, time_picked, NULL);
 }
 
 static bool ota_asked;
@@ -875,7 +886,7 @@ static void ota_confirm(void)
 		ui_toast("Charge above 40 % or connect USB");
 		return;
 	}
-	snprintf(text, sizeof(text), "Install %s? The player restarts.", app.sys.ota.label);
+	snprintf(text, sizeof(text), tr("Install %s? The player restarts."), app.sys.ota.label);
 	ui_confirm_more(text, "Install", app.sys.ota.notes ? "What's new" : NULL, ota_picked, NULL);
 }
 
@@ -926,6 +937,7 @@ static void click(void *ctx, int idx)
 	struct spage *p = ctx;
 	struct srow *s = &p->rows[idx];
 	char page[48];
+	const char *translated[7];
 
 	if (s->kind == R_SET) {
 		if (set_needs_met(&set_defs[s->def]))
@@ -987,7 +999,8 @@ static void click(void *ctx, int idx)
 		nav_push(&scr_settings_page, page);
 		break;
 	case A_SLEEP:
-		ui_pick("Sleep timer", sleep_labels, 7, -1, sleep_picked, NULL);
+		for (int i = 0; i < 7; i++) translated[i] = tr(sleep_labels[i]);
+		ui_pick(tr("Sleep timer"), translated, 7, -1, sleep_picked, NULL);
 		break;
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);
@@ -1005,7 +1018,7 @@ static void click(void *ctx, int idx)
 		about_qr();
 		break;
 	case A_LICENSE:
-		ui_info("License", gpl_notice);
+		ui_info(tr("License"), tr(gpl_notice));
 		break;
 	case A_BLOBS:
 		nav_push(&scr_credits, "blobs");
@@ -1073,7 +1086,7 @@ static lv_obj_t *page_create(void *arg)
 	struct spage *p = calloc(1, sizeof(*p));
 
 	snprintf(p->id, sizeof(p->id), "%s", (const char *)arg);
-	p->scr = ui_screen(page_title(p->id), NULL);
+	p->scr = ui_screen(tr(page_title(p->id)), NULL);
 	lv_obj_set_user_data(p->scr, p);
 	p->list = vlist_create(p->scr, &page_ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);

@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "cardio.h"
+#include "lang.h"
 
 void eqcard_export(const char *id);
 void eqcard_import(const char *id);
@@ -53,12 +54,12 @@ static void preset_label(const char *id, char *out, size_t len)
 	char path[512], name[EQ_NAME_MAX];
 
 	if (!id[0]) {
-		snprintf(out, len, "Off");
+		snprintf(out, len, "%s", tr("Off"));
 		return;
 	}
 	eq_id_name(id, name, sizeof(name));
 	if (!eq_id_path(id, path, sizeof(path)) || access(path, R_OK))
-		snprintf(out, len, "%s (missing)", name);
+		snprintf(out, len, tr("%s (missing)"), name);
 	else
 		snprintf(out, len, "%s", name);
 }
@@ -125,12 +126,12 @@ static void outs_row(void *ctx, int idx, struct vrow *r)
 
 	switch (o->rows[idx]) {
 	case O_JACK35:
-		snprintf(r->text, sizeof(r->text), "Headphones 3.5 mm");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Headphones 3.5 mm"));
 		preset_label(set_get("eq.jack35"), r->sub, sizeof(r->sub));
 		r->active = !strcmp(act, "jack35");
 		break;
 	case O_JACK44:
-		snprintf(r->text, sizeof(r->text), "Headphones 4.4 mm");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Headphones 4.4 mm"));
 		preset_label(set_get("eq.jack44"), r->sub, sizeof(r->sub));
 		r->active = !strcmp(act, "jack44");
 		break;
@@ -145,7 +146,7 @@ static void outs_row(void *ctx, int idx, struct vrow *r)
 		r->active = !strcmp(act, "usb");
 		break;
 	case O_BT:
-		snprintf(r->text, sizeof(r->text), "%s", o->bt.name[0] ? "Bluetooth default" : "Bluetooth");
+		snprintf(r->text, sizeof(r->text), "%s", tr(o->bt.name[0] ? "Bluetooth default" : "Bluetooth"));
 		preset_label(set_get("eq.bt"), r->sub, sizeof(r->sub));
 		r->active = !strcmp(act, "bt") && !o->bt.set;
 		break;
@@ -155,15 +156,15 @@ static void outs_row(void *ctx, int idx, struct vrow *r)
 		if (o->bt.set)
 			preset_label(o->bt.dev, r->sub, sizeof(r->sub));
 		else
-			snprintf(r->sub, sizeof(r->sub), "Bluetooth default");
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Bluetooth default"));
 		r->active = !strcmp(act, "bt") && o->bt.set;
 		break;
 	case O_PER_DEVICE:
-		snprintf(r->text, sizeof(r->text), "Remember per headset");
-		snprintf(r->sub, sizeof(r->sub), "%s", set_get_bool("eq.bt_per_device") ? "On" : "Off");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Remember per headset"));
+		snprintf(r->sub, sizeof(r->sub), "%s", tr(set_get_bool("eq.bt_per_device") ? "On" : "Off"));
 		break;
 	case O_PRESETS:
-		snprintf(r->text, sizeof(r->text), "Presets");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Presets"));
 		r->icon = LV_SYMBOL_RIGHT;
 		break;
 	}
@@ -207,8 +208,8 @@ static void pick(struct outs *o, const char *title, const char *cur, bool with_d
 	items = calloc(n, sizeof(*items));
 	labels = calloc(o->npresets + 1, sizeof(*labels));
 	if (with_default)
-		items[0] = "Bluetooth default";
-	items[base - 1] = "Off";
+		items[0] = tr("Bluetooth default");
+	items[base - 1] = tr("Off");
 	if (cur && !cur[0])
 		sel = base - 1;
 	for (int i = 0; i < o->npresets; i++) {
@@ -237,7 +238,7 @@ static void outs_click(void *ctx, int idx)
 	case O_USB:
 	case O_BT:
 		o->pick_key = keys[r];
-		pick(o, titles[r], set_get(keys[r]), false, output_picked);
+		pick(o, tr(titles[r]), set_get(keys[r]), false, output_picked);
 		break;
 	case O_BTDEV:
 		pick(o, o->bt.name, o->bt.set ? o->bt.dev : NULL, true, device_picked);
@@ -275,7 +276,7 @@ static lv_obj_t *outs_create(void *arg)
 	struct outs *o = calloc(1, sizeof(*o));
 
 	(void)arg;
-	o->scr = ui_screen("Equalizer", NULL);
+	o->scr = ui_screen(tr("Equalizer"), NULL);
 	o->list = vlist_create(o->scr, &outs_ops, o);
 	lv_obj_set_size(o->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(o->list, 0, CONTENT_Y);
@@ -351,11 +352,11 @@ static void plist_row(void *ctx, int idx, struct vrow *r)
 
 	switch (p->rows[idx].kind) {
 	case P_HEADER_MY:
-		snprintf(r->text, sizeof(r->text), "My presets");
+		snprintf(r->text, sizeof(r->text), "%s", tr("My presets"));
 		r->header = true;
 		break;
 	case P_HEADER_SD:
-		snprintf(r->text, sizeof(r->text), "AutoEQ on SD card");
+		snprintf(r->text, sizeof(r->text), "%s", tr("AutoEQ on SD card"));
 		r->header = true;
 		break;
 	case P_MY:
@@ -366,15 +367,15 @@ static void plist_row(void *ctx, int idx, struct vrow *r)
 		r->icon = LV_SYMBOL_RIGHT;
 		break;
 	case P_NEW:
-		snprintf(r->text, sizeof(r->text), "New preset");
+		snprintf(r->text, sizeof(r->text), "%s", tr("New preset"));
 		r->icon = LV_SYMBOL_PLUS;
 		break;
 	case P_IMPORT:
-		snprintf(r->text, sizeof(r->text), "Import from card");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Import from card"));
 		r->icon = LV_SYMBOL_DOWNLOAD;
 		break;
 	case P_HINT:
-		snprintf(r->text, sizeof(r->text), "Copy AutoEQ \"ParametricEQ.txt\" files to the EQ folder on the card");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Copy AutoEQ \"ParametricEQ.txt\" files to the EQ folder on the card"));
 		r->dim = true;
 		break;
 	}
@@ -469,13 +470,13 @@ static void my_action(int idx, void *ctx)
 	char text[160];
 
 	if (idx == 0) {
-		ui_text_input("Rename", p->sel + 3, false, renamed, p);
+		ui_text_input(tr("Rename"), p->sel + 3, false, renamed, p);
 	} else if (idx == 1) {
 		duplicate(p);
 	} else if (idx == 2) {
 		eqcard_export(p->sel);
 	} else if (idx == 3) {
-		snprintf(text, sizeof(text), "Delete \"%s\"?", p->sel + 3);
+		snprintf(text, sizeof(text), tr("Delete \"%s\"?"), p->sel + 3);
 		ui_confirm(text, "Delete", deleted, p);
 	}
 }
@@ -502,7 +503,7 @@ static void import_menu(struct plist *p)
 	for (int i = 0; i < p->n; i++)
 		if (p->v[i].sd && !strchr(p->v[i].id + 3, '/'))
 			items[n++] = p->v[i].name;
-	if (n) ui_pick("Import from card", items, n, -1, import_picked, p);
+	if (n) ui_pick(tr("Import from card"), items, n, -1, import_picked, p);
 	else ui_toast("No EQ files on the card");
 	free(items);
 }
@@ -523,7 +524,7 @@ static void plist_click(void *ctx, int idx)
 		import_menu(p);
 		break;
 	case P_NEW:
-		ui_text_input("Preset name", "", false, new_named, p);
+		ui_text_input(tr("Preset name"), "", false, new_named, p);
 		break;
 	default:
 		break;
@@ -539,7 +540,9 @@ static void plist_hold(void *ctx, int idx)
 	if (p->rows[idx].kind != P_MY)
 		return;
 	snprintf(p->sel, sizeof(p->sel), "%s", p->v[e].id);
-	ui_menu(p->v[e].name, items, 4, my_action, p);
+	const char *translated[4];
+	for (int i = 0; i < 4; i++) translated[i] = tr(items[i]);
+	ui_menu(p->v[e].name, translated, 4, my_action, p);
 }
 
 static const struct vlist_ops plist_ops = { .count = plist_count, .row = plist_row, .click = plist_click, .hold = plist_hold };
@@ -566,7 +569,7 @@ static lv_obj_t *plist_create(void *arg)
 	struct plist *p = calloc(1, sizeof(*p));
 
 	(void)arg;
-	p->scr = ui_screen("Presets", NULL);
+	p->scr = ui_screen(tr("Presets"), NULL);
 	lv_obj_set_user_data(p->scr, p);
 	p->list = vlist_create(p->scr, &plist_ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);

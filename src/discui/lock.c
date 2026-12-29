@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -205,7 +206,8 @@ void lock_init(void)
 	lv_label_set_long_mode(artist_lbl, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	lv_obj_set_style_text_color(artist_lbl, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	lv_obj_align(artist_lbl, LV_ALIGN_TOP_MID, 0, 292);
-	hint = ui_label(lock, &lv_font_montserrat_14, LV_SYMBOL_UP " swipe up");
+	hint = ui_label(lock, &lv_font_montserrat_14, "");
+	lv_label_set_text_fmt(hint, "%s%s", LV_SYMBOL_UP, tr(" swipe up"));
 	lv_obj_set_style_text_color(hint, ui_color_or(0x707070, ui_color_faint()), 0);
 	lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -HINT_GAP);
 	app_listen(lock, EV_SECOND | EV_SONG | EV_BAT | EV_SYS | EV_COVER | EV_SETTINGS, on_event, NULL);

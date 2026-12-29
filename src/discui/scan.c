@@ -1,5 +1,6 @@
 #include "app.h"
 #include "mpdc.h"
+#include "lang.h"
 
 #include <dirent.h>
 #include <disc/paths.h>
@@ -124,7 +125,7 @@ void scan_status(char *out, size_t len)
 	int p = scan_percent();
 
 	if (p >= 0)
-		snprintf(out, len, "Scanning… %d%%", p);
+		snprintf(out, len, tr("Scanning… %d%%"), p);
 	else
-		snprintf(out, len, "Scanning…");
+		snprintf(out, len, "%s", tr("Scanning…"));
 }

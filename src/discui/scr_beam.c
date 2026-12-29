@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "beamproc.h"
+#include "lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +42,7 @@ static void show_end(const char *message)
 	lv_obj_set_hidden(list, true);
 	lv_obj_set_hidden(status, false);
 	lv_label_set_text(status, message);
-	lv_label_set_text(lv_obj_get_child(retry, 0), playing ? "Speakers" : "Search again");
+	lv_label_set_text(lv_obj_get_child(retry, 0), tr(playing ? "Speakers" : "Search again"));
 	lv_obj_set_hidden(retry, false);
 }
 
@@ -80,7 +81,7 @@ static void line(void *ctx, char *kind, char **f, int n)
 	} else if (!strcmp(kind, "end") && n >= 2) {
 		ended = true;
 		if (!playing && !strcmp(f[0], "found")) {
-			lv_label_set_text(status, "Speakers");
+			lv_label_set_text(status, tr("Speakers"));
 		} else if (playing && !strcmp(f[0], "busy")) {
 			beamproc_stop(proc);
 			proc = NULL;
@@ -98,13 +99,13 @@ static void line(void *ctx, char *kind, char **f, int n)
 		else if (!strcmp(f[0], "buffering")) label = "Buffering…";
 		else if (!strcmp(f[0], "playing")) label = "Playing";
 		else if (!strcmp(f[0], "paused")) label = "Paused";
-		lv_label_set_text(state, label);
+		lv_label_set_text(state, tr(label));
 		lv_label_set_text(play_label, !strcmp(f[0], "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	} else if (!strcmp(kind, "song") && n >= 2) {
 		lv_label_set_text(song, f[0]);
 		lv_label_set_text(artist, f[1]);
 	} else if (!strcmp(kind, "vol") && n >= 1) {
-		lv_label_set_text_fmt(volume, "Volume %s%%", f[0]);
+		lv_label_set_text_fmt(volume, tr("Volume %s%%"), f[0]);
 	}
 }
 
@@ -113,7 +114,7 @@ static void closed(void *ctx)
 	(void)ctx;
 	proc = NULL;
 	if (!ended)
-		show_end("Beam stopped unexpectedly");
+		show_end(tr("Beam stopped unexpectedly"));
 }
 
 static const struct beamproc_ops ops = { .line = line, .closed = closed };
@@ -138,14 +139,14 @@ static void start_play(bool replace)
 	lv_obj_set_hidden(retry, true);
 	lv_obj_set_hidden(player, false);
 	lv_label_set_text(title, selected.name);
-	lv_label_set_text(state, "Connecting…");
+	lv_label_set_text(state, tr("Connecting…"));
 	lv_label_set_text(song, "");
 	lv_label_set_text(artist, "");
 	lv_label_set_text(volume, "");
 	lv_label_set_text(play_label, LV_SYMBOL_PLAY);
 	proc = beamproc_start(argv, true, &ops, NULL);
 	if (!proc)
-		show_end("Could not start Beam");
+		show_end(tr("Could not start Beam"));
 }
 
 static void scan(void)
@@ -161,12 +162,12 @@ static void scan(void)
 	lv_obj_set_hidden(list, false);
 	lv_obj_set_hidden(status, false);
 	vlist_reload(list);
-	lv_label_set_text(status, "Looking for speakers…");
+	lv_label_set_text(status, tr("Looking for speakers…"));
 	lv_obj_set_hidden(retry, true);
-	lv_label_set_text(lv_obj_get_child(retry, 0), "Search again");
+	lv_label_set_text(lv_obj_get_child(retry, 0), tr("Search again"));
 	proc = beamproc_start(argv, false, &ops, NULL);
 	if (!proc) {
-		lv_label_set_text(status, "Could not search for speakers");
+		lv_label_set_text(status, tr("Could not search for speakers"));
 		lv_obj_set_hidden(retry, false);
 	}
 }

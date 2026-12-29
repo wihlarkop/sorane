@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/settings.h>
 #include <stdio.h>
@@ -24,7 +25,7 @@ static void refresh(void)
 
 	if (!shade || !open_)
 		return;
-	lv_label_set_text(title, app.mpd.cur.uri[0] ? app.mpd.cur.title : "Nothing playing");
+	lv_label_set_text(title, app.mpd.cur.uri[0] ? app.mpd.cur.title : tr("Nothing playing"));
 	lv_label_set_text(artist, app.mpd.cur.artist);
 	lv_label_set_text(play_lbl, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	style_toggle(wifi, set_get_bool("wifi.enabled"));

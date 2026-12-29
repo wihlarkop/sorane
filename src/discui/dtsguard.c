@@ -3,6 +3,7 @@
 #include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <sorane/dts_detect.h>
 
@@ -305,7 +306,7 @@ static bool drop(int id, const char *title)
 		return mpdc_check("deleteid");
 	/* queue positions no longer match a loaded playlist */
 	mpdc_set_origin("");
-	snprintf(msg, sizeof(msg), "Skipped DTS-CD: %.80s", title);
+	snprintf(msg, sizeof(msg), tr("Skipped DTS-CD: %.80s"), title);
 	ui_toast(msg);
 	return true;
 }

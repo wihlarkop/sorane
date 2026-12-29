@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/mpddb.h>
 #include <disc/settings.h>
@@ -380,7 +381,12 @@ static void load(struct lib *l)
 
 	clear(l);
 	l->gen = favs_gen();
-	lv_label_set_text(l->title, f->title);
+	const char *title = f->v == V_ROOT ? tr("Library") : f->title;
+	if (l->depth == 2 && l->st[0].v == V_ROOT)
+		for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++)
+			if (f->v == roots[i].v && !strcmp(f->title, roots[i].label))
+				title = tr(roots[i].label);
+	lv_label_set_text(l->title, title);
 	switch (f->v) {
 	case V_ROOT: {
 		unsigned albums, artists;
@@ -495,25 +501,25 @@ static void row(void *ctx, int idx, struct vrow *r)
 	switch (w->k) {
 	case K_ROOT:
 		r->icon = LV_SYMBOL_RIGHT;
-		snprintf(r->text, sizeof(r->text), "%s", roots[w->i].label);
+		snprintf(r->text, sizeof(r->text), "%s", tr(roots[w->i].label));
 		break;
 	case K_GAP:
 		break;
 	case K_SCAN:
 		r->icon = LV_SYMBOL_REFRESH;
-		snprintf(r->text, sizeof(r->text), "Scan for changes");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Scan for changes"));
 		if (app.mpd.updating)
 			scan_status(r->sub, sizeof(r->sub));
 		else if (app.mpd.connected)
-			snprintf(r->sub, sizeof(r->sub), "%u song%s", l->songs, l->songs == 1 ? "" : "s");
+			snprintf(r->sub, sizeof(r->sub), tr("%u song%s"), l->songs, l->songs == 1 ? "" : "s");
 		break;
 	case K_SECTION:
 		r->header = true;
-		snprintf(r->text, sizeof(r->text), "%s", sections[w->i]);
+		snprintf(r->text, sizeof(r->text), "%s", tr(sections[w->i]));
 		break;
 	case K_DISC:
 		r->header = true;
-		snprintf(r->text, sizeof(r->text), "Disc %d", w->i);
+		snprintf(r->text, sizeof(r->text), tr("Disc %d"), w->i);
 		break;
 	case K_NAME:
 		snprintf(r->text, sizeof(r->text), "%s", l->nm.v[w->i]);
@@ -524,15 +530,15 @@ static void row(void *ctx, int idx, struct vrow *r)
 		break;
 	case K_YEAR:
 		snprintf(r->text, sizeof(r->text), "%d", l->years[w->i]);
-		snprintf(r->right, sizeof(r->right), "%d album%s", l->year_n[w->i], l->year_n[w->i] == 1 ? "" : "s");
+		snprintf(r->right, sizeof(r->right), tr("%d album%s"), l->year_n[w->i], l->year_n[w->i] == 1 ? "" : "s");
 		break;
 	case K_SONG:
 		song_row(l, &l->it.v[w->i], r);
 		break;
 	case K_SHUFFLE:
 		r->icon = LV_SYMBOL_SHUFFLE;
-		snprintf(r->text, sizeof(r->text), "Shuffle all");
-		snprintf(r->right, sizeof(r->right), "%d song%s", l->it.n, l->it.n == 1 ? "" : "s");
+		snprintf(r->text, sizeof(r->text), "%s", tr("Shuffle all"));
+		snprintf(r->right, sizeof(r->right), tr("%d song%s"), l->it.n, l->it.n == 1 ? "" : "s");
 		break;
 	}
 }
@@ -712,7 +718,7 @@ static void click(void *ctx, int idx)
 			return;
 		}
 		if (n.v == V_SEARCH) {
-			ui_text_input("Search", last_query, false, searched, l);
+			ui_text_input(tr("Search"), last_query, false, searched, l);
 			return;
 		}
 		if (n.v == V_ARTISTS)
@@ -921,7 +927,7 @@ static void open_menu(struct lib *l, const char *title, bool song, bool folder, 
 	int n = 0;
 
 	menu.l = l;
-#define ADD(id, text) (menu.map[n] = (id), items[n++] = (text))
+#define ADD(id, text) (menu.map[n] = (id), items[n++] = tr(text))
 	if (!song) {
 		ADD(A_PLAY, "Play");
 		ADD(A_SHUFFLE, "Shuffle");
@@ -972,7 +978,7 @@ static void hold(void *ctx, int idx)
 			break;
 		menu_reset(roots[w->i].label);
 		menu.src = roots[w->i].v;
-		open_menu(l, menu.label, false, false, false);
+		open_menu(l, tr(roots[w->i].label), false, false, false);
 		break;
 	case K_NAME:
 		menu_reset(l->nm.v[w->i]);
@@ -1072,7 +1078,7 @@ static lv_obj_t *create(void *arg)
 	struct lib *l = calloc(1, sizeof(*l));
 	const char **album = arg;
 
-	l->scr = ui_screen("Library", &l->title);
+	l->scr = ui_screen(tr("Library"), &l->title);
 	lv_obj_set_user_data(l->scr, l);
 	lv_obj_set_clickable(l->title, true);
 	lv_obj_set_ext_click_area(l->title, 12);

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/settings.h>
 #include <disc/text.h>
@@ -491,7 +492,7 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 
 void vlist_set_empty(lv_obj_t *root, const char *text)
 {
-	lv_label_set_text(get(root)->empty, text);
+	lv_label_set_text(get(root)->empty, tr(text));
 }
 
 void vlist_reload(lv_obj_t *root)

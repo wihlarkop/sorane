@@ -1,6 +1,7 @@
 #include "groups.h"
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/settings.h>
 
@@ -56,7 +57,7 @@ static void set_title(struct queue *q)
 	else if (!strncmp(o, "folder:", 7))
 		snprintf(buf, sizeof(buf), LV_SYMBOL_DIRECTORY " %s", (slash = strrchr(o, '/')) ? slash + 1 : o + 7);
 	else
-		snprintf(buf, sizeof(buf), "Queue");
+		snprintf(buf, sizeof(buf), "%s", tr("Queue"));
 	lv_label_set_text(q->title, buf);
 }
 
@@ -127,7 +128,7 @@ static void item_picked(int choice, void *ctx)
 		free(path);
 		break;
 	case Q_INFO:
-		ui_info("File", it->uri);
+		ui_info(tr("File"), it->uri);
 		break;
 	case Q_FAV:
 		favs_toggle(it->uri);
@@ -145,6 +146,7 @@ static void hold(void *ctx, int row)
 	if (!it)
 		return;
 	items[Q_FAV] = favs_label(it->uri);
+	for (int i = 0; i < 8; i++) items[i] = tr(items[i]);
 	ui_menu(song_label(it, buf, sizeof(buf)), items, 8, item_picked, (void *)(intptr_t)q->g.map[row]);
 }
 
@@ -188,6 +190,7 @@ static void group_picked(int idx, void *ctx)
 static void title_picked(int idx, void *ctx)
 {
 	struct queue *q = ctx;
+	const char *translated[4];
 
 	switch (idx) {
 	case 0:
@@ -201,13 +204,14 @@ static void title_picked(int idx, void *ctx)
 		}
 		sort_presets_free(q->labels, q->presets, q->n_presets);
 		q->n_presets = sort_presets(&q->labels, &q->presets);
-		ui_menu("Sort by", (const char *const *)q->labels, q->n_presets, sort_picked, q);
+		ui_menu(tr("Sort by"), (const char *const *)q->labels, q->n_presets, sort_picked, q);
 		break;
 	case 5:
-		ui_pick("Group by", groups_labels, 4, set_get_enum("pl.group"), group_picked, NULL);
+		for (int i = 0; i < 4; i++) translated[i] = tr(groups_labels[i]);
+		ui_pick(tr("Group by"), translated, 4, set_get_enum("pl.group"), group_picked, NULL);
 		break;
 	case 1:
-		ui_text_input("Save as playlist", "", false, save_named, NULL);
+		ui_text_input(tr("Save as playlist"), "", false, save_named, NULL);
 		break;
 	case 2:
 		mpdc_queue_shuffle();
@@ -222,7 +226,9 @@ static void title_click(lv_event_t *e)
 {
 	static const char *const items[] = { "Go to current", "Save as playlist…", "Shuffle queue", "Clear queue", "Sort…",
 					     "Group by…" };
-	ui_menu("Queue", items, 6, title_picked, lv_event_get_user_data(e));
+	const char *translated[6];
+	for (int i = 0; i < 6; i++) translated[i] = tr(items[i]);
+	ui_menu(tr("Queue"), translated, 6, title_picked, lv_event_get_user_data(e));
 }
 
 static void on_delete(lv_event_t *e)
@@ -240,7 +246,7 @@ static lv_obj_t *create(void *arg)
 	struct queue *q = calloc(1, sizeof(*q));
 
 	(void)arg;
-	q->scr = ui_screen("Queue", &q->title);
+	q->scr = ui_screen(tr("Queue"), &q->title);
 	lv_obj_set_user_data(q->scr, q);
 	lv_obj_set_clickable(q->title, true);
 	lv_obj_set_ext_click_area(q->title, 12);

@@ -1,6 +1,7 @@
 #include "fsdir.h"
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <dirent.h>
 #include <disc/paths.h>
@@ -131,7 +132,7 @@ static void load(struct folders *f, const char *path, const char *select)
 		snprintf(f->path, sizeof(f->path), "%s", path);
 	l = dl(f);
 	name = strrchr(f->path, '/');
-	lv_label_set_text(f->title, at_root(f) ? "SD card" : name ? name + 1 : f->path);
+	lv_label_set_text(f->title, at_root(f) ? tr("SD card") : name ? name + 1 : f->path);
 	vlist_set_empty(f->list, !l->ok ? (at_root(f) ? "No SD card" : "Folder not found") : "No music here");
 	vlist_reload(f->list);
 	dir_key(f->path, key, sizeof(key));
@@ -235,9 +236,9 @@ static void run_pending(struct folders *f)
 			if (!strcmp(set_get("lib.playlist_sort"), "tags") && k <= SORT_MAX)
 				sorted = mpdc_sort_playlist(f->pend_name, "DIRECTORY / DISCNUMBER / TRACKNUMBER");
 			if (k < n)
-				snprintf(msg, sizeof(msg), "Created playlist \"%s\" (%d of %d in library)", f->pend_name, k, n);
+				snprintf(msg, sizeof(msg), tr("Created playlist \"%s\" (%d of %d in library)"), f->pend_name, k, n);
 			else
-				snprintf(msg, sizeof(msg), "Created playlist \"%s\" (%d)%s", f->pend_name, k, sorted ? "" : ", not sorted");
+				snprintf(msg, sizeof(msg), tr("Created playlist \"%s\" (%d)%s"), f->pend_name, k, sorted ? "" : tr(", not sorted"));
 			ui_toast(msg);
 		}
 	} else if (op == PEND_APPEND) {
@@ -316,7 +317,7 @@ static void playlist_picked(int idx, void *ctx)
 	if (idx == 0) {
 		rel_of(p->dir, rel, sizeof(rel));
 		mpdc_playlist_name_for(name, sizeof(name), rel);
-		ui_text_input("New playlist", name, false, new_playlist_named, p);
+		ui_text_input(tr("New playlist"), name, false, new_playlist_named, p);
 		return;
 	}
 	to_playlist(p->f, p->dir, PEND_APPEND, p->names[idx - 1]);
@@ -334,10 +335,10 @@ static void choose_playlist(struct folders *f, const char *dir)
 	if (p->n < 0)
 		p->n = 0;
 	items = calloc(p->n + 1, sizeof(char *));
-	items[0] = LV_SYMBOL_PLUS " New playlist…";
+	items[0] = tr(LV_SYMBOL_PLUS " New playlist…");
 	for (int i = 0; i < p->n; i++)
 		items[i + 1] = p->names[i];
-	ui_menu("Add to playlist", items, p->n + 1, playlist_picked, p);
+	ui_menu(tr("Add to playlist"), items, p->n + 1, playlist_picked, p);
 	free(items);
 }
 
@@ -425,7 +426,7 @@ static void menu_picked(int idx, void *ctx)
 			ui_toast("Scanning…");
 		break;
 	case M_INFO:
-		ui_info("Path", m->path);
+		ui_info(tr("Path"), m->path);
 		break;
 	case M_GOTO_PLAYING:
 		if (f->playing[0]) {
@@ -450,7 +451,7 @@ static void open_menu(struct folders *f, const char *path, bool dir, int idx)
 	m->dir = dir;
 	m->idx = idx;
 	snprintf(m->path, sizeof(m->path), "%s", path);
-#define ADD(id, text) (menu_map[n] = (id), items[n++] = (text))
+#define ADD(id, text) (menu_map[n] = (id), items[n++] = tr(text))
 	ADD(M_PLAY, dir ? "Play" : "Play from here");
 	if (dir)
 		ADD(M_SHUFFLE, "Shuffle");
@@ -461,8 +462,8 @@ static void open_menu(struct folders *f, const char *path, bool dir, int idx)
 		ADD(M_CREATE, "Create playlist");
 		ADD(M_APPEND, "Add to playlist…");
 		if (loaded[0]) {
-			snprintf(append_loaded, sizeof(append_loaded), "Add to \"%s\"", loaded);
-			ADD(M_APPEND_LOADED, append_loaded);
+			snprintf(append_loaded, sizeof(append_loaded), tr("Add to \"%s\""), loaded);
+			menu_map[n] = M_APPEND_LOADED; items[n++] = append_loaded;
 		}
 		ADD(M_RESCAN, "Rescan folder");
 	}
@@ -471,7 +472,7 @@ static void open_menu(struct folders *f, const char *path, bool dir, int idx)
 	ADD(M_INFO, "Path");
 #undef ADD
 	const char *slash = strrchr(path, '/'), *label = idx >= 0 ? dl(f)->v[idx].label : NULL;
-	ui_menu(idx < 0 && !strcmp(path, root()) ? "SD card" : label ? label : slash ? slash + 1 : path, items, n, menu_picked, m);
+	ui_menu(idx < 0 && !strcmp(path, root()) ? tr("SD card") : label ? label : slash ? slash + 1 : path, items, n, menu_picked, m);
 }
 
 static void click(void *ctx, int idx)
@@ -504,7 +505,7 @@ static void list_picked(int idx, void *ctx)
 	if (idx == 0 || idx == 1)
 		plimport_file(list_path, idx == 1);
 	else if (idx == 2)
-		ui_info("Path", list_path);
+		ui_info(tr("Path"), list_path);
 }
 
 static void hold(void *ctx, int idx)
@@ -516,7 +517,9 @@ static void hold(void *ctx, int idx)
 
 	if (pl) {
 		full_path(f, idx, list_path, sizeof(list_path));
-		ui_menu(pl->name, list_items, 3, list_picked, NULL);
+		const char *translated[3];
+		for (int i = 0; i < 3; i++) translated[i] = tr(list_items[i]);
+		ui_menu(pl->name, translated, 3, list_picked, NULL);
 		return;
 	}
 	if (!valid(f, idx))

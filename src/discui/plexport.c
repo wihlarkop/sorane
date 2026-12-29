@@ -2,6 +2,7 @@
 #include "mpdc.h"
 #include "cardio.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <dirent.h>
 #include <disc/paths.h>
@@ -168,17 +169,17 @@ static void run(bool overwrite)
 	}
 	card_restore(remounted);
 	if (error && done)
-		snprintf(msg, sizeof(msg), "%s: %d of %d exported", error, done, job.n);
+		snprintf(msg, sizeof(msg), tr("%s: %d of %d exported"), tr(error), done, job.n);
 	else if (error)
-		snprintf(msg, sizeof(msg), "%s", error);
+		snprintf(msg, sizeof(msg), "%s", tr(error));
 	else if (!done)
 		snprintf(msg, sizeof(msg), "Nothing new to export");
 	else if (skipped)
-		snprintf(msg, sizeof(msg), "Exported, %d entries left out", (int)skipped);
+		snprintf(msg, sizeof(msg), tr("Exported, %d entries left out"), (int)skipped);
 	else if (done == 1)
-		snprintf(msg, sizeof(msg), "Exported \"%s\" to the card", last);
+		snprintf(msg, sizeof(msg), tr("Exported \"%s\" to the card"), last);
 	else
-		snprintf(msg, sizeof(msg), "Exported %d playlists to the card", done);
+		snprintf(msg, sizeof(msg), tr("Exported %d playlists to the card"), done);
 	ui_toast(msg);
 	job_free();
 }
@@ -217,10 +218,10 @@ static void start(void)
 		run(true);
 	} else if (job.n == 1) {
 		target(path, sizeof(path), dir, first);
-		snprintf(msg, sizeof(msg), "\"%s\" is already on the card", strrchr(path, '/') + 1);
+		snprintf(msg, sizeof(msg), tr("\"%s\" is already on the card"), strrchr(path, '/') + 1);
 		ui_confirm(msg, "Overwrite", overwrite_one, NULL);
 	} else {
-		snprintf(msg, sizeof(msg), "%d of %d playlists are already on the card", exist, job.n);
+		snprintf(msg, sizeof(msg), tr("%d of %d playlists are already on the card"), exist, job.n);
 		ui_confirm_more(msg, "Overwrite", "Skip them", overwrite_picked, NULL);
 	}
 }

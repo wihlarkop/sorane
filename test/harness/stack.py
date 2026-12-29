@@ -31,7 +31,7 @@ DEFAULT_SETTINGS = {
     "ui.marquee": "all",
 }
 
-RESTART_KEYS = ("ui.font", "ui.accent", "ui.theme")
+RESTART_KEYS = ("ui.font", "ui.accent", "ui.theme", "ui.language")
 
 MPD_CONF = """music_directory "{music}"
 playlist_directory "{data}/mpd/playlists"
@@ -228,6 +228,7 @@ class Stack:
             f.writelines(f"{k}={v}\n" for k, v in self.settings.items())
         shutil.copy(self.db, f"{self.data}/mpd/database")
         shutil.copy(os.path.join(TOP, "src", "discsys", "zones.tsv"), self.share)
+        shutil.copytree(os.path.join(TOP, "src", "discui", "lang"), os.path.join(self.share, "lang"))
         shutil.copy(os.path.join(TOP, "board", "disc", "rootfs-overlay", "usr", "share", "discfw", "blobs.tsv"), self.share)
         shutil.copy(os.path.join(TOP, "CHANGELOG.md"), self.share)
         with open(f"{self.share}/packages.tsv", "w") as f:

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 #include "disctrack.h"
 
 #include <stdlib.h>
@@ -152,8 +153,8 @@ static void render(void)
 			paint_block(b);
 		}
 	}
-	if (strcmp(lv_label_get_text(v.title), title))
-		lv_label_set_text(v.title, title);
+	if (strcmp(lv_label_get_text(v.title), tr(title)))
+		lv_label_set_text(v.title, tr(title));
 	pct = pct < 0 ? -1 : LV_CLAMP(0, pct, 100);
 	lv_obj_set_hidden(v.pct, pct < 0);
 	if (pct >= 0 && pct != v.pct_shown)
@@ -214,7 +215,7 @@ static void open_view(void)
 	v.title = ui_label(text, app.font.l, "");
 	lv_obj_set_width(v.title, LV_PCT(100));
 	lv_obj_set_style_text_align(v.title, LV_TEXT_ALIGN_CENTER, 0);
-	warn = ui_label(text, app.font.s, "Don't turn off the player");
+	warn = ui_label(text, app.font.s, tr("Don't turn off the player"));
 	lv_obj_set_style_text_color(warn, lv_color_hex(0x9a9a9a), 0);
 	v.timer = lv_timer_create(on_tick, TICK_MS, NULL);
 }

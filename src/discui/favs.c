@@ -1,6 +1,7 @@
 /* Favorites, play history and audiobook bookmarks, kept in sorane.state. */
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -251,7 +252,7 @@ static void start(unsigned pos)
 	if (strcmp(no_ask, now_playing.uri) && pos < BOOK_SKIP_MS && sor_store_bookmark_get(store, now_playing.uri, &ask_pos, NULL)) {
 		now_playing.asking = true;
 		snprintf(ask_uri, sizeof(ask_uri), "%s", now_playing.uri);
-		snprintf(text, sizeof(text), "Resume from %s?", fmt_time(t, sizeof(t), ask_pos));
+		snprintf(text, sizeof(text), tr("Resume from %s?"), fmt_time(t, sizeof(t), ask_pos));
 		ui_choice(text, "Start over", "Resume", answered, NULL);
 	}
 	no_ask[0] = 0;

@@ -1,5 +1,6 @@
 #include "cardio.h"
 #include "ui.h"
+#include "lang.h"
 #include <disc/eq.h>
 #include <disc/paths.h>
 #include <errno.h>
@@ -97,7 +98,7 @@ void eqcard_export(const char *id)
 	if (dir >= 0 && !fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW)) {
 		close(dir);
 		if (!S_ISREG(st.st_mode)) { ui_toast("Cannot replace this card entry"); return; }
-		snprintf(msg, sizeof(msg), "Replace %s?", name);
+		snprintf(msg, sizeof(msg), tr("Replace %s?"), name);
 		ui_confirm(msg, "Overwrite", export_confirm, NULL);
 		return;
 	}

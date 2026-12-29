@@ -19,6 +19,8 @@ endef
 
 define DISCUI_INSTALL_TARGET_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) -C $(@D) DESTDIR=$(TARGET_DIR) install
+	install -d $(TARGET_DIR)/usr/share/discfw/lang
+	install -m 0644 $(@D)/lang/*.tsv $(TARGET_DIR)/usr/share/discfw/lang/
 endef
 
 $(eval $(generic-package))

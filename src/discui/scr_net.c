@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -127,8 +128,8 @@ static void wifi_row(void *ctx, int idx, struct vrow *r)
 	if (idx == 0) {
 		r->header = true;
 		if (!set_get_bool("wifi.enabled") || !w->running) {
-			snprintf(r->text, sizeof(r->text), "Wi-Fi is off");
-			snprintf(r->sub, sizeof(r->sub), "Tap to turn on");
+			snprintf(r->text, sizeof(r->text), "%s", tr("Wi-Fi is off"));
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to turn on"));
 			return;
 		}
 		kv_get(w->status, "ssid", ssid, sizeof(ssid));
@@ -136,11 +137,11 @@ static void wifi_row(void *ctx, int idx, struct vrow *r)
 		kv_get(w->status, "ip", ip, sizeof(ip));
 		if (!strcmp(state, "COMPLETED")) {
 			snprintf(r->text, sizeof(r->text), "%s", ssid);
-			snprintf(r->sub, sizeof(r->sub), "%s · tap for details", ip[0] ? ip : "getting address…");
+			snprintf(r->sub, sizeof(r->sub), tr("%s · tap for details"), ip[0] ? ip : tr("getting address…"));
 		} else {
 			bool busy = strstr(state, "ASSOC") || strstr(state, "HANDSHAKE") || !strcmp(state, "AUTHENTICATING");
-			snprintf(r->text, sizeof(r->text), "%s", busy ? "Connecting…" : "Not connected");
-			snprintf(r->sub, sizeof(r->sub), "Tap a network to connect");
+			snprintf(r->text, sizeof(r->text), "%s", tr(busy ? "Connecting…" : "Not connected"));
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap a network to connect"));
 		}
 		return;
 	}
@@ -149,12 +150,12 @@ static void wifi_row(void *ctx, int idx, struct vrow *r)
 	snprintf(r->text, sizeof(r->text), "%s", x->ssid);
 	r->active = x->current;
 	if (x->failed)
-		snprintf(r->sub, sizeof(r->sub), "Couldn't connect · wrong password?");
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Couldn't connect · wrong password?"));
 	else if (x->signal > -200)
-		snprintf(r->sub, sizeof(r->sub), "%s · %d dBm", x->current ? "Connected" : x->known ? "Saved" : x->secure ? "Secured" : "Open",
+		snprintf(r->sub, sizeof(r->sub), tr("%s · %d dBm"), tr(x->current ? "Connected" : x->known ? "Saved" : x->secure ? "Secured" : "Open"),
 			 x->signal);
 	else
-		snprintf(r->sub, sizeof(r->sub), "Saved · not in range");
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Saved · not in range"));
 }
 
 static void wifi_details(struct wifi *w)
@@ -167,9 +168,9 @@ static void wifi_details(struct wifi *w)
 
 	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
 		kv_get(w->status, keys[i], v, sizeof(v));
-		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s: %s\n", labels[i], v[0] ? v : "—");
+		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s: %s\n", tr(labels[i]), v[0] ? v : "—");
 	}
-	ui_info("Wi-Fi status", buf);
+	ui_info(tr("Wi-Fi status"), buf);
 }
 
 static void wifi_refresh(struct wifi *w)
@@ -210,7 +211,7 @@ static void ask_password(struct wifi *w, const char *ssid, bool hidden)
 
 	snprintf(w->pending, sizeof(w->pending), "%s", ssid);
 	w->hidden = hidden;
-	snprintf(title, sizeof(title), hidden ? "Password (empty if open)" : "Password: %s", ssid);
+	snprintf(title, sizeof(title), tr(hidden ? "Password (empty if open)" : "Password: %s"), ssid);
 	ui_text_input(title, "", false, password_entered, w);
 }
 
@@ -263,14 +264,14 @@ static int wifi_actions(const struct net *x, int *act, const char **items)
 	int n = 0;
 
 	act[n] = x->current ? W_DETAILS : W_CONNECT;
-	items[n++] = x->current ? "Status details" : "Connect";
+	items[n++] = tr(x->current ? "Status details" : "Connect");
 	if (x->secure || x->known) {
 		act[n] = W_PASSWORD;
-		items[n++] = x->known ? "Change password…" : "Connect with password…";
+		items[n++] = tr(x->known ? "Change password…" : "Connect with password…");
 	}
 	if (x->known) {
 		act[n] = W_FORGET;
-		items[n++] = "Forget";
+		items[n++] = tr("Forget");
 	}
 	return n;
 }
@@ -323,7 +324,7 @@ static void wifi_title_picked(int idx, void *ctx)
 	} else if (idx == 1) {
 		sysc_set("wifi.enabled", set_get_bool("wifi.enabled") ? "0" : "1");
 	} else if (idx == 2) {
-		ui_text_input("Network name", "", false, hidden_entered, w);
+		ui_text_input(tr("Network name"), "", false, hidden_entered, w);
 	} else if (idx == 3) {
 		wifi_details(w);
 	}
@@ -333,7 +334,8 @@ static void wifi_title(lv_event_t *e)
 {
 	const char *items[] = { "Scan now", set_get_bool("wifi.enabled") ? "Turn Wi-Fi off" : "Turn Wi-Fi on", "Add hidden network…",
 				"Status details" };
-	ui_menu("Wi-Fi", items, 4, wifi_title_picked, lv_event_get_user_data(e));
+	for (int i = 0; i < 4; i++) items[i] = tr(items[i]);
+	ui_menu(tr("Wi-Fi"), items, 4, wifi_title_picked, lv_event_get_user_data(e));
 }
 
 static void wifi_tick(lv_timer_t *t)
@@ -366,7 +368,7 @@ static lv_obj_t *wifi_create(void *arg)
 
 	(void)arg;
 	w->target = -1;
-	w->scr = ui_screen("Wi-Fi", &title);
+	w->scr = ui_screen(tr("Wi-Fi"), &title);
 	lv_obj_set_clickable(title, true);
 	lv_obj_set_ext_click_area(title, 12);
 	lv_obj_add_event_cb(title, wifi_title, LV_EVENT_CLICKED, w);
@@ -410,7 +412,7 @@ struct bt {
 
 static const char *codec_label(const char *c)
 {
-	return !strcmp(c, "aptX-HD") ? "aptX HD" : !strcmp(c, "auto") ? "Best available" : c;
+	return !strcmp(c, "aptX-HD") ? "aptX HD" : !strcmp(c, "auto") ? tr("Best available") : c;
 }
 
 static void bt_load(struct bt *b)
@@ -481,11 +483,11 @@ static void bt_row(void *ctx, int idx, struct vrow *r)
 	if (idx == 0) {
 		r->header = true;
 		if (!set_get_bool("bt.enabled") || !b->present) {
-			snprintf(r->text, sizeof(r->text), "Bluetooth is off");
-			snprintf(r->sub, sizeof(r->sub), "Tap to turn on");
+			snprintf(r->text, sizeof(r->text), "%s", tr("Bluetooth is off"));
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to turn on"));
 		} else {
-			snprintf(r->text, sizeof(r->text), "%s", b->discovering ? "Searching…" : "Bluetooth on");
-			snprintf(r->sub, sizeof(r->sub), "Tap to search for devices");
+			snprintf(r->text, sizeof(r->text), "%s", tr(b->discovering ? "Searching…" : "Bluetooth on"));
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to search for devices"));
 		}
 		return;
 	}
@@ -497,11 +499,11 @@ static void bt_row(void *ctx, int idx, struct vrow *r)
 		char bat[24] = "";
 		if (d->battery >= 0)
 			snprintf(bat, sizeof(bat), " · battery %d%%", d->battery);
-		snprintf(r->sub, sizeof(r->sub), "Connected%s%s%s", d->codec[0] ? " · " : "", codec_label(d->codec), bat);
+		snprintf(r->sub, sizeof(r->sub), tr("Connected%s%s%s"), d->codec[0] ? " · " : "", codec_label(d->codec), bat);
 	} else if (d->paired)
-		snprintf(r->sub, sizeof(r->sub), "Paired · tap to connect");
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Paired · tap to connect"));
 	else
-		snprintf(r->sub, sizeof(r->sub), "Tap to pair");
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to pair"));
 	if (!d->connected && d->rssi)
 		snprintf(r->right, sizeof(r->right), "%d", d->rssi);
 }
@@ -525,17 +527,18 @@ static void bt_forget(void *ctx)
 static void bt_details(struct bt *b)
 {
 	struct dev *d = &b->v[b->target];
-	char buf[700], bat[16] = "unknown", rssi[16] = "—";
+	char buf[700], bat[32], rssi[16] = "—";
+	snprintf(bat, sizeof(bat), "%s", tr("unknown"));
 
 	if (d->battery >= 0)
 		snprintf(bat, sizeof(bat), "%d %%", d->battery);
 	if (d->rssi)
 		snprintf(rssi, sizeof(rssi), "%d dBm", d->rssi);
 	snprintf(buf, sizeof(buf),
-		 "Name: %s\nAddress: %s\nPaired: %s\nConnected: %s\nAudio output: %s\nCodec: %s\nCodec setting: %s\nAbsolute volume: %s\nBattery: %s\nSignal: %s",
-		 d->name, d->mac, d->paired ? "yes" : "no", d->connected ? "yes" : "no", d->audio ? "yes" : "no",
+		 tr("Name: %s\nAddress: %s\nPaired: %s\nConnected: %s\nAudio output: %s\nCodec: %s\nCodec setting: %s\nAbsolute volume: %s\nBattery: %s\nSignal: %s"),
+		 d->name, d->mac, tr(d->paired ? "yes" : "no"), tr(d->connected ? "yes" : "no"), tr(d->audio ? "yes" : "no"),
 		 d->codec[0] ? codec_label(d->codec) : "—", codec_label(d->codec_pref), d->absvol, bat, rssi);
-	ui_info("Device", buf);
+	ui_info(tr("Device"), buf);
 }
 
 static bool codec_offered(const struct dev *d, const char *name)
@@ -580,7 +583,7 @@ static void bt_codec_menu(struct bt *b)
 		if (!strcmp(b->codec_opts[i], d->codec_pref))
 			sel = i;
 	}
-	ui_pick("Codec", labels, n, sel, bt_codec_picked, b);
+	ui_pick(tr("Codec"), labels, n, sel, bt_codec_picked, b);
 }
 
 static void bt_item_picked(int choice, void *ctx)
@@ -620,18 +623,18 @@ static void bt_hold(void *ctx, int idx)
 	b->target = idx - 1;
 	d = &b->v[b->target];
 	b->acts[n] = BT_CONNECT;
-	items[n++] = d->connected ? "Disconnect" : d->paired ? "Connect" : "Pair and connect";
+	items[n++] = tr(d->connected ? "Disconnect" : d->paired ? "Connect" : "Pair and connect");
 	if (d->paired && d->audio) {
-		snprintf(codec, sizeof(codec), "Codec: %s", codec_label(d->codec_pref));
+		snprintf(codec, sizeof(codec), tr("Codec: %s"), codec_label(d->codec_pref));
 		b->acts[n] = BT_CODEC;
 		items[n++] = codec;
 	}
 	if (d->paired) {
 		b->acts[n] = BT_FORGET;
-		items[n++] = "Forget";
+		items[n++] = tr("Forget");
 	}
 	b->acts[n] = BT_DETAILS;
-	items[n++] = "Details";
+	items[n++] = tr("Details");
 	ui_menu(d->name, items, n, bt_item_picked, b);
 }
 
@@ -676,7 +679,8 @@ static void bt_title_picked(int idx, void *ctx)
 static void bt_title(lv_event_t *e)
 {
 	const char *items[] = { "Search for devices", set_get_bool("bt.enabled") ? "Turn Bluetooth off" : "Turn Bluetooth on" };
-	ui_menu("Bluetooth", items, 2, bt_title_picked, lv_event_get_user_data(e));
+	for (int i = 0; i < 2; i++) items[i] = tr(items[i]);
+	ui_menu(tr("Bluetooth"), items, 2, bt_title_picked, lv_event_get_user_data(e));
 }
 
 static void bt_tick(lv_timer_t *t)
@@ -708,7 +712,7 @@ static lv_obj_t *bt_create(void *arg)
 
 	(void)arg;
 	b->target = -1;
-	b->scr = ui_screen("Bluetooth", &title);
+	b->scr = ui_screen(tr("Bluetooth"), &title);
 	lv_obj_set_clickable(title, true);
 	lv_obj_set_ext_click_area(title, 12);
 	lv_obj_add_event_cb(title, bt_title, LV_EVENT_CLICKED, b);

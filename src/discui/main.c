@@ -2,6 +2,7 @@
 #include "dtsguard.h"
 #include "mpdc.h"
 #include "theme_opensky.h"
+#include "lang.h"
 #include "ui.h"
 
 #include <disc/paths.h>
@@ -282,6 +283,7 @@ int main(int argc, char **argv)
 	signal(SIGTERM, on_term);
 	signal(SIGINT, on_term);
 	settings_load(SETTINGS_PATH);
+	lang_load(set_get("ui.language"));
 	app.safe_mode = safe_mode_check();
 	if (app.safe_mode)
 		fprintf(stderr, "discui: crashed twice in 10 s, safe mode\n");

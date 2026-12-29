@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -25,20 +26,20 @@ static void refresh_btrx(bool spdif)
 	bool phone = app.sys.bt_dev[0] != 0;
 	char line[160], rate[16];
 
-	lv_label_set_text(title, phone && app.sys.bt_name[0] ? app.sys.bt_name : "Bluetooth receiver");
+	lv_label_set_text(title, phone && app.sys.bt_name[0] ? app.sys.bt_name : tr("Bluetooth receiver"));
 	if (!phone) {
 		if (app.sys.rx.visible)
-			snprintf(line, sizeof(line), "Pair from the phone: %s", app.sys.rx.name[0] ? app.sys.rx.name : "this player");
+			snprintf(line, sizeof(line), tr("Pair from the phone: %s"), app.sys.rx.name[0] ? app.sys.rx.name : tr("this player"));
 		else
-			snprintf(line, sizeof(line), "Waiting for a phone");
+			snprintf(line, sizeof(line), "%s", tr("Waiting for a phone"));
 	} else if (app.sys.rx.rate) {
 		rate_text(rate, sizeof(rate), app.sys.rx.rate);
 		snprintf(line, sizeof(line), "%s · %s", app.sys.bt_codec[0] ? app.sys.bt_codec : "?", rate);
 	} else {
-		snprintf(line, sizeof(line), "Connected");
+		snprintf(line, sizeof(line), "%s", tr("Connected"));
 	}
 	lv_label_set_text(status, line);
-	lv_label_set_text(detail, app.sys.rx.title[0] ? app.sys.rx.title : phone ? "" : spdif ? "S/PDIF, fixed level" : "");
+	lv_label_set_text(detail, app.sys.rx.title[0] ? app.sys.rx.title : phone ? "" : spdif ? tr("S/PDIF, fixed level") : "");
 	lv_label_set_text(artist, app.sys.rx.artist);
 	lv_label_set_text(play_lbl, !strcmp(app.sys.rx.status, "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	lv_obj_set_hidden(controls, !phone);
@@ -50,29 +51,29 @@ static void wifi_line(const char *ssid, const char *ip)
 	char line[160];
 
 	if (ip[0])
-		snprintf(line, sizeof(line), "Wi-Fi: %s · %s", ssid[0] ? ssid : "?", ip);
+		snprintf(line, sizeof(line), tr("Wi-Fi: %s · %s"), ssid[0] ? ssid : "?", ip);
 	else
-		snprintf(line, sizeof(line), "Connecting to Wi-Fi…");
+		snprintf(line, sizeof(line), "%s", tr("Connecting to Wi-Fi…"));
 	lv_label_set_text(wifi, line);
 }
 
 static void refresh_rtp(bool spdif)
 {
-	const char *st = app.sys.rtp.state, *who = app.sys.rtp.peer[0] ? app.sys.rtp.peer : "a PC";
+	const char *st = app.sys.rtp.state, *who = app.sys.rtp.peer[0] ? app.sys.rtp.peer : tr("a PC");
 	bool idle = !st[0] || !strcmp(st, "idle"), held = !strcmp(st, "held");
 	char line[160], rate[16];
 
-	lv_label_set_text(title, app.sys.rtp.name[0] ? app.sys.rtp.name : "RTP receiver");
+	lv_label_set_text(title, app.sys.rtp.name[0] ? app.sys.rtp.name : tr("RTP receiver"));
 	if (idle)
-		snprintf(line, sizeof(line), "Waiting for a PC");
+		snprintf(line, sizeof(line), "%s", tr("Waiting for a PC"));
 	else
-		snprintf(line, sizeof(line), "%s %s", held ? "Paused ·" : "Playing from", who);
+		snprintf(line, sizeof(line), tr(held ? "Paused · %s" : "Playing from %s"), who);
 	lv_label_set_text(status, line);
 	if (!idle && app.sys.rtp.rate) {
 		rate_text(rate, sizeof(rate), app.sys.rtp.rate);
 		snprintf(line, sizeof(line), "%s · %d-bit%s", rate, app.sys.rtp.bits ? app.sys.rtp.bits : 24, spdif ? " · S/PDIF" : "");
 	} else {
-		snprintf(line, sizeof(line), "%s", spdif ? "S/PDIF, fixed level" : "");
+		snprintf(line, sizeof(line), "%s", spdif ? tr("S/PDIF, fixed level") : "");
 	}
 	lv_label_set_text(detail, line);
 	lv_label_set_text(artist, "");
@@ -86,18 +87,18 @@ static void refresh_airplay(bool spdif)
 {
 	bool idle = !strcmp(app.sys.ap.state, "idle") || !app.sys.ap.state[0];
 	bool show_controls = !idle && app.sys.ap.remote;
-	const char *who = app.sys.ap.client[0] ? app.sys.ap.client : "a Mac or iPhone";
+	const char *who = app.sys.ap.client[0] ? app.sys.ap.client : tr("a Mac or iPhone");
 	char line[160];
 
 	lv_label_set_text(title, app.sys.ap.name[0] ? app.sys.ap.name : "AirPlay");
 	if (idle)
-		snprintf(line, sizeof(line), "Waiting for a Mac or iPhone");
+		snprintf(line, sizeof(line), "%s", tr("Waiting for a Mac or iPhone"));
 	else if (!strcmp(app.sys.ap.state, "paused"))
-		snprintf(line, sizeof(line), "Paused · %s", who);
+		snprintf(line, sizeof(line), tr("Paused · %s"), who);
 	else
-		snprintf(line, sizeof(line), "Playing from %s", who);
+		snprintf(line, sizeof(line), tr("Playing from %s"), who);
 	lv_label_set_text(status, line);
-	lv_label_set_text(detail, app.sys.ap.title[0] ? app.sys.ap.title : idle && spdif ? "S/PDIF, fixed level" : "");
+	lv_label_set_text(detail, app.sys.ap.title[0] ? app.sys.ap.title : idle && spdif ? tr("S/PDIF, fixed level") : "");
 	lv_label_set_text(artist, app.sys.ap.artist);
 	lv_label_set_text(play_lbl, !strcmp(app.sys.ap.state, "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	lv_obj_set_hidden(controls, !show_controls);
@@ -114,8 +115,8 @@ static void refresh(uint32_t evs, void *ctx)
 	(void)evs;
 	(void)ctx;
 	if (kind == K_STORAGE) {
-		lv_label_set_text(status, app.sys.usb ? "USB connected" : "Plug into a computer");
-		lv_label_set_text_fmt(detail, "%sEject on the computer before unplugging.", app.sys.mode_always ? ALWAYS "\n" : "");
+		lv_label_set_text(status, tr(app.sys.usb ? "USB connected" : "Plug into a computer"));
+		lv_label_set_text_fmt(detail, tr("%sEject on the computer before unplugging."), app.sys.mode_always ? tr(ALWAYS "\n") : "");
 		return;
 	}
 	lv_obj_set_hidden(vol, spdif);
@@ -136,9 +137,9 @@ static void refresh(uint32_t evs, void *ctx)
 	if (r)
 		rate_text(line, sizeof(line), r);
 	else
-		snprintf(line, sizeof(line), "%s", app.sys.usb ? "Idle" : "Plug into a computer");
+		snprintf(line, sizeof(line), "%s", tr(app.sys.usb ? "Idle" : "Plug into a computer"));
 	lv_label_set_text(status, line);
-	lv_label_set_text_fmt(detail, "%s%s", spdif ? "S/PDIF, fixed level" : "Internal DAC", app.sys.mode_always ? "\n" ALWAYS : "");
+	lv_label_set_text_fmt(detail, "%s%s", tr(spdif ? "S/PDIF, fixed level" : "Internal DAC"), app.sys.mode_always ? tr("\n" ALWAYS) : "");
 }
 
 static void leave(void *ctx)
@@ -213,7 +214,7 @@ static void create_btrx(lv_obj_t *scr)
 		lv_obj_set_style_text_color(wifi, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 		return;
 	}
-	pair = ui_text_button(scr, "Pair a phone", on_pair, NULL);
+	pair = ui_text_button(scr, tr("Pair a phone"), on_pair, NULL);
 	lv_obj_align(pair, LV_ALIGN_TOP_MID, 0, 206);
 }
 
@@ -237,7 +238,7 @@ static lv_obj_t *create(void *arg)
 	if (rx_layout) {
 		create_btrx(scr);
 	} else {
-		t = ui_label(scr, app.font.title, kind == K_STORAGE ? "USB storage" : "USB DAC");
+		t = ui_label(scr, app.font.title, tr(kind == K_STORAGE ? "USB storage" : "USB DAC"));
 		lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 110);
 		status = ui_label(scr, app.font.m, "");
 		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, 146);
@@ -255,7 +256,7 @@ static lv_obj_t *create(void *arg)
 		lv_obj_align(vol, LV_ALIGN_TOP_MID, 0, rx_layout ? 274 : 232);
 		lv_obj_add_event_cb(vol, vol_changed, LV_EVENT_VALUE_CHANGED, NULL);
 	}
-	b = ui_text_button(scr, "Back to player", on_leave, NULL);
+	b = ui_text_button(scr, tr("Back to player"), on_leave, NULL);
 	lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, rx_layout ? -24 : -44);
 	app_listen(scr, EV_SYS | EV_VOLUME | EV_SETTINGS, refresh, NULL);
 	refresh(0, NULL);
