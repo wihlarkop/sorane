@@ -123,7 +123,17 @@ int set_normalize(const struct set_def *d, const char *val, char *out, size_t le
 		snprintf(out, len, "%ld", v);
 		return 0;
 	case SET_ENUM:
-		if (set_choice_index(d, val) < 0)
+		if (set_choice_index(d, val) < 0) {
+			const char *p = val + (strlen(val) >= 3 ? 3 : 0);
+			size_t n = strlen(p);
+			if (strcmp(d->key, "ui.theme") || strncmp(val, "sd:", 3) || !n || n > 32)
+				return -1;
+			for (; *p; p++)
+				if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+				      (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
+					return -1;
+		}
+		if (strlen(val) >= len)
 			return -1;
 		snprintf(out, len, "%s", val);
 		return 0;
