@@ -67,9 +67,10 @@ struct Flasher {
     action: Action,
     source: Source,
     channel: Channel,
-    latest: Option<(Image, String)>,
+    latest: Option<(Image, Release)>,
     file: Option<Image>,
     unverified_confirmed: bool,
+    downgrade_text: String,
     stock_zip: Option<PathBuf>,
     note: Option<(String, Tone)>,
     busy: bool,
@@ -106,6 +107,7 @@ impl Flasher {
             latest: None,
             file: None,
             unverified_confirmed: false,
+            downgrade_text: String::new(),
             stock_zip: None,
             note: None,
             busy: false,
@@ -169,7 +171,7 @@ impl Flasher {
                 self.busy = false;
                 self.fetching = None;
                 match r {
-                    Ok((rel, img)) => self.latest = self.check(Ok(img)).map(|img| (img, rel.name)),
+                    Ok((rel, img)) => self.latest = self.check(Ok(img)).map(|img| (img, rel)),
                     Err(Error::Cancelled) => self.note = Some(("Download cancelled".into(), Tone::Muted)),
                     Err(e) => self.note = Some((e.to_string(), Tone::Danger)),
                 }
@@ -217,6 +219,7 @@ impl Flasher {
         self.screen = screen;
         self.note = None;
         self.unverified_confirmed = false;
+        self.downgrade_text.clear();
     }
 
     fn choose(&mut self, action: Action) {
@@ -303,7 +306,9 @@ impl Flasher {
             let r = (|| {
                 let rel = release::latest(channel)?;
                 let path = release::download(&rel, &rep)?;
-                Ok::<_, Error>((rel, image::open(&path)?))
+                let img = image::open(&path)?;
+                release::check_image(&rel, &img)?;
+                Ok::<_, Error>((rel, img))
             })();
             shared.lock().unwrap().fetched = Some(r);
         });
@@ -353,6 +358,26 @@ impl Flasher {
     }
 
     fn start(&mut self) {
+        if self.action == Action::Install && self.source == Source::Latest {
+            if let Some((_, r)) = &mut self.latest {
+                match release::highest(r.channel) {
+                    Ok(highest) if highest > r.previous_seq => {
+                        r.previous_seq = highest;
+                        self.downgrade_text.clear();
+                    }
+                    Ok(_) => {},
+                    Err(e) => {
+                        self.note = Some((e.to_string(), Tone::Danger));
+                        return;
+                    }
+                }
+            }
+        }
+        if self.action == Action::Install && self.source == Source::Latest
+            && self.latest.as_ref().is_some_and(|(_, r)| r.seq < r.previous_seq)
+            && self.downgrade_text != "downgrade" {
+            return;
+        }
         if self.action != Action::Restore && self.source == Source::File && !self.unverified_confirmed {
             return;
         }
@@ -423,9 +448,16 @@ impl Flasher {
         ui.set_source(self.source);
         ui.set_channel(self.channel);
         ui.set_zip_path(self.stock_zip.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
-        ui.set_latest_image(image_info(self.latest.as_ref().map(|(img, rel)| (img, rel.as_str()))));
+        ui.set_latest_image(image_info(self.latest.as_ref().map(|(img, rel)| (img, rel.name.as_str()))));
         ui.set_file_image(image_info(self.file.as_ref().map(|img| (img, ""))));
         ui.set_unverified_confirmed(self.unverified_confirmed);
+        let downgrade = if self.action == Action::Install && self.source == Source::Latest {
+            self.latest.as_ref().filter(|(_, r)| r.seq < r.previous_seq)
+                .map(|(_, r)| format!("Downgrade from previously verified {} sequence {} to {}. Type downgrade to continue.", r.channel.name(), r.previous_seq, r.seq))
+                .unwrap_or_default()
+        } else { String::new() };
+        ui.set_downgrade_warning(downgrade.into());
+        ui.set_downgrade_confirmed(self.downgrade_text == "downgrade");
         ui.set_fetching(self.fetching.is_some());
         ui.set_busy(self.busy);
         ui.set_can_next(self.can_next());
@@ -621,6 +653,15 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             let mut fl = app.borrow_mut();
             fl.unverified_confirmed = checked;
+            fl.sync(&ui);
+        }
+    });
+    ui.on_confirm_downgrade({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |value| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.downgrade_text = value.to_string();
             fl.sync(&ui);
         }
     });

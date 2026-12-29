@@ -36,6 +36,7 @@ pub struct Image {
     pub len: u64,
     pub sha256: String,
     pub has_discflash: bool,
+    pub seq: Option<u64>,
 }
 
 impl Image {
@@ -126,7 +127,7 @@ pub fn open(path: &Path) -> Result<Image> {
             if !tail_zero {
                 return Err(Error::Image(format!("{} has data after FiiO's {} rootfs", path.display(), v.name)));
             }
-            return Ok(Image { path: path.into(), flavor: Flavor::Stock(v), file_len, len, sha256: sha, has_discflash: false });
+            return Ok(Image { path: path.into(), flavor: Flavor::Stock(v), file_len, len, sha256: sha, has_discflash: false, seq: None });
         }
     }
     let fs = Squashfs::open(path).map_err(|e| Error::Image(format!("{}: {e}", path.display())))?;
@@ -149,7 +150,22 @@ pub fn open(path: &Path) -> Result<Image> {
     if !line.starts_with("discfw ") {
         return Err(Error::Image(format!("{} is not a discfw image (/etc/discfw-release: {line:?})", path.display())));
     }
+    let seq = release_seq(&String::from_utf8_lossy(&release))?;
     let has_discflash = UPDATE_PATHS.iter().all(|p| matches!(fs.kind(p), Ok(Some(Kind::File))));
     let (sha, _) = sha256_prefix(path, len)?;
-    Ok(Image { path: path.into(), flavor: Flavor::Discfw { version: line }, file_len, len, sha256: sha, has_discflash })
+    Ok(Image { path: path.into(), flavor: Flavor::Discfw { version: line }, file_len, len, sha256: sha, has_discflash, seq })
+}
+
+pub fn release_seq(text: &str) -> Result<Option<u64>> {
+    let mut seq = None;
+    for line in text.lines().filter(|l| l.split_whitespace().next() == Some("seq")) {
+        let mut parts = line.split_whitespace();
+        parts.next();
+        let value = parts.next().ok_or_else(|| Error::Image("invalid release sequence".into()))?;
+        if seq.is_some() || parts.next().is_some() || value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(Error::Image("invalid release sequence".into()));
+        }
+        seq = Some(value.parse().map_err(|_| Error::Image("invalid release sequence".into()))?);
+    }
+    Ok(seq)
 }

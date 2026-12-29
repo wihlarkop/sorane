@@ -133,23 +133,25 @@ fn confirm(what: &str, yes: bool) -> Result<(), Error> {
     if line.trim() == "flash" { Ok(()) } else { Err(Error::Cancelled) }
 }
 
-fn resolve(src: Source, rep: &Reporter) -> Result<Image, Error> {
+fn resolve(src: Source, rep: &Reporter) -> Result<(Image, Option<release::Release>), Error> {
     let channel = if src.latest {
         Some(Channel::Stable)
     } else {
         src.nightly.then_some(Channel::Nightly)
     };
-    let path = match (src.image, channel) {
-        (Some(p), _) => p,
+    let (path, release) = match (src.image, channel) {
+        (Some(p), _) => (p, None),
         (None, Some(ch)) => {
             rep.stage(format!("Looking up the newest {} discfw image", ch.name()));
             let r = release::latest(ch)?;
             rep.log(format!("{}: {}", r.name, r.asset));
-            release::download(&r, rep)?
+            (release::download(&r, rep)?, Some(r))
         }
         (None, None) => return Err(Error::Image("give an image file, --latest or --nightly".into())),
     };
-    image::open(&path)
+    let img = image::open(&path)?;
+    if let Some(r) = &release { release::check_image(r, &img)?; }
+    Ok((img, release))
 }
 
 fn confirm_source(src: &Source) -> Result<(), Error> {
@@ -183,7 +185,7 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
     let rep = reporter();
     match cmd {
         Cmd::Check { src } => {
-            let img = resolve(src, &rep)?;
+            let (img, _) = resolve(src, &rep)?;
             println!("{}: {}\nsha256 {}", img.path.display(), img.describe(), img.sha256);
             if let Flavor::Discfw { .. } = img.flavor {
                 println!("update over USB serial: {}", if img.has_discflash { "yes" } else { "no (no /usr/sbin/discflash)" });
@@ -192,7 +194,13 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
         }
         Cmd::Install { src, no_skip, yes } => {
             confirm_source(&src)?;
-            let img = resolve(src, &rep)?;
+            let (img, release) = resolve(src, &rep)?;
+            if let Some(r) = release {
+                let highest = release::highest(r.channel)?;
+                if r.seq < highest {
+                    confirm(&format!("Downgrade: {} sequence {} is lower than previously verified sequence {}.", r.channel.name(), r.seq, highest), false)?;
+                }
+            }
             if let Flavor::Stock(v) = img.flavor {
                 eprintln!("this is FiiO's stock {} rootfs", v.name);
             }
@@ -205,7 +213,7 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
         Cmd::RestoreStock { zip: None, yes } => full_write(Job::RestoreStock, yes, &rep),
         Cmd::Update { src, port, yes } => {
             confirm_source(&src)?;
-            let img = resolve(src, &rep)?;
+            let (img, _) = resolve(src, &rep)?;
             eprintln!("image: {} ({})", img.path.display(), img.describe());
             confirm("Copies the image to the player, restarts it into the image once, then writes the NAND blocks that differ.", yes)?;
             let summary = update::update(&img, port.as_deref(), &rep)?;
