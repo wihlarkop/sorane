@@ -117,6 +117,21 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		if (!active_tokens.allow_accent_override ||
 		    !sor_theme_apply_accent_index(&active_tokens, accent_idx))
 			ok = false;
+		if (sky && ok) {
+			static const uint32_t backgrounds[2][8] = {
+				{ 0xF8C9A4, 0xFFF1DC, 0xB4DFF4, 0xF3FAFF,
+				  0xDAC3CB, 0xF2C4A9, 0xB4C9DE, 0xD6E8F1 },
+				{ 0x58445B, 0x6B4A50, 0x16395D, 0x275175,
+				  0x44305C, 0x69435F, 0x091932, 0x193C59 },
+			};
+			int family = active_tokens.is_dark ? 1 : 0;
+			for (int i = 0; i < 8; i++) {
+				if (sor_color_contrast(active_tokens.accent, backgrounds[family][i]) < 4.5) {
+					sor_theme_apply_accent(&active_tokens, preset_native_accent);
+					break;
+				}
+			}
+		}
 	}
 	return ok;
 }
