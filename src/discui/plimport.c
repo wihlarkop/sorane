@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <dirent.h>
 #include <disc/m3u.h>
@@ -156,7 +157,7 @@ static void enqueue(const char *path, const char *name, enum mode mode, bool ope
 
 static const char *songs(int n)
 {
-	return n == 1 ? "song" : "songs";
+	return tr(n == 1 ? "song" : "songs");
 }
 
 static void manual_result(struct job *j)
@@ -164,21 +165,21 @@ static void manual_result(struct job *j)
 	char msg[700], miss[48] = "";
 
 	if (j->missing)
-		snprintf(miss, sizeof(miss), ", %d not found", j->missing);
+		snprintf(miss, sizeof(miss), tr(", %d not found"), j->missing);
 	switch (j->status) {
 	case ST_OK:
 		if (j->mode == MODE_MERGE && !j->n)
-			snprintf(msg, sizeof(msg), "No new songs for \"%s\"%s", j->name, j->missing ? miss : "");
+			snprintf(msg, sizeof(msg), tr("No new songs for \"%s\"%s"), j->name, j->missing ? miss : "");
 		else if (j->mode == MODE_MERGE)
-			snprintf(msg, sizeof(msg), "Added %d %s to \"%s\"%s", j->n, songs(j->n), j->name, miss);
+			snprintf(msg, sizeof(msg), tr("Added %d %s to \"%s\"%s"), j->n, songs(j->n), j->name, miss);
 		else
-			snprintf(msg, sizeof(msg), "Imported \"%s\" (%d %s%s)", j->name, j->n, songs(j->n), miss);
+			snprintf(msg, sizeof(msg), tr("Imported \"%s\" (%d %s%s)"), j->name, j->n, songs(j->n), miss);
 		break;
 	case ST_EMPTY:
 		snprintf(msg, sizeof(msg), "No songs of this playlist are on the card");
 		break;
 	case ST_EXISTS:
-		snprintf(msg, sizeof(msg), "\"%s\" already exists", j->name);
+		snprintf(msg, sizeof(msg), tr("\"%s\" already exists"), j->name);
 		break;
 	case ST_READ:
 		snprintf(msg, sizeof(msg), "Could not read the playlist");
@@ -188,7 +189,7 @@ static void manual_result(struct job *j)
 		break;
 	}
 	if (j->queue_failed)
-		snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), ", queue not updated");
+		snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), "%s", tr(", queue not updated"));
 	ui_toast(msg);
 }
 
@@ -278,10 +279,10 @@ void plimport_poll(void)
 		job_free(j);
 	}
 	if (auto_done && !auto_busy) {
-		o = auto_done == 1 ? snprintf(msg, sizeof(msg), "Imported playlist \"%s\" from the card", auto_first)
-				   : snprintf(msg, sizeof(msg), "Imported %d playlists from the card", auto_done);
+		o = auto_done == 1 ? snprintf(msg, sizeof(msg), tr("Imported playlist \"%s\" from the card"), auto_first)
+				   : snprintf(msg, sizeof(msg), tr("Imported %d playlists from the card"), auto_done);
 		if (auto_missing && o > 0 && (size_t)o < sizeof(msg))
-			snprintf(msg + o, sizeof(msg) - o, " (%d %s not found)", auto_missing, songs(auto_missing));
+			snprintf(msg + o, sizeof(msg) - o, tr(" (%d %s not found)"), auto_missing, songs(auto_missing));
 		ui_toast(msg);
 		auto_done = auto_missing = 0;
 	}
@@ -421,7 +422,7 @@ static void start(bool open)
 		enqueue(ask.path, ask.name, MODE_NEW, open);
 		return;
 	}
-	snprintf(msg, sizeof(msg), "\"%s\" already exists", ask.name);
+	snprintf(msg, sizeof(msg), tr("\"%s\" already exists"), ask.name);
 	ui_confirm_more(msg, "Merge", "Replace", exists_picked, NULL);
 }
 
@@ -449,7 +450,7 @@ void plimport_ask(const char *path)
 	char msg[600];
 
 	set_ask(path);
-	snprintf(msg, sizeof(msg), "Import playlist \"%s\"?", ask.name);
+	snprintf(msg, sizeof(msg), tr("Import playlist \"%s\"?"), ask.name);
 	ui_confirm_more(msg, "Import", "Import and open", import_picked, NULL);
 }
 
