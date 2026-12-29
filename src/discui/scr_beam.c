@@ -92,13 +92,19 @@ static void line(void *ctx, char *kind, char **f, int n)
 			show_end(f[1]);
 		}
 	} else if (!strcmp(kind, "state") && n >= 1) {
-		lv_label_set_text(state, f[0]);
+		const char *label = f[0];
+		if (!strcmp(f[0], "connecting")) label = "Connecting…";
+		else if (!strcmp(f[0], "loading")) label = "Loading…";
+		else if (!strcmp(f[0], "buffering")) label = "Buffering…";
+		else if (!strcmp(f[0], "playing")) label = "Playing";
+		else if (!strcmp(f[0], "paused")) label = "Paused";
+		lv_label_set_text(state, label);
 		lv_label_set_text(play_label, !strcmp(f[0], "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	} else if (!strcmp(kind, "song") && n >= 2) {
 		lv_label_set_text(song, f[0]);
 		lv_label_set_text(artist, f[1]);
 	} else if (!strcmp(kind, "vol") && n >= 1) {
-		lv_label_set_text(volume, f[0]);
+		lv_label_set_text_fmt(volume, "Volume %s%%", f[0]);
 	}
 }
 
@@ -132,7 +138,7 @@ static void start_play(bool replace)
 	lv_obj_set_hidden(retry, true);
 	lv_obj_set_hidden(player, false);
 	lv_label_set_text(title, selected.name);
-	lv_label_set_text(state, "connecting");
+	lv_label_set_text(state, "Connecting…");
 	lv_label_set_text(song, "");
 	lv_label_set_text(artist, "");
 	lv_label_set_text(volume, "");
@@ -183,7 +189,8 @@ static void on_retry(lv_event_t *e)
 
 static void on_delete(lv_event_t *e)
 {
-	(void)e;
+	if (lv_event_get_target(e) != screen)
+		return;
 	generation++;
 	beamproc_stop(proc);
 	proc = NULL;
