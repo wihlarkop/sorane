@@ -105,8 +105,12 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		active_tokens.bg = bottom[dark][phase];
 		active_tokens.text_muted = active_tokens.text_primary;
 		active_tokens.text_faint = active_tokens.text_primary;
+		active_tokens.accent = dark ? 0xBCF5FF : 0x064568;
+		active_tokens.danger = dark ? 0xFFD5D1 : 0x85000B;
+		active_tokens.warning = dark ? 0xFFF1AD : 0x6C3100;
+		active_tokens.ok = dark ? 0xBCF5C8 : 0x1B5630;
 	}
-	preset_native_accent = base->accent;
+	preset_native_accent = active_tokens.accent;
 	active_ready = true;
 
 	if (accent_idx >= 0) {
