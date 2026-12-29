@@ -250,6 +250,11 @@ void lyrics_poll(void)
 	pthread_mutex_unlock(&mu);
 	if (!r)
 		return;
+	if (r->serial != serial) {
+		res_clear(r);
+		free(r);
+		return;
+	}
 	for (int i = 0; i < CACHE; i++) {
 		if (&cache[i] == current)
 			continue;
