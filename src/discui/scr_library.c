@@ -589,13 +589,9 @@ static void push_tracks(struct lib *l, const char *album, const char *artist, co
 
 static void coverflow_selected(void *ctx, const char *album, const char *artist)
 {
-	struct lib *l = ctx;
-	char a[256], b[256];
-
-	snprintf(a, sizeof(a), "%s", album);
-	snprintf(b, sizeof(b), "%s", artist);
-	nav_back();
-	push_tracks(l, a, b, "");
+	const char *args[] = { album, artist };
+	(void)ctx;
+	nav_push(&scr_library, args);
 }
 
 static void play(char *const *uris, int n, int start, bool shuffle, const char *origin)
@@ -1074,8 +1070,8 @@ static void on_delete(lv_event_t *e)
 static lv_obj_t *create(void *arg)
 {
 	struct lib *l = calloc(1, sizeof(*l));
+	const char **album = arg;
 
-	(void)arg;
 	l->scr = ui_screen("Library", &l->title);
 	lv_obj_set_user_data(l->scr, l);
 	lv_obj_set_clickable(l->title, true);
@@ -1084,8 +1080,12 @@ static lv_obj_t *create(void *arg)
 	l->list = vlist_create(l->scr, &ops, l);
 	lv_obj_set_size(l->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(l->list, 0, CONTENT_Y);
-	l->st[0].v = V_ROOT;
-	snprintf(l->st[0].title, sizeof(l->st[0].title), "Library");
+	l->st[0].v = album ? V_TRACKS : V_ROOT;
+	snprintf(l->st[0].title, sizeof(l->st[0].title), "%s", album ? album[0] : "Library");
+	if (album) {
+		snprintf(l->st[0].album, sizeof(l->st[0].album), "%s", album[0]);
+		snprintf(l->st[0].artist, sizeof(l->st[0].artist), "%s", album[1]);
+	}
 	l->depth = 1;
 	load(l);
 	app_listen(l->scr, EV_DB | EV_SONG | EV_UPDATE | EV_SECOND, on_event, l);
