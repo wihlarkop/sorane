@@ -204,9 +204,9 @@ lv_obj_t *opensky_home_create(void)
 
 	opensky_sky_create(scr);
 	h->clock = ui_label(scr, app.font.big, "");
-	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 43);
+	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 	h->date = ui_label(scr, app.font.s, "");
-	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 99);
+	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 105);
 	carousel = lv_obj_create(scr);
 	lv_obj_remove_style_all(carousel);
 	lv_obj_set_size(carousel, 300, 106);

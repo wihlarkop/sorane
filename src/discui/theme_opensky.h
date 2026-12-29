@@ -64,6 +64,7 @@ lv_color_t ui_color_icon_playlist(void);
 
 bool ui_theme_is_dark(void);
 bool ui_theme_is_opensky(void);
+bool discui_opensky_restart_needed(void);
 bool ui_theme_is_default(void);
 bool ui_theme_has_grad(void);
 

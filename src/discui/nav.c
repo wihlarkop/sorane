@@ -28,6 +28,8 @@ static void remember(void)
 
 static void show(struct entry *e)
 {
+	if (status)
+		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, e->ops == &scr_home && ui_theme_is_opensky() ? 32 : STATUS_Y);
 	lv_screen_load(e->scr);
 	if (e->ops->shown)
 		e->ops->shown(e->scr);

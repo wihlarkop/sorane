@@ -274,6 +274,17 @@ bool ui_theme_is_opensky(void)
 	return t->id && strncmp(t->id, "opensky-", 8) == 0;
 }
 
+bool discui_opensky_restart_needed(void)
+{
+	const char *id = set_get("ui.theme");
+	time_t now = time(NULL);
+	struct tm *tm = localtime(&now);
+
+	if (!id || strcmp(id, "opensky") || !tm || tm->tm_year + 1900 < 2024)
+		return false;
+	return (tm->tm_hour < 6 || tm->tm_hour >= 18) != ui_theme_is_dark();
+}
+
 bool ui_theme_is_default(void)
 {
 	const struct sor_theme_tokens *t = discui_opensky_tokens();
