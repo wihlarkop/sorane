@@ -1,4 +1,4 @@
-import { ScrollView, ListView, CheckBox } from "std-widgets.slint";
+import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
@@ -350,6 +350,8 @@ export component AppWindow inherits Window {
     in property <ImageInfo> latest-image;
     in property <ImageInfo> file-image;
     in property <bool> unverified-confirmed;
+    in property <string> downgrade-warning;
+    in property <bool> downgrade-confirmed;
     in property <bool> fetching;
     in property <string> fetch-text;
     in property <bool> busy;
@@ -380,6 +382,7 @@ export component AppWindow inherits Window {
     callback pick-zip();
     callback start();
     callback confirm-unverified(bool);
+    callback confirm-downgrade(string);
     callback cancel();
     callback install-udev();
     callback copy-udev();
@@ -621,6 +624,10 @@ export component AppWindow inherits Window {
                     checked: root.unverified-confirmed;
                     toggled => { root.confirm-unverified(self.checked); }
                 }
+                if root.screen == Screen.connect && root.downgrade-warning != "": VerticalLayout {
+                    Label { text: root.downgrade-warning; tone: Tone.warn; }
+                    LineEdit { edited(text) => { root.confirm-downgrade(text); } }
+                }
                 if root.screen == Screen.source: Buttons {
                     Btn {
                         text: "Back";
@@ -648,7 +655,7 @@ export component AppWindow inherits Window {
                     Btn {
                         text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : "Restore stock";
                         primary: true;
-                        enabled: root.ready && (root.action == Action.restore || root.source != Source.file || root.unverified-confirmed);
+                        enabled: root.ready && (root.action == Action.restore || root.source != Source.file || root.unverified-confirmed) && (root.downgrade-warning == "" || root.downgrade-confirmed);
                         clicked => {
                             root.start();
                         }

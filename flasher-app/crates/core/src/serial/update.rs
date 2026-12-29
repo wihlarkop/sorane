@@ -85,11 +85,16 @@ pub fn update(img: &Image, explicit_port: Option<&str>, rep: &Reporter) -> Resul
     rep.stage("Connecting to the player");
     rep.log(format!("console {name}"));
     let mut c = Console::open(&name)?;
-    let running = c.ok("head -1 /etc/discfw-release", SHORT)?;
-    if !running.trim().starts_with("discfw ") {
+    let running = c.ok("cat /etc/discfw-release", SHORT)?;
+    if !running.lines().next().unwrap_or("").starts_with("discfw ") {
         return Err(Error::Serial(format!("{name} is not a discfw player ({})", running.trim())));
     }
-    rep.log(format!("player runs {}", running.trim()));
+    let installed = crate::image::release_seq(&running)?.ok_or_else(|| Error::Serial("player release has no sequence; cannot verify rollback protection".into()))?;
+    let candidate = img.seq.ok_or_else(|| Error::Image("image has no release sequence; cannot verify rollback protection".into()))?;
+    if candidate < installed {
+        return Err(Error::Image(format!("downgrade refused: image sequence {candidate} is lower than player sequence {installed}")));
+    }
+    rep.log(format!("player runs {} (sequence {installed})", running.lines().next().unwrap_or("")));
     if c.run(&format!("grep -q ' /usr/data ubifs' /proc/mounts && mkdir -p {B} && echo ok"), SHORT)?.0 != "ok" {
         return Err(Error::Serial("the player has no writable /usr/data".into()));
     }

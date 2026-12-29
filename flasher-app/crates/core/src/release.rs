@@ -52,6 +52,8 @@ pub struct Release {
     pub url: String,
     pub size: u64,
     pub sha256: String,
+    pub seq: u64,
+    pub previous_seq: u64,
 }
 
 fn assets(release: &Value) -> Vec<Value> {
@@ -89,6 +91,8 @@ fn pick(release: &Value, m: &manifest::Manifest, channel: Channel) -> Option<Rel
             url: a["browser_download_url"].as_str()?.to_string(),
             size: m.size as u64,
             sha256: m.sha256.clone(),
+            seq: m.seq.unwrap_or(0),
+            previous_seq: 0,
         })
     })
 }
@@ -106,7 +110,54 @@ pub fn latest(channel: Channel) -> Result<Release> {
         .map_err(|e| Error::Net(format!("Could not read ota.txt: {e}")))?;
     if bytes.len() > 1024 { return Err(Error::Net("Invalid ota.txt: too large".into())); }
     let (_, m) = verified_asset(&bytes, &assets(&r))?;
-    pick(&r, &m, channel).ok_or_else(|| Error::Net("Invalid ota.txt image asset".into()))
+    let mut rel = pick(&r, &m, channel).ok_or_else(|| Error::Net("Invalid ota.txt image asset".into()))?;
+    rel.previous_seq = remember(channel, rel.seq)?;
+    Ok(rel)
+}
+
+fn history_dir(channel: Channel) -> Result<PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    }.ok_or_else(|| Error::Net("Cannot locate persistent release history".into()))?;
+    Ok(base.join("discfw-flasher").join("release-sequences").join(channel.name()))
+}
+
+pub fn highest(channel: Channel) -> Result<u64> {
+    let dir = history_dir(channel)?;
+    fs::create_dir_all(&dir)?;
+    let mut highest = 0;
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let value = name.to_str().and_then(|s| s.parse::<u64>().ok())
+            .ok_or_else(|| Error::Net("Invalid release sequence history".into()))?;
+        highest = highest.max(value);
+    }
+    Ok(highest)
+}
+
+fn remember(channel: Channel, seq: u64) -> Result<u64> {
+    let highest = highest(channel)?;
+    let dir = history_dir(channel)?;
+    let file = fs::OpenOptions::new().write(true).create_new(true).open(dir.join(seq.to_string()));
+    match file {
+        Ok(f) => f.sync_all()?,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {},
+        Err(e) => return Err(e.into()),
+    }
+    Ok(highest)
+}
+
+pub fn check_image(r: &Release, image: &crate::image::Image) -> Result<()> {
+    if image.seq != Some(r.seq) {
+        return Err(Error::Image("image release sequence does not match signed manifest".into()));
+    }
+    Ok(())
 }
 
 /// Downloads the image into the channel's cache folder and removes other discfw images there.
