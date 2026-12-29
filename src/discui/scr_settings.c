@@ -9,6 +9,7 @@
 #include <disc/settings.h>
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <ifaddrs.h>
 #include <netinet/in.h>
 #include <stdio.h>
@@ -745,12 +746,69 @@ static void zone_picked(int idx, void *ctx)
 	sysc_set("time.zone", zones[idx]);
 }
 
+#define MAX_SD_THEMES 64
+static char theme_ids[MAX_SD_THEMES + 3][36];
+static char theme_labels[MAX_SD_THEMES + 3][96];
+static const char *theme_items[MAX_SD_THEMES + 3];
+
+static void theme_picked(int idx, void *ctx)
+{
+	(void)ctx;
+	if (idx >= 0 && idx < MAX_SD_THEMES + 3 && theme_ids[idx][0])
+		sysc_set("ui.theme", theme_ids[idx]);
+}
+
+static void pick_theme(const struct set_def *d)
+{
+	char dir[1024], path[1100], norm[64], err[128];
+	struct sor_theme_tokens tokens;
+	struct dirent *entry;
+	DIR *dp;
+	int n = set_choice_count(d), cur = -1;
+
+	memset(theme_ids, 0, sizeof(theme_ids));
+	if (n > 3)
+		n = 3;
+	for (int i = 0; i < n; i++) {
+		set_choice(d, i, theme_ids[i], sizeof(theme_ids[i]));
+		set_choice_label(d, i, theme_labels[i], sizeof(theme_labels[i]));
+		snprintf(theme_labels[i], sizeof(theme_labels[i]), "%s", tr(theme_labels[i]));
+	}
+	if (snprintf(dir, sizeof(dir), "%s/.discfw/themes", disc_music_root()) < (int)sizeof(dir) && (dp = opendir(dir))) {
+		while (n < MAX_SD_THEMES + 3 && (entry = readdir(dp))) {
+			size_t len = strlen(entry->d_name);
+			if (len <= 6 || len > 38 || strcmp(entry->d_name + len - 6, ".theme"))
+				continue;
+			snprintf(theme_ids[n], sizeof(theme_ids[n]), "sd:%.*s", (int)(len - 6), entry->d_name);
+			if (set_normalize(d, theme_ids[n], norm, sizeof(norm)) ||
+			    snprintf(path, sizeof(path), "%s/%s", dir, entry->d_name) >= (int)sizeof(path) ||
+			    !sor_theme_file_load(path, &tokens, err, sizeof(err))) {
+				theme_ids[n][0] = 0;
+				continue;
+			}
+			snprintf(theme_labels[n], sizeof(theme_labels[n]), "%s (SD)", theme_ids[n] + 3);
+			n++;
+		}
+		closedir(dp);
+	}
+	for (int i = 0; i < n; i++) {
+		theme_items[i] = theme_labels[i];
+		if (!strcmp(theme_ids[i], set_get(d->key)))
+			cur = i;
+	}
+	ui_pick(tr("Theme"), theme_items, n, cur, theme_picked, NULL);
+}
+
 static void edit_setting(const struct set_def *d)
 {
 	char **labels;
 	lv_color_t *swatches = NULL;
 	int n, cur;
 
+	if (!strcmp(d->key, "ui.theme")) {
+		pick_theme(d);
+		return;
+	}
 	if (!strcmp(d->key, "time.zone")) {
 		load_zones();
 		cur = 0;
