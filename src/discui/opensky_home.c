@@ -20,12 +20,28 @@ static const struct {
 } items[] = {
 	{ "Library", LV_SYMBOL_AUDIO, &scr_library },
 	{ "Albums", LV_SYMBOL_DIRECTORY, NULL },
-	{ "Favorites", LV_SYMBOL_HEART, NULL },
+	{ "Favorites", LV_SYMBOL_OK, NULL },
 	{ "Playlists", LV_SYMBOL_FILE, &scr_playlists },
 	{ "Folders", LV_SYMBOL_DIRECTORY, &scr_folders },
-	{ "Connect", LV_SYMBOL_BLUETOOTH, &scr_mode },
+	{ "Connect", LV_SYMBOL_BLUETOOTH, NULL },
 	{ "Settings", LV_SYMBOL_SETTINGS, &scr_settings },
 };
+
+static void connect_pick(int idx, void *ctx)
+{
+	static const struct screen_ops *const screens[] = { &scr_mode, &scr_bt, &scr_beam, &scr_wifi };
+
+	(void)ctx;
+	if (idx >= 0 && idx < 4)
+		nav_push(screens[idx], NULL);
+}
+
+static void connect_open(void)
+{
+	const char *items[] = { tr("Audio source"), tr("Bluetooth"), tr("Beam"), tr("Wi-Fi") };
+
+	ui_menu(tr("Connect"), items, 4, connect_pick, NULL);
+}
 
 static void carousel_update(struct home *h)
 {
@@ -62,6 +78,8 @@ static void carousel_event(lv_event_t *e)
 	} else if (code == LV_EVENT_CLICKED && !h->moved) {
 		if (h->selected == 1 || h->selected == 2)
 			library_open_category(h->selected == 1);
+		else if (h->selected == 5)
+			connect_open();
 		else
 			nav_push(items[h->selected].screen, NULL);
 	}
@@ -214,11 +232,11 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_align(h->cover, LV_ALIGN_LEFT_MID, 7, 0);
 	h->title = ui_label(player, app.font.s, "");
 	lv_obj_set_width(h->title, 135);
-	lv_label_set_long_mode(h->title, LV_LABEL_LONG_DOT);
+	lv_label_set_long_mode(h->title, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
 	h->artist = ui_label(player, app.font.s, "");
 	lv_obj_set_width(h->artist, 112);
-	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_DOT);
+	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
 	h->format = ui_label(player, app.font.s, "");
 	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 175, 26);
