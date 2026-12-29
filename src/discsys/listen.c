@@ -1,6 +1,7 @@
 #include "discsys.h"
 
 #include <disc/paths.h>
+#include <disc/settings.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -33,13 +34,14 @@ static void finish(void)
 	time_t now = time(NULL);
 	struct tm current;
 	unsigned seconds = heard / G_USEC_PER_SEC;
-	bool counted = duration > 30 && seconds >= MIN(duration / 2, 240u);
+	bool enabled = set_get_bool("play.listen_recording");
+	bool counted = enabled && duration > 30 && seconds >= MIN(duration / 2, 240u);
 	char *dir, *path;
 	FILE *f;
 
 	if (counted)
 		listen_counted(track_uri, track_artist, track_album, track_title, duration, seconds);
-	if (seconds >= 5 && localtime_r(&started, &tm) && tm.tm_year + 1900 >= 2024 &&
+	if (enabled && seconds >= 5 && localtime_r(&started, &tm) && tm.tm_year + 1900 >= 2024 &&
 	    localtime_r(&now, &current) && current.tm_year + 1900 >= 2024 && library_mounted()) {
 		dir = g_build_filename(disc_music_root(), ".discfw", "listening", NULL);
 		if (!g_mkdir_with_parents(dir, 0755)) {
