@@ -109,11 +109,21 @@ static char *extract(const char *json, size_t len, bool *valid)
 static void save(const struct lyr_query *q, const char *text)
 {
 	char path[2048];
-	const char *dot;
+	const char *dot, *slash;
 	int fd;
 	FILE *f;
-	if (!q->path || q->image || !strrchr(q->path, '/') || !(dot = strrchr(q->path, '.')) || dot < strrchr(q->path, '/')) return;
-	if (snprintf(path, sizeof(path), "%.*s.lrc", (int)(dot - q->path), q->path) >= (int)sizeof(path)) return;
+	if (!q->path || !(slash = strrchr(q->path, '/'))) return;
+	if (q->image) {
+		char name[512];
+		size_t i;
+		for (i = 0; q->title[i] && i < sizeof(name) - 1; i++)
+			name[i] = q->title[i] == '/' || q->title[i] == '\\' ? '_' : q->title[i];
+		name[i] = 0;
+		if (!i || snprintf(path, sizeof(path), "%.*s/%s.lrc", (int)(slash - q->path), q->path, name) >= (int)sizeof(path)) return;
+	} else {
+		dot = strrchr(slash, '.');
+		if (!dot || snprintf(path, sizeof(path), "%.*s.lrc", (int)(dot - q->path), q->path) >= (int)sizeof(path)) return;
+	}
 	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
 	if (fd < 0) return;
 	f = fdopen(fd, "w");

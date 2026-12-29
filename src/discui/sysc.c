@@ -312,7 +312,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			ui_restart();
 		else if (!strcmp(key, "ui.rotation"))
 			disp_set_rotation(set_get_int(key));
-		else if (!strcmp(key, "lyrics.charset"))
+		else if (!strcmp(key, "lyrics.charset") || !strcmp(key, "lyrics.online"))
 			lyrics_invalidate();
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {

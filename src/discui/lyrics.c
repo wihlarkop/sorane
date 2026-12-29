@@ -18,6 +18,7 @@
 struct job {
 	char *uri, *path, *title, *artist, *albumartist, *album, *track, *root;
 	int id, force, prior;
+	unsigned serial;
 	bool flush, online;
 };
 
@@ -27,6 +28,7 @@ struct res {
 	bool ok;
 	struct lyr_found f;
 	unsigned age;
+	unsigned serial;
 };
 
 static pthread_t thread;
@@ -42,6 +44,7 @@ static unsigned age;
 static const struct res *current;
 static char current_uri[1024];
 static bool pending;
+static unsigned serial;
 
 static void job_free(struct job *j)
 {
@@ -173,6 +176,7 @@ static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, st
 	}
 	memset(r, 0, sizeof(*r));
 	r->uri = strdup(j->uri);
+	r->serial = j->serial;
 	r->ok = q.path && lyrics_find(cx, &q, &r->f);
 	if (!r->ok && j->online)
 		r->ok = lyrics_online(&q, &r->f);
@@ -256,7 +260,7 @@ void lyrics_poll(void)
 	*victim = *r;
 	victim->age = ++age;
 	free(r);
-	if (!strcmp(victim->uri, current_uri))
+	if (victim->serial == serial && !strcmp(victim->uri, current_uri))
 		set_current(victim);
 }
 
@@ -280,6 +284,7 @@ static void post(const struct song *s, bool flush)
 	j->prior = cs_prior(hint);
 	j->flush = flush;
 	j->online = set_get_bool("lyrics.online");
+	j->serial = serial;
 	pthread_mutex_lock(&mu);
 	if (job)
 		j->flush |= job->flush;
@@ -294,6 +299,7 @@ void lyrics_request(const struct song *s)
 	bool flush = flush_pending;
 
 	if (!s->uri[0] || app.safe_mode || (strstr(s->uri, "://") && strncmp(s->uri, "file://", 7))) {
+		serial++;
 		current_uri[0] = 0;
 		if (current || pending)
 			set_current(NULL);
@@ -301,6 +307,7 @@ void lyrics_request(const struct song *s)
 	}
 	if (!flush && !strcmp(s->uri, current_uri) && (current || pending))
 		return;
+	serial++;
 	snprintf(current_uri, sizeof(current_uri), "%s", s->uri);
 	flush_pending = false;
 	for (int i = 0; i < CACHE && !flush; i++)
