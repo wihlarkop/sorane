@@ -3,6 +3,7 @@
 #include "mpdc.h"
 
 #include <disc/settings.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -189,14 +190,14 @@ static void deleted(lv_event_t *e)
 lv_obj_t *opensky_home_create(void)
 {
 	lv_obj_t *scr = ui_screen("", NULL);
-	lv_obj_t *carousel, *player, *button;
+	lv_obj_t *carousel, *player, *button, *cover_box, *focus;
 	struct home *h = calloc(1, sizeof(*h));
 
 	opensky_sky_create(scr);
-	h->clock = ui_label(scr, app.font.clock, "");
-	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 46);
+	h->clock = ui_label(scr, app.font.big, "");
+	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 43);
 	h->date = ui_label(scr, app.font.s, "");
-	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 108);
+	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 99);
 	carousel = lv_obj_create(scr);
 	lv_obj_remove_style_all(carousel);
 	lv_obj_set_size(carousel, 300, 115);
@@ -204,6 +205,14 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_set_clickable(carousel, true);
 	lv_obj_set_scrollable(carousel, false);
 	lv_obj_add_event_cb(carousel, carousel_event, LV_EVENT_ALL, h);
+	focus = lv_obj_create(carousel);
+	lv_obj_remove_style_all(focus);
+	lv_obj_set_size(focus, 80, 91);
+	lv_obj_align(focus, LV_ALIGN_TOP_MID, 0, 0);
+	lv_obj_set_style_bg_color(focus, ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(focus, LV_OPA_50, 0);
+	lv_obj_set_style_radius(focus, 18, 0);
+	lv_obj_set_clickable(focus, false);
 	for (int i = 0; i < 3; i++) {
 		h->icons[i] = ui_label(carousel, i == 1 ? app.font.icon_big : app.font.icon, "");
 		lv_obj_align(h->icons[i], LV_ALIGN_TOP_MID, (i - 1) * 94, i == 1 ? 0 : 10);
@@ -228,18 +237,25 @@ lv_obj_t *opensky_home_create(void)
 	discui_opensky_style_card(player);
 	lv_obj_set_style_pad_all(player, 0, 0);
 	lv_obj_add_event_cb(player, player_event, LV_EVENT_ALL, h);
-	h->cover = lv_image_create(player);
-	lv_obj_align(h->cover, LV_ALIGN_LEFT_MID, 7, 0);
+	cover_box = lv_obj_create(player);
+	lv_obj_remove_style_all(cover_box);
+	lv_obj_set_size(cover_box, 48, 48);
+	lv_obj_align(cover_box, LV_ALIGN_LEFT_MID, 7, 0);
+	lv_obj_set_scrollable(cover_box, false);
+	h->cover = lv_image_create(cover_box);
+	lv_obj_center(h->cover);
 	h->title = ui_label(player, app.font.s, "");
-	lv_obj_set_width(h->title, 135);
+	lv_obj_set_size(h->title, 135, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->title, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->title, LV_ALIGN_TOP_LEFT, 62, 7);
 	h->artist = ui_label(player, app.font.s, "");
-	lv_obj_set_width(h->artist, 112);
+	lv_obj_set_size(h->artist, 94, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(h->artist, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(h->artist, LV_ALIGN_TOP_LEFT, 62, 26);
 	h->format = ui_label(player, app.font.s, "");
-	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 175, 26);
+	lv_obj_set_size(h->format, 38, lv_font_get_line_height(app.font.s));
+	lv_label_set_long_mode(h->format, LV_LABEL_LONG_MODE_DOTS);
+	lv_obj_align(h->format, LV_ALIGN_TOP_LEFT, 160, 26);
 	h->progress = lv_bar_create(player);
 	lv_obj_set_size(h->progress, 132, 3);
 	lv_obj_align(h->progress, LV_ALIGN_BOTTOM_LEFT, 62, -8);
