@@ -92,6 +92,39 @@ static void control(lv_event_t *e)
 	}
 }
 
+static void icon_piece(lv_obj_t *button, int x, int y, int w, int h, int radius)
+{
+	lv_obj_t *piece = lv_obj_create(button);
+
+	lv_obj_remove_style_all(piece);
+	lv_obj_set_size(piece, w, h);
+	lv_obj_align(piece, LV_ALIGN_CENTER, x, y);
+	lv_obj_set_style_radius(piece, radius, 0);
+	lv_obj_set_style_bg_color(piece, ui_color_on_accent(), 0);
+	lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(piece, false);
+}
+
+static lv_obj_t *side_button(lv_obj_t *parent, bool queue, lv_event_cb_t cb)
+{
+	lv_obj_t *b = ui_round_button(parent, "", 40, cb, NULL);
+
+	lv_obj_set_style_pad_all(b, 0, 0);
+	lv_obj_set_ext_click_area(b, 2);
+	if (queue) {
+		static const int widths[] = { 1, 2, 3, 4, 3, 2, 1 };
+		for (int i = 0; i < 3; i++)
+			icon_piece(b, 4, -7 + i * 7, 14, 2, 1);
+		for (int i = 0; i < 7; i++)
+			icon_piece(b, -10 + widths[i] / 2, -10 + i, widths[i], 1, 0);
+	} else {
+		for (int y = -1; y <= 1; y += 2)
+			for (int x = -1; x <= 1; x += 2)
+				icon_piece(b, x * 6, y * 6, 8, 8, 2);
+	}
+	return b;
+}
+
 static void update(uint32_t evs, void *ctx)
 {
 	struct sky_np *n = ctx;
@@ -196,9 +229,9 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, 258);
-	b = ui_round_button(n->scr, LV_SYMBOL_LIST, 44, opensky_np_queue, NULL);
+	b = side_button(n->scr, true, opensky_np_queue);
 	lv_obj_align(b, LV_ALIGN_CENTER, -125, -30);
-	b = ui_round_button(n->scr, LV_SYMBOL_BARS, 44, opensky_np_menu, NULL);
+	b = side_button(n->scr, false, opensky_np_menu);
 	lv_obj_align(b, LV_ALIGN_CENTER, 125, -30);
 	b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, -55, 286);
