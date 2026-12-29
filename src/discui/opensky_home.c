@@ -223,17 +223,17 @@ lv_obj_t *opensky_home_create(void)
 	h->clock = ui_label(scr, app.font.big, "");
 	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 	h->date = ui_label(scr, app.font.s, "");
-	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 105);
+	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 111);
 	carousel = lv_obj_create(scr);
 	lv_obj_remove_style_all(carousel);
-	lv_obj_set_size(carousel, 300, 106);
-	lv_obj_align(carousel, LV_ALIGN_TOP_MID, 0, 121);
+	lv_obj_set_size(carousel, 300, 96);
+	lv_obj_align(carousel, LV_ALIGN_TOP_MID, 0, 133);
 	lv_obj_set_clickable(carousel, true);
 	lv_obj_set_scrollable(carousel, false);
 	lv_obj_add_event_cb(carousel, carousel_event, LV_EVENT_ALL, h);
 	focus = lv_obj_create(carousel);
 	lv_obj_remove_style_all(focus);
-	lv_obj_set_size(focus, 84, 84);
+	lv_obj_set_size(focus, 84, 76);
 	lv_obj_align(focus, LV_ALIGN_TOP_MID, 0, 0);
 	lv_obj_set_style_bg_color(focus, ui_theme_is_dark() ? ui_color_text() : ui_color_surface(), 0);
 	lv_obj_set_style_bg_opa(focus, ui_theme_is_dark() ? LV_OPA_20 : LV_OPA_80, 0);
@@ -247,7 +247,7 @@ lv_obj_t *opensky_home_create(void)
 		lv_obj_set_width(h->labels[i], 84);
 		lv_label_set_long_mode(h->labels[i], LV_LABEL_LONG_MODE_DOTS);
 		lv_obj_set_style_text_align(h->labels[i], LV_TEXT_ALIGN_CENTER, 0);
-		lv_obj_align(h->labels[i], LV_ALIGN_TOP_MID, (i - 1) * 94, 64);
+		lv_obj_align(h->labels[i], LV_ALIGN_TOP_MID, (i - 1) * 94, 57);
 		lv_obj_set_style_text_color(h->labels[i], i == 1 ? ui_color_text() : ui_color_muted(), 0);
 	}
 	for (int i = 0; i < 7; i++) {
