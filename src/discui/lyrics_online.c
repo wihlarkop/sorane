@@ -4,6 +4,7 @@
 #include "jsmn.h"
 #include <curl/curl.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@
 #define LIMIT (256 * 1024)
 
 struct response { char *data; size_t len; };
-struct miss { char *artist, *title; struct miss *next; };
+struct miss { char *artist, *title; unsigned duration_ms; struct miss *next; };
 static struct miss *misses;
 
 static size_t receive(char *data, size_t size, size_t count, void *arg)
@@ -81,29 +82,51 @@ bad:
 	return NULL;
 }
 
-static char *extract(const char *json, size_t len, bool *valid)
+static char *extract(const char *json, size_t len, unsigned duration_ms, bool *valid, bool *matched)
 {
 	jsmn_parser p;
 	jsmntok_t tok[2048];
-	int n;
-	char *plain = NULL, *sync = NULL;
+	int n, best = -1, fallback = -1;
+	double best_diff = 0;
+	bool best_sync = false;
 	jsmn_init(&p);
 	n = jsmn_parse(&p, json, len, tok, 2048);
 	if (n < 1 || tok[0].type != JSMN_ARRAY) return NULL;
 	*valid = true;
-	if (n < 2 || tok[1].type != JSMN_OBJECT) return NULL;
-	for (int i = 2; i + 1 < n && tok[i].start < tok[1].end;) {
-		jsmntok_t *k = &tok[i], *v = &tok[i + 1];
-		int end = v->end;
-		if (k->type != JSMN_STRING) { *valid = false; break; }
-		if (v->type == JSMN_STRING && k->end - k->start == 12 && !strncmp(json + k->start, "syncedLyrics", 12)) sync = decode(json, v);
-		if (v->type == JSMN_STRING && k->end - k->start == 11 && !strncmp(json + k->start, "plainLyrics", 11)) plain = decode(json, v);
-		i += 2;
+	for (int i = 1; i < n;) {
+		int end = tok[i].end, plain = -1, sync = -1;
+		double seconds = -1;
+		if (tok[i].type != JSMN_OBJECT) { *valid = false; return NULL; }
+		for (int j = i + 1; j + 1 < n && tok[j].start < end;) {
+			jsmntok_t *k = &tok[j], *v = &tok[j + 1];
+			int value_end = v->end;
+			if (k->type != JSMN_STRING) { *valid = false; return NULL; }
+			if (v->type == JSMN_STRING && v->end > v->start) {
+				if (k->end - k->start == 12 && !strncmp(json + k->start, "syncedLyrics", 12)) sync = j + 1;
+				if (k->end - k->start == 11 && !strncmp(json + k->start, "plainLyrics", 11)) plain = j + 1;
+			} else if (v->type == JSMN_PRIMITIVE && k->end - k->start == 8 && !strncmp(json + k->start, "duration", 8)) {
+				char *tail;
+				seconds = strtod(json + v->start, &tail);
+				if (tail != json + v->end || !isfinite(seconds) || seconds <= 0) seconds = -1;
+			}
+			j += 2;
+			while (j < n && tok[j].start < value_end) j++;
+		}
+		if (fallback < 0 && plain >= 0) fallback = plain;
+		if (duration_ms && seconds > 0 && (sync >= 0 || plain >= 0)) {
+			double diff = fabs(seconds * 1000.0 - duration_ms);
+			bool synced = sync >= 0;
+			if (diff <= 3000 && (best < 0 || (synced && !best_sync) || (synced == best_sync && diff < best_diff))) {
+				best = synced ? sync : plain;
+				best_sync = synced;
+				best_diff = diff;
+			}
+		}
+		i++;
 		while (i < n && tok[i].start < end) i++;
 	}
-	if (sync && *sync) { free(plain); return sync; }
-	free(sync);
-	return plain;
+	*matched = best >= 0;
+	return best >= 0 ? decode(json, &tok[best]) : fallback >= 0 ? decode(json, &tok[fallback]) : NULL;
 }
 
 static void save(const struct lyr_query *q, const char *text)
@@ -141,10 +164,10 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
 	struct miss *m;
 	CURLcode rc;
 	long status = 0;
-	bool valid = false, ok = false;
+	bool valid = false, matched = false, ok = false;
 	if (!q->artist || !*q->artist || !q->title || !*q->title) return false;
 	for (m = misses; m; m = m->next)
-		if (!strcmp(m->artist, q->artist) && !strcmp(m->title, q->title)) return false;
+		if (m->duration_ms == q->duration_ms && !strcmp(m->artist, q->artist) && !strcmp(m->title, q->title)) return false;
 	c = curl_easy_init();
 	if (!c) return false;
 	a = curl_easy_escape(c, q->artist, 0);
@@ -159,16 +182,17 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
 	rc = curl_easy_perform(c);
 	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
 	if (rc != CURLE_OK || status != 200 || !r.data) goto done;
-	text = extract(r.data, r.len, &valid);
+	text = extract(r.data, r.len, q->duration_ms, &valid, &matched);
 	if (text && *text && lrc_parse(text, &out->l)) {
+		if (!matched) out->l.synced = false;
 		snprintf(out->src, sizeof(out->src), "lrclib.net");
 		snprintf(out->cs, sizeof(out->cs), "UTF-8");
-		save(q, text);
+		if (matched) save(q, text);
 		ok = true;
 	} else if (valid && (!text || !*text)) {
 		m = calloc(1, sizeof(*m));
 		if (m) {
-			m->artist = strdup(q->artist); m->title = strdup(q->title);
+			m->artist = strdup(q->artist); m->title = strdup(q->title); m->duration_ms = q->duration_ms;
 			if (m->artist && m->title) { m->next = misses; misses = m; }
 			else { free(m->artist); free(m->title); free(m); }
 		}

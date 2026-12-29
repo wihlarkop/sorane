@@ -18,6 +18,7 @@
 struct job {
 	char *uri, *path, *title, *artist, *albumartist, *album, *track, *root;
 	int id, force, prior;
+	unsigned duration_ms;
 	unsigned serial;
 	bool flush, online;
 };
@@ -174,6 +175,7 @@ static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, st
 		real = strdup(buf);
 		q.path = real;
 	}
+	q.duration_ms = q.image ? (q.end_ms > q.start_ms ? q.end_ms - q.start_ms : 0) : j->duration_ms;
 	memset(r, 0, sizeof(*r));
 	r->uri = strdup(j->uri);
 	r->serial = j->serial;
@@ -285,6 +287,7 @@ static void post(const struct song *s, bool flush)
 	j->track = strdup(s->track);
 	j->root = strdup(disc_music_root());
 	j->id = s->id;
+	j->duration_ms = s->duration_ms;
 	j->force = cs && strcmp(cs, "auto") ? cs_by_name(cs) : CS_NONE;
 	j->prior = cs_prior(hint);
 	j->flush = flush;

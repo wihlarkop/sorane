@@ -4,7 +4,7 @@
 struct lyr_query {
 	const char *path, *title, *artist, *albumartist, *album, *track, *root;
 	int force, prior, cue_track;
-	unsigned start_ms, end_ms;
+	unsigned start_ms, end_ms, duration_ms;
 	bool image, prefer_file;
 };
 
