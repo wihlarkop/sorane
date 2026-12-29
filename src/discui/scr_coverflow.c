@@ -10,25 +10,57 @@
 #define PAGE 16
 #define STEP 14
 #define PITCH 170
+#define LIST_LIMIT (8 * 1024 * 1024)
+
+struct album_index { size_t name, artist; };
 
 struct flow {
 	lv_obj_t *scr, *strip, *title, *artist, *card[PAGE], *img[PAGE], *initial[PAGE];
 	struct albums albums;
+	char *names;
+	struct album_index *list;
+	size_t used, capacity, list_capacity;
 	int offset, total, index, slot[5];
 	bool updating, needs_thumbnails;
 	void (*selected)(void *, const char *, const char *);
 	void *ctx;
 };
 
-static int page(struct flow *f, int offset)
+static bool append_album(struct flow *f, const char *name, const char *artist)
+{
+	size_t a = strlen(name) + 1, b = strlen(artist) + 1, need = f->used + a + b;
+	if (need > LIST_LIMIT || need < f->used)
+		return false;
+	if (need > f->capacity) {
+		size_t cap = f->capacity ? f->capacity : 1024;
+		while (cap < need) cap *= 2;
+		char *p = realloc(f->names, cap);
+		if (!p) return false;
+		f->names = p;
+		f->capacity = cap;
+	}
+	if ((size_t)f->total == f->list_capacity) {
+		size_t cap = f->list_capacity ? f->list_capacity * 2 : 64;
+		if (cap > LIST_LIMIT / sizeof(*f->list)) return false;
+		struct album_index *p = realloc(f->list, cap * sizeof(*p));
+		if (!p) return false;
+		f->list = p;
+		f->list_capacity = cap;
+	}
+	f->list[f->total++] = (struct album_index){ f->used, f->used + a };
+	memcpy(f->names + f->used, name, a);
+	memcpy(f->names + f->used + a, artist, b);
+	f->used = need;
+	return true;
+}
+
+static int read_albums(struct flow *f)
 {
 	struct mpd_connection *c = mpdc();
 	struct mpd_pair *p;
 	char artist[512] = "";
-	int count = 0;
 	bool ok = true;
 
-	albums_free(&f->albums);
 	if (!c || !mpd_search_db_tags(c, MPD_TAG_ALBUM) ||
 	    !mpd_search_add_group_tag(c, MPD_TAG_ALBUM_ARTIST) || !mpd_search_commit(c)) {
 		mpdc_check("list");
@@ -38,33 +70,27 @@ static int page(struct flow *f, int offset)
 		if (!strcasecmp(p->name, "AlbumArtist")) {
 			snprintf(artist, sizeof(artist), "%s", p->value);
 		} else if (!strcasecmp(p->name, "Album") && p->value[0]) {
-			if (count >= offset && count < offset + PAGE) {
-				struct album *v = realloc(f->albums.v, (f->albums.n + 1) * sizeof(*v));
-				if (!v) {
-					ok = false;
-				} else {
-					f->albums.v = v;
-					char *name = strdup(p->value), *a = strdup(artist);
-					if (!name || !a) {
-						free(name);
-						free(a);
-						ok = false;
-					} else {
-						v[f->albums.n++] = (struct album){ name, a, 0 };
-					}
-				}
-			}
-			count++;
+			if (ok && !append_album(f, p->value, artist))
+				ok = false;
 		}
 		mpd_return_pair(c, p);
 	}
 	if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS || !ok) {
 		mpdc_check("list");
-		albums_free(&f->albums);
 		return -1;
 	}
+	return 0;
+}
+
+static int page(struct flow *f, int offset)
+{
+	f->albums.n = f->total - offset;
+	if (f->albums.n > PAGE) f->albums.n = PAGE;
+	for (int i = 0; i < f->albums.n; i++) {
+		struct album_index *a = &f->list[offset + i];
+		f->albums.v[i] = (struct album){ f->names + a->name, f->names + a->artist, 0 };
+	}
 	f->offset = offset;
-	f->total = count;
 	return f->albums.n;
 }
 
@@ -251,7 +277,9 @@ static void deleted(lv_event_t *e)
 {
 	struct flow *f = lv_event_get_user_data(e);
 	cover_thumbs_clear();
-	albums_free(&f->albums);
+	free(f->albums.v);
+	free(f->names);
+	free(f->list);
 	free(f);
 }
 
@@ -266,6 +294,11 @@ static lv_obj_t *create(void *arg)
 	struct flow *f = calloc(1, sizeof(*f));
 	if (!f)
 		return NULL;
+	f->albums.v = calloc(PAGE, sizeof(*f->albums.v));
+	if (!f->albums.v) {
+		free(f);
+		return NULL;
+	}
 	f->selected = args->selected;
 	f->ctx = args->ctx;
 	f->scr = ui_screen("Cover Flow", NULL);
@@ -296,7 +329,11 @@ static lv_obj_t *create(void *arg)
 	lv_obj_align(f->artist, LV_ALIGN_TOP_MID, 0, 302);
 	lv_obj_add_event_cb(f->scr, deleted, LV_EVENT_DELETE, f);
 	app_listen(f->scr, EV_COVER, cover_event, f);
-	rebuild(f, 0, 0);
+	if (read_albums(f) < 0) {
+		lv_label_set_text(f->title, "Could not load albums");
+	} else {
+		rebuild(f, 0, 0);
+	}
 	return f->scr;
 }
 
