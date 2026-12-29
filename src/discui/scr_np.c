@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+lv_obj_t *opensky_np_create(void);
+
 #define RING 350
 #define COVER 172
 #define VINYL 180
@@ -427,7 +429,7 @@ static void menu_picked(int idx, void *ctx)
 	case 8:
 		if (app.mpd.cur.uri[0])
 			favs_toggle(app.mpd.cur.uri);
-		if (nav_top() == &scr_np)
+		if (nav_top() == &scr_np && !ui_theme_is_opensky())
 			update_heart(lv_obj_get_user_data(lv_screen_active()));
 		break;
 	case 9:
@@ -452,6 +454,10 @@ static void open_queue(lv_event_t *e)
 	nav_push(&scr_queue, NULL);
 }
 
+void opensky_np_menu(lv_event_t *e) { open_menu(e); }
+void opensky_np_queue(lv_event_t *e) { open_queue(e); }
+void opensky_np_info(void) { song_info(); }
+
 static void on_delete(lv_event_t *e)
 {
 	struct np *n = lv_event_get_user_data(e);
@@ -463,6 +469,8 @@ static void on_delete(lv_event_t *e)
 
 static lv_obj_t *create(void *arg)
 {
+	if (ui_theme_is_opensky())
+		return opensky_np_create();
 	struct np *n = calloc(1, sizeof(*n));
 	const struct sor_theme_tokens *t = discui_opensky_tokens();
 	lv_obj_t *row, *b, *bp, *bn;
@@ -594,6 +602,8 @@ static lv_obj_t *create(void *arg)
 
 static void shown(lv_obj_t *scr)
 {
+	if (ui_theme_is_opensky())
+		return;
 	struct np *n = lv_obj_get_user_data(scr);
 	update_state(n);
 }
