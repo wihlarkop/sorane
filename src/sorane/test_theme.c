@@ -18,8 +18,8 @@ static void test_presets_and_accents(void)
 	const struct sor_theme_tokens *osd;
 	struct sor_theme_tokens copy;
 
-	assert(sor_theme_preset_count() == 17);
-	assert(sor_theme_preset_at(17) == NULL);
+	assert(sor_theme_preset_count() == 3);
+	assert(sor_theme_preset_at(3) == NULL);
 	assert(sor_theme_preset_find(NULL) == NULL);
 	assert(sor_theme_preset_find("") == NULL);
 	assert(sor_theme_preset_find("nonexistent") == NULL);
@@ -30,14 +30,7 @@ static void test_presets_and_accents(void)
 	assert(dfw && dfw->is_dark && dfw->bg == 0x000000 && dfw->bg_grad_top == 0x000000);
 	assert(osl && !osl->is_dark && osl->bg_grad_top != osl->bg);
 	assert(osd && osd->is_dark && osd->bg_grad_top != osd->bg);
-	assert(sor_theme_preset_find("something-dark") && sor_theme_preset_find("something-dark")->is_dark);
-	assert(sor_theme_preset_find("something-light") && !sor_theme_preset_find("something-light")->is_dark);
-	assert(sor_theme_preset_find("hifi-dark") && sor_theme_preset_find("hifi-light"));
-	assert(sor_theme_preset_find("terminal-dark") && sor_theme_preset_find("terminal-light"));
-	assert(sor_theme_preset_find("bauhaus-dark") && sor_theme_preset_find("bauhaus-light"));
-	assert(sor_theme_preset_find("blueprint-dark") && sor_theme_preset_find("blueprint-light"));
-	assert(sor_theme_preset_find("stone-dark") && sor_theme_preset_find("stone-light"));
-	assert(sor_theme_preset_find("zine-dark") && sor_theme_preset_find("zine-light"));
+
 
 	/* Only Open Sky presets carry a vertical gradient. */
 	for (size_t i = 0; i < sor_theme_preset_count(); i++) {

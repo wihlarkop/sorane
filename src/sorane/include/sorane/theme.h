@@ -87,7 +87,7 @@ struct sor_theme_accent {
 	uint32_t rgb24;
 };
 
-/* Built-in theme presets (discfw-dark, Open Sky, and legacy diskOS presets). */
+/* Built-in theme presets (discfw-dark and Open Sky). */
 size_t sor_theme_preset_count(void);
 const struct sor_theme_tokens *sor_theme_preset_at(size_t index);
 const struct sor_theme_tokens *sor_theme_preset_find(const char *id);
