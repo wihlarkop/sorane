@@ -772,7 +772,12 @@ static void pick_theme(const struct set_def *d)
 	for (int i = 0; i < n; i++) {
 		set_choice(d, i, theme_ids[i], sizeof(theme_ids[i]));
 		set_choice_label(d, i, theme_labels[i], sizeof(theme_labels[i]));
-		snprintf(theme_labels[i], sizeof(theme_labels[i]), "%s", tr(theme_labels[i]));
+		const char *label = tr(theme_labels[i]);
+		if (label != theme_labels[i]) {
+			char translated[96];
+			snprintf(translated, sizeof(translated), "%s", label);
+			memcpy(theme_labels[i], translated, strlen(translated) + 1);
+		}
 	}
 	if (snprintf(dir, sizeof(dir), "%s/.discfw/themes", disc_music_root()) < (int)sizeof(dir) && (dp = opendir(dir))) {
 		while (n < MAX_SD_THEMES + 3 && (entry = readdir(dp))) {
