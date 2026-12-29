@@ -53,13 +53,16 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	struct sor_theme_tokens file_tokens;
 	char path[1024], err[128], norm[64];
 	bool ok = true;
+	bool automatic = id && !strcmp(id, "opensky");
+	int sky_hour = 12;
 
 	base = NULL;
-	if (id && !strcmp(id, "opensky")) {
+	if (automatic) {
 		time_t now = time(NULL);
 		struct tm *tm = localtime(&now);
-		id = tm && tm->tm_year + 1900 >= 2024 &&
-			(tm->tm_hour < 6 || tm->tm_hour >= 18) ?
+		if (tm && tm->tm_year + 1900 >= 2024)
+			sky_hour = tm->tm_hour;
+		id = (sky_hour < 6 || sky_hour >= 18) ?
 			"opensky-dark" : "opensky-light";
 	}
 	if (id && !strncmp(id, "sd:", 3)) {
@@ -84,6 +87,15 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		return false;
 
 	active_tokens = *base;
+	if (automatic) {
+		static const uint32_t top[] = { 0xF8C9A4, 0xB4DFF4, 0x44305C, 0x091932 };
+		static const uint32_t bottom[] = { 0xFFF1DC, 0xF3FAFF, 0x69435F, 0x193C59 };
+		int phase = sky_hour < 6 ? 3 : sky_hour < 9 ? 0 : sky_hour < 18 ? 1 : sky_hour < 21 ? 2 : 3;
+		active_tokens.bg_grad_top = top[phase];
+		active_tokens.bg = bottom[phase];
+		active_tokens.text_muted = active_tokens.text_primary;
+		active_tokens.text_faint = active_tokens.text_primary;
+	}
 	preset_native_accent = base->accent;
 	active_ready = true;
 
