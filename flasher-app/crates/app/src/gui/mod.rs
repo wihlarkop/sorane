@@ -69,6 +69,7 @@ struct Flasher {
     channel: Channel,
     latest: Option<(Image, String)>,
     file: Option<Image>,
+    unverified_confirmed: bool,
     stock_zip: Option<PathBuf>,
     note: Option<(String, Tone)>,
     busy: bool,
@@ -104,6 +105,7 @@ impl Flasher {
             channel: Channel::Stable,
             latest: None,
             file: None,
+            unverified_confirmed: false,
             stock_zip: None,
             note: None,
             busy: false,
@@ -214,6 +216,7 @@ impl Flasher {
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
         self.note = None;
+        self.unverified_confirmed = false;
     }
 
     fn choose(&mut self, action: Action) {
@@ -307,6 +310,7 @@ impl Flasher {
     }
 
     fn open_image(&mut self, path: PathBuf) {
+        self.unverified_confirmed = false;
         self.busy = true;
         let shared = self.shared.clone();
         std::thread::spawn(move || {
@@ -349,6 +353,9 @@ impl Flasher {
     }
 
     fn start(&mut self) {
+        if self.action != Action::Restore && self.source == Source::File && !self.unverified_confirmed {
+            return;
+        }
         let ready = match self.action {
             Action::Update => self.ports.len() == 1,
             _ => self.maskrom == 1,
@@ -418,6 +425,7 @@ impl Flasher {
         ui.set_zip_path(self.stock_zip.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
         ui.set_latest_image(image_info(self.latest.as_ref().map(|(img, rel)| (img, rel.as_str()))));
         ui.set_file_image(image_info(self.file.as_ref().map(|img| (img, ""))));
+        ui.set_unverified_confirmed(self.unverified_confirmed);
         ui.set_fetching(self.fetching.is_some());
         ui.set_busy(self.busy);
         ui.set_can_next(self.can_next());
@@ -607,6 +615,15 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_pick_image(pick_file(&ui, &app, false));
     ui.on_pick_zip(pick_file(&ui, &app, true));
     ui.on_start(handler(&ui, &app, Flasher::start));
+    ui.on_confirm_unverified({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.unverified_confirmed = checked;
+            fl.sync(&ui);
+        }
+    });
     ui.on_cancel(handler(&ui, &app, |fl| {
         if let Some(r) = &fl.reporter {
             r.cancel();
