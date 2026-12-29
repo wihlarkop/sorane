@@ -54,14 +54,17 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	char path[1024], err[128], norm[64];
 	bool ok = true;
 	bool automatic = id && !strcmp(id, "opensky");
+	bool sky = automatic || (id && (!strcmp(id, "opensky-light") || !strcmp(id, "opensky-dark")));
 	int sky_hour = 12;
 
 	base = NULL;
-	if (automatic) {
+	if (sky) {
 		time_t now = time(NULL);
 		struct tm *tm = localtime(&now);
 		if (tm && tm->tm_year + 1900 >= 2024)
 			sky_hour = tm->tm_hour;
+	}
+	if (automatic) {
 		id = (sky_hour < 6 || sky_hour >= 18) ?
 			"opensky-dark" : "opensky-light";
 	}
@@ -87,12 +90,19 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		return false;
 
 	active_tokens = *base;
-	if (automatic) {
-		static const uint32_t top[] = { 0xF8C9A4, 0xB4DFF4, 0x44305C, 0x091932 };
-		static const uint32_t bottom[] = { 0xFFF1DC, 0xF3FAFF, 0x69435F, 0x193C59 };
+	if (sky) {
+		static const uint32_t top[2][4] = {
+			{ 0xF8C9A4, 0xB4DFF4, 0xDAC3CB, 0xB4C9DE },
+			{ 0x58445B, 0x16395D, 0x44305C, 0x091932 },
+		};
+		static const uint32_t bottom[2][4] = {
+			{ 0xFFF1DC, 0xF3FAFF, 0xF2C4A9, 0xD6E8F1 },
+			{ 0x6B4A50, 0x275175, 0x69435F, 0x193C59 },
+		};
 		int phase = sky_hour < 6 ? 3 : sky_hour < 9 ? 0 : sky_hour < 18 ? 1 : sky_hour < 21 ? 2 : 3;
-		active_tokens.bg_grad_top = top[phase];
-		active_tokens.bg = bottom[phase];
+		int dark = active_tokens.is_dark ? 1 : 0;
+		active_tokens.bg_grad_top = top[dark][phase];
+		active_tokens.bg = bottom[dark][phase];
 		active_tokens.text_muted = active_tokens.text_primary;
 		active_tokens.text_faint = active_tokens.text_primary;
 	}
