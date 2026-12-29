@@ -92,6 +92,10 @@ size_t sor_theme_preset_count(void);
 const struct sor_theme_tokens *sor_theme_preset_at(size_t index);
 const struct sor_theme_tokens *sor_theme_preset_find(const char *id);
 
+/* Load a bounded theme file; on failure, out is unchanged and err explains why. */
+bool sor_theme_file_load(const char *path, struct sor_theme_tokens *out,
+			 char *err, size_t errlen);
+
 /* Built-in discui-compatible accents (9 entries). */
 size_t sor_theme_accent_count(void);
 const struct sor_theme_accent *sor_theme_accent_at(size_t index);

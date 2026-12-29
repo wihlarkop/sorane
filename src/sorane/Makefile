@@ -17,6 +17,7 @@ CORE_SRCS := \
 	m3u_export.c \
 	membudget.c \
 	theme.c \
+	theme_file.c \
 	ota_manifest.c \
 	dts_detect.c \
 	i18n.c \
