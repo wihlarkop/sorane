@@ -19,7 +19,8 @@ static lv_obj_t *sky_shape(lv_obj_t *parent, int x, int y, int size, unsigned co
 {
 	lv_obj_t *o = lv_obj_create(parent);
 	lv_obj_remove_style_all(o);
-	lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+	lv_obj_set_clickable(o, false);
+	lv_obj_set_scrollable(o, false);
 	lv_obj_set_pos(o, x, y);
 	lv_obj_set_size(o, size, size);
 	lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
@@ -45,18 +46,15 @@ static void sky_update(struct sky *s)
 	lv_obj_set_style_bg_color(s->root, ui_color_sky(top[phase]), 0);
 	lv_obj_set_style_bg_grad_color(s->root, ui_color_sky(bottom[phase]), 0);
 	for (int i = 0; i < 5; i++) {
-		if (phase == 3)
-			lv_obj_remove_flag(s->stars[i], LV_OBJ_FLAG_HIDDEN);
-		else
-			lv_obj_add_flag(s->stars[i], LV_OBJ_FLAG_HIDDEN);
+		lv_obj_set_hidden(s->stars[i], phase != 3);
 	}
 	if (!valid) {
-		lv_obj_add_flag(s->orb, LV_OBJ_FLAG_HIDDEN);
+		lv_obj_set_hidden(s->orb, true);
 	} else {
-		double angle = ((hour * 60 + tm->tm_min) / 1440.0) * 6.283185307179586 - 1.570796326794897;
+		double angle = ((hour * 60 + tm->tm_min) / 1440.0) * 6.283185307179586 + 1.570796326794897;
 		lv_obj_set_pos(s->orb, 174 + (int)(166 * cos(angle)), 174 + (int)(166 * sin(angle)));
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
-		lv_obj_remove_flag(s->orb, LV_OBJ_FLAG_HIDDEN);
+		lv_obj_set_hidden(s->orb, false);
 	}
 }
 
@@ -82,7 +80,8 @@ void opensky_sky_create(lv_obj_t *screen)
 		return;
 	s->root = lv_obj_create(screen);
 	lv_obj_remove_style_all(s->root);
-	lv_obj_remove_flag(s->root, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+	lv_obj_set_clickable(s->root, false);
+	lv_obj_set_scrollable(s->root, false);
 	lv_obj_set_pos(s->root, 0, 0);
 	lv_obj_set_size(s->root, 360, 360);
 	lv_obj_set_style_bg_opa(s->root, LV_OPA_COVER, 0);
