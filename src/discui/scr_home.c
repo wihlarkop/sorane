@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+lv_obj_t *opensky_home_create(void);
+
 struct tile {
 	const char *sym, *label;
 	const struct screen_ops *ops;
@@ -25,9 +27,12 @@ static void on_tile(lv_event_t *e)
 
 static lv_obj_t *create(void *arg)
 {
-	lv_obj_t *scr = ui_screen("", NULL), *grid;
+	lv_obj_t *scr, *grid;
 
 	(void)arg;
+	if (ui_theme_is_opensky())
+		return opensky_home_create();
+	scr = ui_screen("", NULL);
 	grid = lv_obj_create(scr);
 	lv_obj_remove_style_all(grid);
 	lv_obj_set_size(grid, 270, 260);
