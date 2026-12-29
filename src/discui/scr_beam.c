@@ -13,7 +13,11 @@ struct speaker {
 static struct speaker speakers[MAX_SPEAKERS];
 static int nspeakers;
 static lv_obj_t *screen, *status, *list, *retry;
+static lv_obj_t *player, *title, *state, *song, *artist, *volume, *play_label;
 static struct beamproc *proc;
+static struct speaker selected;
+
+static void start_play(bool replace);
 
 static int count(void *ctx)
 {
@@ -28,7 +32,14 @@ static void row(void *ctx, int idx, struct vrow *r)
 	snprintf(r->sub, sizeof(r->sub), "%s", speakers[idx].model);
 }
 
-static const struct vlist_ops list_ops = { .count = count, .row = row };
+static void click(void *ctx, int idx)
+{
+	(void)ctx;
+	selected = speakers[idx];
+	start_play(false);
+}
+
+static const struct vlist_ops list_ops = { .count = count, .row = row, .click = click };
 
 static void line(void *ctx, char *kind, char **f, int n)
 {
@@ -43,6 +54,14 @@ static void line(void *ctx, char *kind, char **f, int n)
 	} else if (!strcmp(kind, "end") && n >= 2) {
 		lv_label_set_text(status, !strcmp(f[0], "found") ? "Speakers" : f[1]);
 		lv_obj_set_hidden(retry, !strcmp(f[0], "found"));
+	} else if (!strcmp(kind, "state") && n >= 1) {
+		lv_label_set_text(state, f[0]);
+		lv_label_set_text(play_label, !strcmp(f[0], "playing") ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+	} else if (!strcmp(kind, "song") && n >= 2) {
+		lv_label_set_text(song, f[0]);
+		lv_label_set_text(artist, f[1]);
+	} else if (!strcmp(kind, "vol") && n >= 1) {
+		lv_label_set_text(volume, f[0]);
 	}
 }
 
@@ -54,12 +73,42 @@ static void closed(void *ctx)
 
 static const struct beamproc_ops ops = { .line = line, .closed = closed };
 
+static void command(lv_event_t *e)
+{
+	beamproc_send(proc, lv_event_get_user_data(e));
+}
+
+static void start_play(bool replace)
+{
+	char *argv[] = { "", "play", replace ? "--replace" : selected.addr,
+		replace ? selected.addr : selected.port, replace ? selected.port : selected.model,
+		replace ? selected.model : NULL, NULL };
+	beamproc_stop(proc);
+	proc = NULL;
+	lv_obj_set_hidden(list, true);
+	lv_obj_set_hidden(status, true);
+	lv_obj_set_hidden(retry, true);
+	lv_obj_set_hidden(player, false);
+	lv_label_set_text(title, selected.name);
+	lv_label_set_text(state, "connecting");
+	lv_label_set_text(song, "");
+	lv_label_set_text(artist, "");
+	lv_label_set_text(volume, "");
+	lv_label_set_text(play_label, LV_SYMBOL_PLAY);
+	proc = beamproc_start(argv, true, &ops, NULL);
+	if (!proc)
+		lv_label_set_text(state, "Could not start Beam");
+}
+
 static void scan(void)
 {
 	char *argv[] = { "", "scan", NULL };
 	beamproc_stop(proc);
 	proc = NULL;
 	nspeakers = 0;
+	lv_obj_set_hidden(player, true);
+	lv_obj_set_hidden(list, false);
+	lv_obj_set_hidden(status, false);
 	vlist_reload(list);
 	lv_label_set_text(status, "Looking for speakers…");
 	lv_obj_set_hidden(retry, true);
@@ -68,6 +117,16 @@ static void scan(void)
 		lv_label_set_text(status, "Could not search for speakers");
 		lv_obj_set_hidden(retry, false);
 	}
+}
+
+static lv_obj_t *centered(lv_obj_t *parent, const lv_font_t *font, int y)
+{
+	lv_obj_t *l = ui_label(parent, font, "");
+	lv_obj_set_width(l, 260);
+	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+	lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
+	return l;
 }
 
 static void on_retry(lv_event_t *e)
@@ -86,6 +145,7 @@ static void on_delete(lv_event_t *e)
 
 static lv_obj_t *create(void *arg)
 {
+	lv_obj_t *controls, *b;
 	(void)arg;
 	screen = ui_screen("Beam", NULL);
 	status = ui_label(screen, app.font.s, "");
@@ -94,8 +154,32 @@ static lv_obj_t *create(void *arg)
 	lv_label_set_long_mode(status, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_align(status, LV_ALIGN_TOP_MID, 0, 70);
 	list = vlist_create(screen, &list_ops, NULL);
+	lv_obj_set_size(list, 280, 180);
+	lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 105);
 	retry = ui_text_button(screen, "Search again", on_retry, NULL);
 	lv_obj_align(retry, LV_ALIGN_BOTTOM_MID, 0, -40);
+	player = lv_obj_create(screen);
+	lv_obj_remove_style_all(player);
+	lv_obj_set_size(player, 360, 360);
+	lv_obj_set_scrollable(player, false);
+	title = centered(player, app.font.title, 79);
+	state = centered(player, app.font.s, 113);
+	song = centered(player, app.font.l, 141);
+	artist = centered(player, app.font.s, 174);
+	volume = centered(player, app.font.s, 262);
+	controls = lv_obj_create(player);
+	lv_obj_remove_style_all(controls);
+	lv_obj_set_size(controls, 200, 60);
+	lv_obj_align(controls, LV_ALIGN_TOP_MID, 0, 198);
+	lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_scrollable(controls, false);
+	ui_round_button(controls, LV_SYMBOL_MINUS, 46, command, "vol-");
+	b = ui_round_button(controls, LV_SYMBOL_PLAY, 56, command, "toggle");
+	play_label = lv_obj_get_child(b, 0);
+	ui_round_button(controls, LV_SYMBOL_PLUS, 46, command, "vol+");
+	b = ui_text_button(player, "Stop beaming", command, "stop");
+	lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -32);
 	lv_obj_add_event_cb(screen, on_delete, LV_EVENT_DELETE, NULL);
 	scan();
 	return screen;
