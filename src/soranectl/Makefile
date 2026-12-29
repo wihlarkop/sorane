@@ -20,8 +20,8 @@ endif
 
 all: soranectl
 
-soranectl: main.c
-	$(CC) $(CFLAGS) $(LIBDISC_INC) -o $@ $< $(LDFLAGS) $(LIBDISC_LIBS)
+soranectl: main.c listen.c
+	$(CC) $(CFLAGS) $(LIBDISC_INC) -o $@ $^ $(LDFLAGS) $(LIBDISC_LIBS)
 
 install: soranectl
 	install -D -m 0755 soranectl $(DESTDIR)/usr/bin/soranectl
