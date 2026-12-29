@@ -84,13 +84,13 @@ static const char *page_title(const char *id)
 
 	for (int i = 0; i < N_PAGES; i++)
 		if (!strcmp(pages[i].id, id))
-			return pages[i].title;
+			return tr(pages[i].title);
 	if (!strcmp(id, "update"))
-		return "Update";
+		return tr("Update");
 	if (!strcmp(id, "crossfade"))
-		return "Crossfade";
+		return tr("Crossfade");
 	if (!strncmp(id, "power.", 6)) {
-		snprintf(buf, sizeof(buf), "Profile: %s", profile_label(id + 6));
+		snprintf(buf, sizeof(buf), tr("Profile: %s"), tr(profile_label(id + 6)));
 		return buf;
 	}
 	return id;
@@ -165,9 +165,9 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 		break;
 	case SET_INT:
 		if (!strcmp(v, "0") && !strcmp(d->key, "play.crossfade"))
-			snprintf(out, len, "Off");
+			snprintf(out, len, "%s", tr("Off"));
 		else if (!strcmp(v, "0") && (strstr(d->label, "after") || strstr(d->label, "when") || strstr(d->label, "0 = off")))
-			snprintf(out, len, "Never / off");
+			snprintf(out, len, "%s", tr("Never / off"));
 		else
 			snprintf(out, len, "%s %s", v, d->unit ? d->unit : "");
 		break;
@@ -181,7 +181,7 @@ static void value_text(const struct set_def *d, char *out, size_t len)
 		}
 		break;
 	case SET_STR:
-		snprintf(out, len, "%s", strstr(d->key, "password") && v[0] ? "••••" : v[0] ? v : "(empty)");
+		snprintf(out, len, "%s", strstr(d->key, "password") && v[0] ? "••••" : v[0] ? v : tr("(empty)"));
 		break;
 	}
 }
@@ -229,7 +229,7 @@ static void crossfade_summary(char *out, size_t len)
 	int s = set_get_int("play.crossfade");
 
 	if (!s)
-		snprintf(out, len, "Off");
+		snprintf(out, len, "%s", tr("Off"));
 	else
 		snprintf(out, len, "%d s%s", s, set_get_bool("play.mixramp") ? " · MixRamp" : "");
 }
@@ -266,7 +266,7 @@ static const char *word(const char *key, const char *const *map)
 {
 	for (int i = 0; map[i]; i += 2)
 		if (!strcmp(map[i], key))
-			return map[i + 1];
+			return tr(map[i + 1]);
 	return key;
 }
 
@@ -290,9 +290,9 @@ static void battery_rows(struct spage *p)
 	add_info(p, line);
 	snprintf(line, sizeof(line), "%s   %+d mA", word(st, states), ma);
 	add_info(p, line);
-	snprintf(line, sizeof(line), "%s · %s · %ld mA max", word(vbus, inputs), word(stage, stages), kv_get_int(b, "ichg", 0));
+	snprintf(line, sizeof(line), tr("%s · %s · %ld mA max"), word(vbus, inputs), word(stage, stages), kv_get_int(b, "ichg", 0));
 	add_info(p, line);
-	snprintf(line, sizeof(line), "Cycles %ld · health %s", kv_get_int(b, "cycles", -1), health[0] ? health : "?");
+	snprintf(line, sizeof(line), tr("Cycles %ld · health %s"), kv_get_int(b, "cycles", -1), health[0] ? health : "?");
 	add_info(p, line);
 	if (typec[0]) {
 		snprintf(line, sizeof(line), "Type-C: %s", typec);
@@ -362,7 +362,7 @@ static const char *ota_status(void)
 	if (!strcmp(e, "notyet"))
 		return "Not available yet; try again later";
 	if (!strcmp(e, "space")) {
-		snprintf(text, sizeof(text), "Not enough free space: needs %d MB", app.sys.ota.need);
+		snprintf(text, sizeof(text), tr("Not enough free space: needs %d MB"), app.sys.ota.need);
 		return text;
 	}
 	if (!strcmp(e, "sha"))
@@ -438,7 +438,7 @@ static void wlan_ip(char *out, size_t len)
 {
 	struct ifaddrs *ifs, *i;
 
-	snprintf(out, len, "Not connected");
+	snprintf(out, len, "%s", tr("Not connected"));
 	if (getifaddrs(&ifs))
 		return;
 	for (i = ifs; i; i = i->ifa_next)
@@ -497,7 +497,7 @@ static void about_rows(struct spage *p)
 	version_text(line, sizeof(line));
 	r = add_action(p, ota_on() ? A_UPDATE : A_CHANGELOG, "Version", NULL);
 	if (ota_on() && !strcmp(app.sys.ota.state, "available")) {
-		snprintf(r->sub, sizeof(r->sub), "Update available: %s", app.sys.ota.label);
+		snprintf(r->sub, sizeof(r->sub), tr("Update available: %s"), app.sys.ota.label);
 		r->accent = true;
 	} else {
 		snprintf(r->sub, sizeof(r->sub), "%s", line);
@@ -524,7 +524,7 @@ static void about_rows(struct spage *p)
 	add_kv(p, "IP address", line);
 	wlan_mac(line, sizeof(line));
 	add_kv(p, "Wi-Fi MAC", line);
-	add_kv(p, "Bluetooth address", p->bt_addr[0] ? p->bt_addr : "Bluetooth off");
+	add_kv(p, "Bluetooth address", p->bt_addr[0] ? p->bt_addr : tr("Bluetooth off"));
 
 	add_header(p, "Status");
 	if (d)
@@ -539,7 +539,7 @@ static void about_rows(struct spage *p)
 	if (space_text(disc_data_path("."), line, sizeof(line)))
 		add_kv(p, "Internal storage", line);
 	if (!is_mount(disc_music_root()) || !space_text(disc_music_root(), line, sizeof(line)))
-		snprintf(line, sizeof(line), "No card");
+		snprintf(line, sizeof(line), "%s", tr("No card"));
 	add_kv(p, "SD card", line);
 
 	add_header(p, "Legal");
@@ -564,11 +564,11 @@ static void update_rows(struct spage *p)
 	if (!strcmp(st, "checking")) {
 		add_info(p, "Checking…");
 	} else if (!strcmp(st, "available")) {
-		snprintf(line, sizeof(line), "Install %s", app.sys.ota.label);
+		snprintf(line, sizeof(line), tr("Install %s"), app.sys.ota.label);
 		r = add_action(p, A_OTA, line, NULL);
 		size_text(r->sub, sizeof(r->sub), (unsigned long long)app.sys.ota.size);
 	} else if (!strcmp(st, "downloading")) {
-		snprintf(line, sizeof(line), "Downloading… %d %%", app.sys.ota.pct);
+		snprintf(line, sizeof(line), tr("Downloading… %d %%"), app.sys.ota.pct);
 		add_action(p, A_OTA, line, NULL);
 	} else if (!strcmp(st, "verifying")) {
 		add_info(p, "Checking the download…");
@@ -590,12 +590,12 @@ static void library_rows(struct spage *p)
 	char line[128];
 
 	if (mpdc_stats(&songs, &albums, &artists, &upd, &play)) {
-		snprintf(line, sizeof(line), "%u songs · %u albums · %u artists", songs, albums, artists);
+		snprintf(line, sizeof(line), tr("%u songs · %u albums · %u artists"), songs, albums, artists);
 		add_info(p, line);
 		if (app.mpd.updating)
 			scan_status(line, sizeof(line));
 		else
-			snprintf(line, sizeof(line), "%s", upd ? "Library up to date" : "Never scanned");
+			snprintf(line, sizeof(line), "%s", tr(upd ? "Library up to date" : "Never scanned"));
 		add_info(p, line);
 	} else {
 		add_info(p, "Music service not running");
@@ -640,8 +640,8 @@ static void build(struct spage *p)
 	add_settings(p, p->id);
 	if (!strcmp(p->id, "power")) {
 		char line[64];
-		snprintf(line, sizeof(line), "Active now: %s (%s)", app.sys.profile[0] ? profile_label(app.sys.profile) : "?",
-			 app.sys.powered ? "charger" : "battery");
+		snprintf(line, sizeof(line), tr("Active now: %s (%s)"), app.sys.profile[0] ? tr(profile_label(app.sys.profile)) : "?",
+			 tr(app.sys.powered ? "charger" : "battery"));
 		add_info(p, line);
 		for (int i = 0; i < 4; i++)
 			add_action(p, A_PROFILE, profile_titles[i], profiles[i]);
@@ -676,11 +676,11 @@ static void row(void *ctx, int idx, struct vrow *r)
 		r->dim = true;
 		break;
 	case R_KV:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		break;
 	case R_HEADER:
-		snprintf(r->text, sizeof(r->text), "%s", s->text);
+		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		r->header = true;
 		break;
 	case R_ACTION:
@@ -886,7 +886,7 @@ static void ota_confirm(void)
 		ui_toast("Charge above 40 % or connect USB");
 		return;
 	}
-	snprintf(text, sizeof(text), "Install %s? The player restarts.", app.sys.ota.label);
+	snprintf(text, sizeof(text), tr("Install %s? The player restarts."), app.sys.ota.label);
 	ui_confirm_more(text, "Install", app.sys.ota.notes ? "What's new" : NULL, ota_picked, NULL);
 }
 
@@ -937,6 +937,7 @@ static void click(void *ctx, int idx)
 	struct spage *p = ctx;
 	struct srow *s = &p->rows[idx];
 	char page[48];
+	const char *translated[7];
 
 	if (s->kind == R_SET) {
 		if (set_needs_met(&set_defs[s->def]))
@@ -998,7 +999,8 @@ static void click(void *ctx, int idx)
 		nav_push(&scr_settings_page, page);
 		break;
 	case A_SLEEP:
-		ui_pick("Sleep timer", sleep_labels, 7, -1, sleep_picked, NULL);
+		for (int i = 0; i < 7; i++) translated[i] = tr(sleep_labels[i]);
+		ui_pick(tr("Sleep timer"), translated, 7, -1, sleep_picked, NULL);
 		break;
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);

@@ -1,6 +1,7 @@
 #include "groups.h"
 #include "mpdc.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/settings.h>
 
@@ -134,6 +135,7 @@ static void item_picked(int choice, void *ctx)
 	char key[300];
 	const char *mode;
 	int cur = 0;
+	const char *translated[4];
 
 	if (p->target >= p->n)
 		return;
@@ -153,7 +155,8 @@ static void item_picked(int choice, void *ctx)
 		for (int i = 1; i < 4; i++)
 			if (mode && !strcmp(mode, modes[i]))
 				cur = i;
-		ui_pick("Play order", mode_labels, 4, cur, mode_picked, p);
+		for (int i = 0; i < 4; i++) translated[i] = tr(mode_labels[i]);
+		ui_pick(tr("Play order"), translated, 4, cur, mode_picked, p);
 		break;
 	case 4:
 		move(p, -1);
@@ -174,9 +177,11 @@ static void hold(void *ctx, int idx)
 {
 	static const char *const items[] = { "Play", "Shuffle", "Rename", "Play order", "Move up", "Move down", "Export to card", "Delete" };
 	struct pls *p = ctx;
+	const char *translated[8];
 
 	p->target = idx;
-	ui_menu(p->names[idx], items, 8, item_picked, p);
+	for (int i = 0; i < 8; i++) translated[i] = tr(items[i]);
+	ui_menu(p->names[idx], translated, 8, item_picked, p);
 }
 
 static const struct vlist_ops ops = { .count = count, .row = row, .click = click, .hold = hold, .letter = letter };
@@ -224,7 +229,9 @@ static void title_picked(int idx, void *ctx)
 static void title_click(lv_event_t *e)
 {
 	static const char *const items[] = { "New empty playlist…", "Export all to card", "Open loaded playlist" };
-	ui_menu("Playlists", items, app_loaded_playlist()[0] ? 3 : 2, title_picked, lv_event_get_user_data(e));
+	const char *translated[3];
+	for (int i = 0; i < 3; i++) translated[i] = tr(items[i]);
+	ui_menu(tr("Playlists"), translated, app_loaded_playlist()[0] ? 3 : 2, title_picked, lv_event_get_user_data(e));
 }
 
 static void on_event(uint32_t evs, void *ctx)
@@ -251,7 +258,7 @@ static lv_obj_t *create(void *arg)
 	lv_obj_t *title;
 
 	(void)arg;
-	p->scr = ui_screen("Playlists", &title);
+	p->scr = ui_screen(tr("Playlists"), &title);
 	lv_obj_set_clickable(title, true);
 	lv_obj_set_ext_click_area(title, 12);
 	lv_obj_add_event_cb(title, title_click, LV_EVENT_CLICKED, p);
@@ -389,6 +396,7 @@ static void pl_hold(void *ctx, int row)
 		return;
 	p->target = p->g.map[row];
 	items[6] = favs_label(it->uri);
+	for (int i = 0; i < 7; i++) items[i] = tr(items[i]);
 	ui_menu(song_label(it, buf, sizeof(buf)), items, 7, pl_picked, p);
 }
 
@@ -429,6 +437,7 @@ static void group_picked(int idx, void *ctx)
 static void pl_title_picked(int idx, void *ctx)
 {
 	struct pl *p = ctx;
+	const char *translated[4];
 
 	switch (idx) {
 	case 0:
@@ -444,7 +453,8 @@ static void pl_title_picked(int idx, void *ctx)
 		ui_menu("Sort by", (const char *const *)p->labels, p->n_presets, pl_sort_picked, p);
 		break;
 	case 2:
-		ui_pick("Group by", groups_labels, 4, set_get_enum("pl.group"), group_picked, NULL);
+		for (int i = 0; i < 4; i++) translated[i] = tr(groups_labels[i]);
+		ui_pick(tr("Group by"), translated, 4, set_get_enum("pl.group"), group_picked, NULL);
 		break;
 	}
 }
@@ -453,8 +463,10 @@ static void pl_title_click(lv_event_t *e)
 {
 	static const char *const items[] = { "Play", "Sort…", "Group by…" };
 	struct pl *p = lv_event_get_user_data(e);
+	const char *translated[3];
 
-	ui_menu(p->name, items, 3, pl_title_picked, p);
+	for (int i = 0; i < 3; i++) translated[i] = tr(items[i]);
+	ui_menu(p->name, translated, 3, pl_title_picked, p);
 }
 
 static void pl_delete(lv_event_t *e)
@@ -565,7 +577,7 @@ void playlist_add_uris(char *const *uris, int n, const char *suggest)
 	if (a->n_names < 0)
 		a->n_names = 0;
 	items = calloc(a->n_names + 1, sizeof(char *));
-	items[0] = LV_SYMBOL_PLUS " New playlist…";
+	items[0] = tr(LV_SYMBOL_PLUS " New playlist…");
 	for (int i = 0; i < a->n_names; i++)
 		items[i + 1] = a->names[i];
 	pending_add = a;
