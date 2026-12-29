@@ -231,7 +231,7 @@ static void crossfade_summary(char *out, size_t len)
 	if (!s)
 		snprintf(out, len, "%s", tr("Off"));
 	else
-		snprintf(out, len, "%d s%s", s, set_get_bool("play.mixramp") ? " · MixRamp" : "");
+		snprintf(out, len, tr("%d s%s"), s, set_get_bool("play.mixramp") ? " · MixRamp" : "");
 }
 
 static void add_page(struct spage *p, const char *page)
@@ -295,7 +295,7 @@ static void battery_rows(struct spage *p)
 	snprintf(line, sizeof(line), tr("Cycles %ld · health %s"), kv_get_int(b, "cycles", -1), health[0] ? health : "?");
 	add_info(p, line);
 	if (typec[0]) {
-		snprintf(line, sizeof(line), "Type-C: %s", typec);
+		snprintf(line, sizeof(line), tr("Type-C: %s"), typec);
 		add_info(p, line);
 	}
 }
@@ -331,7 +331,7 @@ static void version_text(char *out, size_t len)
 			line[strcspn(line, "\n")] = 0;
 		fclose(f);
 	}
-	snprintf(out, len, "%s", line[0] ? line : "unknown");
+	snprintf(out, len, "%s", line[0] ? line : tr("unknown"));
 }
 
 static bool ota_on(void)
@@ -505,11 +505,11 @@ static void about_rows(struct spage *p)
 	r = add_action(p, A_SOURCE, "Source code", NULL);
 	snprintf(r->sub, sizeof(r->sub), "%s", DISCFW_REPO);
 	r = add_action(p, A_LICENSE, "License", NULL);
-	snprintf(r->sub, sizeof(r->sub), "GNU GPL v3 or later");
+	snprintf(r->sub, sizeof(r->sub), "%s", tr("GNU GPL v3 or later"));
 
 	add_header(p, "Device");
 	add_kv(p, "Model", "FiiO Snowsky Disc");
-	snprintf(line, sizeof(line), "Ingenic X2000 · %llu MB RAM", si.totalram * unit >> 20);
+	snprintf(line, sizeof(line), tr("Ingenic X2000 · %llu MB RAM"), si.totalram * unit >> 20);
 	add_kv(p, "Processor", line);
 	if (uname(&u) == 0) {
 		snprintf(line, sizeof(line), "Linux %s %s", u.release, u.version);
