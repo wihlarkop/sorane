@@ -249,7 +249,7 @@ def test_active_row_follows_output(ui, dsys):
 def test_presets_screen_sections(ui):
     open_presets(ui)
     rows = ui.rows()
-    assert rows.texts() == ["My presets", "Mine", "New preset", "AutoEQ on SD card", "Fake Phones"]
+    assert rows.texts() == ["My presets", "Mine", "New preset", "Import from card", "AutoEQ on SD card", "Fake Phones"]
     assert [r.text for r in rows.items if r.header] == ["My presets", "AutoEQ on SD card"]
     assert rows.hold
 
@@ -312,7 +312,7 @@ def test_own_preset_hold_menu(ui):
     ui.hold_row("Mine")
     st = ui.state()
     assert (st["modalk"], st["modalt"]) == ("menu", "Mine")
-    assert ui.rows().texts() == ["Rename…", "Duplicate", "Delete…"]
+    assert ui.rows().texts() == ["Rename…", "Duplicate", "Export to card", "Delete…"]
     ui.back()
     ui.hold_row("Fake Phones")
     assert ui.state()["modal"] == 0

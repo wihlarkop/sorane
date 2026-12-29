@@ -1,5 +1,6 @@
 /* "Export to card": Playlists/<name>.m3u8 with paths relative to that folder, as plimport.c reads them back. */
 #include "mpdc.h"
+#include "cardio.h"
 #include "ui.h"
 
 #include <dirent.h>
@@ -10,9 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/mount.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
 #include <unistd.h>
 
 #define NAME_MAX_BYTES 200
@@ -29,51 +28,6 @@ static void job_free(void)
 	free(job.names);
 	job.names = NULL;
 	job.n = 0;
-}
-
-static bool card_present(void)
-{
-	const char *root = disc_music_root(), *fake = getenv("DISC_MUSIC_ROOT");
-	char line[512], dir[256];
-	bool found = false;
-	FILE *f;
-
-	if (fake && *fake)
-		return !access(root, R_OK);
-	f = fopen("/proc/self/mounts", "r");
-	while (f && !found && fgets(line, sizeof(line), f))
-		found = sscanf(line, "%*s %255s", dir) == 1 && !strcmp(dir, root);
-	if (f)
-		fclose(f);
-	return found;
-}
-
-/* The player mounts the card read-only; it is writable only while the files are written. */
-static bool card_writable(void)
-{
-	struct statvfs v;
-
-	if (statvfs(disc_music_root(), &v) || !(v.f_flag & ST_RDONLY))
-		return false;
-	return !mount(NULL, disc_music_root(), NULL, MS_REMOUNT, NULL);
-}
-
-static void card_restore(bool remounted)
-{
-	if (!remounted)
-		return;
-	sync();
-	if (mount(NULL, disc_music_root(), NULL, MS_REMOUNT | MS_RDONLY, NULL))
-		perror("remount read-only");
-}
-
-static const char *write_error(int err)
-{
-	if (err == ENOSPC || err == EDQUOT)
-		return "SD card is full";
-	if (err == EROFS || err == EACCES || err == EPERM)
-		return "SD card is read-only";
-	return "Could not write to the SD card";
 }
 
 static void playlist_dir(char *out, size_t len)
@@ -192,7 +146,7 @@ static void run(bool overwrite)
 	remounted = card_writable();
 	playlist_dir(dir, sizeof(dir));
 	if (mkdir(dir, 0755) && errno != EEXIST)
-		error = write_error(errno);
+		error = card_write_error(errno);
 	else if (lstat(dir, &st) || !S_ISDIR(st.st_mode))
 		error = "Playlists on the card is not a folder";
 	for (int i = 0; !error && i < job.n; i++) {
@@ -209,7 +163,7 @@ static void run(bool overwrite)
 		} else if (rc == -SOR_ERR_NOT_CONNECTED) {
 			error = "Could not read the playlist";
 		} else {
-			error = write_error(errno);
+			error = card_write_error(errno);
 		}
 	}
 	card_restore(remounted);

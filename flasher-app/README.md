@@ -43,7 +43,7 @@ discfw-flasher udev --install     Linux: allow USB access without root
 discfw-flasher gui IMAGE          open the window with an image already chosen
 ```
 
-`IMAGE` is a discfw image (`*.squashfs`). It is `discfw-VERSION.squashfs` from a release, `discfw-DATE-COMMIT.squashfs` from the nightly release, or `output/images/rootfs.squashfs` from your own build. If you use `--latest` instead of `IMAGE`, the flasher downloads the newest stable image from GitHub. `--nightly` downloads the newest nightly image. In the window, select **Download the newest image from GitHub**, select **Stable** or **Nightly**, and click **Download**. To skip the question before a write, add `--yes`.
+`IMAGE` is a discfw image (`*.squashfs`). Local image files are unverified: `install` and `update` require `--allow-unverified` and a typed confirmation, even with `--yes`. `check` does not flash and needs no flag. Use `--latest` or `--nightly` to download a release verified against its signed manifest; this flasher currently has no release key and refuses release downloads. In the window, select **Download the newest image from GitHub**, select **Stable** or **Nightly**, and click **Download**. `--yes` skips the ordinary write confirmation, but not the unverified image confirmation.
 
 ## How a full write works
 

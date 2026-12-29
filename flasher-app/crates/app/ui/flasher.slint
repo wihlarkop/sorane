@@ -1,4 +1,4 @@
-import { ScrollView, ListView } from "std-widgets.slint";
+import { ScrollView, ListView, CheckBox } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
@@ -349,6 +349,7 @@ export component AppWindow inherits Window {
     in property <string> zip-path;
     in property <ImageInfo> latest-image;
     in property <ImageInfo> file-image;
+    in property <bool> unverified-confirmed;
     in property <bool> fetching;
     in property <string> fetch-text;
     in property <bool> busy;
@@ -378,6 +379,7 @@ export component AppWindow inherits Window {
     callback pick-image();
     callback pick-zip();
     callback start();
+    callback confirm-unverified(bool);
     callback cancel();
     callback install-udev();
     callback copy-udev();
@@ -563,6 +565,10 @@ export component AppWindow inherits Window {
                         if root.action != Action.restore && root.file-image.desc != "": ImageCard {
                             info: root.file-image;
                         }
+                        if root.action != Action.restore && root.file-image.desc != "": Label {
+                            text: "Unverified image";
+                            tone: Tone.warn;
+                        }
                         if root.note != "": Label {
                             text: root.note;
                             tone: root.note-tone;
@@ -610,6 +616,11 @@ export component AppWindow inherits Window {
                     text: root.note;
                     tone: root.note-tone;
                 }
+                if root.screen == Screen.connect && root.action != Action.restore && root.source == Source.file: CheckBox {
+                    text: "I understand this image is unverified and want to flash it";
+                    checked: root.unverified-confirmed;
+                    toggled => { root.confirm-unverified(self.checked); }
+                }
                 if root.screen == Screen.source: Buttons {
                     Btn {
                         text: "Back";
@@ -637,7 +648,7 @@ export component AppWindow inherits Window {
                     Btn {
                         text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : "Restore stock";
                         primary: true;
-                        enabled: root.ready;
+                        enabled: root.ready && (root.action == Action.restore || root.source != Source.file || root.unverified-confirmed);
                         clicked => {
                             root.start();
                         }

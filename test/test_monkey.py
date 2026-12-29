@@ -5,7 +5,7 @@ import pytest
 from harness.crawl import Fatal, Monkey, save
 from test_crawl import seed_content
 
-pytestmark = pytest.mark.monkey
+pytestmark = [pytest.mark.monkey, pytest.mark.stack(copy_music=True)]
 
 
 def seeds(config):

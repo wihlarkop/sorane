@@ -3,6 +3,7 @@
 pub mod cache;
 pub mod image;
 pub mod lzo;
+pub mod manifest;
 pub mod maskrom;
 pub mod platform;
 pub mod release;

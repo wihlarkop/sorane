@@ -155,7 +155,7 @@ static void update_heart(struct np *n)
 
 	lv_obj_set_hidden(n->heart, !uri[0]);
 	lv_label_set_text(n->heart_lbl, on ? "♥" : "♡");
-	lv_obj_set_style_text_color(n->heart_lbl, on ? app.accent : lv_color_hex(0x8a8a8a), 0);
+	lv_obj_set_style_text_color(n->heart_lbl, on ? app.accent : ui_color_or(0x8a8a8a, ui_color_muted()), 0);
 }
 
 static void heart_click(lv_event_t *e)
@@ -426,17 +426,20 @@ static void menu_picked(int idx, void *ctx)
 		if (nav_top() == &scr_np)
 			update_heart(lv_obj_get_user_data(lv_screen_active()));
 		break;
+	case 9:
+		nav_push(&scr_beam, NULL);
+		break;
 	}
 }
 
 static void open_menu(lv_event_t *e)
 {
 	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
-				"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri) };
+			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
 	(void)e;
-	for (int i = 0; i < 9; i++)
+	for (int i = 0; i < 10; i++)
 		items[i] = tr(items[i]);
-	ui_menu(tr("Now playing"), items, 9, menu_picked, NULL);
+	ui_menu(tr("Now playing"), items, 10, menu_picked, NULL);
 }
 
 static void open_queue(lv_event_t *e)
@@ -476,7 +479,8 @@ static lv_obj_t *create(void *arg)
 				   LV_PART_INDICATOR);
 	lv_obj_set_style_arc_color(n->ring, ui_color_or(0x2a2a2a, ui_color_border()), LV_PART_MAIN);
 	if (ui_theme_is_opensky()) {
-		lv_obj_set_style_arc_opa(n->ring, LV_OPA_50, LV_PART_MAIN);
+		lv_obj_set_style_arc_color(n->ring, ui_color_muted(), LV_PART_MAIN);
+		lv_obj_set_style_arc_opa(n->ring, LV_OPA_70, LV_PART_MAIN);
 		lv_obj_set_style_bg_color(n->ring, ui_color_text(), LV_PART_KNOB);
 		lv_obj_set_style_border_width(n->ring, 0, LV_PART_KNOB);
 	}

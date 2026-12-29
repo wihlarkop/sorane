@@ -147,6 +147,11 @@ void plimport_file(const char *path, bool open);
 int plimport_busy(void);
 void cover_poll(void);
 void cover_request(const char *uri);
+void cover_thumbs_clear(void);
+void cover_thumb_clear(int slot);
+bool cover_thumb_request(int slot, const char *uri);
+const lv_image_dsc_t *cover_thumb(int slot);
+void coverflow_open(void (*selected)(void *, const char *, const char *), void *ctx);
 const lv_image_dsc_t *cover_current(void);
 const lv_image_dsc_t *cover_placeholder(void);
 const lv_image_dsc_t *vinyl_disc(void);
@@ -166,7 +171,7 @@ int coverview_line(void);
 lv_obj_t *ui_modal(void (*closed)(void *ctx), void *ctx);
 
 extern const struct screen_ops scr_home, scr_folders, scr_np, scr_queue, scr_playlists, scr_playlist, scr_library,
-	scr_settings, scr_settings_page, scr_wifi, scr_bt, scr_mode, scr_eq, scr_eq_presets, scr_eq_edit, scr_eq_param,
+	scr_settings, scr_settings_page, scr_wifi, scr_bt, scr_beam, scr_mode, scr_eq, scr_eq_presets, scr_eq_edit, scr_eq_param,
 	scr_eq_filter, scr_credits, scr_changelog;
 
 struct eq_preset;

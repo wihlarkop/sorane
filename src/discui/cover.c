@@ -17,6 +17,8 @@
 
 #define SIZE 360
 #define CACHE 4
+#define THUMBS 5
+#define THUMB_SIZE 160
 #define MAX_FILE (12 << 20)
 #define MAX_PIXELS (6 << 20)
 #define CHUNK (1 << 20)
@@ -44,6 +46,18 @@ static uint8_t *done_buf;
 static bool done;
 static char *mpd_sock;
 
+struct thumb {
+	char *uri, *dir;
+	uint8_t *buf;
+	lv_image_dsc_t dsc;
+	unsigned generation;
+	bool pending, ready;
+};
+static struct thumb thumbs[THUMBS];
+static unsigned thumb_generation;
+static bool thumb_changed;
+
+
 static void dsc_init(lv_image_dsc_t *d, uint8_t *buf, int w, int h)
 {
 	memset(d, 0, sizeof(*d));
@@ -56,16 +70,16 @@ static void dsc_init(lv_image_dsc_t *d, uint8_t *buf, int w, int h)
 	d->data = buf;
 }
 
-static void resample(const uint8_t *src, int w, int h, int ch, uint8_t *dst)
+static void resample(const uint8_t *src, int w, int h, int ch, uint8_t *dst, int size)
 {
 	int s = w < h ? w : h, ox = (w - s) / 2, oy = (h - s) / 2;
 
-	for (int y = 0; y < SIZE; y++) {
-		int y0 = oy + y * s / SIZE, y1 = oy + (y + 1) * s / SIZE;
+	for (int y = 0; y < size; y++) {
+		int y0 = oy + y * s / size, y1 = oy + (y + 1) * s / size;
 		if (y1 <= y0)
 			y1 = y0 + 1;
-		for (int x = 0; x < SIZE; x++) {
-			int x0 = ox + x * s / SIZE, x1 = ox + (x + 1) * s / SIZE;
+		for (int x = 0; x < size; x++) {
+			int x0 = ox + x * s / size, x1 = ox + (x + 1) * s / size;
 			unsigned r = 0, g = 0, b = 0, n = 0;
 			if (x1 <= x0)
 				x1 = x0 + 1;
@@ -78,7 +92,7 @@ static void resample(const uint8_t *src, int w, int h, int ch, uint8_t *dst)
 					n++;
 				}
 			}
-			uint8_t *d = dst + ((size_t)y * SIZE + x) * 4;
+			uint8_t *d = dst + ((size_t)y * size + x) * 4;
 			d[0] = b / n;
 			d[1] = g / n;
 			d[2] = r / n;
@@ -97,7 +111,7 @@ static void jpeg_fail(j_common_ptr c)
 	longjmp(((struct jerr *)c->err)->jb, 1);
 }
 
-static uint8_t *decode_jpeg(const uint8_t *data, size_t len)
+static uint8_t *decode_jpeg(const uint8_t *data, size_t len, int size)
 {
 	struct jpeg_decompress_struct ci;
 	struct jerr je;
@@ -118,7 +132,7 @@ static uint8_t *decode_jpeg(const uint8_t *data, size_t len)
 	ci.scale_num = 1;
 	ci.scale_denom = 1;
 	unsigned side = ci.image_width < ci.image_height ? ci.image_width : ci.image_height;
-	while (ci.scale_denom < 8 && side / (ci.scale_denom * 2) >= SIZE)
+	while (ci.scale_denom < 8 && side / (ci.scale_denom * 2) >= (unsigned)size)
 		ci.scale_denom *= 2;
 	jpeg_start_decompress(&ci);
 	if (!ci.output_width || !ci.output_height || (uint64_t)ci.output_width * ci.output_height > MAX_PIXELS ||
@@ -132,15 +146,15 @@ static uint8_t *decode_jpeg(const uint8_t *data, size_t len)
 		jpeg_read_scanlines(&ci, &row, 1);
 	}
 	jpeg_finish_decompress(&ci);
-	out = rgb ? malloc(SIZE * SIZE * 4) : NULL;
+	out = rgb ? malloc(size * size * 4) : NULL;
 	if (out)
-		resample(rgb, ci.output_width, ci.output_height, 3, out);
+		resample(rgb, ci.output_width, ci.output_height, 3, out, size);
 	jpeg_destroy_decompress(&ci);
 	free(rgb);
 	return out;
 }
 
-static uint8_t *decode_png(const uint8_t *data, size_t len)
+static uint8_t *decode_png(const uint8_t *data, size_t len, int size)
 {
 	png_image img = { .version = PNG_IMAGE_VERSION };
 	size_t rgba_size;
@@ -165,19 +179,19 @@ static uint8_t *decode_png(const uint8_t *data, size_t len)
 		free(rgba);
 		return NULL;
 	}
-	out = malloc(SIZE * SIZE * 4);
+	out = malloc(size * size * 4);
 	if (out)
-		resample(rgba, img.width, img.height, 4, out);
+		resample(rgba, img.width, img.height, 4, out, size);
 	free(rgba);
 	return out;
 }
 
-static uint8_t *decode(const uint8_t *data, size_t len)
+static uint8_t *decode(const uint8_t *data, size_t len, int size)
 {
 	if (len > 3 && data[0] == 0xff && data[1] == 0xd8)
-		return decode_jpeg(data, len);
+		return decode_jpeg(data, len, size);
 	if (len > 8 && !memcmp(data, "\x89PNG", 4))
-		return decode_png(data, len);
+		return decode_png(data, len, size);
 	return NULL;
 }
 
@@ -300,27 +314,49 @@ static void *worker(void *arg)
 	(void)arg;
 	for (;;) {
 		char *uri, *dir, *key, *img;
+		int slot = -1, size = SIZE;
+		unsigned generation = 0;
 		uint8_t *data = NULL, *out = NULL;
 		size_t len = 0;
 
 		pthread_mutex_lock(&mu);
-		while (!job_key)
+		for (;;) {
+			if (job_key)
+				break;
+			for (int i = 0; i < THUMBS; i++)
+				if (thumbs[i].pending) {
+					slot = i;
+					break;
+				}
+			if (slot >= 0)
+				break;
 			pthread_cond_wait(&cv, &mu);
-		uri = job_uri;
-		dir = job_dir;
-		key = job_key;
-		job_uri = job_dir = job_key = NULL;
+		}
+		if (slot >= 0) {
+			struct thumb *t = &thumbs[slot];
+			uri = strdup(t->uri);
+			dir = t->dir ? strdup(t->dir) : NULL;
+			key = NULL;
+			generation = t->generation;
+			t->pending = false;
+			size = THUMB_SIZE;
+		} else {
+			uri = job_uri;
+			dir = job_dir;
+			key = job_key;
+			job_uri = job_dir = job_key = NULL;
+		}
 		pthread_mutex_unlock(&mu);
 
 		img = dir ? folder_image(dir) : NULL;
-		if (img && last_img && !strcmp(img, last_img) && last_buf) {
+		if (slot < 0 && img && last_img && !strcmp(img, last_img) && last_buf) {
 			out = malloc(SIZE * SIZE * 4);
 			if (out)
 				memcpy(out, last_buf, SIZE * SIZE * 4);
 		} else if (img && (data = read_file(img, &len))) {
-			out = decode(data, len);
+			out = decode(data, len, size);
 			free(data);
-			if (out) {
+			if (out && slot < 0) {
 				free(last_img);
 				free(last_buf);
 				last_img = strdup(img);
@@ -334,18 +370,31 @@ static void *worker(void *arg)
 			}
 		}
 		if (!out && uri && (data = embedded(&c, uri, &len))) {
-			out = decode(data, len);
+			out = decode(data, len, size);
 			free(data);
 		}
 		free(img);
 		free(uri);
 		free(dir);
 		pthread_mutex_lock(&mu);
-		free(done_key);
-		free(done_buf);
-		done_key = key;
-		done_buf = out;
-		done = true;
+		if (slot >= 0) {
+			struct thumb *t = &thumbs[slot];
+			if (t->uri && t->generation == generation) {
+				t->buf = out;
+				t->ready = true;
+				if (out)
+					dsc_init(&t->dsc, out, THUMB_SIZE, THUMB_SIZE);
+				thumb_changed = true;
+			} else {
+				free(out);
+			}
+		} else {
+			free(done_key);
+			free(done_buf);
+			done_key = key;
+			done_buf = out;
+			done = true;
+		}
 		pthread_mutex_unlock(&mu);
 		loop_wake();
 	}
@@ -408,8 +457,12 @@ void cover_poll(void)
 	uint8_t *buf;
 
 	pthread_mutex_lock(&mu);
+	bool changed = thumb_changed;
+	thumb_changed = false;
 	if (!done) {
 		pthread_mutex_unlock(&mu);
+		if (changed)
+			app_notify(EV_COVER);
 		return;
 	}
 	key = done_key;
@@ -423,6 +476,8 @@ void cover_poll(void)
 	else if (key && !strcmp(key, current_key))
 		set_current(NULL);
 	free(key);
+	if (changed)
+		app_notify(EV_COVER);
 }
 
 void cover_request(const char *uri)
@@ -459,6 +514,66 @@ void cover_request(const char *uri)
 	job_key = new_key;
 	pthread_cond_signal(&cv);
 	pthread_mutex_unlock(&mu);
+}
+
+void cover_thumb_clear(int slot)
+{
+	if (slot < 0 || slot >= THUMBS)
+		return;
+	pthread_mutex_lock(&mu);
+	free(thumbs[slot].uri);
+	free(thumbs[slot].dir);
+	free(thumbs[slot].buf);
+	memset(&thumbs[slot], 0, sizeof(thumbs[slot]));
+	thumb_generation++;
+	pthread_mutex_unlock(&mu);
+}
+
+void cover_thumbs_clear(void)
+{
+	for (int i = 0; i < THUMBS; i++)
+		cover_thumb_clear(i);
+}
+
+bool cover_thumb_request(int slot, const char *uri)
+{
+	char *u, *dir, *slash;
+	struct thumb *t;
+
+	if (slot < 0 || slot >= THUMBS || !uri || !*uri || app.safe_mode || !mpd_sock)
+		return false;
+	u = strdup(uri);
+	if (!u)
+		return false;
+	dir = mpdc_path_for_uri(uri);
+	if (dir && (slash = strrchr(dir, '/')))
+		*slash = 0;
+	pthread_mutex_lock(&mu);
+	t = &thumbs[slot];
+	free(t->uri);
+	free(t->dir);
+	free(t->buf);
+	memset(t, 0, sizeof(*t));
+	t->uri = u;
+	t->dir = dir;
+	t->generation = ++thumb_generation;
+	t->pending = true;
+	pthread_cond_signal(&cv);
+	pthread_mutex_unlock(&mu);
+	return true;
+}
+
+const lv_image_dsc_t *cover_thumb(int slot)
+{
+	const lv_image_dsc_t *d = NULL;
+
+	if (slot < 0 || slot >= THUMBS)
+		return NULL;
+	pthread_mutex_lock(&mu);
+	if (thumbs[slot].ready && thumbs[slot].buf)
+		d = &thumbs[slot].dsc;
+	pthread_mutex_unlock(&mu);
+	return d;
 }
 
 const lv_image_dsc_t *cover_current(void)
