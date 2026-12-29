@@ -1,5 +1,6 @@
 #include "md.h"
 #include "ui.h"
+#include "lang.h"
 
 #include <disc/paths.h>
 #include <stdio.h>
@@ -200,7 +201,7 @@ static lv_obj_t *changelog_create(void *arg)
 			break;
 		}
 	if (!n)
-		wrapped(box, app.font.s, ui_color_or(0x8a8a8a, ui_color_muted()), "Changelog not found");
+		wrapped(box, app.font.s, ui_color_or(0x8a8a8a, ui_color_muted()), tr("Changelog not found"));
 	md_free(v, n);
 	return scr;
 }
