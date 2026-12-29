@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+ed25519-dalek = { version = "=2.2.0", features = ["pem"] }
 aes = "0.9"
 cbc = { version = "0.2", features = ["block-padding"] }
 hmac = "0.13"
