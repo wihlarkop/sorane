@@ -89,19 +89,31 @@ static void cover_event(uint32_t evs, void *ctx)
 
 static void thumbnails(struct flow *f)
 {
-	for (int i = 0; i < f->albums.n; i++) {
-		lv_image_set_src(f->img[i], NULL);
-		lv_obj_set_hidden(f->img[i], true);
-		lv_obj_set_hidden(f->initial[i], false);
-	}
-	cover_thumbs_clear();
 	for (int i = 0; i < 5; i++) {
-		int n = f->index + i - 2;
+		int n = f->slot[i];
+		if (n >= 0 && (n < f->index - 2 || n > f->index + 2)) {
+			lv_image_set_src(f->img[n], NULL);
+			lv_obj_set_hidden(f->img[n], true);
+			lv_obj_set_hidden(f->initial[n], false);
+			cover_thumb_clear(i);
+			f->slot[i] = -1;
+		}
+	}
+	for (int n = f->index - 2; n <= f->index + 2; n++) {
 		char a[1100], b[1100], expr[2300];
 		struct items songs = { 0 };
+		int i;
 
+		if (n < 0 || n >= f->albums.n)
+			continue;
+		for (i = 0; i < 5 && f->slot[i] != n; i++);
+		if (i < 5)
+			continue;
+		for (i = 0; i < 5 && f->slot[i] >= 0; i++);
+		if (i == 5)
+			continue;
 		f->slot[i] = n;
-		if (n < 0 || n >= f->albums.n ||
+		if (
 		    !filter_quote(a, sizeof(a), f->albums.v[n].name) ||
 		    !filter_quote(b, sizeof(b), f->albums.v[n].artist) ||
 		    snprintf(expr, sizeof(expr), "((Album == %s) AND (AlbumArtist == %s))", a, b) >= (int)sizeof(expr))
@@ -145,6 +157,8 @@ static void rebuild(struct flow *f, int offset, int index)
 	for (int i = 0; i < f->albums.n; i++)
 		lv_image_set_src(f->img[i], NULL);
 	cover_thumbs_clear();
+	for (int i = 0; i < 5; i++)
+		f->slot[i] = -1;
 	lv_obj_clean(f->strip);
 	if (page(f, offset) < 0) {
 		lv_label_set_text(f->title, "Could not load albums");
@@ -228,14 +242,6 @@ static void scrolling(lv_event_t *e)
 	if (n >= f->albums.n) n = f->albums.n - 1;
 	if (n == f->index)
 		return;
-	for (int i = 0; i < f->albums.n; i++) {
-		lv_image_set_src(f->img[i], NULL);
-		lv_obj_set_hidden(f->img[i], true);
-		lv_obj_set_hidden(f->initial[i], false);
-	}
-	for (int i = 0; i < 5; i++)
-		f->slot[i] = -1;
-	cover_thumbs_clear();
 	f->index = n;
 	f->needs_thumbnails = true;
 	present(f);

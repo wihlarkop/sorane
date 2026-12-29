@@ -516,17 +516,23 @@ void cover_request(const char *uri)
 	pthread_mutex_unlock(&mu);
 }
 
-void cover_thumbs_clear(void)
+void cover_thumb_clear(int slot)
 {
+	if (slot < 0 || slot >= THUMBS)
+		return;
 	pthread_mutex_lock(&mu);
-	for (int i = 0; i < THUMBS; i++) {
-		free(thumbs[i].uri);
-		free(thumbs[i].dir);
-		free(thumbs[i].buf);
-		memset(&thumbs[i], 0, sizeof(thumbs[i]));
-	}
+	free(thumbs[slot].uri);
+	free(thumbs[slot].dir);
+	free(thumbs[slot].buf);
+	memset(&thumbs[slot], 0, sizeof(thumbs[slot]));
 	thumb_generation++;
 	pthread_mutex_unlock(&mu);
+}
+
+void cover_thumbs_clear(void)
+{
+	for (int i = 0; i < THUMBS; i++)
+		cover_thumb_clear(i);
 }
 
 bool cover_thumb_request(int slot, const char *uri)
