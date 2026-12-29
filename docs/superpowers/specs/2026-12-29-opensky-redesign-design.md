@@ -119,3 +119,11 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 
 - Open Sky lists (Library, Folders, Queue, Playlists, Settings) use equal-width capsules in a straight column, fading at the top and bottom. No curved indent. The library PNG mockup is outdated on this point.
 - discFW theme keeps its curved rows.
+
+## Weather on the sky (approved 2026-12-29, part of OS-5)
+
+- The sky follows the local weather (clear, cloudy, rain, thunder), small temperature under the date. Still drawings, no animation.
+- Location: city typed by the user. No automatic IP location.
+- Off by default; fetch at most every 30-60 minutes and only on Wi-Fi; offline falls back to the clock sky.
+- diskOS `ui/weather.c` already uses wttr.in (no API key). HTTPS on the discfw image is not verified.
+- Note for the settings text: the weather service still sees the request's IP address, as any internet request does.
