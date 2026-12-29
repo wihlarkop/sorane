@@ -172,7 +172,7 @@ static void update_song(struct np *n)
 
 	update_heart(n);
 	if (!s->uri[0]) {
-		lv_label_set_text(n->title, app.mpd.connected ? "Nothing playing" : "Music service starting…");
+		lv_label_set_text(n->title, tr(app.mpd.connected ? "Nothing playing" : "Music service starting…"));
 		lv_label_set_text(n->artist, "");
 		return;
 	}
@@ -329,7 +329,7 @@ static void info_line(char *buf, size_t len, const char *label, const char *val)
 	size_t n = strlen(buf);
 
 	if (val[0] && n < len)
-		snprintf(buf + n, len - n, "%s: %s\n", label, val);
+		snprintf(buf + n, len - n, tr("%s: %s\n"), tr(label), val);
 }
 
 static void song_info(void)
@@ -339,18 +339,18 @@ static void song_info(void)
 	char buf[3200] = "", d[16], lyr[400], out[96], fmt[96] = "", rb[48], ch[24], kbps[16] = "";
 
 	if (app.sys.out == OUT_USB)
-		snprintf(out, sizeof(out), "USB DAC (%s)", app.sys.usb_name);
+		snprintf(out, sizeof(out), tr("USB DAC (%s)"), app.sys.usb_name);
 	else
 		snprintf(out, sizeof(out), "%s", app.sys.out == OUT_BT ? "Bluetooth" : "DAC");
 	if (l)
-		snprintf(lyr, sizeof(lyr), "%s, %s, %s, %d lines%s%s", l->l.synced ? "synced" : "plain", l->src, l->cs,
+		snprintf(lyr, sizeof(lyr), tr("%s, %s, %s, %d lines%s%s"), tr(l->l.synced ? "synced" : "plain"), l->src, l->cs,
 			 l->l.n, l->file[0] ? "\n" : "", l->file);
 	else
-		snprintf(lyr, sizeof(lyr), "%s", lyrics_pending() ? "looking…" : "none");
+		snprintf(lyr, sizeof(lyr), "%s", tr(lyrics_pending() ? "looking…" : "none"));
 	if (app.mpd.channels > 2)
-		snprintf(ch, sizeof(ch), ", %u channels", app.mpd.channels);
+		snprintf(ch, sizeof(ch), tr(", %u channels"), app.mpd.channels);
 	else
-		snprintf(ch, sizeof(ch), "%s", app.mpd.channels == 1 ? ", mono" : app.mpd.channels == 2 ? ", stereo" : "");
+		snprintf(ch, sizeof(ch), "%s", tr(app.mpd.channels == 1 ? ", mono" : app.mpd.channels == 2 ? ", stereo" : ""));
 	if (app.mpd.rate)
 		snprintf(fmt, sizeof(fmt), "%s%s", rate_bits(rb, sizeof(rb)), ch);
 	if (app.mpd.kbps)
@@ -386,6 +386,7 @@ static void add_to_playlist(void)
 static void menu_picked(int idx, void *ctx)
 {
 	const char *const sleep_labels[] = { "Off", "15 min", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours" };
+	const char *labels[7];
 	int cur = 0;
 
 	(void)ctx;
@@ -394,7 +395,8 @@ static void menu_picked(int idx, void *ctx)
 		for (int i = 0; i < 5; i++)
 			if (!strcmp(orders[i], mpdc_order()))
 				cur = i;
-		ui_pick("Play order", order_labels, 5, cur, order_picked, NULL);
+		for (int i = 0; i < 5; i++) labels[i] = tr(order_labels[i]);
+		ui_pick(tr("Play order"), labels, 5, cur, order_picked, NULL);
 		break;
 	case 1:
 		nav_push(&scr_queue, NULL);
@@ -415,10 +417,12 @@ static void menu_picked(int idx, void *ctx)
 		song_info();
 		break;
 	case 6:
-		ui_pick("Cover", cover_labels, 4, set_get_enum("ui.cover_mode"), cover_picked, NULL);
+		for (int i = 0; i < 4; i++) labels[i] = tr(cover_labels[i]);
+		ui_pick(tr("Cover"), labels, 4, set_get_enum("ui.cover_mode"), cover_picked, NULL);
 		break;
 	case 7:
-		ui_pick("Sleep timer", sleep_labels, 7, -1, sleep_picked, NULL);
+		for (int i = 0; i < 7; i++) labels[i] = tr(sleep_labels[i]);
+		ui_pick(tr("Sleep timer"), labels, 7, -1, sleep_picked, NULL);
 		break;
 	case 8:
 		if (app.mpd.cur.uri[0])
