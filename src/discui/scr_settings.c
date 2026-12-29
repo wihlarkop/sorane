@@ -405,7 +405,7 @@ static bool space_text(const char *path, char *out, size_t len)
 		return false;
 	size_text(avail, sizeof(avail), (unsigned long long)vs.f_bavail * vs.f_frsize);
 	size_text(total, sizeof(total), (unsigned long long)vs.f_blocks * vs.f_frsize);
-	snprintf(out, len, "%s free of %s", avail, total);
+	snprintf(out, len, tr("%s free of %s"), avail, total);
 	return true;
 }
 

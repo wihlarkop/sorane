@@ -978,7 +978,7 @@ static void hold(void *ctx, int idx)
 			break;
 		menu_reset(roots[w->i].label);
 		menu.src = roots[w->i].v;
-		open_menu(l, menu.label, false, false, false);
+		open_menu(l, tr(roots[w->i].label), false, false, false);
 		break;
 	case K_NAME:
 		menu_reset(l->nm.v[w->i]);
