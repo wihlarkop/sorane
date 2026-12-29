@@ -239,7 +239,7 @@ void ui_shutdown_overlay(bool reboot)
 {
 	if (!shutdown) {
 		shutdown = ui_fullscreen_overlay();
-		lv_obj_t *l = ui_label(shutdown, app.font.l, reboot ? "Restarting…" : "Powering off…");
+		lv_obj_t *l = ui_label(shutdown, app.font.l, tr(reboot ? "Restarting…" : "Powering off…"));
 		lv_obj_center(l);
 	}
 	lv_obj_move_foreground(shutdown);
@@ -260,7 +260,7 @@ void lowbat_update(void)
 		lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 		lv_obj_center(l);
 	}
-	lv_label_set_text_fmt(lv_obj_get_child(lowbat, 0), LV_SYMBOL_BATTERY_EMPTY "\nBattery empty\nPowering off in %d s\n\nConnect a charger", app.sys.lowbat);
+	lv_label_set_text_fmt(lv_obj_get_child(lowbat, 0), tr(LV_SYMBOL_BATTERY_EMPTY "\nBattery empty\nPowering off in %d s\n\nConnect a charger"), app.sys.lowbat);
 	lv_obj_set_hidden(lowbat, false);
 	lv_obj_move_foreground(lowbat);
 }
@@ -957,7 +957,7 @@ static void dt_show(struct modal *m)
 	v[2] = t->tm_mday;
 	for (int i = 0; i < 5; i++) {
 		snprintf(buf, sizeof(buf), i ? "%02d" : "%d", v[i]);
-		ui_spin_set(m->spin[i], buf, caption[i]);
+		ui_spin_set(m->spin[i], buf, tr(caption[i]));
 	}
 }
 
