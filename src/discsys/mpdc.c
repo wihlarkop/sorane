@@ -4,6 +4,7 @@
 #include <disc/paths.h>
 #include <disc/settings.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <glib-unix.h>
 #include <mpd/client.h>
@@ -111,6 +112,12 @@ void mpdc_refresh(bool player)
 	struct mpd_status *s;
 	enum play_state prev = sys.play;
 	static int last_song = -2;
+	static int listen_song = -2, last_elapsed;
+	static gint64 last_refresh;
+	static bool last_playing;
+	struct mpd_song *current;
+	gint64 now;
+	bool seek;
 	int song;
 
 	if (!c || !(s = mpd_run_status(c))) {
@@ -135,6 +142,25 @@ void mpdc_refresh(bool player)
 	int elapsed = mpd_status_get_elapsed_ms(s);
 	bool err = mpd_status_get_error(s) != NULL;
 	mpd_status_free(s);
+	now = g_get_monotonic_time();
+	seek = player && song == listen_song && last_playing && sys.play == PS_PLAY &&
+		llabs((long long)elapsed - last_elapsed - (now - last_refresh) / 1000) > 2000;
+	if (song != listen_song || sys.play == PS_STOP) {
+		listen_update(NULL, NULL, NULL, NULL, 0, false, false);
+		listen_song = song;
+	}
+	if (sys.play == PS_PLAY || sys.play == PS_PAUSE) {
+		current = mpd_run_current_song(c);
+		if (current) {
+			listen_update(mpd_song_get_uri(current), mpd_song_get_tag(current, MPD_TAG_ARTIST, 0),
+				mpd_song_get_tag(current, MPD_TAG_ALBUM, 0), mpd_song_get_tag(current, MPD_TAG_TITLE, 0),
+				mpd_song_get_duration(current), sys.play == PS_PLAY, seek);
+			mpd_song_free(current);
+		}
+	}
+	last_elapsed = elapsed;
+	last_refresh = now;
+	last_playing = sys.play == PS_PLAY;
 	if (vol >= 0 && vol != sys.volume && sys.outputs_enabled == 1)
 		volume_on_mixer(vol);
 	if (song != last_song && bt_track_of_mpd(c))

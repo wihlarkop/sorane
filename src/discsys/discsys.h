@@ -109,6 +109,8 @@ void mpdc_refresh(bool player);
 void mpdc_apply_order(void);
 void mpdc_apply_replaygain(void);
 void mpdc_apply_crossfade(void);
+void listen_update(const char *uri, const char *artist, const char *album, const char *title, unsigned duration_s, bool playing, bool song_changed_or_seek);
+void listen_counted(const char *uri, const char *artist, const char *album, const char *title, unsigned duration_s, unsigned heard_s);
 
 void library_init(void);
 void library_on_mpd(void);
