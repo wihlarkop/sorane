@@ -433,7 +433,7 @@ static void menu_picked(int idx, void *ctx)
 
 static void open_menu(lv_event_t *e)
 {
-	const char *items[] = { "Play order", "Queue", "Add to playlist?", "Go to folder", "Lyrics", "Song info",
+	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
 			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
 	(void)e;
 	ui_menu("Now playing", items, 10, menu_picked, NULL);
