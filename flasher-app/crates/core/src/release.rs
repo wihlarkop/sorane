@@ -1,11 +1,12 @@
-//! The discfw image of a release channel on GitHub: a `*.squashfs` asset listed in the release's `sha256sums.txt`.
+//! The discfw image of a release channel, authenticated by its signed manifest.
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::{Error, Reporter, Result, cache};
+use crate::{Error, Reporter, Result, cache, manifest};
 
 pub const REPO: &str = match option_env!("DISCFW_REPO") {
     Some(r) => r,
@@ -61,18 +62,23 @@ fn url_of(assets: &[Value], name: &str) -> Option<String> {
     assets.iter().find(|a| a["name"].as_str() == Some(name)).and_then(|a| a["browser_download_url"].as_str()).map(str::to_string)
 }
 
-/// The image of one release: its first `.squashfs` asset that `sums` (the release's sha256sums.txt) lists.
-pub fn pick(release: &Value, sums: &str, channel: Channel) -> Option<Release> {
+fn verified_asset(bytes: &[u8], assets: &[Value]) -> Result<(Value, manifest::Manifest)> {
+    if manifest::TRUSTED_KEYS.is_empty() {
+        return Err(Error::Net("This version of the flasher has no release key yet".into()));
+    }
+    let m = manifest::verify(bytes, 0, manifest::TRUSTED_KEYS)
+        .map_err(|e| Error::Net(format!("Invalid ota.txt: {e}")))?;
+    let asset = assets.iter().find(|a| a["name"].as_str() == Some(&m.name))
+        .cloned().ok_or_else(|| Error::Net(format!("ota.txt image {} is missing from the release", m.name)))?;
+    Ok((asset, m))
+}
+
+fn pick(release: &Value, m: &manifest::Manifest, channel: Channel) -> Option<Release> {
     assets(release).iter().find_map(|a| {
         let name = a["name"].as_str()?;
-        if !name.ends_with(".squashfs") {
+        if name != m.name {
             return None;
         }
-        let sha = sums.lines().find_map(|l| {
-            let mut it = l.split_whitespace();
-            let (h, n) = (it.next()?, it.next()?);
-            (n.trim_start_matches('*') == name && h.len() == 64).then(|| h.to_ascii_lowercase())
-        })?;
         let tag = release["tag_name"].as_str().unwrap_or("").to_string();
         Some(Release {
             channel,
@@ -80,9 +86,9 @@ pub fn pick(release: &Value, sums: &str, channel: Channel) -> Option<Release> {
             tag,
             published: release["published_at"].as_str().unwrap_or("").get(..10).unwrap_or("").to_string(),
             asset: name.to_string(),
-            url: a["browser_download_url"].as_str().unwrap_or("").to_string(),
-            size: a["size"].as_u64().unwrap_or(0),
-            sha256: sha,
+            url: a["browser_download_url"].as_str()?.to_string(),
+            size: m.size as u64,
+            sha256: m.sha256.clone(),
         })
     })
 }
@@ -90,14 +96,26 @@ pub fn pick(release: &Value, sums: &str, channel: Channel) -> Option<Release> {
 pub fn latest(channel: Channel) -> Result<Release> {
     let missing = || Error::Net(channel.missing().into());
     let r = cache::get_json(&channel.url())?.ok_or_else(missing)?;
-    let sums_url = url_of(&assets(&r), "sha256sums.txt").ok_or_else(missing)?;
-    pick(&r, &cache::get_text(&sums_url)?, channel).ok_or_else(missing)
+    if manifest::TRUSTED_KEYS.is_empty() {
+        return Err(Error::Net("This version of the flasher has no release key yet".into()));
+    }
+    let url = url_of(&assets(&r), "ota.txt").ok_or_else(|| Error::Net("Release is missing ota.txt".into()))?;
+    let mut response = cache::agent().get(&url).call().map_err(|e| Error::Net(format!("Could not download ota.txt: {e}")))?;
+    let mut bytes = Vec::new();
+    response.body_mut().with_config().limit(1024).reader().read_to_end(&mut bytes)
+        .map_err(|e| Error::Net(format!("Could not read ota.txt: {e}")))?;
+    if bytes.len() > 1024 { return Err(Error::Net("Invalid ota.txt: too large".into())); }
+    let (_, m) = verified_asset(&bytes, &assets(&r))?;
+    pick(&r, &m, channel).ok_or_else(|| Error::Net("Invalid ota.txt image asset".into()))
 }
 
 /// Downloads the image into the channel's cache folder and removes other discfw images there.
 pub fn download(r: &Release, rep: &Reporter) -> Result<PathBuf> {
     let dir = cache::dir().join(r.channel.name());
     let path = cache::fetch(&dir, &r.url, &r.asset, &r.sha256, rep)?;
+    if fs::metadata(&path)?.len() != r.size || cache::file_sha256(&path)? != r.sha256 {
+        return Err(Error::Net(format!("{}: image size or SHA-256 does not match ota.txt", r.asset)));
+    }
     prune(&dir, &r.asset);
     prune(&cache::dir(), "");
     Ok(path)
@@ -118,6 +136,10 @@ mod tests {
 
     const SHA: &str = "4f1c0d9e2b7a6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d";
 
+    fn manifest(name: &str, size: u32) -> manifest::Manifest {
+        manifest::Manifest { name: name.into(), sha256: SHA.into(), size, built: "2026-12-03T18:00:00Z".into(), commit: "abc1234".into(), version: String::new(), seq: None, keyid: None, sig: None }
+    }
+
     fn nightly() -> Value {
         serde_json::json!({
             "tag_name": "nightly",
@@ -134,8 +156,7 @@ mod tests {
 
     #[test]
     fn picks_the_listed_image() {
-        let sums = format!("{}  discfw-flasher-linux-x86_64.tar.gz\n{}  discfw-20261203-abc1234.squashfs\n", "0".repeat(64), SHA.to_uppercase());
-        let r = pick(&nightly(), &sums, Channel::Nightly).unwrap();
+        let r = pick(&nightly(), &manifest("discfw-20261203-abc1234.squashfs", 23000000), Channel::Nightly).unwrap();
         assert_eq!(r.tag, "nightly");
         assert_eq!(r.name, "nightly");
         assert_eq!(r.channel, Channel::Nightly);
@@ -147,15 +168,13 @@ mod tests {
     }
 
     #[test]
-    fn binary_mode_sums_line() {
-        let r = pick(&nightly(), &format!("{SHA} *discfw-20261203-abc1234.squashfs\n"), Channel::Nightly).unwrap();
-        assert_eq!(r.asset, "discfw-20261203-abc1234.squashfs");
+    fn no_release_key_refuses_manifest() {
+        assert!(verified_asset(b"", &assets(&nightly())).is_err());
     }
 
     #[test]
-    fn no_image_without_a_listed_hash() {
-        assert!(pick(&nightly(), &format!("{SHA}  discfw-flasher-linux-x86_64.tar.gz\n"), Channel::Nightly).is_none());
-        assert!(pick(&nightly(), &format!("{}  discfw-20261203-abc1234.squashfs\n", &SHA[..63]), Channel::Nightly).is_none());
+    fn no_image_without_matching_name() {
+        assert!(pick(&nightly(), &manifest("discfw-missing.squashfs", 4), Channel::Nightly).is_none());
     }
 
     #[test]
@@ -166,7 +185,7 @@ mod tests {
             "published_at": "2026-12-10T12:00:00Z",
             "assets": [{"name": "discfw-1.0.0.squashfs", "browser_download_url": "https://x/1.0.0.squashfs", "size": 4}]
         });
-        let r = pick(&rel, &format!("{SHA}  discfw-1.0.0.squashfs\n"), Channel::Stable).unwrap();
+        let r = pick(&rel, &manifest("discfw-1.0.0.squashfs", 4), Channel::Stable).unwrap();
         assert_eq!((r.name.as_str(), r.tag.as_str(), r.asset.as_str()), ("discfw 1.0.0", "1.0.0", "discfw-1.0.0.squashfs"));
         assert!(Channel::Stable.url().ends_with("/releases/latest"));
         assert!(Channel::Nightly.url().ends_with("/releases/tags/nightly"));
