@@ -53,3 +53,11 @@ Animation timing, exact spacing, icons from the existing symbol set.
 
 ## Later pages
 Settings, screensaver, song info. Each needs its own mockup and approval.
+
+## Quick Settings (approved 2026-12-29: option A, edge arcs)
+
+- Volume is an arc on the left edge, brightness an arc on the right edge.
+- Song card on top: swipe for previous/next, tap for Now Playing, play/pause on the card. The separate transport buttons are removed.
+- Four round toggles: Wi-Fi, Bluetooth (hold opens their pages, as today), Sleep timer, EQ.
+- Charge limit toggle shows only while powered. Home and Settings buttons are removed.
+- Status line (time, battery) stays.
