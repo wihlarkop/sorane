@@ -3,6 +3,7 @@
 #include "mpdc.h"
 
 #include <disc/settings.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,7 +54,7 @@ static void carousel_update(struct home *h)
 	}
 	for (int i = 0; i < 7; i++) {
 		lv_obj_set_size(h->dots[i], i == h->selected ? 10 : 6, i == h->selected ? 10 : 6);
-		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 15, -2);
+		lv_obj_align(h->dots[i], LV_ALIGN_BOTTOM_MID, (i - 3) * 15, -10);
 		lv_obj_set_style_bg_color(h->dots[i], i == h->selected ? ui_color_accent() : ui_color_muted(), 0);
 	}
 }
@@ -94,9 +95,20 @@ static void player_update(uint32_t evs, void *ctx)
 	struct home *h = ctx;
 	const lv_image_dsc_t *cover = cover_current();
 	const char *uri = app.mpd.cur.uri, *ext = strrchr(uri, '.');
+	bool show_format = uri[0] && app.mpd.cur.artist[0] && ext && ext[1] && strlen(ext + 1) <= 4;
 	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
 
 	(void)evs;
+	if (show_format) {
+		lv_point_t size;
+
+		for (const char *p = ext + 1; *p; p++)
+			if (!isalnum((unsigned char)*p))
+				show_format = false;
+		lv_text_get_size(&size, ext + 1, app.font.s, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+		if (size.x > 32)
+			show_format = false;
+	}
 	if (cover) {
 		lv_image_set_src(h->cover, cover);
 		lv_image_set_scale(h->cover, 256 * 48 / (cover->header.w ? cover->header.w : 360));
@@ -107,8 +119,9 @@ static void player_update(uint32_t evs, void *ctx)
 	lv_label_set_long_mode(h->title, uri[0] && strcmp(set_get("ui.marquee"), "off") ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS);
 	lv_label_set_text(h->title, uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : uri) : tr("Nothing playing"));
 	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Tap to play"));
-	lv_label_set_text(h->format, uri[0] && ext ? ext + 1 : "");
-	lv_obj_set_width(h->artist, uri[0] && ext ? 92 : 128);
+	lv_label_set_text(h->format, show_format ? ext + 1 : "");
+	lv_obj_set_hidden(h->format, !show_format);
+	lv_obj_set_width(h->artist, show_format ? 92 : 128);
 	lv_label_set_text(h->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	lv_obj_align(h->play, LV_ALIGN_CENTER, app.mpd.state == PS_PLAY ? 0 : 2, 0);
 	lv_bar_set_value(h->progress, total ? (int)((uint64_t)mpd_elapsed_now() * 100 / total) : 0, LV_ANIM_OFF);

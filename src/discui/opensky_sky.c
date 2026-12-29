@@ -55,11 +55,11 @@ static void sky_update(struct sky *s)
 		lv_obj_set_hidden(s->orb, true);
 	} else {
 		double angle = ((hour % 12 * 60 + tm->tm_min) / 720.0) * 6.283185307179586;
-		int x = 171 + (int)(168 * sin(angle));
-		int y = 171 - (int)(168 * cos(angle));
+		int x = 171 + (int)(150 * sin(angle));
+		int y = 171 - (int)(150 * cos(angle));
 		lv_obj_set_pos(s->orb, x, y);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
-		lv_obj_set_hidden(s->orb, false);
+		lv_obj_set_hidden(s->orb, y < 105 && x > 66 && x < 276);
 	}
 }
 
