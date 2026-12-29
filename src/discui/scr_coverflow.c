@@ -314,7 +314,7 @@ static lv_obj_t *create(void *arg)
 	f->ctx = args->ctx;
 	for (int i = 0; i < 5; i++)
 		f->slot[i] = -1;
-	f->scr = ui_screen("Cover Flow", NULL);
+	f->scr = ui_screen(tr("Cover Flow"), NULL);
 	f->strip = lv_obj_create(f->scr);
 	lv_obj_remove_style_all(f->strip);
 	lv_obj_set_pos(f->strip, 0, 80);
