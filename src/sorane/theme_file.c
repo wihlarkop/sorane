@@ -98,8 +98,16 @@ bool sor_theme_file_load(const char *path, struct sor_theme_tokens *out,
    *(bool *)((char *)&result + fields[i].offset) = value_bool;
   }
  }
- if (sor_color_contrast(result.text_primary, result.bg) < 4.5)
-  return fail(err, errlen, "main text/background contrast below 4.5:1");
+ {
+  uint32_t texts[] = { result.text_primary, result.text_muted, result.text_faint };
+  uint32_t backgrounds[] = { result.bg, result.bg_grad_top, result.surface, result.surface_alt };
+  for (size_t i = 0; i < sizeof(texts)/sizeof(texts[0]); i++)
+   for (size_t j = 0; j < sizeof(backgrounds)/sizeof(backgrounds[0]); j++)
+    if (sor_color_contrast(texts[i], backgrounds[j]) < 4.5)
+     return fail(err, errlen, "text/background contrast below 4.5:1");
+  if (sor_color_contrast(result.on_accent, result.accent) < 4.5)
+   return fail(err, errlen, "on_accent/accent contrast below 4.5:1");
+ }
  *out = result;
  return true;
 }

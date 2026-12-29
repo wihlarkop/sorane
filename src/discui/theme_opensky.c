@@ -5,6 +5,9 @@
  */
 #include "theme_opensky.h"
 
+#include <disc/paths.h>
+#include <disc/settings.h>
+#include <stdio.h>
 #include <string.h>
 
 static struct sor_theme_tokens active_tokens;
@@ -46,9 +49,24 @@ static lv_color_t best_on_color(uint32_t bg_rgb24)
 bool discui_theme_apply_id(const char *id, int accent_idx)
 {
 	const struct sor_theme_tokens *base;
+	struct sor_theme_tokens file_tokens;
+	char path[1024], err[128], norm[64];
 	bool ok = true;
 
-	base = (id && id[0]) ? sor_theme_preset_find(id) : NULL;
+	base = NULL;
+	if (id && !strncmp(id, "sd:", 3)) {
+		if (set_normalize(set_lookup("ui.theme"), id, norm, sizeof(norm)))
+			snprintf(err, sizeof(err), "invalid theme identifier");
+		else if (snprintf(path, sizeof(path), "%s/.discfw/themes/%s.theme", disc_music_root(), id + 3) >= (int)sizeof(path))
+			snprintf(err, sizeof(err), "theme path too long");
+		else if (sor_theme_file_load(path, &file_tokens, err, sizeof(err))) {
+			file_tokens.id = "sd";
+			base = &file_tokens;
+		}
+		if (!base)
+			fprintf(stderr, "Theme %s: %s; using discFW Dark\n", id, err);
+	} else
+		base = (id && id[0]) ? sor_theme_preset_find(id) : NULL;
 	if (!base) {
 		if (id && id[0])
 			ok = false;
