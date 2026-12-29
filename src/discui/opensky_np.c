@@ -13,7 +13,7 @@ void opensky_np_queue(lv_event_t *e);
 
 struct sky_np {
 	struct sky *sky;
-	lv_obj_t *scr, *format, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
+	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *seek;
 	lv_timer_t *anim;
 	int mode, angle;
@@ -129,16 +129,14 @@ static void update(uint32_t evs, void *ctx)
 {
 	struct sky_np *n = ctx;
 	const lv_image_dsc_t *cover = cover_current();
-	const char *dot = strrchr(app.mpd.cur.uri, '.');
-	char line[64];
 
 	(void)evs;
 	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),
 		app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms);
 	n->mode = set_get_enum("ui.cover_mode");
-	int size = n->mode == 3 ? 80 : 156;
+	int size = n->mode == 3 ? 80 : 176;
 	lv_obj_set_size(n->cover, size, size);
-	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 69 + (156 - size) / 2);
+	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 48 + (176 - size) / 2);
 	lv_obj_set_size(n->frame, size, size);
 	lv_obj_center(n->frame);
 	lv_obj_set_hidden(n->cover, n->mode == 0);
@@ -154,11 +152,6 @@ static void update(uint32_t evs, void *ctx)
 		n->angle = 0;
 		lv_image_set_rotation(n->image, 0);
 	}
-	if (app.mpd.rate)
-		snprintf(line, sizeof(line), "%s  %u.%u kHz", dot && strlen(dot) < 8 ? dot + 1 : "", app.mpd.rate / 1000, app.mpd.rate % 1000 / 100);
-	else
-		snprintf(line, sizeof(line), "%s", dot && strlen(dot) < 8 ? dot + 1 : "");
-	lv_label_set_text(n->format, line);
 	if (cover) {
 		lv_image_set_src(n->image, cover);
 		lv_image_set_pivot(n->image, cover->header.w / 2, cover->header.h / 2);
@@ -187,17 +180,15 @@ lv_obj_t *opensky_np_create(void)
 
 	n->scr = ui_screen("", NULL);
 	n->sky = opensky_sky_player_create(n->scr);
-	n->format = ui_label(n->scr, &lv_font_montserrat_14, "");
-	lv_obj_align(n->format, LV_ALIGN_TOP_MID, 0, 49);
 	n->disc = lv_image_create(n->scr);
 	lv_image_set_src(n->disc, vinyl_disc());
-	lv_image_set_scale(n->disc, 256 * 156 / vinyl_disc()->header.w);
-	lv_obj_align(n->disc, LV_ALIGN_TOP_MID, 0, 69);
+	lv_image_set_scale(n->disc, 256 * 176 / vinyl_disc()->header.w);
+	lv_obj_align(n->disc, LV_ALIGN_TOP_MID, 0, 48);
 	lv_obj_set_clickable(n->disc, false);
 	n->cover = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->cover);
-	lv_obj_set_size(n->cover, 156, 156);
-	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 69);
+	lv_obj_set_size(n->cover, 176, 176);
+	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 48);
 	lv_obj_set_style_radius(n->cover, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_style_clip_corner(n->cover, true, 0);
 	lv_obj_set_style_bg_color(n->cover, ui_color_surface(), 0);
@@ -213,7 +204,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_center(n->note);
 	n->frame = lv_obj_create(n->cover);
 	lv_obj_remove_style_all(n->frame);
-	lv_obj_set_size(n->frame, 156, 156);
+	lv_obj_set_size(n->frame, 176, 176);
 	lv_obj_center(n->frame);
 	lv_obj_set_style_radius(n->frame, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_style_border_color(n->frame, ui_color_sky_frame(), 0);
@@ -228,7 +219,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_size(n->artist, 220, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, 258);
+	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, 261);
 	b = side_button(n->scr, true, opensky_np_queue);
 	lv_obj_align(b, LV_ALIGN_CENTER, -125, -30);
 	b = side_button(n->scr, false, opensky_np_menu);
