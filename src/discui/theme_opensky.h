@@ -17,6 +17,10 @@ extern "C" {
 #endif
 
 void opensky_sky_create(lv_obj_t *screen);
+struct sky;
+struct sky *opensky_sky_player_create(lv_obj_t *screen);
+void opensky_sky_player_progress(struct sky *sky, unsigned elapsed, unsigned total);
+lv_color_t ui_color_sky_frame(void);
 
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */
 enum sor_theme_id {

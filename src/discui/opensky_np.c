@@ -12,6 +12,7 @@ void opensky_np_menu(lv_event_t *e);
 void opensky_np_queue(lv_event_t *e);
 
 struct sky_np {
+	struct sky *sky;
 	lv_obj_t *scr, *format, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *seek;
 	lv_timer_t *anim;
@@ -74,6 +75,7 @@ static void cover_event(lv_event_t *e)
 		if (target > (int64_t)total - 1000) target = total > 1000 ? total - 1000 : 0;
 		n->target = (unsigned)target;
 		lv_label_set_text(n->seek, fmt_time(buf, sizeof(buf), n->target));
+		opensky_sky_player_progress(n->sky, n->target, total);
 	} else if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && n->scrubbing) {
 		if (code == LV_EVENT_RELEASED) mpdc_seek_ms(n->target);
 		n->scrubbing = false;
@@ -98,6 +100,8 @@ static void update(uint32_t evs, void *ctx)
 	char line[64];
 
 	(void)evs;
+	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),
+		app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms);
 	n->mode = set_get_enum("ui.cover_mode");
 	int size = n->mode == 3 ? 80 : 156;
 	lv_obj_set_size(n->cover, size, size);
@@ -149,7 +153,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_t *b;
 
 	n->scr = ui_screen("", NULL);
-	opensky_sky_create(n->scr);
+	n->sky = opensky_sky_player_create(n->scr);
 	n->format = ui_label(n->scr, &lv_font_montserrat_14, "");
 	lv_obj_align(n->format, LV_ALIGN_TOP_MID, 0, 49);
 	n->disc = lv_image_create(n->scr);
@@ -179,7 +183,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_size(n->frame, 156, 156);
 	lv_obj_center(n->frame);
 	lv_obj_set_style_radius(n->frame, LV_RADIUS_CIRCLE, 0);
-	lv_obj_set_style_border_color(n->frame, ui_color_on_accent(), 0);
+	lv_obj_set_style_border_color(n->frame, ui_color_sky_frame(), 0);
 	lv_obj_set_style_border_width(n->frame, 2, 0);
 	lv_obj_set_clickable(n->frame, false);
 	n->title = ui_label(n->scr, app.font.l, "");

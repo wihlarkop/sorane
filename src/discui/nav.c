@@ -190,8 +190,7 @@ static void status_update(uint32_t evs, void *ctx)
 			if (tm.tm_year >= 125 && (time_synced() || strcmp(set_get("lock.unsynced"), "hide")))
 				strftime(clock, sizeof(clock), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
 			if (app.bat.valid)
-				lv_label_set_text_fmt(status, "%s%s%s%d%%", clock, clock[0] && !time_synced() ? "?" : "",
-					clock[0] ? "  " : "", app.bat.cap);
+				lv_label_set_text_fmt(status, "%s%s%d%%", clock, clock[0] ? "  " : "", app.bat.cap);
 			else
 				lv_label_set_text(status, clock);
 			goto color;
