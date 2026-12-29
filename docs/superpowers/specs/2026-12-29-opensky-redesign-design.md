@@ -34,6 +34,15 @@ Open Sky only. discFW Dark keeps its layout and stays the default. Other presets
 4. Screensaver: large clock with the sun's arc and position.
 Static gradients and circles only; change the sky at phase changes, not every frame.
 
+## Merges, features and optimisations (approved 2026-12-29)
+- Home menu: Library, Albums, Favorites, Playlists, Folders, Connect, Settings. Queue leaves the menu (it has a button on Now Playing). Audio source, Bluetooth, Beam and AirPlay become one Connect page. This replaces the eight-item list above.
+- Cover Flow becomes a view toggle inside Albums.
+- Sunset sleep timer: the sun sets on the ring, volume fades, playback stops.
+- Constellation journal: each album heard to the end becomes a star (the view of listening statistics).
+- Resume offered on Home after power-on.
+- "Surprise me": plays one whole random album.
+- Language change applies without restarting the UI; Cover Flow loads a large library without blocking.
+
 ## Constraints
 - Left-edge swipe stays Back and top swipe stays quick settings.
 - Touch targets at least 44 px, inside the circle. One cover decode, same memory use as today.
