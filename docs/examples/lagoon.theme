@@ -1,0 +1,17 @@
+# Lagoon: a dark blue-green theme
+bg=#071A20
+bg_grad_top=#071A20
+surface=#102A30
+surface_alt=#17343A
+border=#3D6B70
+text_primary=#FFFFFF
+text_muted=#D7E9E7
+text_faint=#BBD4D1
+accent=#74E1C3
+accent_soft=#214E49
+on_accent=#06251E
+danger=#FF8B91
+warning=#FFD178
+ok=#83E6B3
+is_dark=true
+allow_accent_override=true
