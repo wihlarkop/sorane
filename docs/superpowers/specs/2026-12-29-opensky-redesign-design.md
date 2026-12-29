@@ -86,3 +86,10 @@ Settings, screensaver, song info. Each needs its own mockup and approval.
 - One active output, marked; tap to switch, hold for device settings; scan starts when the page opens.
 - Now Playing shows a small label while playing to a speaker; tapping it opens Connect.
 - Only inputs the firmware really supports are listed (to be checked at implementation).
+
+## Constellation listening journal (approved 2026-12-29)
+
+- One star per day with listening, brighter with more time; a month forms one constellation, consecutive days joined.
+- Tap a star for that day (minutes, top song, replay); swipe for other months; monthly total, top artist and album in the middle.
+- Stored only on the SD card, never sent anywhere; can be cleared or turned off.
+- Opened from Library, or by tapping the sun/moon on Home. No new Home menu entry. Builds on the listening statistics work (Batch C).
