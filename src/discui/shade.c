@@ -57,6 +57,10 @@ static void on_event(uint32_t evs, void *ctx)
 
 void shade_close(void)
 {
+	if (ui_theme_is_opensky()) {
+		opensky_shade_close();
+		return;
+	}
 	if (!shade)
 		return;
 	open_ = false;
@@ -75,6 +79,10 @@ static void show_at(int y)
 
 void shade_drag(int dy, bool released)
 {
+	if (ui_theme_is_opensky()) {
+		opensky_shade_drag(dy, released);
+		return;
+	}
 	if (!shade)
 		return;
 	if (!released) {
@@ -95,11 +103,17 @@ void shade_drag(int dy, bool released)
 
 bool shade_is_open(void)
 {
+	if (ui_theme_is_opensky())
+		return opensky_shade_is_open();
 	return open_;
 }
 
 void shade_lift(int dy, bool released)
 {
+	if (ui_theme_is_opensky()) {
+		opensky_shade_lift(dy, released);
+		return;
+	}
 	if (!shade || !open_)
 		return;
 	if (!released) {
@@ -216,6 +230,10 @@ void shade_init(void)
 	int label_w;
 	lv_obj_t *r, *b;
 
+	if (ui_theme_is_opensky()) {
+		opensky_shade_init();
+		return;
+	}
 	shade = lv_obj_create(lv_layer_top());
 	lv_obj_remove_style_all(shade);
 	lv_obj_set_size(shade, SCR_W, SCR_H);
