@@ -60,6 +60,7 @@ struct saver {
 };
 
 static struct saver *cur_saver;
+static int64_t last_activity_ms;
 
 /* Constellation anchor stars and quiet perimeter dust (all inside r <= 157). */
 static const struct star_pt stars[] = {
@@ -415,6 +416,7 @@ void opensky_saver_open(void)
 
 void opensky_saver_close(void)
 {
+	opensky_saver_touch();
 	if (!cur_saver)
 		return;
 	lv_obj_delete(cur_saver->root);
@@ -424,4 +426,39 @@ void opensky_saver_close(void)
 bool opensky_saver_active(void)
 {
 	return cur_saver != NULL;
+}
+
+void opensky_saver_touch(void)
+{
+	last_activity_ms = mono_ms();
+}
+
+void opensky_saver_tick(void)
+{
+	int64_t now = mono_ms();
+	int idle_s;
+
+	if (!last_activity_ms) {
+		last_activity_ms = now;
+		return;
+	}
+	if (!ui_theme_is_opensky() || cur_saver || !app.sys.screen_on ||
+	    app.sys.shutting_down || opensky_splash_active() || opensky_firstrun_active() || input_busy()) {
+		last_activity_ms = now;
+		return;
+	}
+	idle_s = set_get_int("saver.idle");
+	if (idle_s <= 0)
+		return;
+	if (now - last_activity_ms >= (int64_t)idle_s * 1000LL)
+		opensky_saver_open();
+}
+
+void opensky_saver_idle_advance(int sec)
+{
+	if (!last_activity_ms)
+		last_activity_ms = mono_ms();
+	if (sec > 0)
+		last_activity_ms -= (int64_t)sec * 1000LL;
+	opensky_saver_tick();
 }

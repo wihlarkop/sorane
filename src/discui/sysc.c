@@ -96,6 +96,7 @@ static void parse_screen(const char *line, const char *key)
 		opensky_saver_close();
 	lock_update();
 	if (app.sys.screen_on && !was_on) {
+		opensky_saver_touch();
 		app_notify(EV_SYS | EV_STATUS | EV_SECOND);
 		lv_refr_now(NULL);
 	}
@@ -338,6 +339,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			lyrics_invalidate();
 		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city"))
 			weather_settings_changed();
+		else if (!strcmp(key, "saver.idle"))
+			opensky_saver_touch();
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {
 		app_notify(EV_EQ);
@@ -352,6 +355,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		favs_save();
 		ui_shutdown_overlay(kv_get_int(line, "reboot", 0));
 	} else if (!strcmp(tag, "!key")) {
+		opensky_saver_touch();
 		if (opensky_saver_active()) {
 			opensky_saver_close();
 			return;
