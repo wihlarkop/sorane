@@ -60,7 +60,7 @@ static uint32_t ss32(const unsigned char *b)
 
 static bool rd_at(struct rd *r, off_t pos, void *buf, size_t n)
 {
-	if (pos < 0 || pos + (off_t)n > r->size || r->bytes + n > READ_CAP || ++r->iter > MAX_ITER)
+	if (pos < 0 || pos > r->size || n > (size_t)(r->size - pos) || r->bytes > READ_CAP || n > READ_CAP - r->bytes || ++r->iter > MAX_ITER)
 		return false;
 	if (fseeko(r->f, pos, SEEK_SET) || fread(buf, 1, n, r->f) != n)
 		return false;
@@ -109,14 +109,21 @@ static int lyrics_key(const char *k, size_t n)
 static struct tag_lyr *add(struct rd *r, const char *src, int enc, int cue, const void *data, size_t len)
 {
 	struct tag_result *o = r->out;
-	struct tag_lyr *t;
+	struct tag_lyr *nv, *t;
+	char *buf;
 
 	if (o->n >= MAX_CAND)
 		return NULL;
-	o->v = realloc(o->v, (o->n + 1) * sizeof(*o->v));
+	nv = realloc(o->v, (size_t)(o->n + 1) * sizeof(*o->v));
+	if (!nv)
+		return NULL;
+	o->v = nv;
+	buf = malloc(len + 1);
+	if (!buf)
+		return NULL;
 	t = &o->v[o->n++];
 	memset(t, 0, sizeof(*t));
-	t->data = malloc(len + 1);
+	t->data = buf;
 	memcpy(t->data, data, len);
 	t->data[len] = 0;
 	t->len = len;
@@ -278,10 +285,17 @@ static void id3_frame(struct rd *r, const char *id, const unsigned char *d, size
 			if (step + 4 > m)
 				break;
 			uint32_t ts = be32(p + step);
-			t->frags = realloc(t->frags, (t->n_frags + 1) * sizeof(*t->frags));
+			struct tag_frag *nf = realloc(t->frags, (size_t)(t->n_frags + 1) * sizeof(*t->frags));
+			char *fb;
+			if (!nf)
+				break;
+			t->frags = nf;
+			fb = malloc(l + 2);
+			if (!fb)
+				break;
 			struct tag_frag *f = &t->frags[t->n_frags++];
 			f->ms = fmt == 2 ? ts : (unsigned)(ts * r->frame_ms);
-			f->data = malloc(l + 2);
+			f->data = fb;
 			memcpy(f->data, tp, l);
 			f->data[l] = f->data[l + 1] = 0;
 			f->len = l;
@@ -409,10 +423,12 @@ static off_t id3_tag(struct rd *r, off_t pos, off_t limit)
 	flags = h[5];
 	if (ver < 2 || ver > 4 || (h[6] | h[7] | h[8] | h[9]) & 0x80)
 		return 0;
+	if (pos < 0 || limit < pos || limit - pos < 10)
+		return 0;
 	size = ss32(h + 6);
 	total = 10 + (off_t)size + (ver == 4 && flags & 0x10 ? 10 : 0);
-	if (pos + 10 + (off_t)size > limit)
-		size = limit - pos - 10;
+	if ((uint64_t)size > (uint64_t)(limit - pos - 10))
+		size = (uint32_t)(limit - pos - 10);
 	s.len = size;
 	if (!r->audio)
 		r->audio = pos + total;
@@ -569,6 +585,8 @@ static void vc_parse(struct strm *s, const char *src)
 		vlen = len - (eq - key + 1);
 		size_t take = vlen < VALUE_CAP ? vlen : VALUE_CAP;
 		v = malloc(take + 1);
+		if (!v)
+			return;
 		memcpy(v, eq + 1, have < take ? have : take);
 		if ((take > have && !s_read(s, v + have, take - have, false)) || (vlen > take && !s_read(s, NULL, vlen - (take > have ? take : have), true))) {
 			free(v);
@@ -638,7 +656,7 @@ static void mp4_item(struct rd *r, off_t pos, off_t end, bool freeform)
 		if (!rd_at(r, pos, h, 8))
 			return;
 		size = be32(h);
-		if (size < 8 || pos + size > end)
+		if (size < 8 || (uint64_t)size > (uint64_t)(end - pos))
 			return;
 		if (freeform && !memcmp(h + 4, "name", 4) && size > 12 && size < 76) {
 			char name[64];
@@ -676,7 +694,7 @@ static void mp4_boxes(struct rd *r, off_t pos, off_t end, int depth)
 		} else if (size == 0) {
 			size = end - pos;
 		}
-		if (size < (uint64_t)hl || (off_t)size > end - pos)
+		if (size < (uint64_t)hl || size > (uint64_t)(end - pos))
 			return;
 		const char *t = (const char *)h + 4;
 		if ((depth == 0 && !memcmp(t, "moov", 4)) || (depth == 1 && !memcmp(t, "udta", 4))) {
@@ -716,7 +734,7 @@ static void ape_items(struct rd *r, off_t pos, off_t end, uint32_t cnt)
 		ascii(key, sizeof(key), h + 8, kl);
 		k = lyrics_key(key, strlen(key));
 		pos += 8 + kl + 1;
-		if (pos + (off_t)vlen > end)
+		if (pos > end || (uint64_t)vlen > (uint64_t)(end - pos))
 			return;
 		if (k >= 0 && !(flags & 6) && vlen) {
 			uint32_t take = vlen < VALUE_CAP ? vlen : VALUE_CAP;
@@ -740,7 +758,7 @@ static off_t ape_tag(struct rd *r, off_t end)
 	size = le32(f + 12);
 	cnt = le32(f + 16);
 	flags = le32(f + 20);
-	if (size < 32 || (off_t)size > end)
+	if (size < 32 || (uint64_t)size > (uint64_t)end)
 		return -1;
 	items = end - size;
 	ape_items(r, items, end - 32, cnt);
@@ -845,9 +863,16 @@ static void asf_sync(struct rd *r, const unsigned char *v, size_t n)
 		size_t l = slen(v + p, n - p, 1);
 		if (p + l + 2 + 4 > n)
 			break;
-		t->frags = realloc(t->frags, (t->n_frags + 1) * sizeof(*t->frags));
+		struct tag_frag *nf = realloc(t->frags, (size_t)(t->n_frags + 1) * sizeof(*t->frags));
+		char *fb;
+		if (!nf)
+			break;
+		t->frags = nf;
+		fb = malloc(l + 2);
+		if (!fb)
+			break;
 		struct tag_frag *f = &t->frags[t->n_frags++];
-		f->data = malloc(l + 2);
+		f->data = fb;
 		memcpy(f->data, v + p, l);
 		f->data[l] = f->data[l + 1] = 0;
 		f->len = l;
@@ -872,7 +897,7 @@ static void asf(struct rd *r)
 		if (!rd_at(r, pos, o, 24))
 			return;
 		osz = le64(o + 16);
-		if (osz < 24 || (off_t)osz > end - pos)
+		if (osz < 24 || osz > (uint64_t)(end - pos))
 			return;
 		if (!memcmp(o, asf_ext, 16)) {
 			off_t p = pos + 26, e = pos + osz;
@@ -892,7 +917,7 @@ static void asf(struct rd *r)
 				vl = le16(tl + 2);
 				ascii(key, sizeof(key), nb, nl);
 				off_t vp = p + 2 + nl + 4;
-				if (vp + vl > e)
+				if (vp > e || (uint64_t)vl > (uint64_t)(e - vp))
 					return;
 				if (!strcasecmp(key, "WM/Lyrics") && type == 0 && vl) {
 					unsigned char *v = rd_dup(r, vp, vl);
@@ -954,7 +979,7 @@ static void mkv_simple(struct rd *r, off_t pos, off_t end, int depth)
 		uint64_t size;
 		bool unk;
 		int hl = ebml(r, pos, end, &id, &size, &unk);
-		if (!hl || unk || (off_t)size > end - pos - hl)
+		if (!hl || unk || end - pos < hl || size > (uint64_t)(end - pos - hl))
 			break;
 		if (id == 0x45a3 && size < 64) {
 			char name[64];
@@ -984,7 +1009,7 @@ static void mkv_tags(struct rd *r, off_t pos, off_t end)
 		uint64_t size;
 		bool unk;
 		int hl = ebml(r, pos, end, &id, &size, &unk);
-		if (!hl || unk || (off_t)size > end - pos - hl)
+		if (!hl || unk || end - pos < hl || size > (uint64_t)(end - pos - hl))
 			return;
 		if (id == 0x7373) {
 			off_t p = pos + hl, e = pos + hl + size;
@@ -993,7 +1018,7 @@ static void mkv_tags(struct rd *r, off_t pos, off_t end)
 				uint64_t cs;
 				bool cu;
 				int chl = ebml(r, p, e, &cid, &cs, &cu);
-				if (!chl || cu || (off_t)cs > e - p - chl)
+				if (!chl || cu || e - p < chl || cs > (uint64_t)(e - p - chl))
 					break;
 				if (cid == 0x67c8)
 					mkv_simple(r, p + chl, p + chl + cs, 0);
@@ -1012,32 +1037,34 @@ static void mkv(struct rd *r)
 	off_t pos = 0, seg, seg_end, tags = -1;
 	int hl = ebml(r, 0, r->size, &id, &size, &unk);
 
-	if (!hl || id != 0x1a45dfa3 || unk)
+	if (!hl || id != 0x1a45dfa3 || unk || r->size - hl < 0 || size > (uint64_t)(r->size - hl))
 		return;
-	pos = hl + size;
+	pos = hl + (off_t)size;
 	if (!(hl = ebml(r, pos, r->size, &id, &size, &unk)) || id != 0x18538067)
 		return;
 	seg = pos + hl;
-	seg_end = unk || (off_t)size > r->size - seg ? r->size : seg + (off_t)size;
+	seg_end = unk || size > (uint64_t)(r->size - seg) ? r->size : seg + (off_t)size;
 	for (pos = seg; pos < seg_end;) {
 		if (!(hl = ebml(r, pos, seg_end, &id, &size, &unk)))
 			return;
+		if (seg_end - pos < hl || (!unk && size > (uint64_t)(seg_end - pos - hl)))
+			return;
 		if (id == 0x1254c367) {
 			if (!unk)
-				mkv_tags(r, pos + hl, pos + hl + size);
+				mkv_tags(r, pos + hl, pos + hl + (off_t)size);
 			return;
 		}
 		if (id == 0x114d9b74 && !unk) {
-			off_t p = pos + hl, e = pos + hl + size;
+			off_t p = pos + hl, e = pos + hl + (off_t)size;
 			while (p < e) {
 				uint32_t sid;
 				uint64_t ss;
 				bool su;
 				int shl = ebml(r, p, e, &sid, &ss, &su);
-				if (!shl || su)
+				if (!shl || su || e - p < shl || ss > (uint64_t)(e - p - shl))
 					break;
 				if (sid == 0x4dbb) {
-					off_t q = p + shl, qe = p + shl + ss;
+					off_t q = p + shl, qe = p + shl + (off_t)ss;
 					bool is_tags = false;
 					uint64_t at = 0;
 					while (q < qe) {
@@ -1046,7 +1073,7 @@ static void mkv(struct rd *r)
 						bool qu;
 						unsigned char v[8];
 						int qhl = ebml(r, q, qe, &qid, &qs, &qu);
-						if (!qhl || qu || qs > 8 || !rd_at(r, q + qhl, v, qs))
+						if (!qhl || qu || qs > 8 || qe - q < qhl || qs > (uint64_t)(qe - q - qhl) || !rd_at(r, q + qhl, v, qs))
 							break;
 						if (qid == 0x53ab)
 							is_tags = qs == 4 && be32(v) == 0x1254c367;
@@ -1055,12 +1082,12 @@ static void mkv(struct rd *r)
 							for (uint64_t b = 0; b < qs; b++)
 								at = at << 8 | v[b];
 						}
-						q += qhl + qs;
+						q += qhl + (off_t)qs;
 					}
-					if (is_tags)
+					if (is_tags && at <= (uint64_t)(seg_end - seg))
 						tags = seg + (off_t)at;
 				}
-				p += shl + ss;
+				p += shl + (off_t)ss;
 			}
 		}
 		if (tags > pos) {
@@ -1068,15 +1095,15 @@ static void mkv(struct rd *r)
 			uint64_t ts;
 			bool tu;
 			int thl = ebml(r, tags, seg_end, &tid, &ts, &tu);
-			if (thl && tid == 0x1254c367 && !tu) {
-				mkv_tags(r, tags + thl, tags + thl + ts);
+			if (thl && tid == 0x1254c367 && !tu && seg_end - tags >= thl && ts <= (uint64_t)(seg_end - tags - thl)) {
+				mkv_tags(r, tags + thl, tags + thl + (off_t)ts);
 				return;
 			}
 			tags = -1;
 		}
 		if (unk)
 			return;
-		pos += hl + size;
+		pos += hl + (off_t)size;
 	}
 }
 
@@ -1090,11 +1117,13 @@ static void riff(struct rd *r, bool aiff)
 		if (!rd_at(r, pos, c, 8))
 			return;
 		sz = aiff ? be32(c + 4) : le32(c + 4);
+		off_t avail = r->size - (pos + 8);
+		uint64_t step = (uint64_t)sz + (sz & 1);
 		if (!memcmp(c, "id3 ", 4) || !memcmp(c, "ID3 ", 4))
-			id3_tag(r, pos + 8, pos + 8 + sz);
-		if (sz == 0xffffffffu)
+			id3_tag(r, pos + 8, (uint64_t)sz > (uint64_t)avail ? r->size : pos + 8 + (off_t)sz);
+		if (sz == 0xffffffffu || step > (uint64_t)avail)
 			return;
-		pos += 8 + (off_t)sz + (sz & 1);
+		pos += 8 + (off_t)step;
 	}
 }
 
