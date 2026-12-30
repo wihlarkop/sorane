@@ -330,12 +330,12 @@ static lv_obj_t *create(void *arg)
 	lv_obj_add_event_cb(f->strip, scrolling, LV_EVENT_SCROLL, f);
 	lv_obj_add_event_cb(f->strip, scroll_end, LV_EVENT_SCROLL_END, f);
 	f->title = ui_label(f->scr, app.font.m, "");
-	lv_obj_set_width(f->title, 280);
+	lv_obj_set_size(f->title, 256, lv_font_get_line_height(app.font.m));
 	lv_label_set_long_mode(f->title, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(f->title, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_align(f->title, LV_ALIGN_TOP_MID, 0, 272);
 	f->artist = ui_label(f->scr, app.font.s, "");
-	lv_obj_set_width(f->artist, 270);
+	lv_obj_set_size(f->artist, 200, lv_font_get_line_height(app.font.s));
 	lv_label_set_long_mode(f->artist, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(f->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_text_color(f->artist, ui_color_muted(), 0);

@@ -829,7 +829,9 @@ static int menu_songs(struct items *tmp, char ***uris)
 	}
 	if (menu.item >= 0) {
 		*uris = calloc(2, sizeof(char *));
-		(*uris)[0] = l->it.v[menu.item].uri;
+		if (!*uris || !menu.uri[0])
+			return 0;
+		(*uris)[0] = menu.uri;
 		return 1;
 	}
 	if (stored_view(menu.src))

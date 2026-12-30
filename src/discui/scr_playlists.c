@@ -108,6 +108,8 @@ static void mode_picked(int idx, void *ctx)
 	struct pls *p = ctx;
 	char key[300];
 
+	if (p->target < 0 || p->target >= p->n)
+		return;
 	mode_key(key, sizeof(key), p->names[p->target]);
 	state_set(key, idx ? modes[idx] : NULL);
 	if (!strcmp(p->names[p->target], app_loaded_playlist()))
