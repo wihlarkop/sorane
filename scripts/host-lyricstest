@@ -178,7 +178,7 @@ EOF
 mpd "$W/mpd.conf" 2>/dev/null
 m update --wait
 
-printf '%s\n' ui.cover_mode=static > "$W/data/settings"
+printf '%s\n' ui.theme=discfw-dark ui.cover_mode=static > "$W/data/settings"
 [ -n "${DISCUI_FONT:-}" ] || for f in /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/DejaVuSans.ttf /usr/share/fonts/dejavu/DejaVuSans.ttf /usr/share/fonts/TTF/DejaVuSans.ttf; do
 	[ -f "$f" ] && export DISCUI_FONT=$f && break
 done
