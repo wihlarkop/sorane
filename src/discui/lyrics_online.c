@@ -1,43 +1,73 @@
 #include "lyrics_online.h"
+#include "cardio.h"
 
 #define JSMN_STATIC
 #include "jsmn.h"
 #include <curl/curl.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define LIMIT (256 * 1024)
+#define MAX_MISSES 64
 
 struct response { char *data; size_t len; };
 struct miss { char *artist, *title; unsigned duration_ms; struct miss *next; };
+struct xfer { unsigned serial; };
 static struct miss *misses;
-static atomic_bool cancelled;
+static int miss_count;
+static pthread_mutex_t miss_mu = PTHREAD_MUTEX_INITIALIZER;
+static atomic_uint allow_serial;
 
 bool lyrics_online_init(void)
 {
-	atomic_store(&cancelled, false);
+	atomic_store(&allow_serial, 1);
 	return curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
 }
 
-void lyrics_online_cancel(void)
+void lyrics_online_allow(unsigned serial)
 {
-	atomic_store(&cancelled, true);
+	atomic_store(&allow_serial, serial);
+}
+
+void lyrics_online_clear_misses(void)
+{
+	pthread_mutex_lock(&miss_mu);
+	while (misses) {
+		struct miss *m = misses;
+		misses = m->next;
+		free(m->artist);
+		free(m->title);
+		free(m);
+	}
+	miss_count = 0;
+	pthread_mutex_unlock(&miss_mu);
 }
 
 void lyrics_online_cleanup(void)
 {
+	lyrics_online_clear_misses();
 	curl_global_cleanup();
+}
+
+static bool is_cancelled(unsigned serial)
+{
+	unsigned cur = atomic_load(&allow_serial);
+	return !cur || cur != serial;
 }
 
 static int progress(void *arg, curl_off_t total, curl_off_t now, curl_off_t up_total, curl_off_t up_now)
 {
-	(void)arg; (void)total; (void)now; (void)up_total; (void)up_now;
-	return atomic_load(&cancelled) ? 1 : 0;
+	struct xfer *x = arg;
+	(void)total; (void)now; (void)up_total; (void)up_now;
+	return is_cancelled(x->serial) ? 1 : 0;
 }
 
 static size_t receive(char *data, size_t size, size_t count, void *arg)
@@ -109,22 +139,32 @@ bad:
 static char *extract(const char *json, size_t len, unsigned duration_ms, bool *valid, bool *matched)
 {
 	jsmn_parser p;
-	jsmntok_t tok[2048];
-	int n, best = -1, fallback = -1;
+	jsmntok_t *tok;
+	int n, ntok, best = -1, fallback = -1;
 	double best_diff = 0;
 	bool best_sync = false;
+	char *ret = NULL;
+
 	jsmn_init(&p);
-	n = jsmn_parse(&p, json, len, tok, 2048);
-	if (n < 1 || tok[0].type != JSMN_ARRAY) return NULL;
+	ntok = jsmn_parse(&p, json, len, NULL, 0);
+	if (ntok < 1 || ntok > 16384)
+		return NULL;
+	tok = malloc((size_t)ntok * sizeof(*tok));
+	if (!tok)
+		return NULL;
+	jsmn_init(&p);
+	n = jsmn_parse(&p, json, len, tok, (unsigned int)ntok);
+	if (n < 1 || tok[0].type != JSMN_ARRAY)
+		goto out;
 	*valid = true;
 	for (int i = 1; i < n;) {
 		int end = tok[i].end, plain = -1, sync = -1;
 		double seconds = -1;
-		if (tok[i].type != JSMN_OBJECT) { *valid = false; return NULL; }
+		if (tok[i].type != JSMN_OBJECT) { *valid = false; goto out; }
 		for (int j = i + 1; j + 1 < n && tok[j].start < end;) {
 			jsmntok_t *k = &tok[j], *v = &tok[j + 1];
 			int value_end = v->end;
-			if (k->type != JSMN_STRING) { *valid = false; return NULL; }
+			if (k->type != JSMN_STRING) { *valid = false; goto out; }
 			if (v->type == JSMN_STRING && v->end > v->start) {
 				if (k->end - k->start == 12 && !strncmp(json + k->start, "syncedLyrics", 12)) sync = j + 1;
 				if (k->end - k->start == 11 && !strncmp(json + k->start, "plainLyrics", 11)) plain = j + 1;
@@ -150,53 +190,180 @@ static char *extract(const char *json, size_t len, unsigned duration_ms, bool *v
 		while (i < n && tok[i].start < end) i++;
 	}
 	*matched = best >= 0;
-	return best >= 0 ? decode(json, &tok[best]) : fallback >= 0 ? decode(json, &tok[fallback]) : NULL;
+	ret = best >= 0 ? decode(json, &tok[best]) : fallback >= 0 ? decode(json, &tok[fallback]) : NULL;
+out:
+	free(tok);
+	return ret;
 }
 
 static void save(const struct lyr_query *q, const char *text)
 {
-	char path[2048];
+	char dirpath[2048], name[256], tmp[64];
 	const char *dot, *slash;
-	int fd;
-	FILE *f;
-	if (!q->path || !(slash = strrchr(q->path, '/'))) return;
+	struct stat st;
+	int dir = -1, fd = -1, err = 0;
+	size_t len, off = 0;
+	bool remounted = false;
+
+	if (!q->path || !(slash = strrchr(q->path, '/')) || slash == q->path)
+		return;
+	if ((size_t)(slash - q->path) >= sizeof(dirpath))
+		return;
+	memcpy(dirpath, q->path, (size_t)(slash - q->path));
+	dirpath[slash - q->path] = 0;
 	if (q->image) {
-		char name[512];
+		char base[240];
 		size_t i;
-		for (i = 0; q->title[i] && i < sizeof(name) - 1; i++)
-			name[i] = q->title[i] == '/' || q->title[i] == '\\' ? '_' : q->title[i];
-		name[i] = 0;
-		if (!i || snprintf(path, sizeof(path), "%.*s/%s.lrc", (int)(slash - q->path), q->path, name) >= (int)sizeof(path)) return;
+		if (!q->title)
+			return;
+		for (i = 0; q->title[i] && i < sizeof(base) - 1; i++) {
+			unsigned char c = (unsigned char)q->title[i];
+			base[i] = c < ' ' || strchr("/\\:*?\"<>|", c) ? '_' : (char)c;
+		}
+		if (q->title[i] && ((unsigned char)q->title[i] & 0xc0) == 0x80) {
+			while (i && (base[i - 1] & 0xc0) == 0x80)
+				i--;
+			if (i && (unsigned char)base[i - 1] >= 0xc0)
+				i--;
+		}
+		base[i] = 0;
+		if (!i || base[0] == '.' || snprintf(name, sizeof(name), "%s.lrc", base) >= (int)sizeof(name))
+			return;
 	} else {
-		dot = strrchr(slash, '.');
-		if (!dot || snprintf(path, sizeof(path), "%.*s.lrc", (int)(dot - q->path), q->path) >= (int)sizeof(path)) return;
+		dot = strrchr(slash + 1, '.');
+		if (!dot || dot == slash + 1 || snprintf(name, sizeof(name), "%.*s.lrc", (int)(dot - (slash + 1)), slash + 1) >= (int)sizeof(name))
+			return;
 	}
-	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
-	if (fd < 0) return;
-	f = fdopen(fd, "w");
-	if (!f) { close(fd); unlink(path); return; }
-	int failed = fputs(text, f) < 0;
-	if (fclose(f)) failed = 1;
-	if (failed) unlink(path);
+	dir = open(dirpath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dir < 0)
+		return;
+	if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT) {
+		close(dir);
+		return;
+	}
+	close(dir);
+	dir = -1;
+
+	remounted = card_writable();
+	dir = open(dirpath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dir < 0)
+		goto done;
+	if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)
+		goto done;
+	for (int i = 0; i < 100; i++) {
+		snprintf(tmp, sizeof(tmp), ".sorane-lyr-%ld-%d.tmp", (long)getpid(), i);
+		fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+		if (fd >= 0 || errno != EEXIST)
+			break;
+	}
+	if (fd < 0)
+		goto done;
+	len = strlen(text);
+	while (off < len) {
+		ssize_t w = write(fd, text + off, len - off);
+		if (w < 0 && errno == EINTR)
+			continue;
+		if (w <= 0) {
+			err = w ? errno : EIO;
+			break;
+		}
+		off += (size_t)w;
+	}
+	if (!err && fsync(fd))
+		err = errno;
+	if (close(fd) && !err)
+		err = errno;
+	fd = -1;
+	if (!err) {
+		if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)
+			err = EEXIST;
+		else if (renameat(dir, tmp, dir, name))
+			err = errno;
+	}
+	if (err)
+		unlinkat(dir, tmp, 0);
+done:
+	if (fd >= 0)
+		close(fd);
+	if (dir >= 0)
+		close(dir);
+	card_restore(remounted);
 }
 
-bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
+static bool miss_has(const char *artist, const char *title, unsigned duration_ms)
+{
+	bool found = false;
+
+	pthread_mutex_lock(&miss_mu);
+	for (struct miss *m = misses; m; m = m->next) {
+		if (m->duration_ms == duration_ms && !strcmp(m->artist, artist) && !strcmp(m->title, title)) {
+			found = true;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&miss_mu);
+	return found;
+}
+
+static void miss_add(const char *artist, const char *title, unsigned duration_ms)
+{
+	struct miss *m;
+
+	pthread_mutex_lock(&miss_mu);
+	for (m = misses; m; m = m->next) {
+		if (m->duration_ms == duration_ms && !strcmp(m->artist, artist) && !strcmp(m->title, title)) {
+			pthread_mutex_unlock(&miss_mu);
+			return;
+		}
+	}
+	while (miss_count >= MAX_MISSES && misses) {
+		struct miss **pp = &misses;
+		while ((*pp)->next)
+			pp = &(*pp)->next;
+		struct miss *old = *pp;
+		*pp = NULL;
+		free(old->artist);
+		free(old->title);
+		free(old);
+		miss_count--;
+	}
+	m = calloc(1, sizeof(*m));
+	if (m) {
+		m->artist = strdup(artist);
+		m->title = strdup(title);
+		m->duration_ms = duration_ms;
+		if (m->artist && m->title) {
+			m->next = misses;
+			misses = m;
+			miss_count++;
+		} else {
+			free(m->artist);
+			free(m->title);
+			free(m);
+		}
+	}
+	pthread_mutex_unlock(&miss_mu);
+}
+
+bool lyrics_online(const struct lyr_query *q, struct lyr_found *out, unsigned serial)
 {
 	CURL *c;
 	char *a, *t, *url = NULL, *text = NULL;
 	struct response r = { 0 };
-	struct miss *m;
+	struct xfer x = { serial };
 	CURLcode rc;
 	long status = 0;
 	bool valid = false, matched = false, ok = false;
-	if (!q->artist || !*q->artist || !q->title || !*q->title) return false;
-	for (m = misses; m; m = m->next)
-		if (m->duration_ms == q->duration_ms && !strcmp(m->artist, q->artist) && !strcmp(m->title, q->title)) return false;
+	if (!q->artist || !*q->artist || !q->title || !*q->title || is_cancelled(serial)) return false;
+	if (miss_has(q->artist, q->title, q->duration_ms)) return false;
 	c = curl_easy_init();
 	if (!c) return false;
 	a = curl_easy_escape(c, q->artist, 0);
 	t = curl_easy_escape(c, q->title, 0);
-	if (!a || !t || asprintf(&url, "https://lrclib.net/api/search?artist_name=%s&track_name=%s", a, t) < 0) goto done;
+	if (!a || !t || asprintf(&url, "https://lrclib.net/api/search?artist_name=%s&track_name=%s", a, t) < 0) {
+		url = NULL;
+		goto done;
+	}
 	curl_easy_setopt(c, CURLOPT_URL, url);
 	curl_easy_setopt(c, CURLOPT_USERAGENT, "Sorane");
 	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 5L);
@@ -204,25 +371,21 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
 	curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, progress);
+	curl_easy_setopt(c, CURLOPT_XFERINFODATA, &x);
 	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, receive);
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, &r);
 	rc = curl_easy_perform(c);
 	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
-	if (rc != CURLE_OK || status != 200 || !r.data) goto done;
+	if (rc != CURLE_OK || status != 200 || !r.data || is_cancelled(serial)) goto done;
 	text = extract(r.data, r.len, q->duration_ms, &valid, &matched);
 	if (text && *text && lrc_parse(text, &out->l)) {
 		if (!matched) out->l.synced = false;
 		snprintf(out->src, sizeof(out->src), "lrclib.net");
 		snprintf(out->cs, sizeof(out->cs), "UTF-8");
-		if (matched) save(q, text);
+		if (matched && !is_cancelled(serial)) save(q, text);
 		ok = true;
 	} else if (valid && (!text || !*text)) {
-		m = calloc(1, sizeof(*m));
-		if (m) {
-			m->artist = strdup(q->artist); m->title = strdup(q->title); m->duration_ms = q->duration_ms;
-			if (m->artist && m->title) { m->next = misses; misses = m; }
-			else { free(m->artist); free(m->title); free(m); }
-		}
+		miss_add(q->artist, q->title, q->duration_ms);
 	}
 done:
 	free(text); free(r.data); free(url); curl_free(a); curl_free(t); curl_easy_cleanup(c);

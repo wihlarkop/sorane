@@ -7,20 +7,24 @@
 #include <disc/lyrics.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #define CACHE 4
+#define SHUTDOWN_WAIT_MS 250
 
 struct job {
-	char *uri, *path, *title, *artist, *albumartist, *album, *track, *root;
-	int id, force, prior;
-	unsigned duration_ms;
+	char *uri, *path, *resolved_path, *title, *artist, *albumartist, *album, *track, *root;
+	int id, force, prior, cue_track;
+	unsigned duration_ms, start_ms, end_ms, resolved_duration_ms;
 	unsigned serial;
-	bool flush, online;
+	int64_t t0;
+	bool flush, online, image;
 };
 
 struct res {
@@ -32,14 +36,20 @@ struct res {
 	unsigned serial;
 };
 
-static pthread_t thread;
-static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static struct job *job, *done_job;
-static struct res *done_res;
+static pthread_t local_thread, online_thread;
+static pthread_mutex_t local_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t local_cv = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t online_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t online_cv = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t online_done_cv;
+static bool online_done_cv_init;
+
+static struct job *local_job, *done_local_job, *online_job;
+static struct res *done_local_res, *done_online_res;
+static unsigned done_local_oom, done_online_oom;
 static char *mpd_sock;
 static bool flush_pending;
-static bool stopping, thread_started, online_ready;
+static bool stopping, local_started, online_started, online_exited, online_ready;
 
 static struct res cache[CACHE];
 static unsigned age;
@@ -54,6 +64,7 @@ static void job_free(struct job *j)
 		return;
 	free(j->uri);
 	free(j->path);
+	free(j->resolved_path);
 	free(j->title);
 	free(j->artist);
 	free(j->albumartist);
@@ -61,6 +72,22 @@ static void job_free(struct job *j)
 	free(j->track);
 	free(j->root);
 	free(j);
+}
+
+static void res_clear(struct res *r)
+{
+	if (r->ok)
+		lyrics_found_free(&r->f);
+	free(r->uri);
+	memset(r, 0, sizeof(*r));
+}
+
+static void res_free(struct res *r)
+{
+	if (!r)
+		return;
+	res_clear(r);
+	free(r);
 }
 
 static bool cue_track_of(const char *uri, char **parent, int *n)
@@ -74,7 +101,7 @@ static bool cue_track_of(const char *uri, char **parent, int *n)
 	if (*end || *n <= 0)
 		return false;
 	*parent = strndup(uri, slash - uri);
-	return true;
+	return *parent != NULL;
 }
 
 static bool parse_range(const char *v, unsigned *start, unsigned *end)
@@ -148,14 +175,13 @@ static char *sheet_entry(struct mpd_connection **cp, const char *sheet, int n, u
 	return file;
 }
 
-static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, struct res *r)
+static void run_local(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, struct res *r)
 {
 	struct lyr_query q = { .title = j->title, .artist = j->artist, .albumartist = j->albumartist, .album = j->album,
 			       .track = j->track, .root = j->root, .force = j->force, .prior = j->prior, .prefer_file = true };
-	char *parent = NULL, *real = NULL, buf[2048];
+	char *parent = NULL, buf[2048];
 	struct stat st;
 	int n;
-	int64_t t0 = mono_ms();
 
 	q.path = j->path;
 	if (j->path && cue_track_of(j->uri, &parent, &n)) {
@@ -173,25 +199,45 @@ static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, st
 			if (strlen(buf) > 4 && !strcmp(buf + strlen(buf) - 4, ".cue"))
 				buf[strlen(buf) - 4] = 0;
 		}
-		real = strdup(buf);
-		q.path = real;
+		j->resolved_path = strdup(buf);
+		q.path = j->resolved_path;
 	}
 	q.duration_ms = q.image ? (q.end_ms > q.start_ms ? q.end_ms - q.start_ms : 0) : j->duration_ms;
+	j->image = q.image;
+	j->cue_track = q.cue_track;
+	j->start_ms = q.start_ms;
+	j->end_ms = q.end_ms;
+	j->resolved_duration_ms = q.duration_ms;
 	memset(r, 0, sizeof(*r));
 	r->uri = strdup(j->uri);
 	r->serial = j->serial;
 	r->ok = q.path && lyrics_find(cx, &q, &r->f);
-	if (!r->ok && j->online && online_ready)
-		r->ok = lyrics_online(&q, &r->f);
-	r->ms = (unsigned)(mono_ms() - t0);
-	fprintf(stderr, "discui: lyrics %s%s%s %s %d lines %lld ms: %s\n", r->ok ? r->f.src : "none",
-		r->ok ? " " : "", r->ok ? r->f.cs : "", r->ok && r->f.l.synced ? "synced" : "", r->ok ? r->f.l.n : 0,
-		(long long)(mono_ms() - t0), j->uri);
+	r->ms = (unsigned)(mono_ms() - j->t0);
+	if (r->ok)
+		fprintf(stderr, "discui: lyrics %s %s %s %d lines %lld ms: %s\n", r->f.src, r->f.cs,
+			r->f.l.synced ? "synced" : "", r->f.l.n, (long long)(mono_ms() - j->t0), j->uri);
 	free(parent);
-	free(real);
 }
 
-static void *worker(void *arg)
+static void run_online(struct job *j, struct res *r)
+{
+	struct lyr_query q = { .path = j->resolved_path ? j->resolved_path : j->path, .title = j->title,
+			       .artist = j->artist, .albumartist = j->albumartist, .album = j->album,
+			       .track = j->track, .root = j->root, .force = j->force, .prior = j->prior,
+			       .cue_track = j->cue_track, .start_ms = j->start_ms, .end_ms = j->end_ms,
+			       .duration_ms = j->resolved_duration_ms, .image = j->image, .prefer_file = true };
+
+	memset(r, 0, sizeof(*r));
+	r->uri = strdup(j->uri);
+	r->serial = j->serial;
+	r->ok = lyrics_online(&q, &r->f, j->serial);
+	r->ms = (unsigned)(mono_ms() - j->t0);
+	fprintf(stderr, "discui: lyrics %s%s%s %s %d lines %lld ms: %s\n", r->ok ? r->f.src : "none",
+		r->ok ? " " : "", r->ok ? r->f.cs : "", r->ok && r->f.l.synced ? "synced" : "", r->ok ? r->f.l.n : 0,
+		(long long)(mono_ms() - j->t0), j->uri);
+}
+
+static void *local_worker(void *arg)
 {
 	struct lyr_ctx *cx = lyr_ctx_new();
 	struct mpd_connection *c = NULL;
@@ -201,34 +247,49 @@ static void *worker(void *arg)
 		struct job *j;
 		struct res *r;
 
-		pthread_mutex_lock(&mu);
-		while (!job && !stopping)
-			pthread_cond_wait(&cv, &mu);
+		pthread_mutex_lock(&local_mu);
+		while (!local_job && !stopping)
+			pthread_cond_wait(&local_cv, &local_mu);
 		if (stopping) {
-			pthread_mutex_unlock(&mu);
+			pthread_mutex_unlock(&local_mu);
 			break;
 		}
-		j = job;
-		job = NULL;
-		pthread_mutex_unlock(&mu);
+		j = local_job;
+		local_job = NULL;
+		pthread_mutex_unlock(&local_mu);
 		r = calloc(1, sizeof(*r));
 		if (!r) {
+			unsigned s = j->serial;
 			job_free(j);
+			pthread_mutex_lock(&local_mu);
+			done_local_oom = s;
+			pthread_mutex_unlock(&local_mu);
+			loop_wake();
 			continue;
 		}
 		if (j->flush)
 			lyr_ctx_flush(cx);
-		run(j, cx, &c, r);
-		pthread_mutex_lock(&mu);
-		if (done_res) {
-			lyrics_found_free(&done_res->f);
-			free(done_res->uri);
-			free(done_res);
+		run_local(j, cx, &c, r);
+		if (!r->uri) {
+			unsigned s = j->serial;
+			res_free(r);
+			job_free(j);
+			pthread_mutex_lock(&local_mu);
+			done_local_oom = s;
+			pthread_mutex_unlock(&local_mu);
+			loop_wake();
+			continue;
 		}
-		job_free(done_job);
-		done_res = r;
-		done_job = j;
-		pthread_mutex_unlock(&mu);
+		if (r->ok) {
+			job_free(j);
+			j = NULL;
+		}
+		pthread_mutex_lock(&local_mu);
+		res_free(done_local_res);
+		job_free(done_local_job);
+		done_local_res = r;
+		done_local_job = j;
+		pthread_mutex_unlock(&local_mu);
 		loop_wake();
 	}
 	if (c)
@@ -237,12 +298,53 @@ static void *worker(void *arg)
 	return NULL;
 }
 
-static void res_clear(struct res *r)
+static void *online_worker(void *arg)
 {
-	if (r->ok)
-		lyrics_found_free(&r->f);
-	free(r->uri);
-	memset(r, 0, sizeof(*r));
+	(void)arg;
+	for (;;) {
+		struct job *j;
+		struct res *r;
+
+		pthread_mutex_lock(&online_mu);
+		while (!online_job && !stopping)
+			pthread_cond_wait(&online_cv, &online_mu);
+		if (stopping) {
+			online_exited = true;
+			pthread_cond_broadcast(&online_done_cv);
+			pthread_mutex_unlock(&online_mu);
+			break;
+		}
+		j = online_job;
+		online_job = NULL;
+		pthread_mutex_unlock(&online_mu);
+		r = calloc(1, sizeof(*r));
+		if (!r) {
+			unsigned s = j->serial;
+			job_free(j);
+			pthread_mutex_lock(&online_mu);
+			done_online_oom = s;
+			pthread_mutex_unlock(&online_mu);
+			loop_wake();
+			continue;
+		}
+		run_online(j, r);
+		job_free(j);
+		if (!r->uri) {
+			unsigned s = r->serial;
+			res_free(r);
+			pthread_mutex_lock(&online_mu);
+			done_online_oom = s;
+			pthread_mutex_unlock(&online_mu);
+			loop_wake();
+			continue;
+		}
+		pthread_mutex_lock(&online_mu);
+		res_free(done_online_res);
+		done_online_res = r;
+		pthread_mutex_unlock(&online_mu);
+		loop_wake();
+	}
+	return NULL;
 }
 
 static void set_current(const struct res *r)
@@ -252,24 +354,10 @@ static void set_current(const struct res *r)
 	app_notify(EV_LYRICS);
 }
 
-void lyrics_poll(void)
+static void cache_insert(struct res *r)
 {
-	struct res *r;
 	struct res *victim = NULL;
 
-	pthread_mutex_lock(&mu);
-	r = done_res;
-	done_res = NULL;
-	job_free(done_job);
-	done_job = NULL;
-	pthread_mutex_unlock(&mu);
-	if (!r)
-		return;
-	if (r->serial != serial) {
-		res_clear(r);
-		free(r);
-		return;
-	}
 	for (int i = 0; i < CACHE; i++) {
 		if (&cache[i] == current)
 			continue;
@@ -284,12 +372,82 @@ void lyrics_poll(void)
 		set_current(victim);
 }
 
-static void post(const struct song *s, bool flush)
+void lyrics_poll(void)
+{
+	struct res *lr, *or;
+	struct job *lj;
+	unsigned loom, ooom;
+
+	pthread_mutex_lock(&local_mu);
+	lr = done_local_res;
+	done_local_res = NULL;
+	lj = done_local_job;
+	done_local_job = NULL;
+	loom = done_local_oom;
+	done_local_oom = 0;
+	pthread_mutex_unlock(&local_mu);
+
+	if (loom == serial && !lr)
+		set_current(NULL);
+
+	if (lr) {
+		if (lr->serial != serial) {
+			res_free(lr);
+			job_free(lj);
+		} else if (lr->ok) {
+			job_free(lj);
+			cache_insert(lr);
+		} else if (lj && lj->online && online_ready && app.sys.wifi_connected &&
+			   lj->artist[0] && lj->title[0]) {
+			res_free(lr);
+			pthread_mutex_lock(&online_mu);
+			job_free(online_job);
+			online_job = lj;
+			pthread_cond_signal(&online_cv);
+			pthread_mutex_unlock(&online_mu);
+		} else {
+			bool skipped_offline = lj && lj->online && !app.sys.wifi_connected && lj->artist[0] && lj->title[0];
+			if (lj)
+				fprintf(stderr, "discui: lyrics none %lld ms: %s\n",
+					(long long)(mono_ms() - lj->t0), lj->uri);
+			job_free(lj);
+			if (skipped_offline) {
+				res_free(lr);
+				set_current(NULL);
+			} else {
+				cache_insert(lr);
+			}
+		}
+	}
+
+	pthread_mutex_lock(&online_mu);
+	or = done_online_res;
+	done_online_res = NULL;
+	ooom = done_online_oom;
+	done_online_oom = 0;
+	pthread_mutex_unlock(&online_mu);
+
+	if (ooom == serial && !or)
+		set_current(NULL);
+
+	if (or) {
+		if (or->serial != serial)
+			res_free(or);
+		else
+			cache_insert(or);
+	}
+}
+
+static bool post_local(const struct song *s, bool flush)
 {
 	struct job *j = calloc(1, sizeof(*j));
 	char hint[800], *path = mpdc_path_for_uri(s->uri);
 	const char *cs = set_get("lyrics.charset");
 
+	if (!j) {
+		free(path);
+		return false;
+	}
 	snprintf(hint, sizeof(hint), "%s %s %s", s->title, s->artist, s->album);
 	j->uri = strdup(s->uri);
 	j->path = path;
@@ -299,6 +457,10 @@ static void post(const struct song *s, bool flush)
 	j->album = strdup(s->album);
 	j->track = strdup(s->track);
 	j->root = strdup(disc_music_root());
+	if (!j->uri || !j->title || !j->artist || !j->albumartist || !j->album || !j->track || !j->root) {
+		job_free(j);
+		return false;
+	}
 	j->id = s->id;
 	j->duration_ms = s->duration_ms;
 	j->force = cs && strcmp(cs, "auto") ? cs_by_name(cs) : CS_NONE;
@@ -306,13 +468,24 @@ static void post(const struct song *s, bool flush)
 	j->flush = flush;
 	j->online = set_get_bool("lyrics.online");
 	j->serial = serial;
-	pthread_mutex_lock(&mu);
-	if (job)
-		j->flush |= job->flush;
-	job_free(job);
-	job = j;
-	pthread_cond_signal(&cv);
-	pthread_mutex_unlock(&mu);
+	j->t0 = mono_ms();
+	pthread_mutex_lock(&local_mu);
+	if (local_job)
+		j->flush |= local_job->flush;
+	job_free(local_job);
+	local_job = j;
+	pthread_cond_signal(&local_cv);
+	pthread_mutex_unlock(&local_mu);
+	return true;
+}
+
+static void cancel_online(unsigned allow)
+{
+	lyrics_online_allow(allow);
+	pthread_mutex_lock(&online_mu);
+	job_free(online_job);
+	online_job = NULL;
+	pthread_mutex_unlock(&online_mu);
 }
 
 void lyrics_request(const struct song *s)
@@ -321,6 +494,7 @@ void lyrics_request(const struct song *s)
 
 	if (!s->uri[0] || app.safe_mode || (strstr(s->uri, "://") && strncmp(s->uri, "file://", 7))) {
 		serial++;
+		cancel_online(0);
 		current_uri[0] = 0;
 		if (current || pending)
 			set_current(NULL);
@@ -329,6 +503,7 @@ void lyrics_request(const struct song *s)
 	if (!flush && !strcmp(s->uri, current_uri) && (current || pending))
 		return;
 	serial++;
+	cancel_online(serial);
 	snprintf(current_uri, sizeof(current_uri), "%s", s->uri);
 	flush_pending = false;
 	for (int i = 0; i < CACHE && !flush; i++)
@@ -338,13 +513,20 @@ void lyrics_request(const struct song *s)
 			return;
 		}
 	current = NULL;
+	if (!post_local(s, flush)) {
+		pending = false;
+		app_notify(EV_LYRICS);
+		return;
+	}
 	pending = true;
 	app_notify(EV_LYRICS);
-	post(s, flush);
 }
 
 void lyrics_invalidate(void)
 {
+	serial++;
+	cancel_online(0);
+	lyrics_online_clear_misses();
 	current = NULL;
 	for (int i = 0; i < CACHE; i++)
 		res_clear(&cache[i]);
@@ -353,6 +535,26 @@ void lyrics_invalidate(void)
 	pending = false;
 	app_notify(EV_LYRICS);
 	lyrics_request(&app.mpd.cur);
+}
+
+void lyrics_wifi_changed(bool connected)
+{
+	if (!connected) {
+		cancel_online(0);
+		if (pending) {
+			bool local_busy;
+			pthread_mutex_lock(&local_mu);
+			local_busy = local_job != NULL || done_local_res != NULL;
+			pthread_mutex_unlock(&local_mu);
+			if (!local_busy) {
+				serial++;
+				set_current(NULL);
+			}
+		}
+		return;
+	}
+	if (!current && !pending && app.mpd.cur.uri[0] && set_get_bool("lyrics.online"))
+		lyrics_request(&app.mpd.cur);
 }
 
 const struct lyr_found *lyrics_current(void)
@@ -372,28 +574,75 @@ int lyrics_lookup_ms(void)
 
 static void lyrics_shutdown(void)
 {
-	lyrics_online_cancel();
-	pthread_mutex_lock(&mu);
+	struct timespec ts;
+	bool joined_online = true;
+
+	lyrics_online_allow(0);
+	pthread_mutex_lock(&local_mu);
 	stopping = true;
-	pthread_cond_signal(&cv);
-	pthread_mutex_unlock(&mu);
-	if (thread_started)
-		pthread_join(thread, NULL);
-	job_free(job);
-	job = NULL;
-	if (online_ready)
-		lyrics_online_cleanup();
+	pthread_cond_signal(&local_cv);
+	pthread_mutex_unlock(&local_mu);
+	pthread_mutex_lock(&online_mu);
+	pthread_cond_signal(&online_cv);
+	pthread_mutex_unlock(&online_mu);
+	if (local_started)
+		pthread_join(local_thread, NULL);
+	if (online_started) {
+		clock_gettime(online_done_cv_init ? CLOCK_MONOTONIC : CLOCK_REALTIME, &ts);
+		ts.tv_nsec += SHUTDOWN_WAIT_MS * 1000000L;
+		if (ts.tv_nsec >= 1000000000L) {
+			ts.tv_sec++;
+			ts.tv_nsec -= 1000000000L;
+		}
+		pthread_mutex_lock(&online_mu);
+		while (!online_exited) {
+			if (pthread_cond_timedwait(&online_done_cv, &online_mu, &ts) == ETIMEDOUT)
+				break;
+		}
+		joined_online = online_exited;
+		pthread_mutex_unlock(&online_mu);
+		if (joined_online)
+			pthread_join(online_thread, NULL);
+		else
+			pthread_detach(online_thread);
+	}
+	job_free(local_job);
+	local_job = NULL;
+	job_free(done_local_job);
+	done_local_job = NULL;
+	res_free(done_local_res);
+	done_local_res = NULL;
+	job_free(online_job);
+	online_job = NULL;
+	free(mpd_sock);
+	mpd_sock = NULL;
+	if (joined_online) {
+		res_free(done_online_res);
+		done_online_res = NULL;
+		if (online_ready)
+			lyrics_online_cleanup();
+	}
 }
 
 void lyrics_init(void)
 {
+	pthread_condattr_t ca;
+
 	mpd_sock = strdup(MPD_SOCK);
 	online_ready = lyrics_online_init();
+	if (!pthread_condattr_init(&ca)) {
+		pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
+		online_done_cv_init = pthread_cond_init(&online_done_cv, &ca) == 0;
+		pthread_condattr_destroy(&ca);
+	}
+	if (!online_done_cv_init)
+		pthread_cond_init(&online_done_cv, NULL);
 	if (atexit(lyrics_shutdown)) {
 		if (online_ready)
 			lyrics_online_cleanup();
 		online_ready = false;
 		return;
 	}
-	thread_started = pthread_create(&thread, NULL, worker, NULL) == 0;
+	local_started = pthread_create(&local_thread, NULL, local_worker, NULL) == 0;
+	online_started = pthread_create(&online_thread, NULL, online_worker, NULL) == 0;
 }

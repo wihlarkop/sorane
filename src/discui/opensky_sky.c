@@ -41,6 +41,11 @@ lv_color_t ui_color_sky_ink(void)
 	return ui_color_sky(0x06324B);
 }
 
+lv_color_t ui_color_sky_dim(void)
+{
+	return ui_color_sky(0x04101C);
+}
+
 bool ui_sky_is_dark(void)
 {
 	time_t now = time(NULL);
@@ -253,6 +258,13 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 void opensky_sky_create(lv_obj_t *screen)
 {
 	(void)sky_create(screen, false);
+}
+
+void opensky_sky_create_no_orb(lv_obj_t *screen)
+{
+	struct sky *s = sky_create(screen, false);
+	if (s)
+		lv_obj_set_hidden(s->orb, true);
 }
 
 struct sky *opensky_sky_player_create(lv_obj_t *screen)

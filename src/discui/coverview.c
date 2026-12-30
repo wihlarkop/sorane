@@ -14,6 +14,10 @@
 #define FADE_H 70
 #define TAP_GUARD_MS 200
 
+void opensky_lyrics_open(int page);
+int opensky_lyrics_page(void);
+int opensky_lyrics_line(void);
+
 struct cv {
 	lv_obj_t *root, *tv, *t0, *t1, *img, *list, *note, *dots, *dot[2];
 	lv_timer_t *timer;
@@ -408,6 +412,10 @@ void coverview_open(int page)
 {
 	struct cv *v;
 
+	if (ui_theme_is_opensky()) {
+		opensky_lyrics_open(page);
+		return;
+	}
 	if (open_cv)
 		return;
 	v = calloc(1, sizeof(*v));
@@ -484,10 +492,14 @@ void coverview_open(int page)
 
 int coverview_page(void)
 {
+	if (ui_theme_is_opensky())
+		return opensky_lyrics_page();
 	return open_cv ? open_cv->page : -1;
 }
 
 int coverview_line(void)
 {
+	if (ui_theme_is_opensky())
+		return opensky_lyrics_line();
 	return open_cv ? open_cv->cur : -1;
 }

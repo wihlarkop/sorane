@@ -165,6 +165,7 @@ void lyrics_init(void);
 void lyrics_poll(void);
 void lyrics_request(const struct song *s);
 void lyrics_invalidate(void);
+void lyrics_wifi_changed(bool connected);
 const struct lyr_found *lyrics_current(void);
 bool lyrics_pending(void);
 int lyrics_lookup_ms(void);

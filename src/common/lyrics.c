@@ -119,10 +119,15 @@ static struct dcache *list_dir(struct lyr_ctx *cx, const char *path)
 	if (!(d = opendir(path)))
 		return NULL;
 	v->path = strdup(path);
+	if (!v->path) {
+		closedir(d);
+		return NULL;
+	}
 	v->mtime = st.st_mtime;
 	v->age = ++cx->age;
 	while ((de = readdir(d)) && v->n < 4096) {
 		bool dir;
+		char *name;
 		if (de->d_name[0] == '.')
 			continue;
 		if (de->d_type == DT_UNKNOWN || de->d_type == DT_LNK) {
@@ -133,9 +138,16 @@ static struct dcache *list_dir(struct lyr_ctx *cx, const char *path)
 		} else {
 			dir = de->d_type == DT_DIR;
 		}
-		if (!(v->n & 63))
-			v->e = realloc(v->e, (v->n + 64) * sizeof(*v->e));
-		v->e[v->n++] = (struct ent){ strdup(de->d_name), dir };
+		if (!(v->n & 63)) {
+			struct ent *ne = realloc(v->e, (v->n + 64) * sizeof(*v->e));
+			if (!ne)
+				break;
+			v->e = ne;
+		}
+		name = strdup(de->d_name);
+		if (!name)
+			break;
+		v->e[v->n++] = (struct ent){ name, dir };
 	}
 	closedir(d);
 	qsort(v->e, v->n, sizeof(*v->e), by_name);
@@ -315,6 +327,8 @@ static void scan_dir(struct lyr_ctx *cx, const struct want *w, const char *dir, 
 			continue;
 		size_t pl = strlen(dir) + strlen(d->e[i].name) + 2;
 		char *p = malloc(pl);
+		if (!p)
+			break;
 		snprintf(p, pl, "%s/%s", dir, d->e[i].name);
 		for (int j = 0; j < c->n && p; j++)
 			if (!strcmp(c->v[j].path, p)) {
@@ -323,7 +337,12 @@ static void scan_dir(struct lyr_ctx *cx, const struct want *w, const char *dir, 
 			}
 		if (!p)
 			continue;
-		c->v = realloc(c->v, (c->n + 1) * sizeof(*c->v));
+		struct cand *nv = realloc(c->v, (c->n + 1) * sizeof(*c->v));
+		if (!nv) {
+			free(p);
+			break;
+		}
+		c->v = nv;
 		c->v[c->n++] = (struct cand){ p, where, m, ext, doc };
 	}
 }
@@ -417,6 +436,10 @@ static char *slurp(const char *path, size_t cap, size_t *n)
 	}
 	rewind(f);
 	b = malloc(sz + 1);
+	if (!b) {
+		fclose(f);
+		return NULL;
+	}
 	*n = fread(b, 1, sz, f);
 	b[*n] = 0;
 	fclose(f);
@@ -498,9 +521,14 @@ static bool embedded_text(const struct tag_lyr *t, int force, int prior, struct 
 		size_t an = 0;
 		int enc = t->enc;
 		bool ok;
+		if (!fr)
+			return false;
 		if (enc != CS_UTF16LE && enc != CS_UTF16BE) {
 			for (int i = 0; i < t->n_frags; i++) {
-				all = realloc(all, an + t->frags[i].len + 1);
+				char *na = realloc(all, an + t->frags[i].len + 1);
+				if (!na)
+					break;
+				all = na;
 				memcpy(all + an, t->frags[i].data, t->frags[i].len);
 				an += t->frags[i].len;
 				all[an++] = '\n';
@@ -538,10 +566,16 @@ static void others_of(struct lyr_ctx *cx, const char *dir, char ***out, int *n)
 		const char *e = ext_of(d->e[i].name);
 		for (size_t j = 0; j < sizeof(audio) / sizeof(audio[0]); j++)
 			if (!strcasecmp(e, audio[j])) {
-				char stem[KEY * 2];
+				char stem[KEY * 2], **nout, *copy;
 				stem_of(stem, sizeof(stem), d->e[i].name);
-				*out = realloc(*out, (*n + 1) * sizeof(**out));
-				(*out)[(*n)++] = strdup(stem);
+				nout = realloc(*out, (*n + 1) * sizeof(**out));
+				if (!nout)
+					return;
+				*out = nout;
+				copy = strdup(stem);
+				if (!copy)
+					return;
+				(*out)[(*n)++] = copy;
 				break;
 			}
 	}
