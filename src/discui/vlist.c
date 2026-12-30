@@ -12,6 +12,9 @@
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24
 #define TAIL_PAD 96
+#define MIN_TEXT_W 44
+#define FADE_TEXT_W 64
+#define EDGE_FADE_PX 14
 
 struct vl;
 
@@ -287,11 +290,13 @@ static int half_width_at(int screen_y)
 
 static void layout(struct vl *vl, bool force)
 {
-	lv_area_t c;
+	lv_area_t c, sa = { 0 };
 	int sy = lv_obj_get_scroll_y(vl->scroller), h, first;
-	int strip = vl->n_letters > 1 ? STRIP_W : 0;
+	bool has_strip = vl->n_letters > 1 && !lv_obj_is_hidden(vl->strip);
 
 	lv_obj_get_coords(vl->scroller, &c);
+	if (has_strip)
+		lv_obj_get_coords(vl->strip, &sa);
 	h = lv_area_get_height(&c);
 	first = sy / ROW_PITCH;
 	if (first < 0)
@@ -304,44 +309,60 @@ static void layout(struct vl *vl, bool force)
 			continue;
 		}
 		int y = idx * ROW_PITCH;
-		int center = c.y1 + y - sy + ROW_PITCH / 2;
-		int hw = half_width_at(center) - 10;
-		if (!ui_theme_is_default()) {
-			int top = c.y1 + y - sy + 2;
-			int bottom = top + ROW_PITCH - 4;
-			int edge_hw;
-
-			if (top < c.y1)
-				top = c.y1;
-			if (bottom > c.y2)
-				bottom = c.y2;
-			if (top < 1)
-				top = 1;
-			if (bottom >= SCR_H)
-				bottom = SCR_H - 1;
-			if (top <= bottom) {
-				edge_hw = half_width_at(top) < half_width_at(bottom) ?
-					half_width_at(top) : half_width_at(bottom);
-				if (edge_hw > 10)
-					hw = edge_hw - 10;
-			}
+		int top = c.y1 + y - sy + 2;
+		int bot = top + ROW_PITCH - 4;
+		if (bot > c.y2 || top < c.y1 - EDGE_FADE_PX) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
 		}
+		int hw_top = half_width_at(top) - 10;
+		int hw_bot = half_width_at(bot) - 10;
+		int hw = hw_top < hw_bot ? hw_top : hw_bot;
 		int x0 = SCR_R - hw - c.x1, x1 = SCR_R + hw - c.x1;
 		if (x0 < 6)
 			x0 = 6;
-		if (x1 > lv_area_get_width(&c) - 6 - strip)
-			x1 = lv_area_get_width(&c) - 6 - strip;
-		if (x1 - x0 < 80) {
-			x0 = SCR_R - 40 - c.x1;
-			x1 = x0 + 80;
+		if (has_strip && bot > sa.y1 && top < sa.y2) {
+			if (x1 > sa.x1 - 6 - c.x1)
+				x1 = sa.x1 - 6 - c.x1;
+		} else if (x1 > lv_area_get_width(&c) - 6) {
+			x1 = lv_area_get_width(&c) - 6;
+		}
+		int w = x1 - x0;
+		if (w < 20) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
 		}
 		lv_obj_set_pos(r->obj, x0, y + 2);
-		lv_obj_set_width(r->obj, x1 - x0);
+		lv_obj_set_width(r->obj, w);
 		lv_obj_set_hidden(r->obj, false);
 		if (force || r->idx != idx)
-			render(vl, r, idx, x1 - x0);
-		else if (r->width != x1 - x0)
-			fit(r, x1 - x0);
+			render(vl, r, idx, w);
+		else if (r->width != w)
+			fit(r, w);
+
+		int text_w = w - r->left - r->right_w - 10;
+		int opa = LV_OPA_COVER;
+		if (text_w < MIN_TEXT_W) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
+		}
+		if (text_w < FADE_TEXT_W)
+			opa = (text_w - MIN_TEXT_W) * LV_OPA_COVER / (FADE_TEXT_W - MIN_TEXT_W);
+		if (top < c.y1) {
+			int top_opa = (top - (c.y1 - EDGE_FADE_PX)) * LV_OPA_COVER / EDGE_FADE_PX;
+			if (top_opa < opa)
+				opa = top_opa;
+		}
+		if (bot > c.y2 - EDGE_FADE_PX) {
+			int bot_opa = (c.y2 - bot) * LV_OPA_COVER / EDGE_FADE_PX;
+			if (bot_opa < opa)
+				opa = bot_opa;
+		}
+		if (opa <= 0) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
+		}
+		lv_obj_set_style_opa(r->obj, opa, 0);
 	}
 }
 
@@ -503,6 +524,7 @@ void vlist_reload(lv_obj_t *root)
 	lv_obj_set_height(vl->spacer, vl->count * ROW_PITCH + TAIL_PAD);
 	for (int i = 0; i < POOL; i++) {
 		vl->rows[i].idx = -1;
+		lv_obj_set_style_opa(vl->rows[i].obj, LV_OPA_COVER, 0);
 		lv_obj_set_hidden(vl->rows[i].obj, true);
 	}
 	build_letters(vl);
