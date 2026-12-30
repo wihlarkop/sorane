@@ -1,3 +1,4 @@
+#include <disc/fs.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
 
@@ -209,31 +210,30 @@ int settings_load(const char *path)
 
 int settings_save(const char *path)
 {
-	char tmp[512];
+	size_t len = strlen(path) + 5;
+	char *tmp = malloc(len);
 	FILE *f;
 	bool ok;
 
 	ensure();
-	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	f = fopen(tmp, "w");
-	if (!f)
+	if (!tmp)
 		return -1;
+	snprintf(tmp, len, "%s.new", path);
+	f = fopen(tmp, "w");
+	if (!f) {
+		free(tmp);
+		return -1;
+	}
 	ok = true;
 	for (int i = 0; i < set_ndefs; i++)
 		if (vals[i] && fprintf(f, "%s=%s\n", set_defs[i].key, vals[i]) < 0)
 			ok = false;
 	for (int i = 0; i < n_extra; i++)
-		if (fprintf(f, "%s\n", extra[i]) < 0)
+		if (extra[i] && fprintf(f, "%s\n", extra[i]) < 0)
 			ok = false;
-	if (fflush(f) || fsync(fileno(f)))
-		ok = false;
-	if (fclose(f))
-		ok = false;
-	if (!ok || rename(tmp, path)) {
-		unlink(tmp);
-		return -1;
-	}
-	return 0;
+	ok = disc_finish_atomic(f, tmp, path, ok);
+	free(tmp);
+	return ok ? 0 : -1;
 }
 
 const char *set_get(const char *key)

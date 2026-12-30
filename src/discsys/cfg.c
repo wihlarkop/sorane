@@ -1,5 +1,6 @@
 #include "discsys.h"
 
+#include <disc/fs.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
 #include <stdio.h>
@@ -71,18 +72,14 @@ static bool zone_lookup(const char *zone, char *posix, size_t len)
 
 static void tz_apply(void)
 {
-	char posix[128];
+	char posix[128], line[132];
 	const char *zone = set_get("time.zone");
-	FILE *f;
 
 	if (!zone_lookup(zone, posix, sizeof(posix)))
 		snprintf(posix, sizeof(posix), "UTC0");
-	f = fopen(disc_data_path("TZ.new"), "w");
-	if (f) {
-		fprintf(f, "%s\n", posix);
-		fclose(f);
-		rename(disc_data_path("TZ.new"), disc_data_path("TZ"));
-	}
+	snprintf(line, sizeof(line), "%s\n", posix);
+	if (!disc_write_atomic(disc_data_path("TZ"), line))
+		logmsg(LOG_ERR, "saving TZ failed");
 	setenv("TZ", posix, 1);
 	tzset();
 }
@@ -119,11 +116,10 @@ int cfg_time_set(long t, char *err, size_t errlen)
 		return -1;
 	}
 	g_spawn_async(NULL, argv, NULL, G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
-	if ((f = fopen(disc_data_path("clock.new"), "w"))) {
-		fprintf(f, "%ld\n", t);
-		fclose(f);
-		rename(disc_data_path("clock.new"), disc_data_path("clock"));
-	}
+	char line[32];
+	snprintf(line, sizeof(line), "%ld\n", t);
+	if (!disc_write_atomic(disc_data_path("clock"), line))
+		logmsg(LOG_ERR, "saving clock failed");
 	touch(disc_data_path("clock.rtc"));
 	touch(disc_run_path("time.synced"));
 	return 0;
@@ -297,19 +293,24 @@ void cfg_init(void)
 
 static gboolean state_save(gpointer data)
 {
+	const char *path = disc_data_path("state"), *tmp = disc_data_path("state.new");
 	GHashTableIter it;
 	gpointer k, v;
-	FILE *f = fopen(disc_data_path("state.new"), "w");
+	FILE *f = fopen(tmp, "w");
+	bool ok = true;
 
 	(void)data;
 	state_src = 0;
-	if (!f)
+	if (!f) {
+		logmsg(LOG_ERR, "saving state failed");
 		return G_SOURCE_REMOVE;
+	}
 	g_hash_table_iter_init(&it, state);
 	while (g_hash_table_iter_next(&it, &k, &v))
-		fprintf(f, "%s=%s\n", (char *)k, (char *)v);
-	if (fclose(f) == 0)
-		rename(disc_data_path("state.new"), disc_data_path("state"));
+		if (fprintf(f, "%s=%s\n", (char *)k, (char *)v) < 0)
+			ok = false;
+	if (!disc_finish_atomic(f, tmp, path, ok))
+		logmsg(LOG_ERR, "saving state failed");
 	return G_SOURCE_REMOVE;
 }
 

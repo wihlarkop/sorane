@@ -20,6 +20,7 @@
 #endif
 
 #include <sorane/m3u_export.h>
+#include "file_sync.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -447,6 +448,8 @@ int sor_m3u_write_file(const char *path,
 	}
 	if (rc != 0)
 		file_unlink_quiet(tmp);
+	else
+		sor_dir_sync_parent(path);
 	free(tmp);
 	if (rc != 0)
 		errno = saved_errno;

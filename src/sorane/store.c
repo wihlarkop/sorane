@@ -29,6 +29,7 @@
 #endif
 
 #include <sorane/store.h>
+#include "file_sync.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -1451,32 +1452,6 @@ static int file_atomic_replace(const char *tmp, const char *dst)
 #endif
 }
 
-static void dir_sync_parent(const char *path)
-{
-#if !defined(_WIN32)
-	const char *slash = strrchr(path, '/');
-	char *dir;
-	int fd;
-
-	if (slash) {
-		size_t n = slash == path ? 1u : (size_t)(slash - path);
-		dir = xstrndup(path, n);
-	} else {
-		dir = xstrdup(".");
-	}
-	if (!dir)
-		return;
-	fd = open(dir, O_RDONLY | O_DIRECTORY);
-	if (fd >= 0) {
-		(void)fsync(fd);
-		close(fd);
-	}
-	free(dir);
-#else
-	(void)path;
-#endif
-}
-
 int sor_store_save(sor_store *s, const char *path)
 {
 	size_t plen;
@@ -1514,7 +1489,7 @@ int sor_store_save(sor_store *s, const char *path)
 	if (rc != 0) {
 		file_unlink_quiet(tmp);
 	} else {
-		dir_sync_parent(path);
+		sor_dir_sync_parent(path);
 		s->dirty = false;
 	}
 	free(tmp);

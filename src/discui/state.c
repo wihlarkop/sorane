@@ -1,6 +1,7 @@
 #include "app.h"
 #include "ui.h"
 
+#include <disc/fs.h>
 #include <disc/paths.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,6 +108,7 @@ void state_save(void)
 {
 	const char *path = disc_data_path("ui.state"), *tmp = disc_data_path("ui.state.new");
 	FILE *f;
+	bool ok = true;
 
 	if (save_timer) {
 		lv_timer_delete(save_timer);
@@ -118,8 +120,9 @@ void state_save(void)
 	if (!f)
 		return;
 	for (int i = 0; i < n_items; i++)
-		fprintf(f, "%s=%s\n", items[i].k, items[i].v);
-	if (fclose(f) == 0 && rename(tmp, path) == 0)
+		if (fprintf(f, "%s=%s\n", items[i].k, items[i].v) < 0)
+			ok = false;
+	if (disc_finish_atomic(f, tmp, path, ok))
 		dirty = false;
 }
 
