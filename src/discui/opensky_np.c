@@ -15,7 +15,7 @@ void opensky_np_info(void);
 struct sky_np {
 	struct sky *sky;
 	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
-	lv_obj_t *seek, *heart;
+	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
 	lv_obj_t *fav_on, *fav_off, *order;
 	lv_timer_t *anim, *tap_timer, *heart_timer;
 	int mode, angle;
@@ -26,6 +26,28 @@ struct sky_np {
 };
 
 static void wing_update(struct sky_np *n);
+
+static void update_pill(struct sky_np *n)
+{
+	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
+	unsigned elapsed = n->scrubbing ? n->target : mpd_elapsed_now();
+	char a[16], b[16], right[24];
+	lv_point_t left_size, right_size;
+	const lv_font_t *font = app.font.s;
+
+	fmt_time(a, sizeof(a), elapsed);
+	snprintf(right, sizeof(right), " / %s", total ? fmt_time(b, sizeof(b), total) : "--:--");
+	lv_text_get_size(&left_size, a, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+	lv_text_get_size(&right_size, right, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+	lv_obj_set_size(n->pill, left_size.x + right_size.x + (n->scrubbing ? 32 : 24), n->scrubbing ? 32 : 24);
+	lv_obj_align(n->pill, LV_ALIGN_TOP_MID, 0, n->scrubbing ? 216 : 220);
+	lv_label_set_text(n->elapsed, a);
+	lv_label_set_text(n->elapsed_bold, a);
+	lv_label_set_text(n->duration, right);
+	lv_obj_align(n->elapsed, LV_ALIGN_LEFT_MID, n->scrubbing ? 16 : 12, 0);
+	lv_obj_align(n->elapsed_bold, LV_ALIGN_LEFT_MID, n->scrubbing ? 17 : 13, 0);
+	lv_obj_align(n->duration, LV_ALIGN_LEFT_MID, (n->scrubbing ? 17 : 13) + left_size.x, 0);
+}
 
 static void tap_play(lv_timer_t *timer)
 {
@@ -63,7 +85,6 @@ static void cover_event(lv_event_t *e)
 	lv_area_t area;
 	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
 	float angle;
-	char buf[16];
 
 	if (!in)
 		return;
@@ -112,8 +133,7 @@ static void cover_event(lv_event_t *e)
 		n->last_angle = angle;
 		n->turn = 0;
 		n->start = n->target = mpd_elapsed_now();
-		lv_label_set_text(n->seek, fmt_time(buf, sizeof(buf), n->target));
-		lv_obj_set_hidden(n->seek, false);
+		update_pill(n);
 	} else if (code == LV_EVENT_PRESSING && n->scrubbing) {
 		float delta = angle - n->last_angle;
 		int64_t target;
@@ -125,12 +145,12 @@ static void cover_event(lv_event_t *e)
 		if (target < 0) target = 0;
 		if (target > (int64_t)total - 1000) target = total > 1000 ? total - 1000 : 0;
 		n->target = (unsigned)target;
-		lv_label_set_text(n->seek, fmt_time(buf, sizeof(buf), n->target));
+		update_pill(n);
 		opensky_sky_player_progress(n->sky, n->target, total);
 	} else if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && n->scrubbing) {
 		if (code == LV_EVENT_RELEASED) mpdc_seek_ms(n->target);
 		n->scrubbing = false;
-		lv_obj_set_hidden(n->seek, true);
+		update_pill(n);
 	}
 }
 
@@ -275,6 +295,7 @@ static void update(uint32_t evs, void *ctx)
 
 	(void)evs;
 	wing_update(n);
+	update_pill(n);
 	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),
 		app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms);
 	n->mode = set_get_enum("ui.cover_mode");
@@ -368,6 +389,23 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_border_color(n->frame, ui_color_sky_frame(), 0);
 	lv_obj_set_style_border_width(n->frame, 2, 0);
 	lv_obj_set_clickable(n->frame, false);
+	n->pill = lv_obj_create(n->scr);
+	lv_obj_remove_style_all(n->pill);
+	lv_obj_set_style_radius(n->pill, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_color(n->pill, ui_color_sky_frame(), 0);
+	lv_obj_set_style_bg_opa(n->pill, LV_OPA_90, 0);
+	lv_obj_set_style_border_color(n->pill, ui_color_sky_ink(), 0);
+	lv_obj_set_style_border_opa(n->pill, LV_OPA_30, 0);
+	lv_obj_set_style_border_width(n->pill, 1, 0);
+	lv_obj_set_clickable(n->pill, false);
+	lv_obj_set_scrollable(n->pill, false);
+	n->elapsed = ui_label(n->pill, app.font.s, "");
+	n->elapsed_bold = ui_label(n->pill, app.font.s, "");
+	n->duration = ui_label(n->pill, app.font.s, "");
+	lv_obj_set_style_text_color(n->elapsed, ui_color_sky_ink(), 0);
+	lv_obj_set_style_text_color(n->elapsed_bold, ui_color_sky_ink(), 0);
+	lv_obj_set_style_text_color(n->duration, ui_color_sky_ink(), 0);
+	lv_obj_set_style_text_opa(n->duration, LV_OPA_70, 0);
 	n->title = ui_label(n->scr, app.font.l, "");
 	lv_obj_set_size(n->title, 230, lv_font_get_line_height(app.font.l));
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);
@@ -398,11 +436,6 @@ lv_obj_t *opensky_np_create(void)
 	for (int i = 0; i < 12; i++)
 		icon_piece(n->heart, 0, i, 24 - i * 2, 1, 0);
 	lv_obj_set_hidden(n->heart, true);
-	n->seek = ui_label(n->scr, app.font.big, "");
-	lv_obj_set_style_bg_color(n->seek, ui_color_bg(), 0);
-	lv_obj_set_style_bg_opa(n->seek, LV_OPA_80, 0);
-	lv_obj_center(n->seek);
-	lv_obj_set_hidden(n->seek, true);
 	app_listen(n->scr, EV_STATUS | EV_SONG | EV_COVER | EV_SECOND | EV_SETTINGS | EV_SYS | EV_VOLUME, update, n);
 	lv_obj_add_event_cb(n->scr, deleted, LV_EVENT_DELETE, n);
 	update(0, n);
