@@ -142,8 +142,8 @@ static void layout_mode(struct np *n)
 		lv_obj_set_size(n->box, COVER, COVER);
 		lv_obj_set_style_radius(n->box, n->mode == CM_STATIC ? 14 : LV_RADIUS_CIRCLE, 0);
 	}
-	lv_obj_align(n->box, LV_ALIGN_CENTER, 0, -30);
-	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, -30);
+	lv_obj_align(n->box, LV_ALIGN_CENTER, 0, -22);
+	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, -22);
 	lv_obj_set_width(n->title, n->mode == CM_NONE ? 200 : 250);
 	lv_obj_set_width(n->artist, n->mode == CM_NONE ? 200 : 240);
 	lv_obj_align(n->title, LV_ALIGN_CENTER, 0, n->mode == CM_NONE ? -30 : 72);
@@ -529,16 +529,16 @@ static lv_obj_t *create(void *arg)
 		lv_obj_set_style_bg_color(n->ring, ui_color_text(), LV_PART_KNOB);
 		lv_obj_set_style_border_width(n->ring, 0, LV_PART_KNOB);
 	}
-	lv_obj_set_style_pad_all(n->ring, ui_theme_is_opensky() ? 2 : 3, LV_PART_KNOB);
+	lv_obj_set_style_pad_all(n->ring, ui_theme_is_opensky() ? 2 : 1, LV_PART_KNOB);
 	lv_obj_set_clickable(n->ring, false);
 
 	n->time = ui_label(n->scr, app.font.s, "");
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(n->time, ui_theme_has_grad() ? ui_color_header_text() : ui_color_text(), 0);
-	lv_obj_align(n->time, LV_ALIGN_TOP_MID, 0, 26);
+	lv_obj_align(n->time, LV_ALIGN_TOP_MID, 0, 34);
 	n->fmt = ui_label(n->scr, &lv_font_montserrat_14, "");
 	lv_obj_set_style_text_color(n->fmt, ui_theme_has_grad() ? ui_color_header_text() : ui_color_or(0x8a8a8a, ui_color_muted()), 0);
-	lv_obj_align(n->fmt, LV_ALIGN_TOP_MID, 0, 46);
+	lv_obj_align(n->fmt, LV_ALIGN_TOP_MID, 0, 52);
 
 	n->disc = lv_image_create(n->scr);
 	lv_obj_set_clickable(n->disc, false);
@@ -602,7 +602,7 @@ static lv_obj_t *create(void *arg)
 		lv_obj_set_style_bg_opa(b, LV_OPA_30, 0);
 	}
 	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
-	lv_obj_align(b, LV_ALIGN_CENTER, -128, -30);
+	lv_obj_align(b, LV_ALIGN_CENTER, -128, -22);
 	b = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
 	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
 	if (ui_theme_is_opensky()) {
@@ -610,7 +610,7 @@ static lv_obj_t *create(void *arg)
 		lv_obj_set_style_bg_opa(b, LV_OPA_30, 0);
 	}
 	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
-	lv_obj_align(b, LV_ALIGN_CENTER, 128, -30);
+	lv_obj_align(b, LV_ALIGN_CENTER, 128, -22);
 	n->heart = ui_round_button(n->scr, "♡", 44, heart_click, n);
 	lv_obj_set_style_bg_opa(n->heart, LV_OPA_TRANSP, 0);
 	lv_obj_align(n->heart, LV_ALIGN_CENTER, 128, 26);

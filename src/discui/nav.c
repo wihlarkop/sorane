@@ -31,7 +31,7 @@ static void show(struct entry *e)
 {
 	if (status)
 		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, ui_theme_is_opensky() && e->ops == &scr_home ? 32 :
-			     ui_theme_is_opensky() && e->ops == &scr_np ? 24 : STATUS_Y);
+			     e->ops == &scr_np ? (ui_theme_is_opensky() ? 24 : 18) : STATUS_Y);
 	lv_screen_load(e->scr);
 	if (ui_theme_is_opensky())
 		status_update(0, NULL);
