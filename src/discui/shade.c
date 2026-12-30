@@ -22,9 +22,15 @@ static void style_toggle(lv_obj_t *b, bool on)
 static void refresh(void)
 {
 	char line[96];
+	lv_label_long_mode_t marquee;
 
 	if (!shade || !open_)
 		return;
+	marquee = ui_marquee_mode(app.mpd.cur.uri[0] != 0);
+	if (lv_label_get_long_mode(title) != marquee) {
+		lv_label_set_long_mode(title, marquee);
+		lv_label_set_long_mode(artist, marquee);
+	}
 	lv_label_set_text(title, app.mpd.cur.uri[0] ? app.mpd.cur.title : tr("Nothing playing"));
 	lv_label_set_text(artist, app.mpd.cur.artist);
 	lv_label_set_text(play_lbl, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
@@ -252,12 +258,12 @@ void shade_init(void)
 	lv_obj_set_size(title, label_w, lv_font_get_line_height(app.font.m));
 	lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_text_color(title, ui_color_text(), 0);
-	lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(title, ui_marquee_mode(false));
 	lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 2);
 	artist = ui_label(song, app.font.s, "");
 	lv_obj_set_size(artist, label_w, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(artist, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(artist, ui_marquee_mode(false));
 	lv_obj_set_style_text_color(artist, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	lv_obj_align(artist, LV_ALIGN_BOTTOM_MID, 0, -2);
 

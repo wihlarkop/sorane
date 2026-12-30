@@ -21,10 +21,23 @@ static void rate_text(char *buf, size_t len, int r)
 		snprintf(buf, len, "%d kHz", r / 1000);
 }
 
+static void set_marquee(lv_obj_t *l, bool active)
+{
+	lv_label_long_mode_t m = ui_marquee_mode(active);
+
+	if (lv_label_get_long_mode(l) != m)
+		lv_label_set_long_mode(l, m);
+}
+
 static void refresh_btrx(bool spdif)
 {
 	bool phone = app.sys.bt_dev[0] != 0;
 	char line[160], rate[16];
+
+	set_marquee(title, false);
+	set_marquee(status, false);
+	set_marquee(detail, app.sys.rx.title[0] != 0);
+	set_marquee(artist, app.sys.rx.artist[0] != 0);
 
 	lv_label_set_text(title, phone && app.sys.bt_name[0] ? app.sys.bt_name : tr("Bluetooth receiver"));
 	if (!phone) {
@@ -64,6 +77,11 @@ static void refresh_rtp(bool spdif)
 	char line[160], rate[16];
 
 	lv_label_set_text(title, app.sys.rtp.name[0] ? app.sys.rtp.name : tr("RTP receiver"));
+	set_marquee(title, false);
+	set_marquee(status, false);
+	set_marquee(detail, false);
+	set_marquee(artist, false);
+	set_marquee(wifi, false);
 	if (idle)
 		snprintf(line, sizeof(line), "%s", tr("Waiting for a PC"));
 	else
@@ -91,6 +109,11 @@ static void refresh_airplay(bool spdif)
 	char line[160];
 
 	lv_label_set_text(title, app.sys.ap.name[0] ? app.sys.ap.name : "AirPlay");
+	set_marquee(title, false);
+	set_marquee(status, false);
+	set_marquee(detail, app.sys.ap.title[0] != 0);
+	set_marquee(artist, app.sys.ap.artist[0] != 0);
+	set_marquee(wifi, false);
 	if (idle)
 		snprintf(line, sizeof(line), "%s", tr("Waiting for a Mac or iPhone"));
 	else if (!strcmp(app.sys.ap.state, "paused"))
@@ -181,7 +204,7 @@ static lv_obj_t *centered_label(lv_obj_t *scr, const lv_font_t *f, int width, in
 
 	lv_obj_set_size(l, width, lv_font_get_line_height(f));
 	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(l, ui_marquee_mode(false));
 	lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
 	return l;
 }

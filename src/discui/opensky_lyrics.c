@@ -563,7 +563,10 @@ static void update_header(struct sky_lyr *v)
 	const char *slash = strrchr(s->uri, '/');
 	const char *name = slash ? slash + 1 : s->uri;
 	const char *title = s->uri[0] ? (s->title[0] ? s->title : name) : tr("Nothing playing");
+	lv_label_long_mode_t marquee = ui_marquee_mode(s->uri[0] != 0);
 
+	if (lv_label_get_long_mode(v->title) != marquee)
+		lv_label_set_long_mode(v->title, marquee);
 	if (strcmp(lv_label_get_text(v->title), title))
 		lv_label_set_text(v->title, title);
 	lv_obj_set_style_bg_opa(v->scrim, ui_theme_is_dark() ? 115 : 166, 0);
@@ -672,7 +675,7 @@ void opensky_lyrics_open(int page)
 	v->title = ui_label(v->root, app.font.s, "");
 	lv_obj_set_size(v->title, 156, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(v->title, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(v->title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(v->title, ui_marquee_mode(app.mpd.cur.uri[0] != 0));
 	lv_obj_set_style_text_color(v->title, ui_color_sky_frame(), 0);
 	lv_obj_set_style_text_opa(v->title, LV_OPA_80, 0);
 	lv_obj_align(v->title, LV_ALIGN_TOP_MID, 0, 25);

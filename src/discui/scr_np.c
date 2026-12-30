@@ -170,12 +170,23 @@ static void heart_click(lv_event_t *e)
 	update_heart(lv_event_get_user_data(e));
 }
 
+static void update_marquee(struct np *n)
+{
+	lv_label_long_mode_t marquee = ui_marquee_mode(app.mpd.cur.uri[0] != 0);
+
+	if (lv_label_get_long_mode(n->title) != marquee) {
+		lv_label_set_long_mode(n->title, marquee);
+		lv_label_set_long_mode(n->artist, marquee);
+	}
+}
+
 static void update_song(struct np *n)
 {
 	char line[600];
 	const struct song *s = &app.mpd.cur;
 
 	update_heart(n);
+	update_marquee(n);
 	if (!s->uri[0]) {
 		lv_label_set_text(n->title, tr(app.mpd.connected ? "Nothing playing" : "Music service starting…"));
 		lv_label_set_text(n->artist, "");
@@ -190,6 +201,7 @@ static void update_song(struct np *n)
 static void update_state(struct np *n)
 {
 	lv_label_set_text(n->play_lbl, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+	update_marquee(n);
 	update_time(n);
 	update_format(n);
 	update_anim(n);
@@ -562,11 +574,11 @@ static lv_obj_t *create(void *arg)
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(n->title, ui_color_text(), 0);
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(n->title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(n->title, ui_marquee_mode(false));
 	n->artist = ui_label(n->scr, app.font.s, "");
 	lv_obj_set_size(n->artist, 240, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(n->artist, ui_marquee_mode(false));
 	lv_obj_set_style_text_color(n->artist, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 
 	row = lv_obj_create(n->scr);

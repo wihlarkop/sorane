@@ -66,12 +66,6 @@ static lv_color_t text_color(const struct vrow *d)
 	return d->dim ? ui_color_or(0x8a8a8a, ui_color_muted()) : ui_color_text();
 }
 
-static lv_label_long_mode_t text_mode(bool active)
-{
-	const char *m = set_get("ui.marquee");
-	return !strcmp(m, "all") || (!strcmp(m, "active") && active) ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
-}
-
 static int point_x(void)
 {
 	lv_point_t p;
@@ -222,7 +216,7 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	r->idx = idx;
 	r->text_hash = h;
 	lv_obj_set_style_translate_x(r->text, 0, 0);
-	lv_label_set_long_mode(r->text, text_mode(d.active));
+	lv_label_set_long_mode(r->text, ui_marquee_mode(d.active));
 	lv_label_set_text(r->icon, d.icon ? d.icon : "");
 	lv_obj_set_hidden(r->icon, !d.icon);
 	if (d.icon_tint)

@@ -4,6 +4,7 @@
  * Open Sky styling, and safe-area layout geometry.
  */
 #include "theme_opensky.h"
+#include "ui.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -370,7 +371,7 @@ void discui_opensky_style_header(lv_obj_t *obj)
 	lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(obj, 0, 0);
 	lv_obj_set_style_pad_all(obj, 0, 0);
-	lv_label_set_long_mode(obj, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(obj, ui_marquee_mode(false));
 	(void)t;
 }
 

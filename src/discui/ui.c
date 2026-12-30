@@ -2,6 +2,7 @@
 #include "lang.h"
 
 #include <disc/paths.h>
+#include <disc/settings.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,6 +60,13 @@ lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, const char *text)
 	return l;
 }
 
+lv_label_long_mode_t ui_marquee_mode(bool active)
+{
+	const char *m = set_get("ui.marquee");
+
+	return !strcmp(m, "all") || (active && !strcmp(m, "active")) ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
+}
+
 lv_obj_t *ui_screen(const char *title, lv_obj_t **title_label)
 {
 	lv_obj_t *scr = lv_obj_create(NULL), *t;
@@ -70,7 +78,7 @@ lv_obj_t *ui_screen(const char *title, lv_obj_t **title_label)
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(t, ui_color_header_text(), 0);
 	lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(t, ui_marquee_mode(false));
 	lv_obj_align(t, LV_ALIGN_TOP_MID, 0, HEADER_Y);
 	if (title_label)
 		*title_label = t;
@@ -372,7 +380,7 @@ static struct modal *modal_new(const char *kind, const char *title)
 		lv_obj_t *t = ui_label(m->root, app.font.title, title);
 		lv_obj_set_size(t, 188, lv_font_get_line_height(app.font.title));
 		lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-		lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+		lv_label_set_long_mode(t, ui_marquee_mode(false));
 		lv_obj_set_style_text_color(t, ui_theme_has_grad() && !ui_theme_is_dark() ? ui_color_header_text() : app.accent, 0);
 		lv_obj_align(t, LV_ALIGN_TOP_MID, 0, HEADER_Y);
 	}

@@ -636,8 +636,7 @@ static void update(uint32_t evs, void *ctx)
 	}
 	lv_obj_set_hidden(n->image, n->mode == 0 || !cover);
 	lv_obj_set_hidden(n->note, n->mode == 0 || !!cover);
-	lv_label_long_mode_t marquee = app.mpd.cur.uri[0] && strcmp(set_get("ui.marquee"), "off")
-		? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
+	lv_label_long_mode_t marquee = ui_marquee_mode(app.mpd.cur.uri[0] != 0);
 	if (n->marquee_mode != marquee) {
 		n->marquee_mode = marquee;
 		lv_label_set_long_mode(n->title, marquee);
