@@ -20,7 +20,7 @@
 
 volatile u32 *sim_status;
 const u8 *sim_plan;
-const u8 *sim_image;
+u8 *sim_image;
 void writer_step(void);
 
 static u8 *pages[PAGES];
@@ -31,7 +31,7 @@ static int id0_fails;
 static int bad_block[BLOCKS];
 static u8 page_ecc[PAGES];
 static int program_fail_block = -1, program_fail_count;
-static unsigned erases, programs, erases_when_locked;
+static unsigned erases, programs, erases_when_locked, protect_writes;
 static int failures;
 
 static void check(int ok, int line, const char *fmt, ...)
@@ -78,9 +78,11 @@ int nand_get_feature(u32 addr, u32 *val)
 
 int nand_set_feature(u32 addr, u32 val)
 {
-    if (addr == FEAT_PROTECT)
+    if (addr == FEAT_PROTECT) {
+        if ((val & 0xff) != a0)
+            protect_writes++;
         a0 = val & 0xff;
-    else if (addr == FEAT_CONFIG)
+    } else if (addr == FEAT_CONFIG)
         b0 = val & 0xff;
     return 0;
 }
@@ -280,6 +282,8 @@ static void make_plan(u32 command, const u8 *image, u32 nblocks, u32 flags)
     plan.mib_per_step = 1;
     plan.recovery[0] = base[1];
     plan.recovery[1] = base[2];
+    if (command == CMD_READ)
+        plan.blocks_per_step = 16;
     if (command == CMD_WRITE)
         add_pair(0, image, nblocks);
     seal();
@@ -344,7 +348,7 @@ static void pair_tests(const u8 *img, const u8 *img2, u32 n)
     add_pair(1, img, n);
     add_pair(2, img, n);
     add_pair(0, img2, m);
-    sim_image = img2;
+    sim_image = (u8 *)img2;
     erases = 0;
     st = run();
     CHECK(st == ST_DONE && status_buf[S_PAIR] == 2 && status_buf[S_WRITTEN] == m && status_buf[S_TOTAL] == m * BLOCK_SIZE,
@@ -353,7 +357,7 @@ static void pair_tests(const u8 *img, const u8 *img2, u32 n)
     CHECK(memcmp((u8 *)&status_buf[S_FINAL_SHA], d, 32) == 0, "final sha of the paired image");
     check_nand(img2, m);
 
-    sim_image = img;
+    sim_image = (u8 *)img;
     erases = programs = 0;
     st = run();
     CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_IMAGE_SHA && erases == 0 && programs == 0,
@@ -362,7 +366,7 @@ static void pair_tests(const u8 *img, const u8 *img2, u32 n)
     make_pairs();
     add_pair(1, img, n);
     add_pair(2, img, n);
-    sim_image = img;
+    sim_image = (u8 *)img;
     st = run();
     CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_BASE_MISMATCH && status_buf[S_DETAIL] == 0 && erases == 0 && programs == 0,
           "no pair for this kernel: state %u error %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
@@ -436,7 +440,7 @@ static void chip_tests(const u8 *img, const u8 *img2, u32 n)
                   "chip %04x ECC %u: state %u uncor %u fixed %u", c->id, v, st, status_buf[S_ECC_UNCOR], status_buf[S_ECC_FIXED]);
         }
         page_ecc[base_page] = 0;
-        sim_image = i & 1 ? img2 : img;
+        sim_image = (u8 *)(i & 1 ? img2 : img);
         make_plan(CMD_WRITE, sim_image, n, 0);
         st = run();
         CHECK(st == ST_DONE && status_buf[S_WRITTEN] == n, "chip %04x: write state %u error %u detail %u", c->id, st, status_buf[S_ERROR],
@@ -458,7 +462,7 @@ static void chip_tests(const u8 *img, const u8 *img2, u32 n)
 
     power_on_as(0xc952, 1);
     page_ecc[base_page] = 3;
-    sim_image = img;
+    sim_image = (u8 *)img;
     make_plan(CMD_WRITE, img, n, FLAG_SKIP_SAME);
     st = run();
     CHECK(st == ST_DONE && status_buf[S_ECC_UNCOR] == 1, "HYF2GQ4U: base page uncorrectable but hashing right: state %u error %u", st, status_buf[S_ERROR]);
@@ -518,6 +522,125 @@ static void sha_known_answers(void)
     }
 }
 
+static u32 run_read(u8 *dst, u32 max_blocks)
+{
+    static u8 chunk_buf[WR_READ_MAX_BLOCKS * BLOCK_SIZE];
+    u32 steps = 0, a0_before = a0, b0_before = b0, copied = 0;
+    memset(status_buf, 0, sizeof status_buf);
+    sim_status = status_buf;
+    sim_image = chunk_buf;
+    while (steps++ < 100000) {
+        writer_step();
+        CHECK(a0 == a0_before && b0 == b0_before, "NAND registers changed after step %u", steps);
+        if (status_buf[S_STATE] == ST_READ && status_buf[S_READ_BLOCKS] > 0) {
+            u32 nb = status_buf[S_READ_BLOCKS];
+            CHECK(nb <= WR_READ_MAX_BLOCKS && copied + nb <= max_blocks, "read chunk bounds (%u, copied %u)", nb, copied);
+            if (copied + nb <= max_blocks)
+                memcpy(dst + copied * BLOCK_SIZE, chunk_buf, nb * BLOCK_SIZE);
+            copied += nb;
+        }
+        if (status_buf[S_STATE] == ST_DONE || status_buf[S_STATE] == ST_FAILED)
+            break;
+    }
+    return status_buf[S_STATE];
+}
+
+static void backup_restore_tests(void)
+{
+    u32 ngood = MTD2_BLOCKS - 3, split = 512, rem = ngood - split, pb, lb, st;
+    u8 *orig = image(ngood, 77), *dump = malloc(ngood * BLOCK_SIZE), *dirty = image(40, 99);
+    u8 orig_sha[32];
+
+    for (pb = MTD2_FIRST, lb = 0; pb < MTD2_FIRST + MTD2_BLOCKS; pb++) {
+        if (!bad_block[pb]) {
+            write_raw(pb, orig + lb * BLOCK_SIZE, BLOCK_SIZE);
+            lb++;
+        }
+    }
+    CHECK(lb == ngood, "expected %u good blocks, got %u", ngood, lb);
+    sha(orig, ngood * BLOCK_SIZE, orig_sha);
+
+    erases = programs = protect_writes = 0;
+    make_plan(CMD_READ, NULL, 0, 0);
+    st = run_read(dump, ngood);
+    CHECK(st == ST_DONE && status_buf[S_ERROR] == E_OK, "backup state %u error %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
+    CHECK(erases == 0 && programs == 0 && protect_writes == 0 && status_buf[S_ERASED] == 0,
+          "backup must be read-only (erases %u programs %u protect %u)", erases, programs, protect_writes);
+    CHECK(status_buf[S_TOTAL] == ngood * BLOCK_SIZE && status_buf[S_DONE] == ngood, "backup size %u blocks %u", status_buf[S_TOTAL], status_buf[S_DONE]);
+    CHECK(memcmp((u8 *)&status_buf[S_FINAL_SHA], orig_sha, 32) == 0, "backup device sha256 matches");
+    CHECK(memcmp(dump, orig, ngood * BLOCK_SIZE) == 0, "backup bytes match original mtd2");
+
+    /* uncorrectable ECC read in mtd2 fails loudly and writes nothing */
+    page_ecc[(MTD2_FIRST + 800) * PAGES_PER_BLOCK + 5] = 15;
+    erases = programs = protect_writes = 0;
+    st = run_read(dump, ngood);
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_READ_ECC &&
+          status_buf[S_DETAIL] == (MTD2_FIRST + 800) * PAGES_PER_BLOCK + 5 &&
+          erases == 0 && programs == 0 && protect_writes == 0,
+          "backup uncorrectable ECC: state %u err %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
+    page_ecc[(MTD2_FIRST + 800) * PAGES_PER_BLOCK + 5] = 0;
+
+    /* overwrite mtd2 (front and high block) as if another OS was installed */
+    sim_image = dirty;
+    make_plan(CMD_WRITE, dirty, 40, 0);
+    st = run();
+    CHECK(st == ST_DONE, "overwrite mtd2 before restore: state %u", st);
+    write_raw(MTD2_FIRST + 950, dirty, BLOCK_SIZE);
+
+    /* restore gates: wrong chip, wrong kernel, wrong good block count must fail before erase */
+    erases = programs = 0;
+    sim_image = dump;
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME);
+    plan.expected_nand_id = 0xc8d2;
+    plan.expected_good_blocks = ngood;
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_CHIP_MISMATCH && erases == 0 && programs == 0,
+          "restore wrong chip: state %u err %u erases %u", st, status_buf[S_ERROR], erases);
+
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME);
+    plan.expected_nand_id = 0x0b12;
+    plan.expected_good_blocks = ngood - 1;
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_NO_SPACE && erases == 0 && programs == 0,
+          "restore wrong good block count: state %u err %u erases %u", st, status_buf[S_ERROR], erases);
+
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME);
+    plan.pair[0].kernel.sha[0] ^= 1;
+    plan.expected_nand_id = 0x0b12;
+    plan.expected_good_blocks = ngood;
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_BASE_MISMATCH && erases == 0 && programs == 0,
+          "restore wrong kernel: state %u err %u erases %u", st, status_buf[S_ERROR], erases);
+
+    /* full 2-chunk restore reproduces original mtd2 byte for byte */
+    sim_image = dump;
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME);
+    plan.start_block = 0;
+    plan.expected_nand_id = 0x0b12;
+    plan.expected_good_blocks = ngood;
+    seal();
+    st = run();
+    CHECK(st == ST_DONE, "restore chunk 1: state %u err %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
+
+    sim_image = dump + split * BLOCK_SIZE;
+    make_plan(CMD_WRITE, sim_image, rem, FLAG_SKIP_SAME);
+    plan.start_block = split;
+    plan.expected_nand_id = 0x0b12;
+    plan.expected_good_blocks = ngood;
+    seal();
+    st = run();
+    CHECK(st == ST_DONE, "restore chunk 2: state %u err %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
+
+    check_nand(orig, ngood);
+    CHECK(bad_block[MTD2_FIRST + 5] && bad_block[MTD2_FIRST + 17] && bad_block[MTD2_FIRST + 900], "bad blocks preserved");
+    free(orig);
+    free(dump);
+    free(dirty);
+}
+
 int main(void)
 {
     u32 n = 40, st;
@@ -541,7 +664,7 @@ int main(void)
     CHECK((status_buf[S_OOB_P0 + 5] & 0xff) == 0 && status_buf[S_OOB_P0 + 6] == 0xffffffffu, "OOB dump");
     CHECK(status_buf[S_NAND_ID] == 0x0b12, "nand id");
 
-    sim_image = img;
+    sim_image = (u8 *)img;
     make_plan(CMD_WRITE, img, n, FLAG_SKIP_SAME);
     st = run();
     CHECK(st == ST_DONE, "write state %u error %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
@@ -555,7 +678,7 @@ int main(void)
     st = run();
     CHECK(st == ST_DONE && status_buf[S_SKIPPED] == n && erases == 0 && programs == 0, "rewrite of the same image: skipped %u erases %u", status_buf[S_SKIPPED], erases);
 
-    sim_image = img2;
+    sim_image = (u8 *)img2;
     make_plan(CMD_WRITE, img2, n, FLAG_SKIP_SAME);
     program_fail_block = MTD2_FIRST + 7;
     program_fail_count = 1;
@@ -566,7 +689,7 @@ int main(void)
     check_nand(img2, n);
     page_ecc[(MTD2_FIRST + 9) * PAGES_PER_BLOCK + 3] = 0;
 
-    sim_image = img;
+    sim_image = (u8 *)img;
     make_plan(CMD_WRITE, img, n, 0);
     program_fail_count = 100;
     st = run();
@@ -634,6 +757,8 @@ int main(void)
         check_nand(big, WR_MAX_BLOCKS);
         free(big);
     }
+
+    backup_restore_tests();
 
     free(img);
     free(img2);

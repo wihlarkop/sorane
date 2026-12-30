@@ -24,7 +24,9 @@
 
 #define CMD_PROBE       1u
 #define CMD_WRITE       2u
+#define CMD_READ        3u
 #define FLAG_SKIP_SAME  1u
+#define WR_READ_MAX_BLOCKS 64u
 
 #define MTD2_FIRST      80u
 #define MTD2_BLOCKS     1024u
@@ -65,6 +67,7 @@
 #define S_ECC_UNCOR     88
 #define S_ECC_UNCOR_PG  89
 #define S_PAIR          90
+#define S_READ_BLOCKS   91
 #define S_BAD           96
 #define S_OOB_P0        1024
 #define S_OOB_P1        2048
@@ -78,6 +81,7 @@
 #define ST_WRITE        4
 #define ST_FINAL        5
 #define ST_DONE         6
+#define ST_READ         7
 #define ST_FAILED       15
 
 /* errors */
@@ -96,5 +100,7 @@
 #define E_NO_SPACE      13
 #define E_FINAL         14
 #define E_STATE         15
+#define E_READ_ECC      16
+#define E_CHIP_MISMATCH 17
 
 #endif
