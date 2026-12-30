@@ -190,18 +190,35 @@ static void update_state(struct np *n)
 	update_anim(n);
 }
 
+static void scrub_end(struct np *n, bool commit)
+{
+	if (!n->scrub)
+		return;
+	n->scrub = false;
+	if (commit)
+		mpdc_seek_ms(n->scrub_target);
+	lv_image_set_rotation(n->img, n->angle);
+	lv_obj_set_hidden(n->seek_lbl, true);
+	update_state(n);
+}
+
 static void on_event(uint32_t evs, void *ctx)
 {
 	struct np *n = ctx;
 
 	if (evs & EV_SETTINGS)
 		layout_mode(n);
-	if (evs & EV_SONG)
+	if (evs & EV_SONG) {
+		scrub_end(n, false);
 		update_song(n);
+	}
 	if (evs & EV_COVER)
 		update_cover(n);
-	if (evs & (EV_STATUS | EV_SYS | EV_SETTINGS | EV_VOLUME))
+	if (evs & (EV_STATUS | EV_SYS | EV_SETTINGS | EV_VOLUME)) {
+		if (n->scrub && (!total_ms() || app.mpd.state == PS_STOP || app.mpd.state == PS_UNKNOWN))
+			scrub_end(n, false);
 		update_state(n);
+	}
 	if (evs & EV_SECOND)
 		update_time(n);
 }
@@ -231,18 +248,6 @@ static float touch_angle(struct np *n)
 	return atan2f(p.y - (a.y1 + a.y2) / 2.0f, p.x - (a.x1 + a.x2) / 2.0f);
 }
 
-static void scrub_end(struct np *n, bool commit)
-{
-	if (!n->scrub)
-		return;
-	n->scrub = false;
-	if (commit)
-		mpdc_seek_ms(n->scrub_target);
-	lv_image_set_rotation(n->img, n->angle);
-	lv_obj_set_hidden(n->seek_lbl, true);
-	update_state(n);
-}
-
 static void scrub(lv_event_t *e)
 {
 	struct np *n = lv_event_get_user_data(e);
@@ -264,6 +269,11 @@ static void scrub(lv_event_t *e)
 	if (!n->scrub)
 		return;
 	if (code == LV_EVENT_PRESSING) {
+		unsigned dur = total_ms();
+		if (!dur || app.mpd.state == PS_STOP || app.mpd.state == PS_UNKNOWN) {
+			scrub_end(n, false);
+			return;
+		}
 		float ang = touch_angle(n), d = ang - n->scrub_last;
 		int64_t t;
 		if (d > (float)M_PI)
@@ -275,15 +285,15 @@ static void scrub(lv_event_t *e)
 		t = (int64_t)n->scrub_start + (int64_t)(n->scrub_acc / (2 * (float)M_PI) * SCRUB_MS_PER_TURN);
 		if (t < 0)
 			t = 0;
-		if (t > (int64_t)total_ms() - 1000)
-			t = total_ms() > 1000 ? total_ms() - 1000 : 0;
+		if (t > (int64_t)dur - 1000)
+			t = dur > 1000 ? dur - 1000 : 0;
 		n->scrub_target = (unsigned)t;
 		lv_image_set_rotation(n->img, n->angle + (int)(n->scrub_acc * 1800 / (float)M_PI));
 		lv_label_set_text(n->seek_lbl, fmt_time(a, sizeof(a), n->scrub_target));
 		unsigned delta = n->scrub_target > n->scrub_start ? n->scrub_target - n->scrub_start : n->scrub_start - n->scrub_target;
 		snprintf(b, sizeof(b), "%s%s", n->scrub_target >= n->scrub_start ? ">> +" : "<< -", fmt_time(a, sizeof(a), delta));
 		lv_label_set_text(n->time, b);
-		lv_arc_set_value(n->ring, (int)((uint64_t)n->scrub_target * 1000 / total_ms()));
+		lv_arc_set_value(n->ring, (int)((uint64_t)n->scrub_target * 1000 / dur));
 	} else if (code == LV_EVENT_RELEASED) {
 		scrub_end(n, true);
 	} else if (code == LV_EVENT_PRESS_LOST) {
