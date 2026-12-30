@@ -19,15 +19,21 @@
 
 static struct {
 	char **names;
+	char **targets;
 	int n;
 } job;
 
 static void job_free(void)
 {
-	for (int i = 0; i < job.n; i++)
+	for (int i = 0; i < job.n; i++) {
 		free(job.names[i]);
+		if (job.targets)
+			free(job.targets[i]);
+	}
 	free(job.names);
+	free(job.targets);
 	job.names = NULL;
+	job.targets = NULL;
 	job.n = 0;
 }
 
@@ -68,21 +74,37 @@ static void file_name(char *out, size_t len, const char *name)
 		snprintf(out, len, "playlist");
 }
 
-/* Names that differ only in case or in replaced characters must not overwrite each other. */
+static bool stem_taken(int idx, const char *cand)
+{
+	for (int i = 0; i < idx; i++)
+		if (!strcasecmp(job.targets[i], cand))
+			return true;
+	return false;
+}
+
+static bool prepare_targets(void)
+{
+	job.targets = calloc((size_t)job.n, sizeof(char *));
+	if (!job.targets)
+		return false;
+	for (int i = 0; i < job.n; i++) {
+		char base[256], cand[280];
+
+		file_name(base, sizeof(base), job.names[i]);
+		snprintf(cand, sizeof(cand), "%s", base);
+		for (int suffix = 2; stem_taken(i, cand); suffix++)
+			snprintf(cand, sizeof(cand), "%s (%d)", base, suffix);
+		job.targets[i] = strdup(cand);
+		if (!job.targets[i])
+			return false;
+	}
+	return true;
+}
+
+/* Names that differ only in case, replaced characters, or existing " (N)" suffixes must not overwrite each other. */
 static void target(char *out, size_t len, const char *dir, int idx)
 {
-	char base[256], other[256];
-	int clash = 0;
-
-	file_name(base, sizeof(base), job.names[idx]);
-	for (int i = 0; i < idx; i++) {
-		file_name(other, sizeof(other), job.names[i]);
-		clash += !strcasecmp(base, other);
-	}
-	if (clash)
-		snprintf(out, len, "%s/%s (%d).m3u8", dir, base, clash + 1);
-	else
-		snprintf(out, len, "%s/%s.m3u8", dir, base);
+	snprintf(out, len, "%s/%s.m3u8", dir, job.targets[idx]);
 }
 
 static int export_one(const char *name, const char *dir, const char *path, size_t *skipped)
@@ -141,6 +163,11 @@ static void run(bool overwrite)
 	if (!card_present()) {
 		ui_toast("No SD card");
 		job_free();
+		return;
+	}
+	if (!prepare_targets()) {
+		job_free();
+		ui_toast("Out of memory");
 		return;
 	}
 	ui_busy("Exporting…");
@@ -206,6 +233,11 @@ static void start(void)
 	if (!card_present()) {
 		ui_toast("No SD card");
 		job_free();
+		return;
+	}
+	if (!prepare_targets()) {
+		job_free();
+		ui_toast("Out of memory");
 		return;
 	}
 	playlist_dir(dir, sizeof(dir));

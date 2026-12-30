@@ -9,6 +9,7 @@
 #include <disc/paths.h>
 #include <disc/strpool.h>
 #include <disc/text.h>
+#include <errno.h>
 #include <poll.h>
 #include <sorane/types.h>
 #include <stdio.h>
@@ -999,14 +1000,14 @@ bool mpdc_play_next(const char *uri)
 	return true;
 }
 
-static bool playlist_write(const char *name, char *const *uris, int n, bool append)
+static bool playlist_write(const char *name, char *const *uris, int n, enum m3u_mode mode)
 {
-	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, append ? M3U_APPEND : M3U_REPLACE);
+	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, mode);
 
 	if (ok)
 		app_notify(EV_PLAYLISTS);
 	else
-		ui_toast("Could not save the playlist");
+		ui_toast(mode == M3U_CREATE && errno == EEXIST ? "A playlist with this name exists" : "Could not save the playlist");
 	return ok;
 }
 
@@ -1019,7 +1020,7 @@ static bool playlist_rewrite(const char *name, const struct items *it)
 		return false;
 	for (int i = 0; i < it->n; i++)
 		uris[i] = it->v[i].uri;
-	ok = playlist_write(name, uris, it->n, false);
+	ok = playlist_write(name, uris, it->n, M3U_REPLACE);
 	free(uris);
 	return ok;
 }
@@ -1331,7 +1332,7 @@ int mpdc_playlist_append(const char *name, char *const *uris, int n, int request
 	char msg[700];
 	bool queued = true;
 
-	if (!playlist_write(name, uris, n, true))
+	if (!playlist_write(name, uris, n, M3U_APPEND))
 		return -1;
 	if (!strcmp(name, app_loaded_playlist()))
 		queued = mpdc_append_uris(uris, n) == n;
@@ -1345,7 +1346,7 @@ int mpdc_playlist_append(const char *name, char *const *uris, int n, int request
 
 int mpdc_playlist_create(const char *name, char *const *uris, int n)
 {
-	return playlist_write(name, uris, n, false) ? n : -1;
+	return playlist_write(name, uris, n, M3U_CREATE) ? n : -1;
 }
 
 bool mpdc_playlist_rename(const char *from, const char *to)

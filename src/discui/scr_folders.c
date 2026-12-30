@@ -301,11 +301,16 @@ static void pick_free(struct pick_ctx *p)
 static void new_playlist_named(const char *text, void *ctx)
 {
 	struct pick_ctx *p = ctx;
+	bool exists = false;
 
-	if (text[0] && !strchr(text, '/'))
-		to_playlist(p->f, p->dir, PEND_CREATE, text);
-	else
+	for (int i = 0; i < p->n; i++)
+		exists |= !strcmp(p->names[i], text);
+	if (!text[0] || strchr(text, '/'))
 		ui_toast("Invalid name");
+	else if (exists)
+		ui_toast("A playlist with this name exists");
+	else
+		to_playlist(p->f, p->dir, PEND_CREATE, text);
 	pick_free(p);
 }
 
