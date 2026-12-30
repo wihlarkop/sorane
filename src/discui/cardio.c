@@ -1,12 +1,11 @@
 #include "cardio.h"
 
+#include <disc/cardio.h>
 #include <disc/paths.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mount.h>
-#include <sys/statvfs.h>
 #include <unistd.h>
 
 bool card_present(void)
@@ -28,20 +27,12 @@ bool card_present(void)
 
 bool card_writable(void)
 {
-	struct statvfs v;
-
-	if (statvfs(disc_music_root(), &v) || !(v.f_flag & ST_RDONLY))
-		return false;
-	return !mount(NULL, disc_music_root(), NULL, MS_REMOUNT, NULL);
+	return disc_card_writable();
 }
 
 void card_restore(bool remounted)
 {
-	if (!remounted)
-		return;
-	sync();
-	if (mount(NULL, disc_music_root(), NULL, MS_REMOUNT | MS_RDONLY, NULL))
-		perror("remount read-only");
+	disc_card_restore(remounted);
 }
 
 const char *card_write_error(int err)

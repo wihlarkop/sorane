@@ -144,10 +144,12 @@ void mpdc_refresh(bool player)
 	bool err = mpd_status_get_error(s) != NULL;
 	mpd_status_free(s);
 	now = g_get_monotonic_time();
+	long long expected = last_elapsed + (now - last_refresh) / 1000;
+	long long margin = total > 4 ? 2000 : (long long)total * 250;
 	seek = player && song == listen_song && last_playing && sys.play == PS_PLAY &&
-		llabs((long long)elapsed - last_elapsed - (now - last_refresh) / 1000) > 2000;
+		llabs((long long)elapsed - expected) > 2000;
 	if (song != listen_song || sys.play == PS_STOP ||
-	    (seek && total > 0 && last_elapsed >= (long long)total * 1000 - 2000 && elapsed < 2000)) {
+	    (seek && total > 0 && expected >= (long long)total * 1000 - margin && elapsed < margin)) {
 		listen_update(NULL, NULL, NULL, NULL, 0, false, false);
 		listen_song = song;
 	}

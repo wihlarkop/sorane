@@ -1,7 +1,7 @@
 CFLAGS ?= -O2
 override CFLAGS += -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -fPIC -Iinclude
 DESTDIR ?=
-SRCS := charset.c charset_tab.c conn.c doc.c eq.c evdev.c kv.c lrc.c lyrics.c m3u.c mpddb.c paths.c release.c settings.c settings_schema.c strpool.c tagread.c text.c
+SRCS := cardio.c charset.c charset_tab.c conn.c doc.c eq.c evdev.c kv.c lrc.c lyrics.c m3u.c mpddb.c paths.c release.c settings.c settings_schema.c strpool.c tagread.c text.c
 HDRS := $(wildcard include/disc/*.h) charset_tab.h
 ICONV_LIBS ?=
 OBJS := $(SRCS:.c=.o)
