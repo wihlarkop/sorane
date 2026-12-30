@@ -7,6 +7,7 @@ export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
 export enum Channel { stable, nightly }
+export enum UpdateTransport { usb, wifi }
 
 export struct ImageInfo {
     desc: string,
@@ -199,6 +200,35 @@ component ChannelSwitch inherits Rectangle {
     }
 }
 
+component UpdateTransportSwitch inherits Rectangle {
+    in property <UpdateTransport> transport;
+    in property <bool> enabled: true;
+    callback changed(UpdateTransport);
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.border;
+    HorizontalLayout {
+        Segment {
+            text: "USB";
+            selected: root.transport == UpdateTransport.usb;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(UpdateTransport.usb);
+            }
+        }
+
+        Segment {
+            text: "Wi-Fi";
+            selected: root.transport == UpdateTransport.wifi;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(UpdateTransport.wifi);
+            }
+        }
+    }
+}
+
 component Bar inherits Rectangle {
     in property <float> value;
     height: 8px;
@@ -346,6 +376,9 @@ export component AppWindow inherits Window {
     in property <bool> has-pkexec;
     in property <Source> source;
     in property <Channel> channel;
+    in property <UpdateTransport> update-transport;
+    in-out property <string> wifi-host;
+    in-out property <string> wifi-password;
     in property <string> zip-path;
     in property <string> backup-dir;
     in property <ImageInfo> backup-info;
@@ -378,6 +411,9 @@ export component AppWindow inherits Window {
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
+    callback set-update-transport(UpdateTransport);
+    callback wifi-host-changed(string);
+    callback wifi-password-changed(string);
     callback download();
     callback cancel-download();
     callback next();
@@ -454,7 +490,7 @@ export component AppWindow inherits Window {
                 }
                 if root.screen == Screen.home: Card {
                     heading: "Update";
-                    text: "The player already runs discfw: update it over USB";
+                    text: "The player already runs discfw: update it over USB or Wi-Fi";
                     clicked => {
                         root.choose(Action.update);
                     }
@@ -625,7 +661,16 @@ export component AppWindow inherits Window {
                 if root.screen == Screen.connect: Title {
                     text: root.action == Action.update ? "Connect the player" : "Put the Disc in mask-ROM mode";
                 }
-                if root.screen == Screen.connect: Steps {
+                if root.screen == Screen.connect && root.action == Action.update: HorizontalLayout {
+                    alignment: LayoutAlignment.start;
+                    UpdateTransportSwitch {
+                        transport: root.update-transport;
+                        changed(t) => {
+                            root.set-update-transport(t);
+                        }
+                    }
+                }
+                if root.screen == Screen.connect && (root.action != Action.update || root.update-transport == UpdateTransport.usb): Steps {
                     lines: root.action == Action.update ? [
                         "Turn the player on; it must run discfw in player mode.",
                         "Connect it to this computer with a USB data cable.",
@@ -635,6 +680,44 @@ export component AppWindow inherits Window {
                         "While holding it, plug the USB cable into this computer. The screen stays black.",
                         "Release Volume Down after about 3 seconds.",
                     ];
+                }
+                if root.screen == Screen.connect && root.action == Action.update && root.update-transport == UpdateTransport.wifi: VerticalLayout {
+                    spacing: 12px;
+                    Steps {
+                        lines: [
+                            "Turn on Wi-Fi and SSH on the player (Settings > Wi-Fi).",
+                            "On the first Wi-Fi update, set Settings > Wi-Fi > SSH password on the player.",
+                        ];
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Label {
+                            text: "Address (IP or .local name)";
+                        }
+                        LineEdit {
+                            text <=> root.wifi-host;
+                            placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
+                            edited(text) => {
+                                root.wifi-host-changed(text);
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Label {
+                            text: "SSH password (first time only)";
+                        }
+                        LineEdit {
+                            text <=> root.wifi-password;
+                            input-type: InputType.password;
+                            placeholder-text: "Leave blank after the first Wi-Fi update";
+                            edited(text) => {
+                                root.wifi-password-changed(text);
+                            }
+                        }
+                    }
                 }
                 if root.screen == Screen.connect: Label {
                     text: root.status;
@@ -739,7 +822,7 @@ export component AppWindow inherits Window {
                 }
             }
             if !root.can-cancel: Label {
-                text: "Writing — do not unplug the Disc.";
+                text: "Writing — do not unplug or turn off the Disc.";
                 tone: Tone.warn;
             }
         }
