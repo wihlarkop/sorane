@@ -10,7 +10,9 @@ pub mod platform;
 pub mod release;
 pub mod serial;
 pub mod squashfs;
+pub mod ssh;
 pub mod stock;
+pub mod update;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
