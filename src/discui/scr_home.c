@@ -4,6 +4,7 @@
 #include <string.h>
 
 lv_obj_t *opensky_home_create(void);
+void opensky_home_shown(lv_obj_t *scr);
 
 struct tile {
 	const char *sym, *label;
@@ -66,4 +67,10 @@ static lv_obj_t *create(void *arg)
 	return scr;
 }
 
-const struct screen_ops scr_home = { .name = "home", .create = create };
+static void shown(lv_obj_t *scr)
+{
+	if (ui_theme_is_opensky())
+		opensky_home_shown(scr);
+}
+
+const struct screen_ops scr_home = { .name = "home", .create = create, .shown = shown };

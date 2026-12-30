@@ -9,7 +9,7 @@
 #include <string.h>
 
 struct home {
-	lv_obj_t *clock, *date;
+	lv_obj_t *scr, *clock, *date;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
 	lv_obj_t *cover, *note, *title, *artist, *format, *progress, *play;
 	int selected, press_x, press_y;
@@ -98,7 +98,8 @@ static void player_update(uint32_t evs, void *ctx)
 	bool show_format = uri[0] && app.mpd.cur.artist[0] && ext && ext[1] && strlen(ext + 1) <= 4;
 	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
 
-	(void)evs;
+	if (evs && (!app.sys.screen_on || lv_screen_active() != h->scr))
+		return;
 	if (show_format) {
 		lv_point_t size;
 
@@ -200,7 +201,8 @@ static void update_clock(uint32_t evs, void *ctx)
 	struct tm tm;
 	char buf[64];
 
-	(void)evs;
+	if (evs && (!app.sys.screen_on || lv_screen_active() != h->scr))
+		return;
 	localtime_r(&now, &tm);
 	strftime(buf, sizeof(buf), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
 	lv_label_set_text(h->clock, buf);
@@ -213,11 +215,24 @@ static void deleted(lv_event_t *e)
 	free(lv_event_get_user_data(e));
 }
 
+void opensky_home_shown(lv_obj_t *scr)
+{
+	struct home *h = scr ? lv_obj_get_user_data(scr) : NULL;
+
+	if (!h)
+		return;
+	player_update(0, h);
+	update_clock(0, h);
+}
+
 lv_obj_t *opensky_home_create(void)
 {
 	lv_obj_t *scr = ui_screen("", NULL);
 	lv_obj_t *carousel, *player, *button, *cover_box, *focus;
 	struct home *h = calloc(1, sizeof(*h));
+
+	h->scr = scr;
+	lv_obj_set_user_data(scr, h);
 
 	opensky_sky_create(scr);
 	h->clock = ui_label(scr, app.font.big, "");

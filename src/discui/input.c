@@ -22,7 +22,7 @@ struct sample {
 	bool pressed, fresh;
 };
 
-enum gstate { G_IDLE, G_PASS, G_PEND_BACK, G_PEND_SHADE, G_PEND_UP, G_BACK, G_SHADE, G_UP };
+enum gstate { G_IDLE, G_PASS, G_PEND_BACK, G_PEND_SHADE, G_PEND_UP, G_PEND_ORB, G_BACK, G_SHADE, G_UP, G_ORB };
 
 static struct sample q[QLEN], last;
 static int qhead, qtail;
@@ -134,6 +134,8 @@ static void gesture(int x, int y, bool pressed)
 		gt = lv_tick_get();
 		if (app.sys.locked)
 			gs = G_PASS;
+		else if (opensky_np_orb_hit(x, y))
+			gs = G_PEND_ORB;
 		else if (in_left_zone(x, y))
 			gs = G_PEND_BACK;
 		else if (shade_is_open())
@@ -144,6 +146,38 @@ static void gesture(int x, int y, bool pressed)
 			gs = G_PASS;
 		if (gs == G_PASS)
 			push(x, y, true);
+		return;
+	case G_PEND_ORB:
+		if (!pressed) {
+			push(gx, gy, true);
+			push(gx, gy, false);
+			gs = G_IDLE;
+			return;
+		}
+		if (abs(dx) <= SLOP && abs(dy) <= SLOP)
+			return;
+		if (in_left_zone(gx, gy) && dx > SLOP && dx > abs(dy)) {
+			gs = G_BACK;
+			bulge_show(dx, gy);
+			return;
+		}
+		if (in_top_zone(gx, gy) && !ui_modal_active() && dy > SLOP && dy > abs(dx)) {
+			gs = G_SHADE;
+			shade_drag(dy, false);
+			return;
+		}
+		if (opensky_np_orb_begin(gx, gy)) {
+			gs = G_ORB;
+			opensky_np_orb_move(x, y, true);
+			return;
+		}
+		push(gx, gy, true);
+		push(x, y, true);
+		gs = G_PASS;
+		return;
+	case G_ORB:
+		opensky_np_orb_move(x, y, pressed);
+		if (!pressed) gs = G_IDLE;
 		return;
 	case G_PASS:
 		push(x, y, pressed);
