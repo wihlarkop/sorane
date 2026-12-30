@@ -131,7 +131,7 @@ static void set_state(enum state s, long long now)
 
 static void forget_card(void)
 {
-	uh.card = uh.seen_card = -1;
+	uh.card = uh.seen_card = uh.volpct = -1;
 	uh.stable = 0;
 	uh.id[0] = uh.name[0] = uh.ctl[0] = 0;
 	uh.hw = false;
