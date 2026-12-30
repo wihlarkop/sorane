@@ -70,25 +70,28 @@ Procedure:
 1. Get `discfw-flasher`:
    - Linux: build from `flasher-app/` or check releases; upstream `discfw` Linux packages (not Sorane Next builds) are on [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html) and [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html).
    - macOS and Windows: the [latest release](https://github.com/wihlarkop/sorane/releases/latest).
-2. Get the image `discfw-VERSION.squashfs` from the latest release. Alternatively, the flasher can download the latest image.
-3. Start `discfw-flasher`.
-4. Choose **Install**. Select **Use an image file (*.squashfs)** and choose the image, or select **Download the newest image from GitHub**, select **Stable** and click **Download**.
-5. Put the player into **mask-ROM mode**:
+2. Back up your current `mtd2` before the first flash (recommended if you run diskOS or want an exact snapshot to return to):
+   - Put the player into **mask-ROM mode** (steps below) and run `discfw-flasher backup ./backup-mtd2` (or choose **Back up current firmware** in the GUI). This is read-only and saves `mtd2.bin` and `manifest.json`.
+   - Unplug USB, hold **Power** for approximately 6 seconds, and re-enter mask-ROM mode before flashing.
+3. Get the image `discfw-VERSION.squashfs` from the latest release (note: `--latest` and `--nightly` are refused until `#75` release signing keys are configured).
+4. Start `discfw-flasher`.
+5. Choose **Install**. Select **Use an image file (*.squashfs)**, choose the image, and confirm the unverified-image prompt.
+6. Put the player into **mask-ROM mode**:
    1. Turn off the player.
    2. Hold **Volume Down**.
    3. Connect the USB cable.
    4. After 3 seconds, release **Volume Down**. The screen stays black.
-6. Wait for the write to complete. It takes 1–2 minutes. Do not disconnect the cable during the write.
-7. When the write is complete, disconnect the cable.
-8. To power on the player, hold **Power** for approximately 6 seconds.
+7. Wait for the write to complete. It takes 1–2 minutes. Do not disconnect the cable during the write.
+8. When the write is complete, disconnect the cable.
+9. To power on the player, hold **Power** for approximately 6 seconds.
 
-You can also use a terminal. This command downloads the newest stable image and writes it to the player:
+You can also use a terminal. Local `.squashfs` files are unverified until `#75` signing keys are configured, so pass `--allow-unverified` and type `flash` at the prompt:
 
 ```sh
-discfw-flasher install --latest
+discfw-flasher install --allow-unverified discfw-VERSION.squashfs
 ```
 
-The command waits for the player in mask-ROM mode. Do steps 5–8. To write an image file, use `discfw-flasher install discfw-VERSION.squashfs`.
+The command waits for the player in mask-ROM mode. Do steps 6–9 (`--latest` / `--nightly` require a release signing key).
 
 Nightly builds have the newest changes from `next` (when enabled). Refer to [Nightly builds](docs/DEVELOPMENT.md#nightly-builds).
 
@@ -131,19 +134,19 @@ The player must run discfw in Player mode. You do not have to use mask-ROM mode.
 3. Choose **Update**.
 4. Choose the new image.
 
-You can also use a terminal. This command downloads the newest stable image and sends it to the player:
+You can also use a terminal. To use a local image file, pass `--allow-unverified` and type `flash` at the prompt:
 
 ```sh
-discfw-flasher update --latest
+discfw-flasher update --allow-unverified discfw-VERSION.squashfs
 ```
 
-To use an image file, use `discfw-flasher update discfw-VERSION.squashfs`. The player starts the new image 1 time. Then it writes only the blocks that changed.
+The player starts the new image 1 time. Then it writes only the blocks that changed (`--latest` requires a release signing key).
 
-## Back to stock
+## Back to stock (or saved backup)
 
 1. Start `discfw-flasher`.
-2. Choose **Restore stock firmware**. You can also use a terminal: `discfw-flasher restore-stock`.
-3. Do steps 5–8 of [Install](#install).
+2. Choose **Restore from backup** (to restore a snapshot saved with `discfw-flasher backup DIR`, CLI: `discfw-flasher restore-backup DIR`) or **Restore stock firmware** (CLI: `discfw-flasher restore-stock --zip FILE`).
+3. Do steps 6–9 of [Install](#install).
 
 The flasher finds the stock version of the player's kernel (V2.57 or V2.73) and downloads FiiO's update file for that version from `fiio-firmware.fiio.net`. Then it writes FiiO's original root file system. Your stock settings stay. The discfw folder `/usr/data/discfw` also stays, and the stock firmware ignores it.
 
