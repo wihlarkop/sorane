@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,32 +16,58 @@
 #include <unistd.h>
 
 #define LIMIT (256 * 1024)
+#define MAX_MISSES 64
 
 struct response { char *data; size_t len; };
 struct miss { char *artist, *title; unsigned duration_ms; struct miss *next; };
+struct xfer { unsigned serial; };
 static struct miss *misses;
-static atomic_bool cancelled;
+static int miss_count;
+static pthread_mutex_t miss_mu = PTHREAD_MUTEX_INITIALIZER;
+static atomic_uint allow_serial;
 
 bool lyrics_online_init(void)
 {
-	atomic_store(&cancelled, false);
+	atomic_store(&allow_serial, 1);
 	return curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
 }
 
-void lyrics_online_cancel(void)
+void lyrics_online_allow(unsigned serial)
 {
-	atomic_store(&cancelled, true);
+	atomic_store(&allow_serial, serial);
+}
+
+void lyrics_online_clear_misses(void)
+{
+	pthread_mutex_lock(&miss_mu);
+	while (misses) {
+		struct miss *m = misses;
+		misses = m->next;
+		free(m->artist);
+		free(m->title);
+		free(m);
+	}
+	miss_count = 0;
+	pthread_mutex_unlock(&miss_mu);
 }
 
 void lyrics_online_cleanup(void)
 {
+	lyrics_online_clear_misses();
 	curl_global_cleanup();
+}
+
+static bool is_cancelled(unsigned serial)
+{
+	unsigned cur = atomic_load(&allow_serial);
+	return !cur || cur != serial;
 }
 
 static int progress(void *arg, curl_off_t total, curl_off_t now, curl_off_t up_total, curl_off_t up_now)
 {
-	(void)arg; (void)total; (void)now; (void)up_total; (void)up_now;
-	return atomic_load(&cancelled) ? 1 : 0;
+	struct xfer *x = arg;
+	(void)total; (void)now; (void)up_total; (void)up_now;
+	return is_cancelled(x->serial) ? 1 : 0;
 }
 
 static size_t receive(char *data, size_t size, size_t count, void *arg)
@@ -250,18 +277,72 @@ done:
 	card_restore(remounted);
 }
 
-bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
+static bool miss_has(const char *artist, const char *title, unsigned duration_ms)
+{
+	bool found = false;
+
+	pthread_mutex_lock(&miss_mu);
+	for (struct miss *m = misses; m; m = m->next) {
+		if (m->duration_ms == duration_ms && !strcmp(m->artist, artist) && !strcmp(m->title, title)) {
+			found = true;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&miss_mu);
+	return found;
+}
+
+static void miss_add(const char *artist, const char *title, unsigned duration_ms)
+{
+	struct miss *m;
+
+	pthread_mutex_lock(&miss_mu);
+	for (m = misses; m; m = m->next) {
+		if (m->duration_ms == duration_ms && !strcmp(m->artist, artist) && !strcmp(m->title, title)) {
+			pthread_mutex_unlock(&miss_mu);
+			return;
+		}
+	}
+	while (miss_count >= MAX_MISSES && misses) {
+		struct miss **pp = &misses;
+		while ((*pp)->next)
+			pp = &(*pp)->next;
+		struct miss *old = *pp;
+		*pp = NULL;
+		free(old->artist);
+		free(old->title);
+		free(old);
+		miss_count--;
+	}
+	m = calloc(1, sizeof(*m));
+	if (m) {
+		m->artist = strdup(artist);
+		m->title = strdup(title);
+		m->duration_ms = duration_ms;
+		if (m->artist && m->title) {
+			m->next = misses;
+			misses = m;
+			miss_count++;
+		} else {
+			free(m->artist);
+			free(m->title);
+			free(m);
+		}
+	}
+	pthread_mutex_unlock(&miss_mu);
+}
+
+bool lyrics_online(const struct lyr_query *q, struct lyr_found *out, unsigned serial)
 {
 	CURL *c;
 	char *a, *t, *url = NULL, *text = NULL;
 	struct response r = { 0 };
-	struct miss *m;
+	struct xfer x = { serial };
 	CURLcode rc;
 	long status = 0;
 	bool valid = false, matched = false, ok = false;
-	if (!q->artist || !*q->artist || !q->title || !*q->title) return false;
-	for (m = misses; m; m = m->next)
-		if (m->duration_ms == q->duration_ms && !strcmp(m->artist, q->artist) && !strcmp(m->title, q->title)) return false;
+	if (!q->artist || !*q->artist || !q->title || !*q->title || is_cancelled(serial)) return false;
+	if (miss_has(q->artist, q->title, q->duration_ms)) return false;
 	c = curl_easy_init();
 	if (!c) return false;
 	a = curl_easy_escape(c, q->artist, 0);
@@ -274,25 +355,21 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
 	curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, progress);
+	curl_easy_setopt(c, CURLOPT_XFERINFODATA, &x);
 	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, receive);
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, &r);
 	rc = curl_easy_perform(c);
 	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
-	if (rc != CURLE_OK || status != 200 || !r.data) goto done;
+	if (rc != CURLE_OK || status != 200 || !r.data || is_cancelled(serial)) goto done;
 	text = extract(r.data, r.len, q->duration_ms, &valid, &matched);
 	if (text && *text && lrc_parse(text, &out->l)) {
 		if (!matched) out->l.synced = false;
 		snprintf(out->src, sizeof(out->src), "lrclib.net");
 		snprintf(out->cs, sizeof(out->cs), "UTF-8");
-		if (matched) save(q, text);
+		if (matched && !is_cancelled(serial)) save(q, text);
 		ok = true;
 	} else if (valid && (!text || !*text)) {
-		m = calloc(1, sizeof(*m));
-		if (m) {
-			m->artist = strdup(q->artist); m->title = strdup(q->title); m->duration_ms = q->duration_ms;
-			if (m->artist && m->title) { m->next = misses; misses = m; }
-			else { free(m->artist); free(m->title); free(m); }
-		}
+		miss_add(q->artist, q->title, q->duration_ms);
 	}
 done:
 	free(text); free(r.data); free(url); curl_free(a); curl_free(t); curl_easy_cleanup(c);

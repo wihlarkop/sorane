@@ -234,7 +234,10 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	if (!strcmp(tag, "!ping")) {
 		sysc_send("pong %ld", kv_get_int(line, "n", 0));
 	} else if (!strcmp(tag, "!state")) {
+		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "wifi_connected", 0);
+		if (was_wifi != app.sys.wifi_connected)
+			lyrics_wifi_changed(app.sys.wifi_connected);
 		parse_screen(line, "screen");
 		app.sys.volume = kv_get_int(line, "vol", 0);
 		app.sys.jack = kv_get_int(line, "jack", 35);
@@ -251,7 +254,10 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		parse_ota(line);
 		parse_power(line);
 	} else if (!strcmp(tag, "!wifi")) {
+		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "connected", 0);
+		if (was_wifi != app.sys.wifi_connected)
+			lyrics_wifi_changed(app.sys.wifi_connected);
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!ota")) {
 		parse_ota(line);
@@ -369,11 +375,14 @@ static void try_connect(lv_timer_t *t)
 
 static void disconnect(void)
 {
+	bool was_wifi = app.sys.wifi_connected;
 	loop_unwatch(conn.fd);
 	lc_close(&conn);
 	conn.fd = -1;
 	app.sys.connected = false;
 	app.sys.wifi_connected = false;
+	if (was_wifi)
+		lyrics_wifi_changed(false);
 	app.sys.bt_dev[0] = 0;
 	app.sys.bt_bat = -1;
 	app_notify(EV_SYS);
