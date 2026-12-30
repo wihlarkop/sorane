@@ -22,6 +22,11 @@ lv_color_t ui_color_sky_frame(void)
 	return ui_color_sky(0xFFFFFF);
 }
 
+lv_color_t ui_color_sky_ink(void)
+{
+	return ui_color_sky(0x06324B);
+}
+
 static lv_obj_t *sky_shape(lv_obj_t *parent, int x, int y, int size, unsigned color)
 {
 	lv_obj_t *o = lv_obj_create(parent);

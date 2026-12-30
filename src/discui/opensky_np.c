@@ -16,6 +16,7 @@ struct sky_np {
 	struct sky *sky;
 	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *seek, *heart;
+	lv_obj_t *fav_on, *fav_off, *order;
 	lv_timer_t *anim, *tap_timer, *heart_timer;
 	int mode, angle;
 	int press_x, press_y;
@@ -23,6 +24,8 @@ struct sky_np {
 	float last_angle, turn;
 	unsigned start, target;
 };
+
+static void wing_update(struct sky_np *n);
 
 static void tap_play(lv_timer_t *timer)
 {
@@ -77,6 +80,7 @@ static void cover_event(lv_event_t *e)
 			n->tap_timer = NULL;
 			if (app.mpd.cur.uri[0]) {
 				favs_toggle(app.mpd.cur.uri);
+				wing_update(n);
 				lv_obj_set_hidden(n->heart, false);
 				if (n->heart_timer) lv_timer_delete(n->heart_timer);
 				n->heart_timer = lv_timer_create(heart_hide, 1000, n);
@@ -152,24 +156,116 @@ static void icon_piece(lv_obj_t *button, int x, int y, int w, int h, int radius)
 	lv_obj_set_clickable(piece, false);
 }
 
-static lv_obj_t *side_button(lv_obj_t *parent, bool queue, lv_event_cb_t cb)
+static void wing_piece(lv_obj_t *parent, int x, int y, int w, int h, int radius)
 {
-	lv_obj_t *b = ui_round_button(parent, "", 40, cb, NULL);
+	lv_obj_t *piece = lv_obj_create(parent);
+	lv_obj_remove_style_all(piece);
+	lv_obj_set_size(piece, w, h);
+	lv_obj_align(piece, LV_ALIGN_CENTER, x, y);
+	lv_obj_set_style_radius(piece, radius, 0);
+	lv_obj_set_style_bg_color(piece, ui_color_sky_ink(), 0);
+	lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(piece, false);
+}
 
-	lv_obj_set_style_pad_all(b, 0, 0);
-	lv_obj_set_ext_click_area(b, 2);
-	if (queue) {
+static lv_obj_t *wing_heart(lv_obj_t *parent, bool filled)
+{
+	static const char *const solid[] = { ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..." };
+	static const char *const outline[] = { ".##.##.", "#..#..#", "#.....#", ".#...#.", "..#.#..", "...#..." };
+	lv_obj_t *icon = lv_obj_create(parent);
+	lv_obj_remove_style_all(icon);
+	lv_obj_set_size(icon, 30, 30);
+	lv_obj_center(icon);
+	lv_obj_set_clickable(icon, false);
+	for (int y = 0; y < 6; y++)
+		for (int x = 0; x < 7; x++)
+			if ((filled ? solid[y] : outline[y])[x] == '#')
+				wing_piece(icon, (x - 3) * 3, (y - 3) * 3, 3, 3, 0);
+	return icon;
+}
+
+static void wing_favorite(lv_event_t *e)
+{
+	struct sky_np *n = lv_event_get_user_data(e);
+	if (app.mpd.cur.uri[0]) favs_toggle(app.mpd.cur.uri);
+	wing_update(n);
+}
+
+static void wing_order(lv_event_t *e)
+{
+	static const char *const orders[] = { "seq", "random", "noloop", "single", "once" };
+	struct sky_np *n = lv_event_get_user_data(e);
+	int i;
+	for (i = 0; i < 5; i++) if (!strcmp(orders[i], mpdc_order())) break;
+	mpdc_set_order(orders[(i + 1) % 5]);
+	wing_update(n);
+}
+
+static void wing_update(struct sky_np *n)
+{
+	const char *order = mpdc_order();
+	bool favorite = app.mpd.cur.uri[0] && favs_has(app.mpd.cur.uri);
+	if (!n->fav_on) return;
+	lv_obj_set_hidden(n->fav_on, !favorite);
+	lv_obj_set_hidden(n->fav_off, favorite);
+	lv_obj_set_style_text_font(n->order, !strcmp(order, "random") || !strcmp(order, "seq") ? app.font.icon : app.font.s, 0);
+	lv_label_set_text(n->order, !strcmp(order, "random") ? LV_SYMBOL_SHUFFLE :
+		!strcmp(order, "seq") ? LV_SYMBOL_LOOP : !strcmp(order, "noloop") ? "SEQ" :
+		!strcmp(order, "single") ? "R1" : "ONE");
+	lv_obj_center(n->order);
+}
+
+static lv_obj_t *wing_button(lv_obj_t *parent, int x, int y, lv_event_cb_t cb, void *ctx)
+{
+	lv_obj_t *b = lv_obj_create(parent);
+	lv_obj_remove_style_all(b);
+	lv_obj_set_size(b, 44, 44);
+	lv_obj_set_pos(b, x - 22, y - 22);
+	lv_obj_set_scrollable(b, false);
+	lv_obj_set_clickable(b, true);
+	lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ctx);
+	return b;
+}
+
+static void wings_create(struct sky_np *n)
+{
+	lv_obj_t *arc, *b;
+	for (int i = 0; i < 2; i++) {
+		arc = lv_arc_create(n->scr);
+		lv_obj_set_size(arc, 326, 326);
+		lv_obj_center(arc);
+		lv_obj_set_style_pad_all(arc, 0, 0);
+		lv_arc_set_rotation(arc, i ? 340 : 160);
+		lv_arc_set_bg_angles(arc, 0, 40);
+		lv_obj_set_style_arc_width(arc, 44, LV_PART_MAIN);
+		lv_obj_set_style_arc_color(arc, ui_color_sky_frame(), LV_PART_MAIN);
+		lv_obj_set_style_arc_opa(arc, LV_OPA_50, LV_PART_MAIN);
+		lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
+		lv_obj_set_style_arc_opa(arc, LV_OPA_TRANSP, LV_PART_INDICATOR);
+		lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, LV_PART_KNOB);
+		lv_obj_set_clickable(arc, false);
+	}
+	b = wing_button(n->scr, 48, 132, opensky_np_queue, NULL);
+
+	{
 		static const int widths[] = { 1, 2, 3, 4, 3, 2, 1 };
 		for (int i = 0; i < 3; i++)
-			icon_piece(b, 4, -7 + i * 7, 14, 2, 1);
+			wing_piece(b, 4, -7 + i * 7, 14, 2, 1);
 		for (int i = 0; i < 7; i++)
-			icon_piece(b, -10 + widths[i] / 2, -10 + i, widths[i], 1, 0);
-	} else {
-		for (int y = -1; y <= 1; y += 2)
-			for (int x = -1; x <= 1; x += 2)
-				icon_piece(b, x * 6, y * 6, 8, 8, 2);
+			wing_piece(b, -10 + widths[i] / 2, -10 + i, widths[i], 1, 0);
 	}
-	return b;
+	b = wing_button(n->scr, 48, 228, wing_favorite, n);
+	n->fav_off = wing_heart(b, false);
+	n->fav_on = wing_heart(b, true);
+	b = wing_button(n->scr, 312, 132, opensky_np_menu, NULL);
+	for (int y = -1; y <= 1; y += 2)
+		for (int x = -1; x <= 1; x += 2)
+			wing_piece(b, x * 6, y * 6, 8, 8, 2);
+	b = wing_button(n->scr, 312, 228, wing_order, n);
+	n->order = ui_label(b, app.font.icon, "");
+	lv_obj_set_style_text_color(n->order, ui_color_sky_ink(), 0);
+	lv_obj_center(n->order);
+	wing_update(n);
 }
 
 static void update(uint32_t evs, void *ctx)
@@ -178,6 +274,7 @@ static void update(uint32_t evs, void *ctx)
 	const lv_image_dsc_t *cover = cover_current();
 
 	(void)evs;
+	wing_update(n);
 	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),
 		app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms);
 	n->mode = set_get_enum("ui.cover_mode");
@@ -232,6 +329,7 @@ lv_obj_t *opensky_np_create(void)
 
 	n->scr = ui_screen("", NULL);
 	n->sky = opensky_sky_player_create(n->scr);
+	wings_create(n);
 	n->disc = lv_image_create(n->scr);
 	lv_image_set_src(n->disc, vinyl_disc());
 	lv_image_set_scale(n->disc, 256 * 176 / vinyl_disc()->header.w);
@@ -272,10 +370,6 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, 261);
-	b = side_button(n->scr, true, opensky_np_queue);
-	lv_obj_align(b, LV_ALIGN_CENTER, -125, -30);
-	b = side_button(n->scr, false, opensky_np_menu);
-	lv_obj_align(b, LV_ALIGN_CENTER, 125, -30);
 	b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, -55, 286);
 	b = ui_round_button(n->scr, LV_SYMBOL_PLAY, 48, control, (void *)1);

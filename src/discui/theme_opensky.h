@@ -21,6 +21,7 @@ struct sky;
 struct sky *opensky_sky_player_create(lv_obj_t *screen);
 void opensky_sky_player_progress(struct sky *sky, unsigned elapsed, unsigned total);
 lv_color_t ui_color_sky_frame(void);
+lv_color_t ui_color_sky_ink(void);
 
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */
 enum sor_theme_id {
