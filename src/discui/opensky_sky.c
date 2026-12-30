@@ -2,11 +2,17 @@
 #include "theme_opensky.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
+#define CLOUD_W 46
+#define CLOUD_H 28
+#define CLOUD_PAD 2
+
 struct sky {
-	lv_obj_t *root, *orb, *progress, *stars[5], *clouds[8], *hills[2];
+	lv_obj_t *root, *orb, *progress, *stars[5], *clouds[2], *hills[2];
 	lv_timer_t *timer;
 	bool player;
 	unsigned elapsed, total;
@@ -139,6 +145,54 @@ static void sky_hills(struct sky *s, int dark, int phase)
 	}
 }
 
+static float smin(float a, float b, float k)
+{
+	float h = fmaxf(k - fabsf(a - b), 0.0f) / k;
+	return fminf(a, b) - h * h * k * 0.25f;
+}
+
+static const lv_image_dsc_t *cloud_image(void)
+{
+	static uint8_t buf[CLOUD_W * CLOUD_H * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < CLOUD_H; py++) {
+			float fy = py + 0.5f - CLOUD_PAD;
+			for (int px = 0; px < CLOUD_W; px++) {
+				float fx = px + 0.5f - CLOUD_PAD;
+				float d0 = hypotf(fx - 8.0f, fy - 15.0f) - 8.0f;
+				float d1 = hypotf(fx - 22.0f, fy - 12.0f) - 12.0f;
+				float d2 = hypotf(fx - 34.0f, fy - 15.0f) - 8.0f;
+				float cx = fx < 11.5f ? 11.5f : (fx > 30.5f ? 30.5f : fx);
+				float d3 = hypotf(fx - cx, fy - 18.5f) - 4.5f;
+				float d = smin(smin(d0, d1, 2.0f), smin(d2, d3, 2.0f), 2.0f);
+				float t = (1.5f - d) / 3.0f;
+				uint8_t a;
+				uint8_t *p = buf + ((size_t)py * CLOUD_W + px) * 4;
+				if (t < 0.0f)
+					t = 0.0f;
+				else if (t > 1.0f)
+					t = 1.0f;
+				a = (uint8_t)(255.0f * t * t * (3.0f - 2.0f * t) + 0.5f);
+				p[0] = p[1] = p[2] = 255;
+				p[3] = a;
+			}
+		}
+		memset(&dsc, 0, sizeof(dsc));
+		dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+		dsc.header.cf = LV_COLOR_FORMAT_ARGB8888;
+		dsc.header.w = CLOUD_W;
+		dsc.header.h = CLOUD_H;
+		dsc.header.stride = CLOUD_W * 4;
+		dsc.data_size = sizeof(buf);
+		dsc.data = buf;
+		ready = true;
+	}
+	return &dsc;
+}
+
 static void sky_orb(struct sky *s, int hour, int minute)
 {
 	double fraction = s->player ? (s->total ? (double)s->elapsed / s->total : 0) :
@@ -161,7 +215,11 @@ static void sky_update(struct sky *s)
 		lv_obj_set_style_bg_grad_color(s->root, ui_color_sky(sky_bottom[dark][phase]), 0);
 		for (int i = 0; i < 5; i++) lv_obj_set_hidden(s->stars[i], phase != 3);
 		if (s->player) {
-			for (int i = 0; i < 8; i++) lv_obj_set_hidden(s->clouds[i], phase == 3);
+			lv_opa_t cloud_opa = dark ? 64 : (phase == 2 ? 76 : 96);
+			for (int i = 0; i < 2; i++) {
+				lv_obj_set_hidden(s->clouds[i], phase == 3);
+				lv_obj_set_style_image_opa(s->clouds[i], cloud_opa, 0);
+			}
 			sky_hills(s, dark, phase);
 			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
 		}
@@ -216,12 +274,11 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 		s->hills[1] = sky_shape(s->root, -10, 290, 440, 0xFFFFFF);
 		for (int c = 0; c < 2; c++) {
 			int x = c ? 262 : 56, y = 74;
-			s->clouds[c * 4] = sky_shape(s->root, x, y, 16, 0xFFFFFF);
-			s->clouds[c * 4 + 1] = sky_shape(s->root, x + 10, y - 7, 24, 0xFFFFFF);
-			s->clouds[c * 4 + 2] = sky_shape(s->root, x + 26, y, 16, 0xFFFFFF);
-			s->clouds[c * 4 + 3] = sky_shape(s->root, x + 7, y + 7, 28, 0xFFFFFF);
-			lv_obj_set_size(s->clouds[c * 4 + 3], 28, 9);
-			for (int i = 0; i < 4; i++) lv_obj_set_style_bg_opa(s->clouds[c * 4 + i], LV_OPA_50, 0);
+			lv_obj_t *img = lv_image_create(s->root);
+			lv_image_set_src(img, cloud_image());
+			lv_obj_set_pos(img, x - CLOUD_PAD, y - 7 - CLOUD_PAD);
+			lv_obj_set_clickable(img, false);
+			s->clouds[c] = img;
 		}
 	}
 	ring = sky_shape(s->root, 12, 12, 336, 0xFFFFFF);
