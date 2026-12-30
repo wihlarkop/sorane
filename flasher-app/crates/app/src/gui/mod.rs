@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use discfw_flasher_core::backup::{self, BackupManifest};
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::{session, usb};
 use discfw_flasher_core::platform::udev;
@@ -56,6 +57,7 @@ struct Shared {
     events: VecDeque<Event>,
     finished: Option<Result<String, (String, bool)>>,
     opened: Option<Result<Image, Error>>,
+    inspected_backup: Option<Result<BackupManifest, Error>>,
     fetched: Option<Result<(Release, Image), Error>>,
     udev: Option<Result<(), String>>,
     #[cfg(windows)]
@@ -72,6 +74,9 @@ struct Flasher {
     unverified_confirmed: bool,
     downgrade_text: String,
     stock_zip: Option<PathBuf>,
+    backup_dir: Option<PathBuf>,
+    backup_manifest: Option<BackupManifest>,
+    restore_text: String,
     note: Option<(String, Tone)>,
     busy: bool,
     udev: udev::State,
@@ -109,6 +114,9 @@ impl Flasher {
             unverified_confirmed: false,
             downgrade_text: String::new(),
             stock_zip: None,
+            backup_dir: None,
+            backup_manifest: None,
+            restore_text: String::new(),
             note: None,
             busy: false,
             udev: udev::state(),
@@ -167,6 +175,20 @@ impl Flasher {
                 self.file = self.check(img);
                 changed = true;
             }
+            if let Some(res) = sh.inspected_backup.take() {
+                self.busy = false;
+                match res {
+                    Ok(m) => {
+                        self.backup_manifest = Some(m);
+                        self.note = None;
+                    }
+                    Err(e) => {
+                        self.backup_manifest = None;
+                        self.note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
             if let Some(r) = sh.fetched.take() {
                 self.busy = false;
                 self.fetching = None;
@@ -220,6 +242,7 @@ impl Flasher {
         self.note = None;
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
+        self.restore_text.clear();
     }
 
     fn choose(&mut self, action: Action) {
@@ -228,6 +251,8 @@ impl Flasher {
         self.latest = None;
         self.file = None;
         self.stock_zip = None;
+        self.backup_dir = None;
+        self.backup_manifest = None;
         self.go(Screen::Source);
     }
 
@@ -262,7 +287,15 @@ impl Flasher {
     }
 
     fn can_next(&self) -> bool {
-        !self.busy && if self.action == Action::Restore { self.source == Source::Latest || self.stock_zip.is_some() } else { self.image().is_some() }
+        if self.busy {
+            return false;
+        }
+        match self.action {
+            Action::Restore => self.source == Source::Latest || self.stock_zip.is_some(),
+            Action::Backup => self.backup_dir.is_some() && self.note.is_none(),
+            Action::RestoreBackup => self.backup_dir.is_some() && self.backup_manifest.is_some(),
+            Action::Install | Action::Update => self.image().is_some(),
+        }
     }
 
     fn next(&mut self) {
@@ -311,6 +344,26 @@ impl Flasher {
                 Ok::<_, Error>((rel, img))
             })();
             shared.lock().unwrap().fetched = Some(r);
+        });
+    }
+
+    fn inspect_backup(&mut self, dir: PathBuf) {
+        self.backup_dir = Some(dir.clone());
+        self.backup_manifest = None;
+        if self.action == Action::Backup {
+            if dir.join(backup::MANIFEST_FILE).exists() || dir.join(backup::IMAGE_FILE).exists() {
+                self.note = Some(("This folder already contains a backup; choose an empty folder.".into(), Tone::Danger));
+            } else {
+                self.note = None;
+            }
+            return;
+        }
+        self.busy = true;
+        self.note = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = backup::inspect(&dir);
+            shared.lock().unwrap().inspected_backup = Some(res);
         });
     }
 
@@ -378,7 +431,10 @@ impl Flasher {
             && self.downgrade_text != "downgrade" {
             return;
         }
-        if self.action != Action::Restore && self.source == Source::File && !self.unverified_confirmed {
+        if matches!(self.action, Action::Install | Action::Update) && self.source == Source::File && !self.unverified_confirmed {
+            return;
+        }
+        if self.action == Action::RestoreBackup && self.restore_text != "flash" {
             return;
         }
         let ready = match self.action {
@@ -404,8 +460,9 @@ impl Flasher {
         let action = self.action;
         let image = self.image().cloned();
         let zip = if self.source == Source::File { self.stock_zip.clone() } else { None };
+        let backup_dir = self.backup_dir.clone();
         std::thread::spawn(move || {
-            let r = run_job(action, image, zip, &rep);
+            let r = run_job(action, image, zip, backup_dir, &rep);
             let done = match r {
                 Ok(s) => Ok(s),
                 Err(e) => {
@@ -448,6 +505,9 @@ impl Flasher {
         ui.set_source(self.source);
         ui.set_channel(self.channel);
         ui.set_zip_path(self.stock_zip.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
+        ui.set_backup_dir(self.backup_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
+        ui.set_backup_info(backup_info(self.backup_manifest.as_ref(), self.backup_dir.as_deref()));
+        ui.set_restore_confirmed(self.restore_text == "flash");
         ui.set_latest_image(image_info(self.latest.as_ref().map(|(img, rel)| (img, rel.name.as_str()))));
         ui.set_file_image(image_info(self.file.as_ref().map(|img| (img, ""))));
         ui.set_unverified_confirmed(self.unverified_confirmed);
@@ -527,7 +587,19 @@ fn image_info(img: Option<(&Image, &str)>) -> ImageInfo {
     }
 }
 
-fn run_job(action: Action, image: Option<Image>, zip: Option<PathBuf>, rep: &Reporter) -> Result<String, Error> {
+fn backup_info(m: Option<&BackupManifest>, dir: Option<&std::path::Path>) -> ImageInfo {
+    match (m, dir) {
+        (Some(m), Some(d)) => ImageInfo {
+            desc: m.describe().into(),
+            release: format!("chip {} ({}), kernel {}", m.chip_id, m.chip_name, m.kernel_version).into(),
+            path: d.display().to_string().into(),
+            sha: format!("sha256 {}", m.sha256).into(),
+        },
+        _ => ImageInfo::default(),
+    }
+}
+
+fn run_job(action: Action, image: Option<Image>, zip: Option<PathBuf>, backup_dir: Option<PathBuf>, rep: &Reporter) -> Result<String, Error> {
     match action {
         Action::Install => {
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
@@ -548,6 +620,21 @@ fn run_job(action: Action, image: Option<Image>, zip: Option<PathBuf>, rep: &Rep
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
             let s = update::update(&img, None, rep)?;
             Ok(format!("{s}\n\nThe player now runs the new version and starts it from the NAND from now on."))
+        }
+        Action::Backup => {
+            let dir = backup_dir.ok_or_else(|| Error::Image("no backup folder".into()))?;
+            let m = backup::backup(&dir, rep)?;
+            Ok(format!(
+                "Backup saved to {}\n{}\nsha256 {}\n\nNothing was written. {AFTER_FULL_WRITE}",
+                dir.display(),
+                m.describe(),
+                m.sha256
+            ))
+        }
+        Action::RestoreBackup => {
+            let dir = backup_dir.ok_or_else(|| Error::Image("no backup folder".into()))?;
+            let s = backup::restore(&dir, rep)?;
+            Ok(format!("{s}\n\n{AFTER_FULL_WRITE}"))
         }
     }
 }
@@ -585,6 +672,26 @@ fn pick_file(ui: &AppWindow, app: &App, zip: bool) -> impl Fn() + 'static {
             } else {
                 fl.open_image(path);
             }
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
+fn pick_folder(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new().set_title("Choose backup folder");
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else { return };
+            let path = folder.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.inspect_backup(path);
             if let Some(ui) = weak.upgrade() {
                 fl.sync(&ui);
             }
@@ -646,6 +753,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_next(handler(&ui, &app, Flasher::next));
     ui.on_pick_image(pick_file(&ui, &app, false));
     ui.on_pick_zip(pick_file(&ui, &app, true));
+    ui.on_pick_backup_dir(pick_folder(&ui, &app));
     ui.on_start(handler(&ui, &app, Flasher::start));
     ui.on_confirm_unverified({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -662,6 +770,15 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             let mut fl = app.borrow_mut();
             fl.downgrade_text = value.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_confirm_restore({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |value| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.restore_text = value.to_string();
             fl.sync(&ui);
         }
     });

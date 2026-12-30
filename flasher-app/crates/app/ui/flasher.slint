@@ -3,7 +3,7 @@ import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
 export enum Screen { home, source, connect, run, done }
-export enum Action { install, update, restore }
+export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
 export enum Channel { stable, nightly }
@@ -347,6 +347,9 @@ export component AppWindow inherits Window {
     in property <Source> source;
     in property <Channel> channel;
     in property <string> zip-path;
+    in property <string> backup-dir;
+    in property <ImageInfo> backup-info;
+    in property <bool> restore-confirmed;
     in property <ImageInfo> latest-image;
     in property <ImageInfo> file-image;
     in property <bool> unverified-confirmed;
@@ -380,9 +383,11 @@ export component AppWindow inherits Window {
     callback next();
     callback pick-image();
     callback pick-zip();
+    callback pick-backup-dir();
     callback start();
     callback confirm-unverified(bool);
     callback confirm-downgrade(string);
+    callback confirm-restore(string);
     callback cancel();
     callback install-udev();
     callback copy-udev();
@@ -461,6 +466,20 @@ export component AppWindow inherits Window {
                         root.choose(Action.restore);
                     }
                 }
+                if root.screen == Screen.home: Card {
+                    heading: "Back up current firmware";
+                    text: "Mask-ROM, read only: save mtd2 and manifest to a folder";
+                    clicked => {
+                        root.choose(Action.backup);
+                    }
+                }
+                if root.screen == Screen.home: Card {
+                    heading: "Restore from backup";
+                    text: "Put a saved mtd2 backup back over mask-ROM";
+                    clicked => {
+                        root.choose(Action.restore-backup);
+                    }
+                }
                 if root.screen == Screen.home: Text {
                     text: "Custom firmware for Snowsky Disc: github.com/\{root.repo}";
                     font-size: 12px;
@@ -479,9 +498,33 @@ export component AppWindow inherits Window {
                 }
 
                 if root.screen == Screen.source: Title {
-                    text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : "Restore stock firmware";
+                    text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : root.action == Action.restore ? "Restore stock firmware" : root.action == Action.backup ? "Back up current firmware" : "Restore from backup";
                 }
-                if root.screen == Screen.source: VerticalLayout {
+                if root.screen == Screen.source && (root.action == Action.backup || root.action == Action.restore-backup): VerticalLayout {
+                    spacing: 12px;
+                    Buttons {
+                        Btn {
+                            text: "Choose backup folder…";
+                            enabled: !root.busy;
+                            clicked => {
+                                root.pick-backup-dir();
+                            }
+                        }
+                    }
+
+                    if root.backup-dir != "": Label {
+                        text: root.backup-dir;
+                        tone: Tone.muted;
+                    }
+                    if root.action == Action.restore-backup && root.backup-info.desc != "": ImageCard {
+                        info: root.backup-info;
+                    }
+                    if root.note != "": Label {
+                        text: root.note;
+                        tone: root.note-tone;
+                    }
+                }
+                if root.screen == Screen.source && (root.action == Action.install || root.action == Action.update || root.action == Action.restore): VerticalLayout {
                     spacing: 12px;
                     Radio {
                         text: root.action == Action.restore ? "Download the matching FiiO update from fiio-firmware.fiio.net" : "Download the newest image from GitHub";
@@ -611,7 +654,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.screen == Screen.connect && root.action != Action.update: Label {
-                    text: "Writes only the rootfs partition. Takes about a few minutes. Keep USB connected";
+                    text: root.action == Action.backup ? "Read-only dump of mtd2. Nothing on the Disc is erased or written." : "Writes only the rootfs partition. Takes about a few minutes. Keep USB connected";
                     tone: Tone.muted;
                 }
 
@@ -619,10 +662,14 @@ export component AppWindow inherits Window {
                     text: root.note;
                     tone: root.note-tone;
                 }
-                if root.screen == Screen.connect && root.action != Action.restore && root.source == Source.file: CheckBox {
+                if root.screen == Screen.connect && (root.action == Action.install || root.action == Action.update) && root.source == Source.file: CheckBox {
                     text: "I understand this image is unverified and want to flash it";
                     checked: root.unverified-confirmed;
                     toggled => { root.confirm-unverified(self.checked); }
+                }
+                if root.screen == Screen.connect && root.action == Action.restore-backup: VerticalLayout {
+                    Label { text: "Type flash to confirm restoring this backup onto mtd2."; tone: Tone.warn; }
+                    LineEdit { edited(text) => { root.confirm-restore(text); } }
                 }
                 if root.screen == Screen.connect && root.downgrade-warning != "": VerticalLayout {
                     Label { text: root.downgrade-warning; tone: Tone.warn; }
@@ -653,9 +700,9 @@ export component AppWindow inherits Window {
                         }
                     }
                     Btn {
-                        text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : "Restore stock";
+                        text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : root.action == Action.restore ? "Restore stock" : root.action == Action.backup ? "Back up" : "Restore backup";
                         primary: true;
-                        enabled: root.ready && (root.action == Action.restore || root.source != Source.file || root.unverified-confirmed) && (root.downgrade-warning == "" || root.downgrade-confirmed);
+                        enabled: root.ready && ((root.action != Action.install && root.action != Action.update) || root.source != Source.file || root.unverified-confirmed) && (root.action != Action.restore-backup || root.restore-confirmed) && (root.downgrade-warning == "" || root.downgrade-confirmed);
                         clicked => {
                             root.start();
                         }
