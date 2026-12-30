@@ -18,7 +18,7 @@ struct sky_np {
 	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
 	lv_obj_t *fav_on, *fav_off, *order;
 	lv_timer_t *anim, *tap_timer, *heart_timer;
-	int mode, angle;
+	int mode, angle, pill_y;
 	int press_x, press_y;
 	bool scrubbing, moved, held;
 	float last_angle, turn;
@@ -40,7 +40,7 @@ static void update_pill(struct sky_np *n)
 	lv_text_get_size(&left_size, a, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 	lv_text_get_size(&right_size, right, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 	lv_obj_set_size(n->pill, left_size.x + right_size.x + (n->scrubbing ? 32 : 24), n->scrubbing ? 32 : 24);
-	lv_obj_align(n->pill, LV_ALIGN_TOP_MID, 0, n->scrubbing ? 216 : 220);
+	lv_obj_align(n->pill, LV_ALIGN_TOP_MID, 0, n->pill_y - (n->scrubbing ? 8 : 0));
 	lv_label_set_text(n->elapsed, a);
 	lv_label_set_text(n->elapsed_bold, a);
 	lv_label_set_text(n->duration, right);
@@ -348,6 +348,10 @@ lv_obj_t *opensky_np_create(void)
 {
 	struct sky_np *n = calloc(1, sizeof(*n));
 	lv_obj_t *b, *halo;
+	int artist_y = 284 - lv_font_get_line_height(app.font.s);
+	int title_y = artist_y - 4 - lv_font_get_line_height(app.font.m);
+
+	n->pill_y = title_y - 28;
 
 	n->scr = ui_screen("", NULL);
 	n->sky = opensky_sky_player_create(n->scr);
@@ -407,23 +411,23 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_text_color(n->elapsed_bold, ui_color_sky_ink(), 0);
 	lv_obj_set_style_text_color(n->duration, ui_color_sky_ink(), 0);
 	lv_obj_set_style_text_opa(n->duration, LV_OPA_70, 0);
-	n->title = ui_label(n->scr, app.font.l, "");
-	lv_obj_set_size(n->title, 230, lv_font_get_line_height(app.font.l));
+	n->title = ui_label(n->scr, app.font.m, "");
+	lv_obj_set_size(n->title, 200, lv_font_get_line_height(app.font.m));
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_align(n->title, LV_ALIGN_TOP_MID, 0, 231);
+	lv_obj_align(n->title, LV_ALIGN_TOP_MID, 0, title_y);
 	n->artist = ui_label(n->scr, app.font.s, "");
-	lv_obj_set_size(n->artist, 220, lv_font_get_line_height(app.font.s));
+	lv_obj_set_size(n->artist, 200, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, 261);
+	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, artist_y);
 	b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
-	lv_obj_align(b, LV_ALIGN_TOP_MID, -55, 286);
+	lv_obj_align(b, LV_ALIGN_TOP_MID, -51, 290);
 	b = ui_round_button(n->scr, LV_SYMBOL_PLAY, 48, control, (void *)1);
-	lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 284);
+	lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 288);
 	n->play = lv_obj_get_child(b, 0);
 	b = ui_round_button(n->scr, LV_SYMBOL_NEXT, 44, control, (void *)2);
-	lv_obj_align(b, LV_ALIGN_TOP_MID, 55, 286);
+	lv_obj_align(b, LV_ALIGN_TOP_MID, 51, 290);
 	n->heart = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->heart);
 	lv_obj_set_size(n->heart, 48, 48);
