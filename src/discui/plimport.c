@@ -6,6 +6,7 @@
 #include <disc/m3u.h>
 #include <disc/paths.h>
 #include <disc/text.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +16,6 @@
 #include <unistd.h>
 
 #define CHECK_DELAY_MS 3000
-#define MAX_FAILED 64
 
 enum mode { MODE_NEW, MODE_REPLACE, MODE_MERGE };
 
@@ -44,8 +44,8 @@ static int busy, auto_busy, auto_done, auto_missing;
 static char auto_first[512];
 static bool recheck;
 static lv_timer_t *timer;
-static struct failed failed[MAX_FAILED];
-static int n_failed;
+static struct failed *failed;
+static int n_failed, cap_failed;
 
 static struct {
 	char path[2048], name[512];
@@ -74,12 +74,21 @@ static void run(struct job *j, struct m3u_index *ix)
 	if (!r.n) {
 		j->status = ST_EMPTY;
 	} else if (j->mode == MODE_MERGE) {
-		m3u_read_entries(path, &have);
-		j->n = m3u_merge_new(have.uris, have.n, r.uris, r.n, sdfile, &j->added);
-		m3u_result_free(&have);
-		if (j->n < 0)
-			j->n = 0;
-		j->status = !j->n || m3u_write(pl_dir, j->name, j->added.uris, j->n, M3U_APPEND) ? ST_OK : ST_WRITE;
+		int rc = m3u_read_entries(path, &have);
+		if ((rc < 0 && errno != ENOENT) || have.missing) {
+			m3u_result_free(&have);
+			j->status = rc < 0 ? ST_READ : ST_WRITE;
+		} else {
+			j->n = m3u_merge_new(have.uris, have.n, r.uris, r.n, sdfile, &j->added);
+			m3u_result_free(&have);
+			if (j->n < 0 || j->added.missing) {
+				m3u_result_free(&j->added);
+				j->n = 0;
+				j->status = ST_WRITE;
+			} else {
+				j->status = !j->n || m3u_write(pl_dir, j->name, j->added.uris, j->n, M3U_APPEND) ? ST_OK : ST_WRITE;
+			}
+		}
 	} else if (m3u_write(pl_dir, j->name, r.uris, r.n, j->mode == MODE_NEW ? M3U_CREATE : M3U_REPLACE)) {
 		j->n = r.n;
 		j->status = ST_OK;
@@ -124,8 +133,14 @@ static struct job *job_new(const char *path, const char *name, enum mode mode, b
 {
 	struct job *j = calloc(1, sizeof(*j));
 
+	if (!j)
+		return NULL;
 	j->path = strdup(path);
 	j->name = strdup(name);
+	if (!j->path || !j->name) {
+		job_free(j);
+		return NULL;
+	}
 	j->mode = mode;
 	j->open = open;
 	j->automatic = automatic;
@@ -202,9 +217,27 @@ static time_t mtime_of(const char *path)
 
 static void remember_failed(const char *path)
 {
-	if (n_failed == MAX_FAILED)
+	time_t mt = mtime_of(path), dbt = mtime_of(db_path);
+	char *dup;
+
+	for (int i = 0; i < n_failed; i++)
+		if (!strcmp(failed[i].path, path)) {
+			failed[i].mtime = mt;
+			failed[i].db_mtime = dbt;
+			return;
+		}
+	if (n_failed == cap_failed) {
+		int cap = cap_failed ? cap_failed * 2 : 64;
+		struct failed *nf = realloc(failed, (size_t)cap * sizeof(*nf));
+		if (!nf)
+			return;
+		failed = nf;
+		cap_failed = cap;
+	}
+	dup = strdup(path);
+	if (!dup)
 		return;
-	failed[n_failed++] = (struct failed){ strdup(path), mtime_of(path), mtime_of(db_path) };
+	failed[n_failed++] = (struct failed){ dup, mt, dbt };
 }
 
 static bool failed_before(const char *path)
@@ -219,7 +252,9 @@ static void forget_failed(void)
 {
 	for (int i = 0; i < n_failed; i++)
 		free(failed[i].path);
-	n_failed = 0;
+	free(failed);
+	failed = NULL;
+	n_failed = cap_failed = 0;
 }
 
 static bool queue_append(const struct m3u_result *entries)
@@ -228,8 +263,11 @@ static bool queue_append(const struct m3u_result *entries)
 	char buf[4200];
 
 	for (int i = 0; i < entries->n; i++) {
-		snprintf(buf, sizeof(buf), "%s%s", entries->uris[i][0] == '/' ? "file://" : "", entries->uris[i]);
-		m3u_result_add(&uris, buf);
+		int len = snprintf(buf, sizeof(buf), "%s%s", entries->uris[i][0] == '/' ? "file://" : "", entries->uris[i]);
+		if (len < 0 || (size_t)len >= sizeof(buf) || !m3u_result_add(&uris, buf)) {
+			m3u_result_free(&uris);
+			return false;
+		}
 	}
 	bool ok = mpdc_append_uris(uris.uris, uris.n) == uris.n;
 
@@ -358,8 +396,15 @@ static void auto_check(lv_timer_t *t)
 		snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
 		if (stat(path, &st) || !S_ISREG(st.st_mode))
 			continue;
-		c = realloc(c, (n + 1) * sizeof(*c));
-		c[n].file = strdup(path);
+		struct cand *nc = realloc(c, (size_t)(n + 1) * sizeof(*c));
+		char *dup = nc ? strdup(path) : NULL;
+		if (!dup) {
+			if (nc)
+				c = nc;
+			break;
+		}
+		c = nc;
+		c[n].file = dup;
 		m3u_name(c[n].name, sizeof(c[n].name), e->d_name);
 		c[n++].m3u8 = has_suffix_ci(e->d_name, ".m3u8");
 	}
@@ -369,8 +414,11 @@ static void auto_check(lv_timer_t *t)
 	if (n && (n_names = mpdc_playlists(&names)) >= 0) {
 		for (int i = 0; i < n; i++)
 			if ((!i || strcmp(c[i].name, c[i - 1].name)) && c[i].name[0] && !strpbrk(c[i].name, "\r\n") &&
-			    !has(names, n_names, c[i].name) && !failed_before(c[i].file))
-				tail = &(*tail = job_new(c[i].file, c[i].name, MODE_NEW, false, true))->next;
+			    !has(names, n_names, c[i].name) && !failed_before(c[i].file)) {
+				struct job *j = job_new(c[i].file, c[i].name, MODE_NEW, false, true);
+				if (j)
+					tail = &(*tail = j)->next;
+			}
 		for (int i = 0; i < n_names; i++)
 			free(names[i]);
 		free(names);
