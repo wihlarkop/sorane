@@ -278,7 +278,8 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 		s->hills[0] = sky_shape(s->root, -110, 255, 440, 0xFFFFFF);
 		s->hills[1] = sky_shape(s->root, -10, 290, 440, 0xFFFFFF);
 		for (int c = 0; c < 2; c++) {
-			int x = c ? 262 : 56, y = 74;
+			int x = c ? (player ? 262 : 238) : (player ? 56 : 80);
+			int y = player ? 74 : 49;
 			lv_obj_t *img = lv_image_create(s->root);
 			lv_image_set_src(img, cloud_image());
 			lv_obj_set_pos(img, x - CLOUD_PAD, y - 7 - CLOUD_PAD);
