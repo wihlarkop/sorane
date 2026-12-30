@@ -416,7 +416,10 @@ static void menu_picked(int idx, void *ctx)
 			ui_toast("No lyrics for this song");
 		break;
 	case 5:
-		song_info();
+		if (ui_theme_is_opensky())
+			coverview_open(0);
+		else
+			song_info();
 		break;
 	case 6:
 		for (int i = 0; i < 4; i++) labels[i] = tr(cover_labels[i]);
@@ -469,7 +472,7 @@ void opensky_np_menu(lv_event_t *e)
 	ui_menu(tr("Now playing"), items, 9, opensky_menu_picked, NULL);
 }
 void opensky_np_queue(lv_event_t *e) { open_queue(e); }
-void opensky_np_info(void) { song_info(); }
+void opensky_np_info(void) { coverview_open(0); }
 
 static void on_delete(lv_event_t *e)
 {
