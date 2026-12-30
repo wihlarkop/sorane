@@ -71,6 +71,7 @@ def test_plain_hello_never_triggers_ui_watchdog(stack):
 
 def test_discsys_restart_recovery_and_state_continuity(stack, dsys, mpd):
     """discsys restart preserves settings, restores volume, and keeps MPD playing."""
+    dsys.set("bt.abs_volume", "0")
     dsys.set("audio.vol_step", "5")
     dsys.set("play.order", "single")
     dsys.cmd("vol", "42")

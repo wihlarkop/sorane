@@ -254,6 +254,7 @@ def test_crossfade_applies_to_mpd_and_on_connect(stack, dsys, mpd):
 
 
 def test_vol_absolute_relative_and_clamped(stack, dsys, mpd):
+    dsys.set("bt.abs_volume", "0")
     for cmd, want in [("30", 30), ("+5", 35), ("-10", 25), ("150", 100), ("-500", 0), ("+7", 7)]:
         mark = stack.watch.mark()
         dsys.cmd("vol", cmd)
@@ -263,6 +264,7 @@ def test_vol_absolute_relative_and_clamped(stack, dsys, mpd):
 
 
 def test_volume_restored_after_restart(stack, dsys, mpd):
+    dsys.set("bt.abs_volume", "0")
     dsys.cmd("vol", 37)
     mpd.wait(lambda s: s.get("volume") == "37", what="MPD volume 37")
     stack.stop_discsys()
@@ -303,6 +305,7 @@ def test_spdif_has_its_own_volume(stack, dsys, mpd):
         stack.sys.cmd("bt", "disconnect", "00:11:22:33:44:55")
         until(lambda: stack.sys.state()["out"] == "dac", what="the DAC output")
 
+    dsys.set("bt.abs_volume", "0")
     dsys.cmd("vol", 33)
     dsys.set("audio.spdif", "1")
     expect(33)
