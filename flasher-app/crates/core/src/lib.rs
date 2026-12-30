@@ -1,5 +1,6 @@
 //! discfw flasher: everything except the GUI.
 
+pub mod backup;
 pub mod cache;
 pub mod image;
 pub mod lzo;
@@ -15,6 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const BLOCK: usize = 128 * 1024;
+pub const MTD2_BLOCKS: u32 = 1024;
 pub const MTD2_MAX_BLOCKS: u32 = 768;
 
 pub const MASKROM_HOWTO: &str = "Power the Disc off, hold Volume Down, plug in USB (the screen stays black), release after 3 s.";

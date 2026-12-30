@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use clap::{Args, Parser, Subcommand};
+use discfw_flasher_core::backup;
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::session::{self, Job};
 use discfw_flasher_core::platform::udev;
@@ -53,6 +54,16 @@ pub enum Cmd {
         zip: Option<PathBuf>,
         #[arg(long, short)]
         yes: bool,
+    },
+    /// Mask-ROM, read only: back up the whole rootfs partition (mtd2) and manifest to a directory
+    Backup {
+        /// directory where mtd2.bin and manifest.json will be written
+        dir: PathBuf,
+    },
+    /// Full write of mtd2 from a backup created by 'discfw-flasher backup'
+    RestoreBackup {
+        /// directory containing mtd2.bin and manifest.json
+        dir: PathBuf,
     },
     /// Update a player that runs discfw, over its USB serial console (no mask-ROM needed)
     Update {
@@ -211,6 +222,34 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
             full_write(Job::Write { image: &img, skip_same: true }, yes, &rep)
         }
         Cmd::RestoreStock { zip: None, yes } => full_write(Job::RestoreStock, yes, &rep),
+        Cmd::Backup { dir } => {
+            let m = backup::backup(&dir, &rep)?;
+            println!(
+                "backup saved to {}\n{}\nsha256: {}\nNothing was written. {AFTER_FULL_WRITE}",
+                dir.display(),
+                m.describe(),
+                m.sha256
+            );
+            Ok(())
+        }
+        Cmd::RestoreBackup { dir } => {
+            let m = backup::inspect(&dir)?;
+            eprintln!("backup: {}\nsha256: {}", m.describe(), m.sha256);
+            confirm(
+                &format!(
+                    "Writes only mtd2 from this backup, after checking chip {} ({}), kernel {} ({}), and FiiO recovery ({}). Takes a few minutes; do not unplug.",
+                    m.chip_id,
+                    m.chip_name,
+                    m.kernel_version,
+                    m.kernel_sha256,
+                    stock::names()
+                ),
+                false,
+            )?;
+            let summary = backup::restore(&dir, &rep)?;
+            eprintln!("{summary}\n{AFTER_FULL_WRITE}");
+            Ok(())
+        }
         Cmd::Update { src, port, yes } => {
             confirm_source(&src)?;
             let (img, _) = resolve(src, &rep)?;

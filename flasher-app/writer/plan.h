@@ -23,7 +23,11 @@ struct plan {
     u32 npairs, flags, blocks_per_step, mib_per_step;
     struct base_part recovery[2];
     struct pair pair[MAX_PAIRS];
-    u8 reserved[88];
+    u32 start_block;
+    u32 expected_nand_id;
+    u32 expected_good_blocks;
+    u8 expected_bad_sha[32];
+    u8 reserved[44];
     u8 self_sha[32];
 };
 

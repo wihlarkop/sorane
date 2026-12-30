@@ -33,11 +33,11 @@ pub struct Outcome {
     pub status: Vec<u32>,
 }
 
-fn words(b: &[u8]) -> Vec<u32> {
+pub(crate) fn words(b: &[u8]) -> Vec<u32> {
     b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect()
 }
 
-fn sha_at(s: &[u32], at: usize) -> String {
+pub(crate) fn sha_at(s: &[u32], at: usize) -> String {
     hex(&s[at..at + 8].iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>())
 }
 
@@ -65,7 +65,7 @@ pub fn wait_for_device(rep: &Reporter, timeout: Duration) -> Result<nusb::Device
     }
 }
 
-fn boot_spl(rom: &mut MaskRom, rep: &Reporter) -> Result<()> {
+pub(crate) fn boot_spl(rom: &mut MaskRom, rep: &Reporter) -> Result<()> {
     rep.stage("Starting the Disc's RAM");
     rom.write(SPL_LOAD, SPL, |_| {})?;
     match rom.read(SPL_LOAD, SPL.len()) {
@@ -110,34 +110,43 @@ fn stage_name(state: u32) -> &'static str {
         ST_SCAN => "Scanning for bad blocks",
         ST_WRITE => "Writing the rootfs",
         ST_FINAL => "Verifying the rootfs",
+        ST_READ => "Reading the rootfs",
         _ => "Working",
     }
 }
 
-pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
-    let _lock = lock::acquire()?;
-    let write = |flags, pairs| Plan { command: CMD_WRITE, flags, blocks_per_step: BLOCKS_PER_STEP, mib_per_step: MIB_PER_STEP, pairs };
-    let (plan, kernels, mut image_data, mut described) = match &job {
-        Job::Write { image, skip_same } => {
-            let data = image.load_blocks()?;
-            let sha: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&data).into();
-            let kernels: Vec<&'static Version> = match image.flavor {
-                Flavor::Stock(v) => vec![v],
-                Flavor::Discfw { .. } => VERSIONS.iter().collect(),
-            };
-            let pairs = kernels.iter().map(|v| Pair { kernel: &v.kernel, nblocks: image.blocks(), image_sha: sha }).collect();
-            (write(if *skip_same { FLAG_SKIP_SAME } else { 0 }, pairs), kernels, Some(data), Some(image.describe()))
-        }
-        Job::RestoreStock => {
-            let kernels: Vec<&'static Version> = VERSIONS.iter().collect();
-            let pairs = kernels.iter().map(|v| Pair { kernel: &v.kernel, nblocks: v.rootfs_blocks(), image_sha: unhex(v.rootfs_blocks_sha256) }).collect();
-            (write(FLAG_SKIP_SAME, pairs), kernels, None, None)
-        }
-        Job::Probe => (Plan { command: CMD_PROBE, flags: 0, blocks_per_step: 1, mib_per_step: MIB_PER_STEP, pairs: Vec::new() }, Vec::new(), None, None),
-    };
+pub(crate) fn check_writer_version(s: &[u32]) -> Result<()> {
+    if s.len() <= S_VERSION || s[S_MAGIC] != STATUS_MAGIC || s[S_VERSION] != PROTO_VERSION {
+        return Err(Error::Device {
+            msg: format!(
+                "running writer protocol version {} (magic {:#010x}) does not match flasher protocol version {PROTO_VERSION}",
+                s.get(S_VERSION).copied().unwrap_or(0),
+                s.get(S_MAGIC).copied().unwrap_or(0),
+            ),
+            written: false,
+        });
+    }
+    Ok(())
+}
+
+fn verify_running_writer(rom: &mut MaskRom) -> Result<()> {
+    rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
+    rom.write(WR_PLAN, &[0u8; PLAN_SIZE as usize], |_| {})?;
+    rom.flush_caches()?;
+    rom.start1(WR_LOAD)?;
+    rom.wait_ready(Duration::from_secs(15)).map_err(|e| Error::Device {
+        msg: format!("writer version probe did not return: {e}"),
+        written: false,
+    })?;
+    let s = words(&rom.read(WR_STATUS, 64)?);
+    check_writer_version(&s)
+}
+
+pub(crate) fn open_and_boot(rep: &Reporter) -> Result<(lock::Lock, power::Awake, MaskRom)> {
+    let lock = lock::acquire()?;
     let info = wait_for_device(rep, Duration::from_secs(24 * 3600))?;
     rep.log(usb::describe(&info));
-    let _awake = power::keep_awake();
+    let awake = power::keep_awake();
     let mut rom = MaskRom::open(&info)?;
     let cpu = rom.cpu_info(Duration::from_secs(2))?;
     if !cpu.starts_with("X2000") {
@@ -145,19 +154,39 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
     }
     boot_spl(&mut rom, rep)?;
     rep.stage("Loading the writer");
-    rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
     rom.write_verified(WR_LOAD, WRITER)?;
+    verify_running_writer(&mut rom)?;
+    Ok((lock, awake, rom))
+}
+
+pub(crate) fn run_plan(
+    rom: &mut MaskRom,
+    plan: &Plan,
+    kernels: &[&'static Version],
+    mut image_data: Option<&[u8]>,
+    mut owned_data: Option<Vec<u8>>,
+    described_out: Option<&mut Option<String>>,
+    mut on_check_image: impl FnMut(&[u32]) -> Result<()>,
+    mut on_scan: impl FnMut(&[u32]) -> Result<()>,
+    rep: &Reporter,
+) -> Result<Vec<u32>> {
+    rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
     rom.write_verified(WR_PLAN, &plan.bytes())?;
     rom.flush_caches()?;
 
     let t0 = Instant::now();
     let mut uploaded = false;
+    let mut scan_checked = false;
     let mut last_state = u32::MAX;
     let mut phase_start = Instant::now();
+    let mut desc = None;
     let status = loop {
         rep.check()?;
-        let s = words(&rom.read(WR_STATUS, 512)?);
+        let s = words(&rom.read(WR_STATUS, 1024)?);
         let state = s[S_STATE];
+        if state != ST_NEW {
+            check_writer_version(&s)?;
+        }
         if state != last_state {
             if last_state != u32::MAX && last_state != ST_NEW {
                 rep.log(format!("{}: {:.1} s", stage_name(last_state), phase_start.elapsed().as_secs_f64()));
@@ -171,27 +200,32 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
         match state {
             ST_DONE | ST_FAILED => break s,
             ST_IMAGE if !uploaded => {
+                on_check_image(&s)?;
                 let v = *kernels.get(s[S_PAIR] as usize).ok_or_else(|| Error::Device { msg: format!("the writer chose pair {}", s[S_PAIR]), written: false })?;
                 rep.log(format!("main kernel: FiiO {}", v.name));
-                if image_data.is_none() {
+                if image_data.is_none() && owned_data.is_none() {
                     let img = image::open(&stock::image(v, rep)?)?;
                     let pair = &plan.pairs[s[S_PAIR] as usize];
                     let data = img.load_blocks()?;
                     if img.flavor != Flavor::Stock(v) || img.blocks() != pair.nblocks || hex(&<sha2::Sha256 as sha2::Digest>::digest(&data)) != hex(&pair.image_sha) {
                         return Err(Error::Image(format!("{} is not FiiO's {} rootfs", img.path.display(), v.name)));
                     }
-                    described = Some(img.describe());
-                    image_data = Some(data);
+                    desc = Some(img.describe());
+                    owned_data = Some(data);
                 }
-                let data = image_data.as_ref().expect("write job");
+                let data = image_data.take().or(owned_data.as_deref()).expect("write job");
                 rep.stage("Uploading the image");
-                upload(&mut rom, WR_IMAGE, data, "image upload", rep)?;
+                upload(rom, WR_IMAGE, data, "image upload", rep)?;
                 uploaded = true;
                 rep.stage(stage_name(ST_IMAGE));
             }
             ST_GATE => rep.progress(s[S_HASHED] as u64, gate_bytes()),
             ST_IMAGE | ST_FINAL => rep.progress(s[S_HASHED] as u64, s[S_TOTAL].max(1) as u64),
             ST_WRITE => {
+                if !scan_checked {
+                    on_scan(&s)?;
+                    scan_checked = true;
+                }
                 rep.commit();
                 rep.progress(s[S_DONE] as u64, (s[S_TOTAL] as u64 / crate::BLOCK as u64).max(1));
             }
@@ -207,14 +241,41 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
         }
     };
     rep.log(format!("writer: {} steps in {:.1} s", status[S_STEPS], t0.elapsed().as_secs_f64()));
-    if status[S_STATE] == ST_FAILED {
-        return Err(Error::Device { msg: failure_text(&status, &kernels), written: status[S_ERASED] != 0 });
+    if let (Some(out), Some(d)) = (described_out, desc) {
+        *out = Some(d);
     }
-    let full = words(&rom.read(WR_STATUS, if plan.command == CMD_PROBE { WR_STATUS_LEN as usize } else { 512 })?);
+    if status[S_STATE] == ST_FAILED {
+        return Err(Error::Device { msg: failure_text(&status, kernels), written: status[S_ERASED] != 0 });
+    }
+    Ok(words(&rom.read(WR_STATUS, if plan.command == CMD_PROBE { WR_STATUS_LEN as usize } else { 1024 })?))
+}
+
+pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
+    let write = |flags, pairs| Plan { command: CMD_WRITE, flags, blocks_per_step: BLOCKS_PER_STEP, mib_per_step: MIB_PER_STEP, pairs, start_block: 0, expected_nand_id: 0, expected_good_blocks: 0, expected_bad_sha: [0u8; 32] };
+    let (plan, kernels, image_data, mut described) = match &job {
+        Job::Write { image, skip_same } => {
+            let data = image.load_blocks()?;
+            let sha: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&data).into();
+            let kernels: Vec<&'static Version> = match image.flavor {
+                Flavor::Stock(v) => vec![v],
+                Flavor::Discfw { .. } => VERSIONS.iter().collect(),
+            };
+            let pairs = kernels.iter().map(|v| Pair { kernel: &v.kernel, nblocks: image.blocks(), image_sha: sha }).collect();
+            (write(if *skip_same { FLAG_SKIP_SAME } else { 0 }, pairs), kernels, Some(data), Some(image.describe()))
+        }
+        Job::RestoreStock => {
+            let kernels: Vec<&'static Version> = VERSIONS.iter().collect();
+            let pairs = kernels.iter().map(|v| Pair { kernel: &v.kernel, nblocks: v.rootfs_blocks(), image_sha: unhex(v.rootfs_blocks_sha256) }).collect();
+            (write(FLAG_SKIP_SAME, pairs), kernels, None, None)
+        }
+        Job::Probe => (Plan { command: CMD_PROBE, flags: 0, blocks_per_step: 1, mib_per_step: MIB_PER_STEP, pairs: Vec::new(), start_block: 0, expected_nand_id: 0, expected_good_blocks: 0, expected_bad_sha: [0u8; 32] }, Vec::new(), None, None),
+    };
+    let (_lock, _awake, mut rom) = open_and_boot(rep)?;
+    let full = run_plan(&mut rom, &plan, &kernels, image_data.as_deref(), None, Some(&mut described), |_| Ok(()), |_| Ok(()), rep)?;
     let summary = match &job {
         Job::Write { .. } | Job::RestoreStock => {
-            let final_sha = sha_at(&status, S_FINAL_SHA);
-            let want = plan.pairs.get(status[S_PAIR] as usize).map(|p| hex(&p.image_sha)).unwrap_or_default();
+            let final_sha = sha_at(&full, S_FINAL_SHA);
+            let want = plan.pairs.get(full[S_PAIR] as usize).map(|p| hex(&p.image_sha)).unwrap_or_default();
             if final_sha != want {
                 return Err(Error::Device { msg: format!("read-back sha256 {final_sha}, expected {want}"), written: true });
             }
@@ -224,10 +285,10 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
             format!(
                 "{}: {} blocks written, {} unchanged, {} retried, {} bad blocks skipped; read back and verified",
                 described.as_deref().unwrap_or("image"),
-                status[S_WRITTEN],
-                status[S_SKIPPED],
-                status[S_RETRIED],
-                status[S_NBAD]
+                full[S_WRITTEN],
+                full[S_SKIPPED],
+                full[S_RETRIED],
+                full[S_NBAD]
             )
         }
         Job::Probe => probe_report(&full),
@@ -269,16 +330,16 @@ fn uncor_note(s: &[u32]) -> String {
     }
 }
 
-fn gate_bytes() -> u64 {
+pub(crate) fn gate_bytes() -> u64 {
     VERSIONS.iter().map(|v| v.kernel.len as u64).max().unwrap_or(0) + RECOVERY.iter().map(|b| b.len as u64).sum::<u64>()
 }
 
-fn rep_written(state: u32) -> bool {
+pub(crate) fn rep_written(state: u32) -> bool {
     state >= ST_WRITE
 }
 
 /// A main kernel FiiO ships but this image does not go with gets a pointer to the right stock update.
-fn failure_text(s: &[u32], kernels: &[&'static Version]) -> String {
+pub(crate) fn failure_text(s: &[u32], kernels: &[&'static Version]) -> String {
     if s[S_ERROR] == E_BASE_MISMATCH && s[S_DETAIL] == 0 {
         let found = stock::by_kernel(s[S_BASE], &sha_at(s, S_BASE + 2));
         if let (Some(v), [want]) = (found, kernels) {
@@ -388,5 +449,45 @@ mod tests {
         assert_eq!(r.matches("= FiiO recovery 18").count(), 2, "{r}");
         let r = probe_report(&status(&"ab".repeat(32), false));
         assert!(r.contains("= no FiiO version known (V2.57 or V2.73)") && r.matches("!= FiiO recovery 18").count() == 2, "{r}");
+    }
+
+    #[test]
+    fn writer_bin_matches_sources() {
+        use std::collections::BTreeMap;
+        let core_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let writer_dir = core_dir.join("../../writer");
+        let stamp_path = core_dir.join("payload/writer.sha256");
+        let stamp = std::fs::read_to_string(&stamp_path)
+            .unwrap_or_else(|e| panic!("missing {}: {e} (run make -C flasher-app/writer install)", stamp_path.display()));
+        let mut recorded = BTreeMap::new();
+        for line in stamp.lines() {
+            let Some((hash, name)) = line.split_once("  ") else {
+                panic!("malformed line in {}: {line:?}", stamp_path.display());
+            };
+            recorded.insert(name, hash);
+        }
+        let bin_hash = recorded.remove("writer.bin").expect("writer.bin entry in writer.sha256");
+        assert_eq!(crate::sha256_hex(WRITER), bin_hash, "embedded payload/writer.bin is stale; run make -C flasher-app/writer install");
+        let mut on_disk = Vec::new();
+        for entry in std::fs::read_dir(&writer_dir).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let name = entry.file_name().into_string().unwrap();
+            let ext = path.extension().and_then(|e| e.to_str());
+            if name == "Makefile" || matches!(ext, Some("c" | "h" | "S" | "ld")) {
+                on_disk.push(name);
+            }
+        }
+        on_disk.sort();
+        for name in &on_disk {
+            let want = recorded.remove(name.as_str())
+                .unwrap_or_else(|| panic!("writer/{name} missing from writer.sha256; run make -C flasher-app/writer install"));
+            let bytes = std::fs::read(writer_dir.join(name)).unwrap();
+            assert_eq!(crate::sha256_hex(&bytes), want, "writer/{name} changed without rebuilding payload/writer.bin");
+        }
+        assert!(recorded.is_empty(), "extra entries in writer.sha256: {recorded:?}");
     }
 }

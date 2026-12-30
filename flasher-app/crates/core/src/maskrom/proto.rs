@@ -10,16 +10,19 @@ pub const WR_STATUS_LEN: u32 = 0x0000_4000;
 pub const WR_CLEAR_LEN: u32 = 0x0000_8000;
 pub const WR_IMAGE: u32 = 0xa100_0000;
 pub const WR_MAX_BLOCKS: u32 = 768;
+pub const WR_READ_MAX_BLOCKS: u32 = 64;
 
 pub const PLAN_MAGIC: u32 = 0x5057_4644;
 pub const STATUS_MAGIC: u32 = 0x5357_4644;
-pub const PROTO_VERSION: u32 = 3;
+pub const PROTO_VERSION: u32 = 4;
 pub const PLAN_SIZE: u32 = 512;
 pub const MAX_PAIRS: u32 = 4;
 
 pub const CMD_PROBE: u32 = 1;
 pub const CMD_WRITE: u32 = 2;
+pub const CMD_READ: u32 = 3;
 pub const FLAG_SKIP_SAME: u32 = 1;
+pub const FLAG_CHECK_BAD: u32 = 2;
 
 pub const MTD2_FIRST: u32 = 80;
 pub const MTD2_BLOCKS: u32 = 1024;
@@ -56,6 +59,7 @@ pub const S_CYCLES: usize = 72;
 pub const S_ECC_UNCOR: usize = 88;
 pub const S_ECC_UNCOR_PG: usize = 89;
 pub const S_PAIR: usize = 90;
+pub const S_READ_BLOCKS: usize = 91;
 pub const S_BAD: usize = 96;
 pub const S_OOB_P0: usize = 1024;
 pub const S_OOB_P1: usize = 2048;
@@ -68,6 +72,7 @@ pub const ST_SCAN: u32 = 3;
 pub const ST_WRITE: u32 = 4;
 pub const ST_FINAL: u32 = 5;
 pub const ST_DONE: u32 = 6;
+pub const ST_READ: u32 = 7;
 pub const ST_FAILED: u32 = 15;
 
 pub const E_OK: u32 = 0;
@@ -85,6 +90,9 @@ pub const E_BLOCK: u32 = 12;
 pub const E_NO_SPACE: u32 = 13;
 pub const E_FINAL: u32 = 14;
 pub const E_STATE: u32 = 15;
+pub const E_READ_ECC: u32 = 16;
+pub const E_CHIP_MISMATCH: u32 = 17;
+pub const E_BAD_MAP: u32 = 18;
 
 /// Every chip in `writer/chips.h`: the 2 Gbit 2 KiB-page SPI NANDs of FiiO's stock kernel.
 pub const NAND_CHIPS: &[(u32, &str)] = &[
@@ -141,6 +149,9 @@ pub fn error_text(e: u32, detail: u32) -> String {
         E_FINAL if detail == u32::MAX => "the written rootfs reads back different from the image".into(),
         E_FINAL => format!("uncorrectable NAND error reading back page {detail}"),
         E_STATE => format!("writer called in an unexpected state {detail}"),
+        E_READ_ECC => format!("uncorrectable NAND error reading page {detail} during backup"),
+        E_CHIP_MISMATCH => format!("NAND chip ID {detail:04x} does not match the backup manifest"),
+        E_BAD_MAP => format!("NAND bad-block layout does not match the backup manifest ({detail} bad blocks)"),
         _ => format!("writer error {e} ({detail})"),
     }
 }
@@ -180,6 +191,7 @@ mod tests {
             ("WR_CLEAR_LEN", super::WR_CLEAR_LEN as u64),
             ("WR_IMAGE", super::WR_IMAGE as u64),
             ("WR_MAX_BLOCKS", super::WR_MAX_BLOCKS as u64),
+            ("WR_READ_MAX_BLOCKS", super::WR_READ_MAX_BLOCKS as u64),
             ("PLAN_MAGIC", super::PLAN_MAGIC as u64),
             ("STATUS_MAGIC", super::STATUS_MAGIC as u64),
             ("PROTO_VERSION", super::PROTO_VERSION as u64),
@@ -187,7 +199,9 @@ mod tests {
             ("MAX_PAIRS", super::MAX_PAIRS as u64),
             ("CMD_PROBE", super::CMD_PROBE as u64),
             ("CMD_WRITE", super::CMD_WRITE as u64),
+            ("CMD_READ", super::CMD_READ as u64),
             ("FLAG_SKIP_SAME", super::FLAG_SKIP_SAME as u64),
+            ("FLAG_CHECK_BAD", super::FLAG_CHECK_BAD as u64),
             ("MTD2_FIRST", super::MTD2_FIRST as u64),
             ("MTD2_BLOCKS", super::MTD2_BLOCKS as u64),
             ("MAX_BAD", super::MAX_BAD as u64),
@@ -203,10 +217,10 @@ mod tests {
         same!(
             S_MAGIC, S_VERSION, S_STATE, S_ERROR, S_DETAIL, S_STEPS, S_ERASED, S_NAND_ID, S_A0, S_B0, S_CONFIG0, S_CPCCR,
             S_CPAPCR, S_CPMPCR, S_DONE, S_WRITTEN, S_SKIPPED, S_RETRIED, S_ECC_FIXED, S_NBAD, S_PHYS, S_HASHED, S_TOTAL, S_CP0_STATUS,
-            S_IMG_SHA, S_FINAL_SHA, S_BASE, S_CYCLES, S_ECC_UNCOR, S_ECC_UNCOR_PG, S_PAIR, S_BAD, S_OOB_P0, S_OOB_P1, S_OOB_P0_ECC, ST_NEW, ST_IMAGE, ST_GATE,
-            ST_SCAN, ST_WRITE, ST_FINAL, ST_DONE, ST_FAILED, E_OK, E_PLAN, E_NAND_ID, E_SFC, E_IMAGE_SHA,
+            S_IMG_SHA, S_FINAL_SHA, S_BASE, S_CYCLES, S_ECC_UNCOR, S_ECC_UNCOR_PG, S_PAIR, S_READ_BLOCKS, S_BAD, S_OOB_P0, S_OOB_P1, S_OOB_P0_ECC, ST_NEW, ST_IMAGE, ST_GATE,
+            ST_SCAN, ST_WRITE, ST_FINAL, ST_DONE, ST_READ, ST_FAILED, E_OK, E_PLAN, E_NAND_ID, E_SFC, E_IMAGE_SHA,
             E_BASE_HEADER, E_BASE_MISMATCH, E_BASE_ECC, E_TOO_MANY_BAD, E_OOB_UNSTABLE, E_UNLOCK, E_BLOCK, E_NO_SPACE,
-            E_FINAL, E_STATE
+            E_FINAL, E_STATE, E_READ_ECC, E_CHIP_MISMATCH, E_BAD_MAP
         );
         let in_header = defs.keys().filter(|k| k.starts_with("S_") || k.starts_with("ST_") || k.starts_with("E_")).count();
         assert!(checked >= in_header, "proto.h has constants the Rust mirror lacks");

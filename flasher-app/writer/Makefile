@@ -26,6 +26,7 @@ $(B)/writer.bin: $(B)/writer.elf
 
 install: $(B)/writer.bin
 	cp $< ../crates/core/payload/writer.bin
+	{ sha256sum $(SRC) $(HDR) writer.ld Makefile; (cd ../crates/core/payload && sha256sum writer.bin); } > ../crates/core/payload/writer.sha256
 
 test: $(B)/sim
 	$(B)/sim

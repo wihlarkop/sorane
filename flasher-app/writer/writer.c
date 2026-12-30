@@ -14,16 +14,19 @@ struct state {
     u32 pos;
     u32 part, part_len, part_ngood, part_page;
     u16 part_good[200];
-    u16 map[WR_MAX_BLOCKS];
+    u16 map[MTD2_BLOCKS];
+    u32 ngood;
     u32 a0, b0, have_regs, phase_cycles_last;
     u32 ecc_bits, ecc_bad, two_plane, part_uncor;
     u32 pair;
 };
 
+_Static_assert(sizeof(struct state) <= 0xff0u, "state fits before saved regs");
+
 #ifdef HOST_SIM
 extern volatile u32 *sim_status;
 extern const u8 *sim_plan;
-extern const u8 *sim_image;
+extern u8 *sim_image;
 #define STATUS sim_status
 #define PLAN ((const struct plan *)sim_plan)
 #define IMAGE sim_image
@@ -192,13 +195,21 @@ static int step_init(void)
     sha256_final(&c, d);
     if (p->magic != PLAN_MAGIC || p->version != PROTO_VERSION || p->size != PLAN_SIZE || !same(d, p->self_sha))
         return fail(E_PLAN, 1);
-    if ((p->command != CMD_PROBE && p->command != CMD_WRITE) || p->blocks_per_step == 0 || p->mib_per_step == 0)
+    if ((p->command != CMD_PROBE && p->command != CMD_WRITE && p->command != CMD_READ) || p->blocks_per_step == 0 ||
+        p->mib_per_step == 0)
         return fail(E_PLAN, 2);
     if (p->command == CMD_WRITE && (p->npairs == 0 || p->npairs > MAX_PAIRS))
         return fail(E_PLAN, 3);
-    for (k = 0; p->command == CMD_WRITE && k < p->npairs; k++)
-        if (p->pair[k].nblocks == 0 || p->pair[k].nblocks > WR_MAX_BLOCKS)
+    if (p->command == CMD_WRITE && p->expected_good_blocks > MTD2_BLOCKS)
+        return fail(E_PLAN, 4);
+    for (k = 0; p->command == CMD_WRITE && k < p->npairs; k++) {
+        u32 limit = p->expected_good_blocks != 0 ? p->expected_good_blocks : MTD2_BLOCKS;
+        if (p->pair[k].nblocks == 0 || p->pair[k].nblocks > WR_MAX_BLOCKS ||
+            p->start_block > limit || p->pair[k].nblocks > limit - p->start_block)
             return fail(E_PLAN, 4);
+    }
+    if (p->command == CMD_READ && p->blocks_per_step > WR_READ_MAX_BLOCKS)
+        return fail(E_PLAN, 5);
 
     nand_init();
     if (nand_reset() || nand_read_id(1, &id))
@@ -213,6 +224,8 @@ static int step_init(void)
         if (!chip)
             return fail(E_NAND_ID, (id0 << 16) | id);
     }
+    if (p->expected_nand_id != 0 && STATUS[S_NAND_ID] != p->expected_nand_id)
+        return fail(E_CHIP_MISMATCH, STATUS[S_NAND_ID]);
     ST->ecc_bits = chip->ecc_bits;
     ST->ecc_bad = chip->ecc_bad;
     ST->two_plane = chip->two_plane;
@@ -280,7 +293,7 @@ static int base_match(u32 w, const u8 *d)
     return -1;
 }
 
-/* first call for a partition: bad blocks (ECC off), length from its own header */
+/* first call for a partition: bad blocks (ECC on), length from its own header */
 static int gate_open_part(void)
 {
     const struct plan *p = PLAN;
@@ -352,6 +365,8 @@ static int step_gate(void)
             return 0;
         sha256_final(&ST->sha, d);
         put_sha(S_BASE + w * 10 + 2, d);
+        if (p->command == CMD_READ && w == 0 && ST->part_uncor)
+            return fail(E_BASE_ECC, ST->part_uncor - 1);
         if (p->command == CMD_WRITE) {
             k = base_match(w, d);
             if (k < 0)
@@ -403,11 +418,12 @@ static int step_scan(void)
             if (nbad < MAX_BAD)
                 STATUS[S_BAD + nbad] = b;
             nbad++;
-        } else if (lb < WR_MAX_BLOCKS) {
+        } else if (lb < MTD2_BLOCKS) {
             ST->map[lb++] = (u16)b;
         }
         tick();
     }
+    ST->ngood = lb;
     STATUS[S_NBAD] = nbad;
     if (nbad > MAX_BAD)
         return fail(E_TOO_MANY_BAD, nbad);
@@ -415,10 +431,76 @@ static int step_scan(void)
         STATUS[S_STATE] = ST_DONE;
         return 0;
     }
-    if (lb < chosen()->nblocks)
+    if (p->command == CMD_READ) {
+        if (lb == 0)
+            return fail(E_NO_SPACE, lb);
+        ST->pos = 0;
+        STATUS[S_DONE] = 0;
+        STATUS[S_TOTAL] = lb * BLOCK_SIZE;
+        STATUS[S_READ_BLOCKS] = 0;
+        sha256_init(&ST->sha);
+        STATUS[S_STATE] = ST_READ;
+        return 0;
+    }
+    if (p->expected_good_blocks != 0 && lb != p->expected_good_blocks)
+        return fail(E_NO_SPACE, lb);
+    if (p->flags & FLAG_CHECK_BAD) {
+        struct sha256 bc;
+        u8 bd[32];
+        u32 j;
+        sha256_init(&bc);
+        for (j = 0; j < nbad; j++) {
+            u32 v = STATUS[S_BAD + j];
+            u8 le[4] = {(u8)v, (u8)(v >> 8), (u8)(v >> 16), (u8)(v >> 24)};
+            sha256_update(&bc, le, 4);
+        }
+        sha256_final(&bc, bd);
+        if (!same(bd, p->expected_bad_sha))
+            return fail(E_BAD_MAP, nbad);
+    }
+    if (p->start_block > lb || chosen()->nblocks > lb - p->start_block)
         return fail(E_NO_SPACE, lb);
     ST->pos = 0;
     STATUS[S_STATE] = ST_WRITE;
+    return 0;
+}
+
+static int step_read(void)
+{
+    const struct plan *p = PLAN;
+    u32 cap = p->blocks_per_step <= WR_READ_MAX_BLOCKS ? p->blocks_per_step : WR_READ_MAX_BLOCKS;
+    u32 n, j, k;
+    u8 d[32];
+
+    if (ST->pos >= ST->ngood) {
+        STATUS[S_READ_BLOCKS] = 0;
+        sha256_final(&ST->sha, d);
+        put_sha(S_FINAL_SHA, d);
+        STATUS[S_STATE] = ST_DONE;
+        return 0;
+    }
+    n = ST->ngood - ST->pos < cap ? ST->ngood - ST->pos : cap;
+    for (j = 0; j < n; j++) {
+        u32 pb = ST->map[ST->pos + j];
+        STATUS[S_PHYS] = pb;
+        for (k = 0; k < PAGES_PER_BLOCK; k++) {
+            u32 page = pb * PAGES_PER_BLOCK + k;
+            u32 *dst = (u32 *)(IMAGE + j * BLOCK_SIZE + k * NAND_PAGE);
+            int r = read_page(page, dst);
+            if (r == -2)
+                return fail(E_SFC, 10);
+            if (r < 0) {
+                note_uncor(page);
+                return fail(E_READ_ECC, page);
+            }
+            STATUS[S_ECC_FIXED] += (u32)r;
+        }
+        sha256_update(&ST->sha, IMAGE + j * BLOCK_SIZE, BLOCK_SIZE);
+        tick();
+    }
+    ST->pos += n;
+    STATUS[S_DONE] = ST->pos;
+    STATUS[S_READ_BLOCKS] = n;
     return 0;
 }
 
@@ -488,7 +570,7 @@ static int step_write(void)
     if (unlock())
         return fail(E_UNLOCK, 0);
     while (n-- && ST->pos < nblocks) {
-        u32 pb = ST->map[ST->pos];
+        u32 pb = ST->map[p->start_block + ST->pos];
         const u32 *src = (const u32 *)(IMAGE + ST->pos * BLOCK_SIZE);
         STATUS[S_PHYS] = pb;
         if ((p->flags & FLAG_SKIP_SAME) && block_same(pb, src)) {
@@ -520,7 +602,8 @@ static int step_final(void)
     u8 d[32];
     int r;
     while (budget && ST->pos < total) {
-        u32 page = ST->map[ST->pos / PAGES_PER_BLOCK] * PAGES_PER_BLOCK + ST->pos % PAGES_PER_BLOCK;
+        u32 blk = p->start_block + ST->pos / PAGES_PER_BLOCK;
+        u32 page = ST->map[blk] * PAGES_PER_BLOCK + ST->pos % PAGES_PER_BLOCK;
         r = read_page(page, buf);
         if (r < 0)
             return fail(E_FINAL, page);
@@ -558,7 +641,7 @@ void writer_step(void)
         step_init();
     else if (STATUS[S_MAGIC] != STATUS_MAGIC)
         fail(E_STATE, state);
-    else if (state >= ST_GATE && state <= ST_FINAL && ecc_on())
+    else if (((state >= ST_GATE && state <= ST_FINAL) || state == ST_READ) && ecc_on())
         fail(E_SFC, 9);
     else if (state == ST_IMAGE)
         step_image();
@@ -570,6 +653,8 @@ void writer_step(void)
         step_write();
     else if (state == ST_FINAL)
         step_final();
+    else if (state == ST_READ)
+        step_read();
     else if (state != ST_DONE && state != ST_FAILED)
         fail(E_STATE, state);
     tick();

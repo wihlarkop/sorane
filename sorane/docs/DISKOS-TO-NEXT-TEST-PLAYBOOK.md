@@ -26,9 +26,11 @@ Sorane Next (`discfw`) **tidak membaca** database, playlist, maupun favorites da
 
 1. **Ekspor playlist & favorites dari diskOS**
    - Ekspor semua playlist / favorites (misalnya ke format `.m3u` di folder `Playlists/` pada microSD), lalu **salin ke PC**.
-2. **Simpan backup stock dari diskOS**
-   - Pastikan backup stock yang dibuat saat instalasi diskOS masih aman tersimpan offline di PC. **Jangan dihapus atau ditimpa.**
+2. **Buat backup penuh `mtd2` lewat `discfw-flasher backup` & simpan backup diskOS**
+   - Masuk mask-ROM mode lalu jalankan backup read-only `mtd2` sebelum flash pertama (lihat Fase 1.2b).
+   - Pastikan backup stock yang dibuat saat instalasi diskOS juga masih aman tersimpan offline di PC. **Jangan dihapus atau ditimpa.**
    - Catat pengaturan diskOS yang dipakai untuk pembanding baterai `#63`: brightness, Wi-Fi on/off, BT on/off & codec, volume, perkiraan jumlah lagu, serta tipe filesystem microSD (exFAT / FAT32).
+   - **Catatan `mtd7` (`/usr/data`):** `discfw` menulis hanya di dalam `/usr/data/discfw/` (plus menyinkronkan RTC lewat `hwclock -w -u`) dan tidak menyentuh file diskOS/stock di `/usr/data`, namun berbagi ruang 83 MiB UBIFS.
 3. **Unduh & verifikasi SHA-256 ZIP resmi FiiO V2.73 (wajib) dan V2.57 (cadangan opsional)**
 
 | Versi | Nama file | URL resmi | SHA-256 wajib cocok |
@@ -87,12 +89,23 @@ Pastikan output cocok dengan baseline V2.73 berikut:
 
 Simpan output lengkap `discfw-flasher probe` sebagai bukti.
 
-### 1.3 Instalasi Image CI Sorane Next
-Dengan player masih di mode mask-ROM:
+### 1.2b Backup Read-Only `mtd2` Sebelum Flash Pertama (WAJIB)
+Dengan player di mode mask-ROM (atau masuk ulang mask-ROM setelah `probe`):
 ```sh
-discfw-flasher install /path/to/discfw-XXXX.squashfs
+discfw-flasher backup ./backups/diskos-v273
 ```
-(Atau gunakan GUI `discfw-flasher` → **Install** → pilih file `.squashfs`.)
+(Atau gunakan GUI `discfw-flasher` → **Back up current firmware** → pilih folder kosong.)
+- Read-only: tidak ada erase/program/unlock pada NAND.
+- Menyimpan `mtd2.bin` (seluruh blok bagus `mtd2`) dan `manifest.json` (ukuran, SHA-256, chip ID, versi kernel `mtd1`, tanggal) secara atomik setelah mencocokkan SHA-256 sisi perangkat.
+- Setelah `probe` dan `backup` selesai, cabut USB lalu tahan **Power ±6 detik**, lalu masuk ulang ke mode mask-ROM sebelum `install`.
+
+### 1.3 Instalasi Image CI Sorane Next
+Dengan player masuk ulang di mode mask-ROM:
+```sh
+discfw-flasher install --allow-unverified /path/to/discfw-XXXX.squashfs
+```
+(Atau gunakan GUI `discfw-flasher` → **Install** → pilih file `.squashfs` → centang konfirmasi unverified.)
+- Catatan: `--latest`/`--nightly` saat ini ditolak karena belum ada release key (`#75`), dan file lokal wajib memakai `--allow-unverified` serta ketik `flash` pada prompt konfirmasi.
 - Proses berlangsung sekitar **1–2 menit** (termasuk read-back & verifikasi SHA-256 penuh).
 - **Jangan cabut kabel USB** selama proses penulisan.
 
@@ -297,7 +310,13 @@ Gunakan prosedur ini kapan saja jika ditemukan regresi serius atau setelah sesi 
 4. Cabut kabel USB, tahan **Power** ±6 detik untuk boot ke stock V2.73.
 
 ### 5.2 Kembali ke diskOS `1.3.0`
-- Karena baik diskOS maupun Sorane Next hanya menulis `mtd2` (dan membiarkan data diskOS seperti `/usr/data/diskos.conf` tetap utuh di `mtd7`), Anda dapat menginstal ulang image **diskOS** menggunakan installer diskOS / backup stock diskOS dari Fase 0.
+- Dengan backup `mtd2` yang dibuat pada Fase 1.2b, masuk mode mask-ROM dan jalankan:
+  ```sh
+  discfw-flasher restore-backup ./backups/diskos-v273
+  ```
+  (Atau GUI `discfw-flasher` → **Restore from backup** → pilih folder backup → ketik `flash`.)
+  Flasher memeriksa manifest & SHA-256 `mtd2.bin`, memastikan chip NAND, kernel `mtd1`, dan Recovery 18 cocok, lalu menulis **hanya `mtd2`** lewat jalur terverifikasi.
+- Karena baik diskOS maupun Sorane Next hanya menulis `mtd2` (dan membiarkan data diskOS seperti `/usr/data/diskos.conf` tetap utuh di `mtd7`), Anda juga dapat menginstal ulang image **diskOS** menggunakan installer diskOS / backup stock diskOS dari Fase 0.
 - Pulihkan playlist/favorites dari salinan offline Fase 0 bila diperlukan.
 
 ---
@@ -312,7 +331,7 @@ Isi kolom **Status** dengan `PASS`, `FAIL`, `SKIP`, atau `PENDING`, dan tuliskan
 | 0 | Backup stock diskOS tersimpan offline | PENDING | |
 | 0 | ZIP resmi V2.73 diunduh & SHA-256 cocok (`ea48a14a...`) | PENDING | |
 | 0 | Baterai >40% + kabel USB-C stabil + PC Windows/Linux siap | PENDING | |
-| 1 | `discfw-flasher probe` cocok V2.73 (`mtd1`) & Recovery 18 (`mtd3`/`mtd4`) | PENDING | |
+| 1 | `discfw-flasher probe` cocok V2.73 (`mtd1`) & Recovery 18 (`mtd3`/`mtd4`), lalu `backup` `mtd2` berhasil | PENDING | |
 | 1 | Install image CI Sorane Next selesai & read-back OK | PENDING | hash image: |
 | 1 | Boot pertama berhasil + waktu `/run/boot.log` tercatat | PENDING | waktu: |
 | 1 | `S11modules` 7 blob `/fiio` OK, tanpa error squashfs, `/media/sd` RO | PENDING | |

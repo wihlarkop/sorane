@@ -34,13 +34,15 @@ The macOS and Windows binaries and the image `discfw-VERSION.squashfs` are in th
 ## Commands
 
 ```
-discfw-flasher install IMAGE      full write in mask-ROM mode
-discfw-flasher update IMAGE       update a player that runs discfw
-discfw-flasher restore-stock      full write of FiiO's system that goes with the player's kernel (--zip FILE: use a downloaded FiiO update)
-discfw-flasher probe              mask-ROM mode, read only: check the player, write nothing
-discfw-flasher check IMAGE        check an image file
-discfw-flasher udev --install     Linux: allow USB access without root
-discfw-flasher gui IMAGE          open the window with an image already chosen
+discfw-flasher install --allow-unverified IMAGE   full write in mask-ROM mode
+discfw-flasher update --allow-unverified IMAGE    update a player that runs discfw
+discfw-flasher backup DIR                         mask-ROM mode, read only: dump mtd2 and manifest
+discfw-flasher restore-backup DIR                 full write of mtd2 from a saved backup
+discfw-flasher restore-stock                      full write of FiiO's system that goes with the player's kernel (--zip FILE: use a downloaded FiiO update)
+discfw-flasher probe                              mask-ROM mode, read only: check the player, write nothing
+discfw-flasher check IMAGE                        check an image file
+discfw-flasher udev --install                     Linux: allow USB access without root
+discfw-flasher gui IMAGE                          open the window with an image already chosen
 ```
 
 `IMAGE` is a discfw image (`*.squashfs`). Local image files are unverified: `install` and `update` require `--allow-unverified` and a typed confirmation, even with `--yes`. `check` does not flash and needs no flag. Use `--latest` or `--nightly` to download a release verified against its signed manifest; this flasher currently has no release key and refuses release downloads. In the window, select **Download the newest image from GitHub**, select **Stable** or **Nightly**, and click **Download**. `--yes` skips the ordinary write confirmation, but not the unverified image confirmation.
