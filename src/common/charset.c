@@ -532,6 +532,8 @@ static int utf16_guess(const unsigned char *b, size_t n)
 	return CS_NONE;
 }
 
+#define DETECT_SAMPLE (64 << 10)
+
 static int detect_legacy(const unsigned char *b, size_t n, int prior)
 {
 	float sc[N_CS], best = -INFINITY, bratio = 0;
@@ -550,11 +552,20 @@ static int detect_legacy(const unsigned char *b, size_t n, int prior)
 		if (sc[i] > best)
 			best = sc[i], bi = i;
 	}
-	if (high >= 2)
+	if (high >= 2) {
+		const unsigned char *sb = b;
+		size_t sn = n;
+		if (sn > DETECT_SAMPLE) {
+			size_t first = 0;
+			while (first < n && b[first] < 0x80)
+				first++;
+			sb = b + first;
+			sn = n - first < DETECT_SAMPLE ? n - first : DETECT_SAMPLE;
+		}
 		for (int i = 0; i < N_CS; i++) {
 			float r, br;
 			char *u;
-			if (!css[i].multi || (br = mb_bytes(i, b, n)) < 0.5f || !(u = cs_convert(b, n, i)))
+			if (!css[i].multi || (br = mb_bytes(i, b, n)) < 0.5f || !(u = cs_convert(sb, sn, i)))
 				continue;
 			r = cjk_ratio(i, u);
 			free(u);
@@ -565,6 +576,7 @@ static int detect_legacy(const unsigned char *b, size_t n, int prior)
 			if (r > bratio)
 				bratio = r, cj = i;
 		}
+	}
 	if (cj != CS_NONE && bratio >= 0.5f && (best < -4.5f * high || bratio >= 0.85f))
 		return cj;
 	if (prior != FAM_NONE && high < 30)
