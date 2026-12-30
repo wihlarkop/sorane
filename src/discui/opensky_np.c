@@ -293,7 +293,8 @@ static void update(uint32_t evs, void *ctx)
 	struct sky_np *n = ctx;
 	const lv_image_dsc_t *cover = cover_current();
 
-	(void)evs;
+	if (evs & (EV_COVER | EV_SONG) || !evs)
+		opensky_sky_player_cover(n->sky, cover);
 	wing_update(n);
 	update_pill(n);
 	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),

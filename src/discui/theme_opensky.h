@@ -20,6 +20,7 @@ void opensky_sky_create(lv_obj_t *screen);
 struct sky;
 struct sky *opensky_sky_player_create(lv_obj_t *screen);
 void opensky_sky_player_progress(struct sky *sky, unsigned elapsed, unsigned total);
+void opensky_sky_player_cover(struct sky *sky, const lv_image_dsc_t *cover);
 lv_color_t ui_color_sky_frame(void);
 lv_color_t ui_color_sky_ink(void);
 
