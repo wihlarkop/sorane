@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RING_CY 122
+#define RING_CY 130
 #define RING_SIZE 114
 #define RING_W 7
 #define RING_R 53
@@ -333,6 +333,7 @@ static lv_obj_t *create(void *arg)
 	s->pct = -1;
 	s->started_ms = mono_ms();
 	s->scr = ui_screen(tr(s->rescan ? "Rescanning" : "Scanning"), &s->title);
+	lv_obj_align(s->title, LV_ALIGN_TOP_MID, 0, HEADER_Y + 8);
 	lv_obj_set_user_data(s->scr, s);
 	if (ui_theme_is_opensky())
 		opensky_sky_create_no_orb(s->scr);
@@ -395,14 +396,14 @@ static lv_obj_t *create(void *arg)
 	lv_label_set_long_mode(s->status_lbl, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(s->status_lbl, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_text_color(s->status_lbl, ui_color_text(), 0);
-	lv_obj_align(s->status_lbl, LV_ALIGN_TOP_MID, 0, 190);
+	lv_obj_align(s->status_lbl, LV_ALIGN_TOP_MID, 0, 195);
 
 	s->detail_lbl = ui_label(s->scr, app.font.s, "");
 	lv_obj_set_width(s->detail_lbl, 236);
 	lv_label_set_long_mode(s->detail_lbl, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_set_style_text_align(s->detail_lbl, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_text_color(s->detail_lbl, ui_color_muted(), 0);
-	lv_obj_align(s->detail_lbl, LV_ALIGN_TOP_MID, 0, 222);
+	lv_obj_align(s->detail_lbl, LV_ALIGN_TOP_MID, 0, 225);
 
 	s->btn = ui_text_button(s->scr, "Hide", on_btn, s);
 	lv_obj_set_size(s->btn, BTN_W, BTN_H);

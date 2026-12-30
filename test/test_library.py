@@ -415,9 +415,8 @@ def test_scan_for_changes_starts_an_update(stack, ui, mpd):
     shutil.copy(f"{stack.music}/Long/Long Song.flac", f"{stack.music}/New Band/Fresh.flac")
     library(ui)
     watch = idle_on(stack, "update")
-    n = ui.state()["toastn"]
     ui.tap_row("Scan for changes")
-    assert ui.wait_toast(n)["toast"] == "Scanning in background"
+    assert ui.wait_nav(">scan")["nav"] == "home>library>scan"
     assert "changed: update" in idle_changes(watch)
     mpd.wait_updated()
     assert mpd.records('find file "New Band/Fresh.flac"')
