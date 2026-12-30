@@ -139,6 +139,7 @@ pub(crate) fn run_plan(
     mut owned_data: Option<Vec<u8>>,
     described_out: Option<&mut Option<String>>,
     mut on_check_image: impl FnMut(&[u32]) -> Result<()>,
+    mut on_scan: impl FnMut(&[u32]) -> Result<()>,
     rep: &Reporter,
 ) -> Result<Vec<u32>> {
     rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
@@ -147,12 +148,13 @@ pub(crate) fn run_plan(
 
     let t0 = Instant::now();
     let mut uploaded = false;
+    let mut scan_checked = false;
     let mut last_state = u32::MAX;
     let mut phase_start = Instant::now();
     let mut desc = None;
     let status = loop {
         rep.check()?;
-        let s = words(&rom.read(WR_STATUS, 512)?);
+        let s = words(&rom.read(WR_STATUS, 1024)?);
         let state = s[S_STATE];
         if state != last_state {
             if last_state != u32::MAX && last_state != ST_NEW {
@@ -189,6 +191,10 @@ pub(crate) fn run_plan(
             ST_GATE => rep.progress(s[S_HASHED] as u64, gate_bytes()),
             ST_IMAGE | ST_FINAL => rep.progress(s[S_HASHED] as u64, s[S_TOTAL].max(1) as u64),
             ST_WRITE => {
+                if !scan_checked {
+                    on_scan(&s)?;
+                    scan_checked = true;
+                }
                 rep.commit();
                 rep.progress(s[S_DONE] as u64, (s[S_TOTAL] as u64 / crate::BLOCK as u64).max(1));
             }
@@ -234,7 +240,7 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
         Job::Probe => (Plan { command: CMD_PROBE, flags: 0, blocks_per_step: 1, mib_per_step: MIB_PER_STEP, pairs: Vec::new(), start_block: 0, expected_nand_id: 0, expected_good_blocks: 0, expected_bad_sha: [0u8; 32] }, Vec::new(), None, None),
     };
     let (_lock, _awake, mut rom) = open_and_boot(rep)?;
-    let full = run_plan(&mut rom, &plan, &kernels, image_data.as_deref(), None, Some(&mut described), |_| Ok(()), rep)?;
+    let full = run_plan(&mut rom, &plan, &kernels, image_data.as_deref(), None, Some(&mut described), |_| Ok(()), |_| Ok(()), rep)?;
     let summary = match &job {
         Job::Write { .. } | Job::RestoreStock => {
             let final_sha = sha_at(&full, S_FINAL_SHA);

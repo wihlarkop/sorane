@@ -424,15 +424,25 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
     let mut total_skipped = 0u32;
     let mut total_retried = 0u32;
     let mut nbad = 0u32;
+    let mut any_written = false;
     let total_chunks = m.blocks.div_ceil(WRITE_CHUNK_BLOCKS);
     let mut chunk_idx = 0u32;
+    let mark_written = |e: Error, written: bool| -> Error {
+        if !written {
+            return e;
+        }
+        match e {
+            Error::Device { msg, .. } => Error::Device { msg, written: true },
+            other => Error::Device { msg: other.to_string(), written: true },
+        }
+    };
 
     while start_block < m.blocks {
         chunk_idx += 1;
         let count = (m.blocks - start_block).min(WRITE_CHUNK_BLOCKS);
         let byte_len = count as usize * BLOCK;
         let mut data = vec![0u8; byte_len];
-        f.read_exact(&mut data)?;
+        f.read_exact(&mut data).map_err(|e| mark_written(e.into(), any_written))?;
         let sha: [u8; 32] = Sha256::digest(&data).into();
 
         rep.log(format!("backup restore chunk {chunk_idx}/{total_chunks}: blocks {start_block}..{}", start_block + count));
@@ -458,7 +468,7 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
                 if s[S_NAND_ID] != chip_id {
                     return Err(Error::Device {
                         msg: format!("NAND chip ID {:04x} does not match backup manifest ({:04x})", s[S_NAND_ID], chip_id),
-                        written: start_block > 0,
+                        written: any_written,
                     });
                 }
                 let got_klen = s[S_BASE];
@@ -466,13 +476,48 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
                 if got_klen != m.kernel_len || got_ksha != m.kernel_sha256 {
                     return Err(Error::Device {
                         msg: format!("mtd1 kernel ({got_ksha}) does not match backup manifest ({})", m.kernel_sha256),
-                        written: start_block > 0,
+                        written: any_written,
+                    });
+                }
+                Ok(())
+            },
+            |s| {
+                if s[S_NAND_ID] != chip_id {
+                    return Err(Error::Device {
+                        msg: format!("NAND chip ID {:04x} does not match backup manifest ({:04x})", s[S_NAND_ID], chip_id),
+                        written: any_written,
+                    });
+                }
+                let nbad_got = s[S_NBAD];
+                if nbad_got != m.bad_blocks {
+                    return Err(Error::Device {
+                        msg: format!("mtd2 has {nbad_got} bad blocks, backup manifest expects {}", m.bad_blocks),
+                        written: any_written,
+                    });
+                }
+                let got_bad = s.get(S_BAD..S_BAD + nbad_got as usize).unwrap_or(&[]);
+                if got_bad != m.bad_block_positions.as_slice() {
+                    return Err(Error::Device {
+                        msg: "NAND bad-block positions do not match backup manifest".into(),
+                        written: any_written,
                     });
                 }
                 Ok(())
             },
             rep,
-        )?;
+        )
+        .map_err(|e| mark_written(e, any_written))?;
+        if full[S_ERASED] != 0 {
+            any_written = true;
+        }
+        let got_nbad = full[S_NBAD];
+        let got_bad = full.get(S_BAD..S_BAD + got_nbad as usize).unwrap_or(&[]);
+        if got_nbad != m.bad_blocks || got_bad != m.bad_block_positions.as_slice() {
+            return Err(Error::Device {
+                msg: format!("mtd2 bad blocks ({got_nbad}) do not match backup manifest ({})", m.bad_blocks),
+                written: any_written,
+            });
+        }
         let final_sha = session::sha_at(&full, S_FINAL_SHA);
         let want_sha = hex(&sha);
         if final_sha != want_sha {
@@ -484,7 +529,7 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
         total_written += full[S_WRITTEN];
         total_skipped += full[S_SKIPPED];
         total_retried += full[S_RETRIED];
-        nbad = full[S_NBAD];
+        nbad = got_nbad;
         start_block += count;
     }
 
