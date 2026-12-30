@@ -474,3 +474,94 @@ def test_filter_hold_menu_turns_on(stack, ui):
     ui.tapt("Turn on")
     assert ui.rows()[0].right == ""
     wait_text(preset(stack, "Mine"), "Filter 1: ON PK Fc 1000 Hz Gain 3 dB Q 1\n")
+
+
+def maybe_eq3_shot(ui, name):
+    shots_dir = os.environ.get("EQ3_SHOTS_DIR")
+    if shots_dir:
+        os.makedirs(shots_dir, exist_ok=True)
+        ui.cmd("shot", os.path.join(shots_dir, f"{name}.png"))
+
+
+def simple_sliders(ui):
+    return sorted((t for t in ui.targets() if t.kind == "slider"), key=lambda t: t.x)
+
+
+@pytest.mark.stack(files={"data/eq/Mine.txt": MINE}, settings={"ui.theme": "discfw-dark"})
+def test_discfw_dark_has_no_opensky_simple_or_ab(ui):
+    open_editor(ui)
+    assert ui.find("Simple") is None
+    assert ui.find("Bands") is None
+    assert ui.find("A/B") is None
+    assert "Bass" not in ui.texts()
+
+
+@pytest.mark.stack(files={"data/eq/Mine.txt": MINE}, settings={"ui.theme": "opensky-light", "eq.jack35": "my:Mine"})
+def test_opensky_simple_eq_and_hold_ab_day(stack, ui):
+    ui.cmd("skyhour", "13")
+    dac_path = os.path.join(stack.run, "eq.dac")
+    preset_path = preset(stack, "Mine")
+    wait_text(dac_path, "ON PK Fc 1000 Hz Gain 3 dB Q 1")
+
+    open_editor(ui)
+    assert ui.find("Simple") and ui.find("Bands") and ui.find("A/B")
+    assert ui.find("31") and "Bass" not in ui.texts()
+
+    ui.tapt("Simple")
+    texts = ui.texts()
+    assert all(name in texts for name in ("Bass", "Vocal", "Treble"))
+    assert ui.find("31") is None
+
+    sliders = simple_sliders(ui)
+    assert len(sliders) == 3
+    bass_s, vocal_s, treble_s = sliders
+    # Drag Bass up (+boost), Vocal slightly down, Treble up (+boost)
+    ui.swipe(bass_s.x, bass_s.y, bass_s.x, bass_s.y - 26, 200)
+    ui.swipe(vocal_s.x, vocal_s.y, vocal_s.x, vocal_s.y + 12, 200)
+    ui.swipe(treble_s.x, treble_s.y, treble_s.x, treble_s.y - 20, 200)
+
+    # Verify underlying bands and preamp updated in live dac output and preset file
+    saved_text = wait_text(preset_path, "ON LSC Fc 31.5 Hz Gain ", "ON PK Fc 1000 Hz Gain ", "ON HSC Fc 16000 Hz Gain ")
+    assert "ON LSC Fc 31.5 Hz Gain 0 dB" not in saved_text
+    assert "ON HSC Fc 16000 Hz Gain 0 dB" not in saved_text
+    wait_text(dac_path, "ON LSC Fc 31.5 Hz Gain ", "ON HSC Fc 16000 Hz Gain ")
+    maybe_eq3_shot(ui, "eq3-simple-day")
+
+    # Hold A/B compare button: flat 0 dB preview while held, restored on release
+    ab = ui.find("A/B")
+    assert ab
+    ui.cmd("hold", ab["x"], ab["y"], 1200)
+    until(lambda: "Flat" in ui.texts(), what="Flat badge while A/B held", timeout=3.0)
+    wait_text(dac_path, "Preamp: 0 dB", "ON LSC Fc 31.5 Hz Gain 0 dB", "ON HSC Fc 16000 Hz Gain 0 dB",
+              absent=("Gain 3 dB",), timeout=3.0)
+    maybe_eq3_shot(ui, "eq3-ab-held")
+    ui.idle()
+
+    until(lambda: "Flat" not in ui.texts(), what="Flat badge hidden after A/B release", timeout=3.0)
+    wait_text(dac_path, "ON PK Fc 1000 Hz Gain 3 dB Q 1", "ON LSC Fc 31.5 Hz Gain ", timeout=3.0)
+    restored_text = read(preset_path)
+    assert restored_text == saved_text
+
+    # Press-lost (drag off A/B while held) also restores user's EQ cleanly
+    ui.holddrag(ab["x"], ab["y"], 10, 10, 400)
+    until(lambda: "Flat" not in ui.texts(), what="Flat badge hidden after press lost", timeout=3.0)
+    wait_text(dac_path, "ON PK Fc 1000 Hz Gain 3 dB Q 1", timeout=3.0)
+    assert read(preset_path) == saved_text
+
+    # Switching back to Bands shows updated individual band values
+    ui.tapt("Bands")
+    assert ui.find("31")
+
+
+@pytest.mark.stack(files={"data/eq/Mine.txt": MINE}, settings={"ui.theme": "opensky-dark", "eq.jack35": "my:Mine"})
+def test_opensky_simple_eq_night(stack, ui):
+    ui.cmd("skyhour", "23")
+    open_editor(ui)
+    ui.tapt("Simple")
+    sliders = simple_sliders(ui)
+    assert len(sliders) == 3
+    bass_s, _, treble_s = sliders
+    ui.swipe(bass_s.x, bass_s.y, bass_s.x, bass_s.y - 24, 200)
+    ui.swipe(treble_s.x, treble_s.y, treble_s.x, treble_s.y - 18, 200)
+    wait_text(preset(stack, "Mine"), "ON LSC Fc 31.5 Hz Gain ", "ON HSC Fc 16000 Hz Gain ")
+    maybe_eq3_shot(ui, "eq3-simple-night")
