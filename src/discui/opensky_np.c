@@ -10,17 +10,33 @@
 
 void opensky_np_menu(lv_event_t *e);
 void opensky_np_queue(lv_event_t *e);
+void opensky_np_info(void);
 
 struct sky_np {
 	struct sky *sky;
 	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
-	lv_obj_t *seek;
-	lv_timer_t *anim;
+	lv_obj_t *seek, *heart;
+	lv_timer_t *anim, *tap_timer, *heart_timer;
 	int mode, angle;
-	bool scrubbing;
+	int press_x, press_y;
+	bool scrubbing, moved, held;
 	float last_angle, turn;
 	unsigned start, target;
 };
+
+static void tap_play(lv_timer_t *timer)
+{
+	struct sky_np *n = lv_timer_get_user_data(timer);
+	n->tap_timer = NULL;
+	mpdc_toggle();
+}
+
+static void heart_hide(lv_timer_t *timer)
+{
+	struct sky_np *n = lv_timer_get_user_data(timer);
+	n->heart_timer = NULL;
+	lv_obj_set_hidden(n->heart, true);
+}
 
 static void animate_cover(lv_timer_t *timer)
 {
@@ -46,17 +62,48 @@ static void cover_event(lv_event_t *e)
 	float angle;
 	char buf[16];
 
-	if (code == LV_EVENT_SHORT_CLICKED) {
-		if (cover_current() || lyrics_current() || lyrics_pending())
-			coverview_open(-1);
-		return;
-	}
-	if (!in || !total)
+	if (!in)
 		return;
 	lv_indev_get_point(in, &p);
+	if (code == LV_EVENT_PRESSED) {
+		n->press_x = p.x;
+		n->press_y = p.y;
+		n->moved = n->held = false;
+		return;
+	}
+	if (code == LV_EVENT_SHORT_CLICKED && !n->moved && !n->held) {
+		if (n->tap_timer) {
+			lv_timer_delete(n->tap_timer);
+			n->tap_timer = NULL;
+			if (app.mpd.cur.uri[0]) {
+				favs_toggle(app.mpd.cur.uri);
+				lv_obj_set_hidden(n->heart, false);
+				if (n->heart_timer) lv_timer_delete(n->heart_timer);
+				n->heart_timer = lv_timer_create(heart_hide, 1000, n);
+				lv_timer_set_repeat_count(n->heart_timer, 1);
+			}
+		} else {
+			n->tap_timer = lv_timer_create(tap_play, 300, n);
+			lv_timer_set_repeat_count(n->tap_timer, 1);
+		}
+		return;
+	}
+	if (code == LV_EVENT_RELEASED && !n->held) {
+		int dx = p.x - n->press_x, dy = p.y - n->press_y;
+		if (abs(dx) > 35 && abs(dx) > abs(dy)) {
+			n->moved = true;
+			if (dx < 0) mpdc_next(); else mpdc_prev();
+		} else if (dy < -35 && -dy > abs(dx)) {
+			n->moved = true;
+			if (lyrics_current() || lyrics_pending()) coverview_open(1); else opensky_np_info();
+		}
+	}
+	if (!total)
+		return;
 	lv_obj_get_coords(n->cover, &area);
 	angle = atan2f(p.y - (area.y1 + area.y2) / 2.0f, p.x - (area.x1 + area.x2) / 2.0f);
 	if (code == LV_EVENT_LONG_PRESSED && app.mpd.state != PS_STOP && app.mpd.state != PS_UNKNOWN) {
+		n->held = true;
 		n->scrubbing = true;
 		n->last_angle = angle;
 		n->turn = 0;
@@ -160,8 +207,9 @@ static void update(uint32_t evs, void *ctx)
 	}
 	lv_obj_set_hidden(n->image, !cover);
 	lv_obj_set_hidden(n->note, !!cover);
-	lv_label_set_text(n->title, app.mpd.cur.uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : app.mpd.cur.uri) : tr("Nothing playing"));
-	lv_label_set_text(n->artist, app.mpd.cur.artist);
+	const char *title = app.mpd.cur.uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : app.mpd.cur.uri) : tr("Nothing playing");
+	if (strcmp(lv_label_get_text(n->title), title)) lv_label_set_text(n->title, title);
+	if (strcmp(lv_label_get_text(n->artist), app.mpd.cur.artist)) lv_label_set_text(n->artist, app.mpd.cur.artist);
 	lv_label_set_text(n->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
 
@@ -170,6 +218,10 @@ static void deleted(lv_event_t *e)
 	struct sky_np *n = lv_event_get_user_data(e);
 	if (n->anim)
 		lv_timer_delete(n->anim);
+	if (n->tap_timer)
+		lv_timer_delete(n->tap_timer);
+	if (n->heart_timer)
+		lv_timer_delete(n->heart_timer);
 	free(n);
 }
 
@@ -231,6 +283,19 @@ lv_obj_t *opensky_np_create(void)
 	n->play = lv_obj_get_child(b, 0);
 	b = ui_round_button(n->scr, LV_SYMBOL_NEXT, 44, control, (void *)2);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, 55, 286);
+	n->heart = lv_obj_create(n->scr);
+	lv_obj_remove_style_all(n->heart);
+	lv_obj_set_size(n->heart, 48, 48);
+	lv_obj_set_style_radius(n->heart, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_color(n->heart, ui_color_accent(), 0);
+	lv_obj_set_style_bg_opa(n->heart, LV_OPA_90, 0);
+	lv_obj_set_clickable(n->heart, false);
+	lv_obj_align(n->heart, LV_ALIGN_TOP_MID, 0, 112);
+	icon_piece(n->heart, -6, -6, 12, 12, LV_RADIUS_CIRCLE);
+	icon_piece(n->heart, 6, -6, 12, 12, LV_RADIUS_CIRCLE);
+	for (int i = 0; i < 12; i++)
+		icon_piece(n->heart, 0, i, 24 - i * 2, 1, 0);
+	lv_obj_set_hidden(n->heart, true);
 	n->seek = ui_label(n->scr, app.font.big, "");
 	lv_obj_set_style_bg_color(n->seek, ui_color_bg(), 0);
 	lv_obj_set_style_bg_opa(n->seek, LV_OPA_80, 0);
