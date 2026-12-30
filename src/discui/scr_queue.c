@@ -39,6 +39,10 @@ static void row(void *ctx, int rowi, struct vrow *r)
 
 	r->active = idx == app.mpd.song_pos;
 	r->icon = r->active ? (app.mpd.state == PS_PLAY ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE) : NULL;
+	if (ui_theme_is_opensky() && r->active) {
+		r->icon_tint = true;
+		r->icon_color = app.accent;
+	}
 	if (!it)
 		return;
 	snprintf(r->text, sizeof(r->text), "%s", song_label(it, buf, sizeof(buf)));
@@ -61,6 +65,64 @@ static void set_title(struct queue *q)
 	lv_label_set_text(q->title, buf);
 }
 
+static void queue_style_rows(lv_obj_t *list)
+{
+	int n, first;
+	bool dark;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = vlist_count(list);
+	first = vlist_first(list);
+	dark = ui_theme_is_dark();
+	for (int i = first; i < n && i < first + 12; i++) {
+		lv_obj_t *obj = vlist_row_obj(list, i);
+		struct vrow r;
+
+		if (!obj)
+			continue;
+		vlist_get_row(list, i, &r);
+		if (r.header) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 24 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 0, 0);
+		} else if (r.active) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 52 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, app.accent, 0);
+			lv_obj_set_style_border_opa(obj, dark ? LV_OPA_80 : LV_OPA_60, 0);
+		} else if (dark && (r.icon || r.text[0] || r.sub[0] || r.right[0] || r.swatch)) {
+			lv_obj_set_style_bg_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_bg_opa(obj, 34, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_border_opa(obj, LV_OPA_20, 0);
+		}
+	}
+}
+
+static void queue_list_scroll(lv_event_t *e)
+{
+	queue_style_rows(lv_event_get_user_data(e));
+}
+
+static void queue_attach_opensky(lv_obj_t *list)
+{
+	uint32_t n;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = lv_obj_get_child_count(list);
+	for (uint32_t i = 0; i < n; i++) {
+		lv_obj_t *c = lv_obj_get_child(list, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			lv_obj_add_event_cb(c, queue_list_scroll, LV_EVENT_SCROLL, list);
+			break;
+		}
+	}
+}
+
 static void reload(struct queue *q, bool to_current)
 {
 	pager_open(&q->z, NULL);
@@ -69,6 +131,7 @@ static void reload(struct queue *q, bool to_current)
 	vlist_reload(q->list);
 	if (to_current && app.mpd.song_pos >= 0)
 		vlist_scroll_to(q->list, groups_row_of(&q->g, app.mpd.song_pos), true);
+	queue_style_rows(q->list);
 }
 
 static void on_event(uint32_t evs, void *ctx)
@@ -77,8 +140,10 @@ static void on_event(uint32_t evs, void *ctx)
 
 	if (evs & (EV_QUEUE | EV_SETTINGS))
 		reload(q, false);
-	else
+	else {
 		vlist_refresh(q->list);
+		queue_style_rows(q->list);
+	}
 }
 
 static void click(void *ctx, int row)
@@ -254,6 +319,7 @@ static lv_obj_t *create(void *arg)
 	q->list = vlist_create(q->scr, &ops, q);
 	lv_obj_set_size(q->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(q->list, 0, CONTENT_Y);
+	queue_attach_opensky(q->list);
 	vlist_set_empty(q->list, "Queue is empty");
 	reload(q, true);
 	app_listen(q->scr, EV_QUEUE | EV_SONG | EV_STATUS | EV_SETTINGS, on_event, q);

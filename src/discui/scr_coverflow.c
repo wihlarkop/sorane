@@ -16,7 +16,7 @@
 struct album_index { size_t name, artist; };
 
 struct flow {
-	lv_obj_t *scr, *strip, *title, *artist, *card[PAGE], *img[PAGE], *initial[PAGE];
+	lv_obj_t *scr, *strip, *pill, *title, *artist, *card[PAGE], *img[PAGE], *initial[PAGE];
 	struct albums albums;
 	char *names;
 	struct album_index *list;
@@ -152,19 +152,76 @@ static void thumbnails(struct flow *f)
 	f->needs_thumbnails = false;
 }
 
+static void style_glass_obj(lv_obj_t *o, int radius, int dark_opa, int light_opa)
+{
+	bool dark = ui_theme_is_dark();
+
+	lv_obj_set_style_bg_color(o, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(o, dark ? dark_opa : light_opa, 0);
+	lv_obj_set_style_radius(o, radius, 0);
+	lv_obj_set_style_border_width(o, 1, 0);
+	lv_obj_set_style_border_color(o, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(o, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(o, 0, 0);
+}
+
+static void style_sky_card(lv_obj_t *card, lv_obj_t *initial, bool active)
+{
+	bool dark = ui_theme_is_dark();
+
+	style_glass_obj(card, active ? 18 : 14, active ? 50 : 32, active ? LV_OPA_80 : LV_OPA_60);
+	lv_obj_set_style_clip_corner(card, true, 0);
+	lv_obj_set_style_border_width(card, active ? 2 : 1, 0);
+	lv_obj_set_style_border_color(card, active ? app.accent : (dark ? ui_color_sky_frame() : ui_color_border()), 0);
+	lv_obj_set_style_border_opa(card, active ? (dark ? LV_OPA_80 : LV_OPA_70) : (dark ? LV_OPA_20 : LV_OPA_50), 0);
+	lv_obj_set_style_border_post(card, true, 0);
+	lv_obj_set_style_text_color(initial, active ? app.accent : ui_color_text(), 0);
+}
+
+static lv_obj_t *make_sky_ring(lv_obj_t *scr)
+{
+	lv_obj_t *ring = lv_obj_create(scr);
+
+	lv_obj_remove_style_all(ring);
+	lv_obj_set_size(ring, 336, 336);
+	lv_obj_center(ring);
+	lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+	lv_obj_set_style_border_width(ring, 1, 0);
+	lv_obj_set_style_border_color(ring, ui_color_sky_frame(), 0);
+	lv_obj_set_style_border_opa(ring, ui_theme_is_dark() ? LV_OPA_20 : LV_OPA_60, 0);
+	lv_obj_set_clickable(ring, false);
+	lv_obj_set_scrollable(ring, false);
+	return ring;
+}
+
 static void present(struct flow *f)
 {
+	bool sky = ui_theme_is_opensky();
+
 	if (!f->albums.n) {
 		lv_label_set_text(f->title, tr(app.mpd.connected ? "No albums" : "Music service not running"));
 		lv_label_set_text(f->artist, "");
+		if (sky && f->pill) {
+			lv_obj_set_hidden(f->artist, true);
+			lv_obj_align(f->title, LV_ALIGN_CENTER, 0, 0);
+		}
 		return;
+	}
+	if (sky && f->pill) {
+		lv_obj_set_hidden(f->artist, false);
+		lv_obj_align(f->title, LV_ALIGN_TOP_MID, 0, 6);
+		lv_obj_align(f->artist, LV_ALIGN_BOTTOM_MID, 0, -6);
 	}
 	lv_label_set_text(f->title, f->albums.v[f->index].name);
 	lv_label_set_text(f->artist, f->albums.v[f->index].artist);
 	for (int i = 0; i < f->albums.n; i++) {
-		int size = i == f->index ? 160 : 108;
+		bool active = i == f->index;
+		int size = active ? 160 : 108;
 		lv_obj_set_size(f->card[i], size, size);
-		lv_image_set_scale(f->img[i], i == f->index ? 256 : 173);
+		lv_image_set_scale(f->img[i], active ? 256 : 173);
+		if (sky)
+			style_sky_card(f->card[i], f->initial[i], active);
 	}
 }
 
@@ -217,6 +274,8 @@ static void rebuild(struct flow *f, int offset, int index)
 		lv_obj_center(f->card[i]);
 		lv_obj_set_clickable(f->card[i], false);
 		f->initial[i] = ui_label(f->card[i], app.font.l, "");
+		if (ui_theme_is_opensky())
+			style_sky_card(f->card[i], f->initial[i], i == f->index);
 		char initial[8] = "?";
 		const char *name = f->albums.v[i].name;
 		const char *end = name;
@@ -315,6 +374,8 @@ static lv_obj_t *create(void *arg)
 	for (int i = 0; i < 5; i++)
 		f->slot[i] = -1;
 	f->scr = ui_screen(tr("Cover Flow"), NULL);
+	if (ui_theme_is_opensky())
+		make_sky_ring(f->scr);
 	f->strip = lv_obj_create(f->scr);
 	lv_obj_remove_style_all(f->strip);
 	lv_obj_set_pos(f->strip, 0, 80);
@@ -329,17 +390,45 @@ static lv_obj_t *create(void *arg)
 	lv_obj_set_scrollbar_mode(f->strip, LV_SCROLLBAR_MODE_OFF);
 	lv_obj_add_event_cb(f->strip, scrolling, LV_EVENT_SCROLL, f);
 	lv_obj_add_event_cb(f->strip, scroll_end, LV_EVENT_SCROLL_END, f);
-	f->title = ui_label(f->scr, app.font.m, "");
-	lv_obj_set_size(f->title, 256, lv_font_get_line_height(app.font.m));
-	lv_label_set_long_mode(f->title, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_set_style_text_align(f->title, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_align(f->title, LV_ALIGN_TOP_MID, 0, 272);
-	f->artist = ui_label(f->scr, app.font.s, "");
-	lv_obj_set_size(f->artist, 200, lv_font_get_line_height(app.font.s));
-	lv_label_set_long_mode(f->artist, LV_LABEL_LONG_MODE_DOTS);
-	lv_obj_set_style_text_align(f->artist, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_set_style_text_color(f->artist, ui_color_muted(), 0);
-	lv_obj_align(f->artist, LV_ALIGN_TOP_MID, 0, 302);
+	if (ui_theme_is_opensky()) {
+		int th = lv_font_get_line_height(app.font.m);
+		int ah = lv_font_get_line_height(app.font.s);
+
+		f->pill = lv_obj_create(f->scr);
+		lv_obj_remove_style_all(f->pill);
+		lv_obj_set_size(f->pill, 224, th + ah + 14);
+		lv_obj_align(f->pill, LV_ALIGN_TOP_MID, 0, 262);
+		style_glass_obj(f->pill, 22, 36, LV_OPA_70);
+		lv_obj_set_clickable(f->pill, false);
+		lv_obj_set_scrollable(f->pill, false);
+
+		f->title = ui_label(f->pill, app.font.m, "");
+		lv_obj_set_size(f->title, 200, th);
+		lv_label_set_long_mode(f->title, LV_LABEL_LONG_MODE_DOTS);
+		lv_obj_set_style_text_align(f->title, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_set_style_text_color(f->title, ui_color_text(), 0);
+		lv_obj_align(f->title, LV_ALIGN_TOP_MID, 0, 6);
+
+		f->artist = ui_label(f->pill, app.font.s, "");
+		lv_obj_set_size(f->artist, 192, ah);
+		lv_label_set_long_mode(f->artist, LV_LABEL_LONG_MODE_DOTS);
+		lv_obj_set_style_text_align(f->artist, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_set_style_text_color(f->artist, ui_color_text(), 0);
+		lv_obj_set_style_text_opa(f->artist, LV_OPA_80, 0);
+		lv_obj_align(f->artist, LV_ALIGN_BOTTOM_MID, 0, -6);
+	} else {
+		f->title = ui_label(f->scr, app.font.m, "");
+		lv_obj_set_size(f->title, 256, lv_font_get_line_height(app.font.m));
+		lv_label_set_long_mode(f->title, LV_LABEL_LONG_MODE_DOTS);
+		lv_obj_set_style_text_align(f->title, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_align(f->title, LV_ALIGN_TOP_MID, 0, 272);
+		f->artist = ui_label(f->scr, app.font.s, "");
+		lv_obj_set_size(f->artist, 200, lv_font_get_line_height(app.font.s));
+		lv_label_set_long_mode(f->artist, LV_LABEL_LONG_MODE_DOTS);
+		lv_obj_set_style_text_align(f->artist, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_set_style_text_color(f->artist, ui_color_muted(), 0);
+		lv_obj_align(f->artist, LV_ALIGN_TOP_MID, 0, 302);
+	}
 	lv_obj_add_event_cb(f->scr, deleted, LV_EVENT_DELETE, f);
 	app_listen(f->scr, EV_COVER, cover_event, f);
 	if (read_albums(f) < 0) {
