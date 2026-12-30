@@ -574,7 +574,7 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 	char wrapped[512];
 	lv_obj_t *box, *l;
 	bool sky = ui_theme_is_opensky();
-	int text_w = sky ? LV_MIN(width, 264) : width;
+	int text_w = sky ? LV_MIN(width, 280) : width;
 	int top = width > 260 ? 70 : 60, avail = btn_top - top - 8;
 	int lh = lv_font_get_line_height(app.font.l), h;
 
@@ -584,7 +584,7 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 		lv_obj_t *card = lv_obj_create(m->root);
 
 		lv_obj_remove_style_all(card);
-		lv_obj_set_size(card, 286, card_bot - card_top);
+		lv_obj_set_size(card, 300, card_bot - card_top);
 		lv_obj_align(card, LV_ALIGN_TOP_MID, 0, card_top);
 		lv_obj_set_clickable(card, false);
 		lv_obj_set_scrollable(card, false);
