@@ -17,6 +17,7 @@ static struct entry {
 } stack[MAX_DEPTH];
 static int depth;
 static lv_obj_t *status;
+static void status_update(uint32_t evs, void *ctx);
 
 static const struct screen_ops *const all[] = { &scr_home, &scr_folders, &scr_np, &scr_queue, &scr_playlists, &scr_library, &scr_settings, &scr_wifi, &scr_bt, &scr_beam, &scr_eq };
 
@@ -29,8 +30,11 @@ static void remember(void)
 static void show(struct entry *e)
 {
 	if (status)
-		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, e->ops == &scr_home && ui_theme_is_opensky() ? 32 : STATUS_Y);
+		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, ui_theme_is_opensky() && e->ops == &scr_home ? 32 :
+			     ui_theme_is_opensky() && e->ops == &scr_np ? 24 : STATUS_Y);
 	lv_screen_load(e->scr);
+	if (ui_theme_is_opensky())
+		status_update(0, NULL);
 	if (e->ops->shown)
 		e->ops->shown(e->scr);
 	remember();
@@ -181,6 +185,16 @@ static void status_update(uint32_t evs, void *ctx)
 		char bat[48] = "";
 		const char *pre = !strcmp(app.bat.state, "charging") ? LV_SYMBOL_CHARGE : powered ? LV_SYMBOL_USB : "";
 
+		if (nav_top() == &scr_np) {
+			localtime_r(&now, &tm);
+			if (tm.tm_year >= 124)
+				strftime(clock, sizeof(clock), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
+			if (app.bat.valid)
+				lv_label_set_text_fmt(status, "%s%s%d%%", clock, clock[0] ? "  " : "", app.bat.cap);
+			else
+				lv_label_set_text(status, clock);
+			goto color;
+		}
 		if (app.bat.valid)
 			snprintf(bat, sizeof(bat), "%s%s%s %d%%", pre, pre[0] ? " " : "", battery_symbol(app.bat.cap), app.bat.cap);
 		lv_label_set_text_fmt(status, "%s%s%s%s%s", app.sys.wifi_connected ? LV_SYMBOL_WIFI : "",
@@ -201,6 +215,7 @@ static void status_update(uint32_t evs, void *ctx)
 color:
 	lv_obj_set_style_text_color(status,
 				    !powered && app.bat.valid && app.bat.cap <= 10 ? ui_color_danger()
+				    : ui_theme_is_opensky() && nav_top() == &scr_np ? ui_color_sky_text()
 				    : ui_theme_has_grad() ? ui_color_header_text()
 				    : ui_color_or(0xc0c0c0, ui_color_muted()),
 				    0);
