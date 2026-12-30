@@ -132,7 +132,7 @@ static void gesture(int x, int y, bool pressed)
 		gx = x;
 		gy = y;
 		gt = lv_tick_get();
-		if (app.sys.locked)
+		if (app.sys.locked || opensky_saver_active())
 			gs = G_PASS;
 		else if (opensky_np_orb_hit(x, y))
 			gs = G_PEND_ORB;

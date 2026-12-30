@@ -258,6 +258,11 @@ static void key(struct hid *d, int code, int value)
 	if (!value || !app.sys.screen_on)
 		return;
 	activity();
+	if (opensky_saver_active()) {
+		if (value == 1)
+			opensky_saver_close();
+		return;
+	}
 	if (app.sys.locked)
 		return;
 	if (code == KEY_ESC) {

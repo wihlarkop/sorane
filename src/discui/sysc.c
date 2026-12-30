@@ -91,6 +91,8 @@ static void parse_screen(const char *line, const char *key)
 	app.sys.dimmed = !strcmp(st, "dim");
 	app.sys.locked = kv_get_int(line, "locked", 0);
 	disp_set_active(app.sys.screen_on);
+	if (!app.sys.screen_on)
+		opensky_saver_close();
 	lock_update();
 	if (app.sys.screen_on && !was_on) {
 		app_notify(EV_SYS | EV_STATUS | EV_SECOND);
@@ -329,10 +331,15 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		app_notify(EV_MOUNT);
 	} else if (!strcmp(tag, "!shutdown")) {
 		app.sys.shutting_down = true;
+		opensky_saver_close();
 		state_save();
 		favs_save();
 		ui_shutdown_overlay(kv_get_int(line, "reboot", 0));
 	} else if (!strcmp(tag, "!key")) {
+		if (opensky_saver_active()) {
+			opensky_saver_close();
+			return;
+		}
 		kv_get(line, "action", v, sizeof(v));
 		if (!strncmp(v, "vol_", 4) && !volume_fixed())
 			ui_volume_overlay();

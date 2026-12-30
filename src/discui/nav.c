@@ -63,6 +63,10 @@ static void pop(void)
 
 bool nav_back(void)
 {
+	if (opensky_saver_active()) {
+		opensky_saver_close();
+		return true;
+	}
 	if (opensky_splash_active()) {
 		opensky_splash_skip();
 		return true;

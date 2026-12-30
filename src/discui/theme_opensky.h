@@ -44,6 +44,9 @@ void opensky_splash_start(void);
 void opensky_splash_boot(bool reopen);
 bool opensky_splash_active(void);
 void opensky_splash_skip(void);
+void opensky_saver_open(void);
+void opensky_saver_close(void);
+bool opensky_saver_active(void);
 void opensky_shutdown_start(bool reboot);
 
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */
