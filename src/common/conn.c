@@ -158,7 +158,10 @@ int unix_listen(const char *path, int mode)
 		return -1;
 	strncpy(addr.sun_path, path, sizeof(addr.sun_path) - 1);
 	unlink(path);
-	if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(fd, 16) < 0) {
+	mode_t old = umask(0777 & ~mode);
+	int r = bind(fd, (struct sockaddr *)&addr, sizeof(addr));
+	umask(old);
+	if (r < 0 || listen(fd, 16) < 0) {
 		close(fd);
 		return -1;
 	}
