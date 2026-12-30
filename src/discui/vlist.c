@@ -8,7 +8,9 @@
 #include <string.h>
 
 #define POOL 12
-#define STRIP_W 40
+#define STRIP_W 32
+#define STRIP_H 172
+#define STRIP_RIGHT 150
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24
 #define TAIL_PAD 96
@@ -295,9 +297,17 @@ static void layout(struct vl *vl, bool force)
 	bool has_strip = vl->n_letters > 1 && !lv_obj_is_hidden(vl->strip);
 
 	lv_obj_get_coords(vl->scroller, &c);
-	if (has_strip)
-		lv_obj_get_coords(vl->strip, &sa);
 	h = lv_area_get_height(&c);
+	if (has_strip) {
+		int strip_x = SCR_R + STRIP_RIGHT - STRIP_W - c.x1;
+		int strip_y = SCR_R - STRIP_H / 2 - c.y1;
+		if (h >= STRIP_H && strip_y >= 0 && strip_y + STRIP_H <= h)
+			lv_obj_set_pos(vl->strip, strip_x, strip_y);
+		else
+			lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
+		lv_obj_update_layout(vl->strip);
+		lv_obj_get_coords(vl->strip, &sa);
+	}
 	first = sy / ROW_PITCH;
 	if (first < 0)
 		first = 0;
@@ -379,7 +389,7 @@ static void build_letters(struct vl *vl)
 	uint32_t prev = 0;
 	for (int i = 0; i < vl->count && vl->n_letters < MAX_LETTERS; i++) {
 		uint32_t l = vl->ops->letter(vl->ctx, i);
-		if (l == prev)
+		if (!l || l == prev)
 			continue;
 		bool seen = false;
 		for (int j = 0; j < vl->n_letters; j++)
@@ -391,13 +401,30 @@ static void build_letters(struct vl *vl)
 		}
 		prev = l;
 	}
+	for (int i = 1; i < vl->n_letters; i++) {
+		uint32_t l = vl->letters[i];
+		int f = vl->letter_first[i], j = i - 1;
+		while (j >= 0 && vl->letters[j] > l) {
+			vl->letters[j + 1] = vl->letters[j];
+			vl->letter_first[j + 1] = vl->letter_first[j];
+			j--;
+		}
+		vl->letters[j + 1] = l;
+		vl->letter_first[j + 1] = f;
+	}
 }
 
 static void strip_text(struct vl *vl)
 {
 	char buf[MAX_LETTERS * 6];
-	int o = 0, step = vl->n_letters > 12 ? (vl->n_letters + 11) / 12 : 1;
+	int lh = lv_font_get_line_height(app.font.s);
+	int step_px = lh > 4 ? lh - 2 : lh;
+	int max_lines = (STRIP_H - 12) / (step_px > 0 ? step_px : 1);
+	int o = 0, step;
 
+	if (max_lines < 2)
+		max_lines = 2;
+	step = vl->n_letters > max_lines ? (vl->n_letters + max_lines - 1) / max_lines : 1;
 	for (int i = 0; i < vl->n_letters; i += step) {
 		o += utf8_put(buf + o, vl->letters[i]);
 		buf[o++] = '\n';
@@ -478,8 +505,8 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 
 	vl->strip = lv_obj_create(vl->root);
 	lv_obj_remove_style_all(vl->strip);
-	lv_obj_set_size(vl->strip, STRIP_W, 180);
-	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -4, 0);
+	lv_obj_set_size(vl->strip, STRIP_W, STRIP_H);
+	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
 	lv_obj_set_style_bg_color(vl->strip, ui_color_or(0x303030, ui_color_raised()), 0);
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(vl->strip, ui_color_text(), 0);
