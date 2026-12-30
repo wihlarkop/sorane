@@ -65,6 +65,183 @@ static void enc(char *out, size_t len, const char *key, const char *val)
 	kv_free(&b);
 }
 
+struct net_kv {
+	const char *key;
+	const char *val;
+};
+
+static void net_open_info_card(const char *title, const char *hero, const char *badge, bool badge_on,
+			       const struct net_kv *rows, size_t n_rows)
+{
+	lv_obj_t *m, *box = NULL, *hdr, *h_lbl, *pill, *p_lbl;
+	bool dark = ui_theme_is_dark();
+	uint32_t n;
+
+	ui_info(title, "");
+	m = ui_modal_top(NULL, NULL);
+	if (!m)
+		return;
+	n = lv_obj_get_child_count(m);
+	for (uint32_t i = 0; i < n; i++) {
+		lv_obj_t *c = lv_obj_get_child(m, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			box = c;
+			break;
+		}
+	}
+	if (!box)
+		return;
+
+	lv_obj_clean(box);
+	lv_obj_set_size(box, 260, 244);
+	lv_obj_align(box, LV_ALIGN_TOP_MID, 0, CONTENT_Y);
+	lv_obj_set_style_bg_color(box, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(box, dark ? 36 : LV_OPA_70, 0);
+	lv_obj_set_style_radius(box, 22, 0);
+	lv_obj_set_style_border_width(box, 1, 0);
+	lv_obj_set_style_border_color(box, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(box, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(box, 0, 0);
+	lv_obj_set_style_pad_hor(box, 16, 0);
+	lv_obj_set_style_pad_top(box, 14, 0);
+	lv_obj_set_style_pad_bottom(box, 14, 0);
+	lv_obj_set_style_pad_row(box, 0, 0);
+	lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+	lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_scroll_dir(box, LV_DIR_VER);
+	lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+
+	hdr = lv_obj_create(box);
+	lv_obj_remove_style_all(hdr);
+	lv_obj_set_size(hdr, LV_PCT(100), LV_SIZE_CONTENT);
+	lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_COLUMN);
+	lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_bottom(hdr, 10, 0);
+	lv_obj_set_style_pad_row(hdr, 6, 0);
+	lv_obj_set_style_border_side(hdr, LV_BORDER_SIDE_BOTTOM, 0);
+	lv_obj_set_style_border_width(hdr, 1, 0);
+	lv_obj_set_style_border_color(hdr, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(hdr, dark ? 44 : LV_OPA_40, 0);
+	lv_obj_set_scrollable(hdr, false);
+	lv_obj_set_clickable(hdr, false);
+
+	h_lbl = ui_label(hdr, app.font.m, hero && hero[0] ? hero : "—");
+	lv_obj_set_width(h_lbl, 224);
+	lv_label_set_long_mode(h_lbl, LV_LABEL_LONG_MODE_DOTS);
+	lv_obj_set_style_text_align(h_lbl, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(h_lbl, ui_color_text(), 0);
+
+	if (badge && badge[0]) {
+		pill = lv_obj_create(hdr);
+		lv_obj_remove_style_all(pill);
+		lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+		lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+		lv_obj_set_style_bg_color(pill,
+					  badge_on ? (dark ? ui_color_sky_frame() : ui_color_accent_soft())
+						   : (dark ? ui_color_sky_frame() : ui_color_raised()),
+					  0);
+		lv_obj_set_style_bg_opa(pill, badge_on ? (dark ? 52 : LV_OPA_COVER) : (dark ? 28 : LV_OPA_80), 0);
+		lv_obj_set_style_border_width(pill, 1, 0);
+		lv_obj_set_style_border_color(pill, badge_on ? app.accent : (dark ? ui_color_sky_frame() : ui_color_border()), 0);
+		lv_obj_set_style_border_opa(pill, badge_on ? (dark ? LV_OPA_70 : LV_OPA_60) : (dark ? 36 : LV_OPA_40), 0);
+		lv_obj_set_style_pad_hor(pill, 10, 0);
+		lv_obj_set_style_pad_ver(pill, 2, 0);
+		lv_obj_set_scrollable(pill, false);
+		lv_obj_set_clickable(pill, false);
+
+		p_lbl = ui_label(pill, app.font.s, badge);
+		lv_obj_set_style_text_color(p_lbl, badge_on ? app.accent : ui_color_text(), 0);
+		if (!badge_on)
+			lv_obj_set_style_text_opa(p_lbl, dark ? 190 : 170, 0);
+	}
+
+	for (size_t i = 0; i < n_rows; i++) {
+		lv_obj_t *row = lv_obj_create(box), *kl, *vl;
+
+		lv_obj_remove_style_all(row);
+		lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+		lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+		lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+		lv_obj_set_style_pad_ver(row, 8, 0);
+		lv_obj_set_style_pad_column(row, 10, 0);
+		if (i + 1 < n_rows) {
+			lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+			lv_obj_set_style_border_width(row, 1, 0);
+			lv_obj_set_style_border_color(row, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+			lv_obj_set_style_border_opa(row, dark ? 28 : LV_OPA_30, 0);
+		}
+		lv_obj_set_scrollable(row, false);
+		lv_obj_set_clickable(row, false);
+
+		kl = ui_label(row, app.font.s, rows[i].key);
+		lv_obj_set_style_text_color(kl, ui_color_text(), 0);
+		lv_obj_set_style_text_opa(kl, dark ? 168 : 155, 0);
+		lv_obj_set_flex_grow(kl, 0);
+
+		vl = ui_label(row, app.font.s, rows[i].val && rows[i].val[0] ? rows[i].val : "—");
+		lv_obj_set_flex_grow(vl, 1);
+		lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_WRAP);
+		lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_RIGHT, 0);
+		lv_obj_set_style_text_color(vl, ui_color_text(), 0);
+	}
+}
+
+static void net_list_style_rows(lv_obj_t *list, bool header_on)
+{
+	int n, first;
+	bool dark;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = vlist_count(list);
+	first = vlist_first(list);
+	dark = ui_theme_is_dark();
+	for (int i = first; i < n && i < first + 12; i++) {
+		lv_obj_t *obj = vlist_row_obj(list, i);
+		struct vrow r;
+
+		if (!obj)
+			continue;
+		vlist_get_row(list, i, &r);
+		if (r.header) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : (header_on ? ui_color_accent_soft() : ui_color_surface()), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? (header_on ? 44 : 28) : LV_OPA_80, 0);
+			lv_obj_set_style_radius(obj, 18, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, header_on ? app.accent : (dark ? ui_color_sky_frame() : ui_color_border()), 0);
+			lv_obj_set_style_border_opa(obj, header_on ? (dark ? LV_OPA_70 : LV_OPA_60) : (dark ? LV_OPA_30 : LV_OPA_50), 0);
+		} else if (r.active) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 52 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, app.accent, 0);
+			lv_obj_set_style_border_opa(obj, dark ? LV_OPA_80 : LV_OPA_60, 0);
+		} else if (dark && (r.icon || r.text[0] || r.sub[0] || r.right[0] || r.swatch)) {
+			lv_obj_set_style_bg_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_bg_opa(obj, 34, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_border_opa(obj, LV_OPA_20, 0);
+		}
+	}
+}
+
+static void net_list_attach_opensky(lv_obj_t *list, lv_event_cb_t cb, void *ctx)
+{
+	uint32_t n;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = lv_obj_get_child_count(list);
+	for (uint32_t i = 0; i < n; i++) {
+		lv_obj_t *c = lv_obj_get_child(list, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			lv_obj_add_event_cb(c, cb, LV_EVENT_SCROLL, ctx);
+			break;
+		}
+	}
+}
+
 struct net {
 	char ssid[128];
 	int signal;
@@ -126,8 +303,9 @@ static void wifi_row(void *ctx, int idx, struct vrow *r)
 	char ssid[128], state[32], ip[32];
 
 	if (idx == 0) {
+		bool on = set_get_bool("wifi.enabled") && w->running;
 		r->header = true;
-		if (!set_get_bool("wifi.enabled") || !w->running) {
+		if (!on) {
 			snprintf(r->text, sizeof(r->text), "%s", tr("Wi-Fi is off"));
 			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to turn on"));
 			return;
@@ -149,6 +327,10 @@ static void wifi_row(void *ctx, int idx, struct vrow *r)
 	r->icon = LV_SYMBOL_WIFI;
 	snprintf(r->text, sizeof(r->text), "%s", x->ssid);
 	r->active = x->current;
+	if (ui_theme_is_opensky()) {
+		r->icon_tint = true;
+		r->icon_color = r->active ? app.accent : ui_color_text();
+	}
 	if (x->failed)
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Couldn't connect · wrong password?"));
 	else if (x->signal > -200)
@@ -166,6 +348,24 @@ static void wifi_details(struct wifi *w)
 					      "IP", "Gateway", "DNS", "MAC", "Hostname" };
 	char buf[1600] = "", v[160];
 
+	if (ui_theme_is_opensky()) {
+		char vals[12][160], ssid[128] = "", state[32] = "";
+		struct net_kv rows[12];
+		bool connected;
+
+		for (size_t i = 0; i < 12; i++) {
+			kv_get(w->status, keys[i], vals[i], sizeof(vals[i]));
+			rows[i] = (struct net_kv){ tr(labels[i]), vals[i][0] ? vals[i] : "—" };
+		}
+		kv_get(w->status, "ssid", ssid, sizeof(ssid));
+		kv_get(w->status, "wpa_state", state, sizeof(state));
+		connected = !strcmp(state, "COMPLETED");
+		net_open_info_card(tr("Wi-Fi status"),
+				   ssid[0] ? ssid : tr("Not connected"),
+				   connected ? tr("Connected") : state[0] ? state : tr("Wi-Fi is off"),
+				   connected, rows, 12);
+		return;
+	}
 	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
 		kv_get(w->status, keys[i], v, sizeof(v));
 		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s: %s\n", tr(labels[i]), v[0] ? v : "—");
@@ -173,10 +373,21 @@ static void wifi_details(struct wifi *w)
 	ui_info(tr("Wi-Fi status"), buf);
 }
 
+static void wifi_style_rows(struct wifi *w)
+{
+	net_list_style_rows(w->list, set_get_bool("wifi.enabled") && w->running);
+}
+
+static void wifi_list_scroll(lv_event_t *e)
+{
+	wifi_style_rows(lv_event_get_user_data(e));
+}
+
 static void wifi_refresh(struct wifi *w)
 {
 	wifi_load(w);
 	vlist_reload(w->list);
+	wifi_style_rows(w);
 }
 
 static void wifi_connect(struct wifi *w, const char *ssid, const char *pass, bool hidden)
@@ -375,10 +586,12 @@ static lv_obj_t *wifi_create(void *arg)
 	w->list = vlist_create(w->scr, &wifi_ops, w);
 	lv_obj_set_size(w->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(w->list, 0, CONTENT_Y);
+	net_list_attach_opensky(w->list, wifi_list_scroll, w);
 	if ((r = request("wifi scan")))
 		free(r);
 	wifi_load(w);
 	vlist_reload(w->list);
+	wifi_style_rows(w);
 	w->timer = lv_timer_create(wifi_tick, 3000, w);
 	app_listen(w->scr, EV_SETTINGS, wifi_settings, w);
 	lv_obj_add_event_cb(w->scr, wifi_delete, LV_EVENT_DELETE, w);
@@ -464,11 +677,22 @@ static int cmp_dev(const void *x, const void *y)
 	return strcmp(a->name, b->name);
 }
 
+static void bt_style_rows(struct bt *b)
+{
+	net_list_style_rows(b->list, set_get_bool("bt.enabled") && b->present);
+}
+
+static void bt_list_scroll(lv_event_t *e)
+{
+	bt_style_rows(lv_event_get_user_data(e));
+}
+
 static void bt_refresh(struct bt *b)
 {
 	bt_load(b);
 	qsort(b->v, b->n, sizeof(b->v[0]), cmp_dev);
 	vlist_reload(b->list);
+	bt_style_rows(b);
 }
 
 static int bt_count(void *ctx)
@@ -481,8 +705,9 @@ static void bt_row(void *ctx, int idx, struct vrow *r)
 	struct bt *b = ctx;
 
 	if (idx == 0) {
+		bool on = set_get_bool("bt.enabled") && b->present;
 		r->header = true;
-		if (!set_get_bool("bt.enabled") || !b->present) {
+		if (!on) {
 			snprintf(r->text, sizeof(r->text), "%s", tr("Bluetooth is off"));
 			snprintf(r->sub, sizeof(r->sub), "%s", tr("Tap to turn on"));
 		} else {
@@ -494,6 +719,10 @@ static void bt_row(void *ctx, int idx, struct vrow *r)
 	struct dev *d = &b->v[idx - 1];
 	r->icon = LV_SYMBOL_BLUETOOTH;
 	r->active = d->connected;
+	if (ui_theme_is_opensky()) {
+		r->icon_tint = true;
+		r->icon_color = r->active ? app.accent : ui_color_text();
+	}
 	snprintf(r->text, sizeof(r->text), "%s", d->name);
 	if (d->connected) {
 		char bat[24] = "";
@@ -534,6 +763,23 @@ static void bt_details(struct bt *b)
 		snprintf(bat, sizeof(bat), "%d %%", d->battery);
 	if (d->rssi)
 		snprintf(rssi, sizeof(rssi), "%d dBm", d->rssi);
+	if (ui_theme_is_opensky()) {
+		struct net_kv rows[9] = {
+			{ tr("Address"), d->mac },
+			{ tr("Paired"), tr(d->paired ? "yes" : "no") },
+			{ tr("Connected"), tr(d->connected ? "yes" : "no") },
+			{ tr("Audio output"), tr(d->audio ? "yes" : "no") },
+			{ tr("Codec"), d->codec[0] ? codec_label(d->codec) : "—" },
+			{ tr("Codec setting"), codec_label(d->codec_pref) },
+			{ tr("Absolute volume"), d->absvol },
+			{ tr("Battery"), bat },
+			{ tr("Signal"), rssi },
+		};
+		net_open_info_card(tr("Device"), d->name,
+				   d->connected ? tr("Connected") : d->paired ? tr("Paired") : tr("Not paired"),
+				   d->connected, rows, 9);
+		return;
+	}
 	snprintf(buf, sizeof(buf),
 		 tr("Name: %s\nAddress: %s\nPaired: %s\nConnected: %s\nAudio output: %s\nCodec: %s\nCodec setting: %s\nAbsolute volume: %s\nBattery: %s\nSignal: %s"),
 		 d->name, d->mac, tr(d->paired ? "yes" : "no"), tr(d->connected ? "yes" : "no"), tr(d->audio ? "yes" : "no"),
@@ -719,6 +965,7 @@ static lv_obj_t *bt_create(void *arg)
 	b->list = vlist_create(b->scr, &bt_ops, b);
 	lv_obj_set_size(b->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(b->list, 0, CONTENT_Y);
+	net_list_attach_opensky(b->list, bt_list_scroll, b);
 	bt_refresh(b);
 	b->timer = lv_timer_create(bt_tick, 2000, b);
 	app_listen(b->scr, EV_SETTINGS, bt_settings, b);

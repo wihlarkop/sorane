@@ -187,6 +187,21 @@ def test_device_details(ui):
     ui.tapt("Details")
     st = ui.state()
     assert (st["modalk"], st["modalt"]) == ("info", "Device")
+    texts = ui.texts("top")
+    for item in ("Fake headset", "Address", MAC, "Paired", "Connected", "Audio output", "Codec", "aptX HD"):
+        assert item in texts
+    ui.swipe(180, 260, 180, 110)
+    texts = ui.texts("top")
+    for item in ("Codec setting", "Best available", "Absolute volume", "Battery", "60 %", "Signal"):
+        assert item in texts
+
+
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
+def test_device_details_discfw_dark(ui):
+    open_device_menu(ui)
+    ui.tapt("Details")
+    st = ui.state()
+    assert (st["modalk"], st["modalt"]) == ("info", "Device")
     text = next(t for t in ui.texts("top") if t.startswith("Name:"))
     lines = text.split("\n")
     for line in ("Name: Fake headset", f"Address: {MAC}", "Connected: yes", "Codec: aptX HD",
@@ -277,6 +292,25 @@ def test_wifi_scan_now_while_off(ui):
 
 
 def test_wifi_status_details(ui):
+    ui.goto("wifi")
+    tap_title(ui, "Wi-Fi")
+    ui.tapt("Status details")
+    st = ui.state()
+    assert (st["modalk"], st["modalt"]) == ("info", "Wi-Fi status")
+    texts = ui.texts("top")
+    assert "Not connected" in texts
+    for label in ("SSID", "State", "BSSID", "Frequency (MHz)", "Signal (dBm)"):
+        assert label in texts
+    seen = set(texts)
+    for _ in range(3):
+        ui.swipe(180, 260, 180, 110)
+        seen.update(ui.texts("top"))
+    for label in ("Link (Mbit/s)", "Security", "IP", "Gateway", "DNS", "MAC", "Hostname"):
+        assert label in seen
+
+
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
+def test_wifi_status_details_discfw_dark(ui):
     ui.goto("wifi")
     tap_title(ui, "Wi-Fi")
     ui.tapt("Status details")
