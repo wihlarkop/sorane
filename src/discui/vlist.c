@@ -8,9 +8,11 @@
 
 #define POOL 12
 #define COL_W 220
-#define STRIP_W 30
-#define STRIP_H 160
-#define STRIP_RIGHT 154
+#define STRIP_W 34
+#define STRIP_H 180
+#define STRIP_RIGHT 150
+#define STRIP_PAD 14
+#define STRIP_ANCHORS 8
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24
 #define TAIL_PAD 96
@@ -32,13 +34,16 @@ struct row {
 
 struct vl {
 	lv_obj_t *root, *scroller, *spacer, *strip, *bubble, *empty;
+	lv_obj_t *strip_lbl[STRIP_ANCHORS + 1];
+	lv_obj_t *strip_dot[STRIP_ANCHORS - 2];
 	const struct vlist_ops *ops;
 	void *ctx;
 	int count;
 	struct row rows[POOL];
 	uint32_t letters[MAX_LETTERS];
 	int letter_first[MAX_LETTERS];
-	int n_letters;
+	int n_letters, extra_start, strip_last_row;
+	uint32_t strip_last;
 	struct vl *next;
 };
 
@@ -381,51 +386,112 @@ static void build_letters(struct vl *vl)
 		vl->letters[j + 1] = l;
 		vl->letter_first[j + 1] = f;
 	}
+	vl->extra_start = vl->n_letters;
+	for (int i = 0; i < vl->n_letters; i++) {
+		if (vl->letters[i] > 'Z') {
+			vl->extra_start = i;
+			break;
+		}
+	}
+}
+
+static int anchor_y(int k, bool has_extra)
+{
+	int n = has_extra ? STRIP_ANCHORS + 1 : STRIP_ANCHORS;
+
+	return STRIP_PAD + k * (STRIP_H - 2 * STRIP_PAD) / (n - 1);
 }
 
 static void strip_text(struct vl *vl)
 {
-	char buf[MAX_LETTERS * 6];
-	int lh = lv_font_get_line_height(app.font.s);
-	int step_px = lh > 4 ? lh - 2 : lh;
-	int max_lines = (STRIP_H - 12) / (step_px > 0 ? step_px : 1);
-	int o = 0, step;
+	bool extra = vl->extra_start < vl->n_letters;
+	int n = extra ? STRIP_ANCHORS + 1 : STRIP_ANCHORS;
 
-	if (max_lines < 2)
-		max_lines = 2;
-	step = vl->n_letters > max_lines ? (vl->n_letters + max_lines - 1) / max_lines : 1;
-	for (int i = 0; i < vl->n_letters; i += step) {
-		o += utf8_put(buf + o, vl->letters[i]);
-		buf[o++] = '\n';
+	for (int k = 0; k < STRIP_ANCHORS + 1; k++) {
+		bool vis = k < n;
+		lv_obj_set_hidden(vl->strip_lbl[k], !vis);
+		if (vis)
+			lv_obj_align(vl->strip_lbl[k], LV_ALIGN_CENTER, 0, anchor_y(k, extra) - STRIP_H / 2);
 	}
-	if (o)
-		o--;
-	buf[o] = 0;
-	lv_label_set_text(lv_obj_get_child(vl->strip, 0), buf);
+	for (int d = 0; d < STRIP_ANCHORS - 2; d++) {
+		int mid = (anchor_y(d + 1, extra) + anchor_y(d + 2, extra)) / 2;
+		lv_obj_align(vl->strip_dot[d], LV_ALIGN_CENTER, 0, mid - STRIP_H / 2);
+	}
+}
+
+static int strip_target(const struct vl *vl, int rel_y, uint32_t *letter_out)
+{
+	static const uint8_t az[STRIP_ANCHORS - 1] = { 0, 4, 8, 12, 17, 21, 25 };
+	bool extra = vl->extra_start < vl->n_letters;
+	int y0 = anchor_y(0, extra), y1 = anchor_y(1, extra);
+	int yz = anchor_y(STRIP_ANCHORS - 1, extra);
+	uint32_t target;
+
+	if (rel_y <= (y0 + y1) / 2) {
+		target = '#';
+	} else if (extra && rel_y > (yz + anchor_y(STRIP_ANCHORS, extra)) / 2) {
+		int split = (yz + anchor_y(STRIP_ANCHORS, extra)) / 2 + 1;
+		int n_ext = vl->n_letters - vl->extra_start;
+		int span = STRIP_H - split;
+		int e = span > 0 ? (rel_y - split) * n_ext / span : 0;
+		if (e < 0)
+			e = 0;
+		if (e >= n_ext)
+			e = n_ext - 1;
+		int k = vl->extra_start + e;
+		*letter_out = vl->letters[k];
+		return vl->letter_first[k];
+	} else {
+		if (rel_y < y1)
+			rel_y = y1;
+		if (rel_y > yz)
+			rel_y = yz;
+		int s = 1;
+		while (s < STRIP_ANCHORS - 2 && rel_y > anchor_y(s + 1, extra))
+			s++;
+		int ya = anchor_y(s, extra), yb = anchor_y(s + 1, extra), dy = yb - ya;
+		int da = az[s] - az[s - 1];
+		int off = dy > 0 ? ((rel_y - ya) * da + dy / 2) / dy : 0;
+		target = 'A' + az[s - 1] + off;
+	}
+	*letter_out = target;
+	int k = 0;
+	while (k < vl->n_letters - 1 && vl->letters[k] < target)
+		k++;
+	return vl->letter_first[k];
 }
 
 static void strip_touch(lv_event_t *e)
 {
 	struct vl *vl = lv_event_get_user_data(e);
+	lv_event_code_t code = lv_event_get_code(e);
 	lv_point_t p;
 	lv_area_t a;
+	uint32_t target;
 	char buf[8];
+	int row_idx;
 
-	if (lv_event_get_code(e) == LV_EVENT_RELEASED || lv_event_get_code(e) == LV_EVENT_PRESS_LOST) {
+	if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
 		lv_obj_set_hidden(vl->bubble, true);
+		vl->strip_last = 0;
+		vl->strip_last_row = -1;
 		return;
 	}
+	if (!vl->n_letters)
+		return;
 	lv_indev_get_point(lv_indev_active(), &p);
 	lv_obj_get_coords(vl->strip, &a);
-	int i = (p.y - a.y1) * vl->n_letters / (lv_area_get_height(&a) ? lv_area_get_height(&a) : 1);
-	if (i < 0)
-		i = 0;
-	if (i >= vl->n_letters)
-		i = vl->n_letters - 1;
-	buf[utf8_put(buf, vl->letters[i])] = 0;
+	row_idx = strip_target(vl, p.y - a.y1, &target);
+	if (target == vl->strip_last)
+		return;
+	vl->strip_last = target;
+	buf[utf8_put(buf, target)] = 0;
 	lv_label_set_text(lv_obj_get_child(vl->bubble, 0), buf);
 	lv_obj_set_hidden(vl->bubble, false);
-	vlist_scroll_to(vl->root, vl->letter_first[i], false);
+	if (row_idx != vl->strip_last_row) {
+		vl->strip_last_row = row_idx;
+		vlist_scroll_to(vl->root, row_idx, false);
+	}
 }
 
 static void on_delete(lv_event_t *e)
@@ -472,23 +538,35 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 	lv_obj_align(vl->empty, LV_ALIGN_TOP_MID, 0, 60);
 	lv_obj_set_hidden(vl->empty, true);
 
+	static const char *const sym[STRIP_ANCHORS + 1] = { "#", "A", "E", "I", "M", "R", "V", "Z", "+" };
 	vl->strip = lv_obj_create(vl->root);
 	lv_obj_remove_style_all(vl->strip);
 	lv_obj_set_size(vl->strip, STRIP_W, STRIP_H);
 	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
 	lv_obj_set_style_bg_color(vl->strip, ui_color_or(0x303030, ui_color_raised()), 0);
-	if (!ui_theme_is_default())
-		lv_obj_set_style_text_color(vl->strip, ui_color_text(), 0);
 	lv_obj_set_style_bg_opa(vl->strip, LV_OPA_60, 0);
-	lv_obj_set_style_radius(vl->strip, 16, 0);
+	lv_obj_set_style_radius(vl->strip, 17, 0);
+	lv_obj_add_event_cb(vl->strip, strip_touch, LV_EVENT_PRESSED, vl);
 	lv_obj_add_event_cb(vl->strip, strip_touch, LV_EVENT_PRESSING, vl);
 	lv_obj_add_event_cb(vl->strip, strip_touch, LV_EVENT_RELEASED, vl);
 	lv_obj_add_event_cb(vl->strip, strip_touch, LV_EVENT_PRESS_LOST, vl);
-	lv_obj_t *sl = lv_label_create(vl->strip);
-	lv_obj_set_style_text_font(sl, app.font.s, 0);
-	lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_set_style_text_line_space(sl, -2, 0);
-	lv_obj_center(sl);
+	for (int k = 0; k < STRIP_ANCHORS + 1; k++) {
+		lv_obj_t *l = mk_label(vl->strip, &lv_font_montserrat_14);
+		lv_obj_set_style_text_color(l, ui_color_text(), 0);
+		lv_label_set_text(l, sym[k]);
+		vl->strip_lbl[k] = l;
+	}
+	for (int d = 0; d < STRIP_ANCHORS - 2; d++) {
+		lv_obj_t *dot = lv_obj_create(vl->strip);
+		lv_obj_remove_style_all(dot);
+		lv_obj_set_size(dot, 3, 3);
+		lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+		lv_obj_set_style_bg_color(dot, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
+		lv_obj_set_style_bg_opa(dot, LV_OPA_70, 0);
+		lv_obj_set_clickable(dot, false);
+		vl->strip_dot[d] = dot;
+	}
+	vl->strip_last_row = -1;
 	lv_obj_set_hidden(vl->strip, true);
 
 	vl->bubble = lv_obj_create(vl->root);
@@ -523,6 +601,8 @@ void vlist_reload(lv_obj_t *root)
 		lv_obj_set_style_opa(vl->rows[i].obj, LV_OPA_COVER, 0);
 		lv_obj_set_hidden(vl->rows[i].obj, true);
 	}
+	vl->strip_last = 0;
+	vl->strip_last_row = -1;
 	build_letters(vl);
 	lv_obj_set_hidden(vl->strip, vl->n_letters < 2);
 	if (vl->n_letters >= 2)
