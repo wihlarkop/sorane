@@ -71,6 +71,10 @@ bool nav_back(void)
 		opensky_splash_skip();
 		return true;
 	}
+	if (opensky_firstrun_active()) {
+		opensky_firstrun_dismiss();
+		return true;
+	}
 	if (ui_modal_close())
 		return true;
 	if (shade_is_open()) {
@@ -276,5 +280,6 @@ void nav_start(void)
 		nav_push(target, NULL);
 	}
 	status_update(0, NULL);
+	opensky_firstrun_boot(reopen[0] != 0);
 	opensky_splash_boot(reopen[0] != 0);
 }

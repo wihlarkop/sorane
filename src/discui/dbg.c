@@ -183,6 +183,7 @@ static void reply_state(struct lconn *c)
 	kv_int(&b, "modal", ui_modal_active());
 	kv_int(&b, "shade", shade_is_open());
 	kv_int(&b, "splash", opensky_splash_active());
+	kv_int(&b, "firstrun", opensky_firstrun_active());
 	kv_int(&b, "saver", opensky_saver_active());
 	kv_int(&b, "locked", app.sys.locked);
 	kv_int(&b, "screen", app.sys.screen_on);
@@ -703,7 +704,12 @@ static void handle(struct client *cl, char *line)
 		sysc_send("screen on");
 	else if (!strcmp(cmd, "splash"))
 		opensky_splash_start();
-	else if (!strcmp(cmd, "saver")) {
+	else if (!strcmp(cmd, "firstrun")) {
+		if (!strcmp(a[0], "close") || !strcmp(a[0], "skip") || !strcmp(a[0], "off"))
+			opensky_firstrun_dismiss();
+		else
+			opensky_firstrun_open();
+	} else if (!strcmp(cmd, "saver")) {
 		if (!strcmp(a[0], "close") || !strcmp(a[0], "off"))
 			opensky_saver_close();
 		else
