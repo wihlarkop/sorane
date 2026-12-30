@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui.h"
 #include "lang.h"
+#include "weather.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -21,7 +22,8 @@
 #define HINT_LINE_Y 304
 #define HINT_TEXT_Y 318
 
-static lv_obj_t *lock, *bat_lbl, *clock_lbl, *date_lbl;
+static lv_obj_t *lock, *bat_lbl, *clock_lbl, *date_lbl, *temp_lbl;
+static lv_obj_t *sleep_chip, *sleep_icon, *sleep_lbl;
 static lv_obj_t *song_card, *badge, *pause_bars[2], *badge_play, *badge_cov_img, *song_lbl, *artist_lbl;
 static lv_obj_t *cover_solo, *cover_solo_img;
 static lv_obj_t *hint_line, *hint_lbl;
@@ -53,6 +55,14 @@ static void apply_colors(void)
 	lv_obj_set_style_text_color(clock_lbl, fg, 0);
 	lv_obj_set_style_text_color(date_lbl, fg, 0);
 	lv_obj_set_style_text_opa(date_lbl, LV_OPA_90, 0);
+	lv_obj_set_style_text_color(temp_lbl, fg, 0);
+	lv_obj_set_style_text_opa(temp_lbl, LV_OPA_90, 0);
+	lv_obj_set_style_bg_color(sleep_chip, lv_color_hex(dark ? 0x24162E : 0xFFF4E6), 0);
+	lv_obj_set_style_bg_opa(sleep_chip, dark ? 215 : 230, 0);
+	lv_obj_set_style_border_color(sleep_chip, lv_color_hex(dark ? 0xFFAE66 : 0xD97D3A), 0);
+	lv_obj_set_style_border_opa(sleep_chip, dark ? 150 : 130, 0);
+	lv_obj_set_style_image_recolor(sleep_icon, lv_color_hex(dark ? 0xFFD078 : 0xB85200), 0);
+	lv_obj_set_style_text_color(sleep_lbl, lv_color_hex(dark ? 0xFFF2DC : 0x4A2300), 0);
 	lv_obj_set_style_bg_color(song_card, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
 	lv_obj_set_style_bg_opa(song_card, dark ? 34 : LV_OPA_70, 0);
 	lv_obj_set_style_border_width(song_card, 1, 0);
@@ -96,8 +106,9 @@ static void refresh(void)
 	bool synced = access(disc_run_path("time.synced"), F_OK) == 0, valid;
 	const char *unsynced = set_get("lock.unsynced");
 	const lv_image_dsc_t *c;
-	bool song, show_cov, playing;
-	int date_y;
+	bool song, show_cov, playing, show_temp, show_sleep;
+	int date_y, temp_y;
+	struct weather_data w;
 
 	if (!lock || lv_obj_is_hidden(lock))
 		return;
@@ -126,6 +137,25 @@ static void refresh(void)
 
 	date_y = shown(clock_lbl) ? CLOCK_Y + line_h(clock_lbl) - 2 : (shown(bat_lbl) ? BAT_Y + line_h(bat_lbl) + 8 : BAT_Y);
 	lv_obj_align(date_lbl, LV_ALIGN_TOP_MID, 0, date_y);
+
+	show_temp = weather_current(&w);
+	temp_y = shown(date_lbl) ? date_y + line_h(date_lbl) + 2 :
+		 (shown(clock_lbl) ? CLOCK_Y + line_h(clock_lbl) + 2 :
+		  (shown(bat_lbl) ? BAT_Y + line_h(bat_lbl) + 8 : BAT_Y));
+	lv_obj_set_hidden(temp_lbl, !show_temp);
+	if (show_temp) {
+		weather_format_temp(&w, buf, sizeof(buf));
+		lv_label_set_text(temp_lbl, buf);
+		lv_obj_align(temp_lbl, LV_ALIGN_TOP_MID, 0, temp_y);
+	}
+
+	show_sleep = app.sys.sleep_left > 0;
+	lv_obj_set_hidden(sleep_chip, !show_sleep);
+	if (show_sleep) {
+		snprintf(buf, sizeof(buf), "%dm", (app.sys.sleep_left + 59) / 60);
+		lv_label_set_text(sleep_lbl, buf);
+		lv_obj_align(sleep_chip, LV_ALIGN_TOP_MID, 0, 272);
+	}
 
 	song = set_get_bool("lock.song") && app.mpd.cur.uri[0];
 	c = cover_current();
@@ -158,8 +188,10 @@ static void refresh(void)
 
 	lv_obj_set_hidden(cover_solo, song || !show_cov);
 	if (!song && show_cov) {
-		int top = shown(date_lbl) ? date_y + line_h(date_lbl) + 12 : (shown(clock_lbl) ? CLOCK_Y + line_h(clock_lbl) + 12 : BAT_Y + 32);
-		int cy = top + (HINT_LINE_Y - 12 - top - COVER_SOLO_D) / 2;
+		int top = show_temp ? temp_y + line_h(temp_lbl) + 10 :
+			  (shown(date_lbl) ? date_y + line_h(date_lbl) + 12 : (shown(clock_lbl) ? CLOCK_Y + line_h(clock_lbl) + 12 : BAT_Y + 32));
+		int bottom = show_sleep ? 266 : HINT_LINE_Y - 12;
+		int cy = top + (bottom - top - COVER_SOLO_D) / 2;
 
 		lv_obj_align(cover_solo, LV_ALIGN_TOP_MID, 0, cy);
 		set_cover_img(cover_solo_img, c, &solo_src, COVER_SOLO_D);
@@ -257,6 +289,27 @@ void opensky_lock_init(void)
 	date_lbl = ui_label(lock, app.font.m, "");
 	lv_obj_set_clickable(date_lbl, false);
 
+	temp_lbl = ui_label(lock, app.font.s, "");
+	lv_obj_set_clickable(temp_lbl, false);
+	lv_obj_set_hidden(temp_lbl, true);
+
+	sleep_chip = non_click_obj(lock);
+	lv_obj_set_size(sleep_chip, LV_SIZE_CONTENT, 22);
+	lv_obj_set_style_radius(sleep_chip, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_border_width(sleep_chip, 1, 0);
+	lv_obj_set_style_pad_hor(sleep_chip, 8, 0);
+	lv_obj_set_style_pad_ver(sleep_chip, 0, 0);
+	lv_obj_set_flex_flow(sleep_chip, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(sleep_chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_column(sleep_chip, 4, 0);
+	sleep_icon = lv_image_create(sleep_chip);
+	lv_image_set_src(sleep_icon, opensky_sleep_crescent_icon());
+	lv_obj_set_style_image_recolor_opa(sleep_icon, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(sleep_icon, false);
+	sleep_lbl = ui_label(sleep_chip, &lv_font_montserrat_14, "");
+	lv_obj_set_clickable(sleep_lbl, false);
+	lv_obj_set_hidden(sleep_chip, true);
+
 	song_card = non_click_obj(lock);
 	lv_obj_set_pos(song_card, CARD_X, CARD_Y);
 	lv_obj_set_size(song_card, CARD_W, CARD_H);
@@ -317,6 +370,6 @@ void opensky_lock_init(void)
 	lv_obj_align(hint_lbl, LV_ALIGN_TOP_MID, 0, HINT_TEXT_Y);
 
 	apply_colors();
-	app_listen(lock, EV_SECOND | EV_SONG | EV_STATUS | EV_BAT | EV_SYS | EV_COVER | EV_SETTINGS, on_event, NULL);
+	app_listen(lock, EV_SECOND | EV_SONG | EV_STATUS | EV_BAT | EV_SYS | EV_COVER | EV_SETTINGS | EV_WEATHER, on_event, NULL);
 	lv_obj_set_hidden(lock, true);
 }

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "ui.h"
+#include "weather.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -223,6 +224,13 @@ static void reply_state(struct lconn *c)
 	kv_int(&b, "first", vl ? vlist_first(vl) : -1);
 	kv_int(&b, "safe", app.safe_mode);
 	kv_int(&b, "shutdown", app.sys.shutting_down);
+	kv_int(&b, "sleepleft", app.sys.sleep_left);
+	{
+		struct weather_data w;
+		bool has_w = weather_current(&w);
+		kv_int(&b, "wxcode", has_w ? w.code : 0);
+		kv_int(&b, "wxtemp", has_w ? w.temp_c : 0);
+	}
 	kv_int(&b, "busy", !ui_idle());
 	kv_int(&b, "plimp", plimport_busy());
 	{
@@ -702,6 +710,13 @@ static void handle(struct client *cl, char *line)
 		sysc_send("screen on");
 	else if (!strcmp(cmd, "splash"))
 		opensky_splash_start();
+	else if (!strcmp(cmd, "weather")) {
+		if (!strcmp(a[0], "off") || !a[0][0])
+			weather_clear_injected();
+		else
+			weather_inject(v[0], a[1][0] ? v[1] : 20);
+	} else if (!strcmp(cmd, "skyhour"))
+		opensky_sky_set_debug_hour(!strcmp(a[0], "auto") || !a[0][0] ? -1 : v[0]);
 	else if (!strcmp(cmd, "back"))
 		nav_back();
 	else if (!strcmp(cmd, "home"))
