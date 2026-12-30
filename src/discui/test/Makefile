@@ -3,7 +3,7 @@ CFLAGS ?= -O2
 ICONV_LIBS ?=
 override CFLAGS += -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -I.. -I../../common/test $(shell $(PKG_CONFIG) --cflags libmpdclient) $(EXTRA_CFLAGS)
 override LDFLAGS += $(EXTRA_LDFLAGS)
-TESTS := test_sort test_pager test_groups test_fsdir test_disctrack test_md
+TESTS := test_sort test_pager test_groups test_fsdir test_disctrack test_md test_weather
 
 all: $(TESTS)
 
@@ -13,6 +13,7 @@ test_groups: ../groups.c ../pager.c fake_mpd.c
 test_fsdir: ../fsdir.c
 test_disctrack: ../disctrack.c
 test_md: ../md.c
+test_weather: ../weather_parse.c
 
 $(TESTS): %: %.c fake_mpd.h $(wildcard ../*.h) $(wildcard ../../../libsan/libdisc.a)
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) $(LDFLAGS) -ldisc $(ICONV_LIBS) -lm -lpthread

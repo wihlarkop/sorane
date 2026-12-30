@@ -40,6 +40,8 @@ lv_color_t ui_color_sky_dim(void);
 bool ui_sky_is_dark(void);
 void opensky_sky_player_hide_orb(bool hide);
 bool opensky_sky_player_orb_hit(struct sky *sky, int x, int y);
+void opensky_sky_set_debug_hour(int hour);
+const lv_image_dsc_t *opensky_sleep_crescent_icon(void);
 void opensky_splash_start(void);
 void opensky_splash_boot(bool reopen);
 bool opensky_splash_active(void);

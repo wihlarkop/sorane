@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "theme_opensky.h"
+#include "app.h"
+#include "weather.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -10,18 +12,38 @@
 #define CLOUD_W 46
 #define CLOUD_H 28
 #define CLOUD_PAD 2
+#define CLOUD_LG_W 72
+#define CLOUD_LG_H 36
+#define FOG_W 200
+#define FOG_H 20
+#define BOLT_W 24
+#define BOLT_H 40
+#define ICE_SZ 10
+#define GLOW_SZ 56
+#define CRESCENT_SZ 12
+#define N_STARS 8
+#define N_WX_CLOUDS 4
+#define N_WX_FOG 3
+#define N_WX_DROPS 10
+#define N_WX_FLAKES 10
+#define N_WX_BOLTS 2
 
 struct sky {
-	lv_obj_t *root, *orb, *progress, *stars[5], *clouds[2], *hills[2];
+	lv_obj_t *root, *orb, *progress, *stars[N_STARS], *clouds[2], *hills[2];
+	lv_obj_t *wx_glow, *wx_clouds[N_WX_CLOUDS], *wx_fog[N_WX_FOG];
+	lv_obj_t *wx_drops[N_WX_DROPS], *wx_flakes[N_WX_FLAKES], *wx_ice[N_WX_FLAKES], *wx_bolts[N_WX_BOLTS];
+	lv_point_precise_t drop_pts[N_WX_DROPS][2];
 	lv_timer_t *timer;
 	bool player, scenery, night_dark;
 	unsigned elapsed, total;
-	unsigned cover_rgb;
-	int phase;
+	unsigned cover_rgb, top_rgb, bot_rgb;
+	int phase, dark, sleep_step;
+	enum weather_mood mood;
 	struct sky *next;
 };
 
 static struct sky *player_skies;
+static int debug_hour = -1;
 
 static const unsigned sky_top[2][4] = {
 	{ 0xF8C9A4, 0x79B9DC, 0xDAC3CB, 0xB4C9DE },
@@ -32,9 +54,54 @@ static const unsigned sky_bottom[2][4] = {
 	{ 0x6B4A50, 0x275175, 0x69435F, 0x193C59 },
 };
 
+static const unsigned wx_top[2][WX_MOOD_COUNT] = {
+	{ 0x79B9DC, 0x6EB4E0, 0x84BBD9, 0x9BB5C9, 0xA6B5C2, 0xB8C7D1, 0x95B2C7,
+	  0x83A4BE, 0x7898B2, 0x8B94B5, 0x8FAEC2, 0x8EB8D1, 0xA2C0D9, 0xAEC2D4 },
+	{ 0x091932, 0x07162E, 0x112744, 0x19293D, 0x1B2430, 0x212D38, 0x16293D,
+	  0x112238, 0x0D1A2E, 0x191830, 0x13283A, 0x102942, 0x162A44, 0x1B2C42 },
+};
+static const unsigned wx_bot[2][WX_MOOD_COUNT] = {
+	{ 0xF3FAFF, 0xEBF7FF, 0xEEF5FA, 0xE3ECF2, 0xDCE3E8, 0xEBF0F2, 0xDCE7EE,
+	  0xCFDCE6, 0xC3D1DD, 0xCFCBD9, 0xDCE9EF, 0xE2F2FA, 0xEDF4FA, 0xE9EFF5 },
+	{ 0x193C59, 0x163959, 0x244261, 0x2B4157, 0x2F3B4A, 0x384654, 0x294259,
+	  0x223B54, 0x1C314A, 0x2D2A4A, 0x264457, 0x224966, 0x294666, 0x30455E },
+};
+
+static float clamp01f(float v)
+{
+	return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+}
+
+static uint8_t smooth_alpha(float d, float half_aa)
+{
+	float t = clamp01f((half_aa - d) / (2.0f * half_aa));
+	return (uint8_t)(255.0f * t * t * (3.0f - 2.0f * t) + 0.5f);
+}
+
+static float seg_dist(float px, float py, float ax, float ay, float bx, float by)
+{
+	float vx = bx - ax, vy = by - ay;
+	float len2 = vx * vx + vy * vy;
+	float t = len2 > 0.0f ? clamp01f(((px - ax) * vx + (py - ay) * vy) / len2) : 0.0f;
+	return hypotf(px - (ax + t * vx), py - (ay + t * vy));
+}
+
 static lv_color_t ui_color_sky(unsigned rgb)
 {
 	return lv_color_hex(rgb);
+}
+
+static int effective_hour(int *minute_out)
+{
+	time_t now = time(NULL);
+	struct tm tm;
+	bool valid = localtime_r(&now, &tm) && tm.tm_year >= 124;
+
+	if (minute_out)
+		*minute_out = debug_hour >= 0 ? 0 : (valid ? tm.tm_min : 0);
+	if (debug_hour >= 0)
+		return debug_hour;
+	return valid ? tm.tm_hour : 12;
 }
 
 lv_color_t ui_color_sky_frame(void)
@@ -54,14 +121,19 @@ lv_color_t ui_color_sky_dim(void)
 
 bool ui_sky_is_dark(void)
 {
-	time_t now = time(NULL);
-	struct tm tm;
-	return ui_theme_is_dark() || (localtime_r(&now, &tm) && tm.tm_year >= 124 && (tm.tm_hour < 6 || tm.tm_hour >= 21));
+	int hour = effective_hour(NULL);
+	return ui_theme_is_dark() || hour < 6 || hour >= 21;
 }
 
 lv_color_t ui_color_sky_text(void)
 {
 	return ui_color_sky(ui_sky_is_dark() ? 0xF7FBFF : 0x06324B);
+}
+
+void opensky_sky_set_debug_hour(int hour)
+{
+	debug_hour = (hour >= 0 && hour <= 23) ? hour : -1;
+	app_notify(EV_WEATHER);
 }
 
 void opensky_sky_player_hide_orb(bool hide)
@@ -116,11 +188,36 @@ static double luminance(unsigned rgb)
 	return 0.0722 * linear[rgb & 255] + 0.7152 * linear[(rgb >> 8) & 255] + 0.2126 * linear[(rgb >> 16) & 255];
 }
 
-static bool hills_contrast(int dark, int phase, unsigned first, unsigned second, unsigned opacity)
+static double contrast_ratio(unsigned a, unsigned b)
 {
-	double text = luminance(lv_color_to_u32(ui_color_sky_text()));
+	double la = luminance(a), lb = luminance(b);
+	double hi = la > lb ? la : lb, lo = la < lb ? la : lb;
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+static unsigned clamp_sky_contrast(int dark, unsigned bg)
+{
+	unsigned text = dark ? 0xF7FBFF : 0x06324B;
+	unsigned safe = dark ? 0x091932 : 0xF3FAFF;
+	unsigned lo = 0, hi = 255;
+
+	if (contrast_ratio(bg, text) >= 4.5)
+		return bg;
+	while (lo < hi) {
+		unsigned mid = (lo + hi) / 2;
+		if (contrast_ratio(mix_rgb(bg, safe, mid), text) >= 4.5)
+			hi = mid;
+		else
+			lo = mid + 1;
+	}
+	return mix_rgb(bg, safe, lo);
+}
+
+static bool hills_contrast(unsigned top, unsigned bot, int dark, unsigned first, unsigned second, unsigned opacity)
+{
+	double text = luminance(dark ? 0xF7FBFF : 0x06324B);
 	for (int y = 230; y < 360; y += 2) {
-		unsigned bg = mix_rgb(sky_top[dark][phase], sky_bottom[dark][phase], y * 255 / 359);
+		unsigned bg = mix_rgb(top, bot, (unsigned)(y * 255 / 359));
 		unsigned variants[] = { bg, mix_rgb(bg, first, opacity), mix_rgb(bg, second, opacity),
 			mix_rgb(mix_rgb(bg, first, opacity), second, opacity) };
 		for (int layer = 0; layer < 4; layer++) {
@@ -131,13 +228,13 @@ static bool hills_contrast(int dark, int phase, unsigned first, unsigned second,
 	return true;
 }
 
-static void sky_hills(struct sky *s, int dark, int phase)
+static void sky_hills(struct sky *s, int dark)
 {
 	unsigned first = s->cover_rgb, second = mix_rgb(first, lv_color_to_u32(ui_color_accent()), 96);
 	unsigned low = 0, high = 70;
 	while (low < high) {
 		unsigned mid = (low + high + 1) / 2;
-		if (hills_contrast(dark, phase, first, second, mid)) low = mid; else high = mid - 1;
+		if (hills_contrast(s->top_rgb, s->bot_rgb, dark, first, second, mid)) low = mid; else high = mid - 1;
 	}
 	for (int i = 0; i < 2; i++) {
 		lv_obj_set_style_bg_color(s->hills[i], ui_color_sky(i ? second : first), 0);
@@ -149,6 +246,18 @@ static float smin(float a, float b, float k)
 {
 	float h = fmaxf(k - fabsf(a - b), 0.0f) / k;
 	return fminf(a, b) - h * h * k * 0.25f;
+}
+
+static void init_dsc(lv_image_dsc_t *dsc, uint8_t *buf, uint32_t w, uint32_t h, uint32_t size)
+{
+	memset(dsc, 0, sizeof(*dsc));
+	dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
+	dsc->header.cf = LV_COLOR_FORMAT_ARGB8888;
+	dsc->header.w = w;
+	dsc->header.h = h;
+	dsc->header.stride = w * 4;
+	dsc->data_size = size;
+	dsc->data = buf;
 }
 
 static const lv_image_dsc_t *cloud_image(void)
@@ -168,26 +277,169 @@ static const lv_image_dsc_t *cloud_image(void)
 				float cx = fx < 11.5f ? 11.5f : (fx > 30.5f ? 30.5f : fx);
 				float d3 = hypotf(fx - cx, fy - 18.5f) - 4.5f;
 				float d = smin(smin(d0, d1, 2.0f), smin(d2, d3, 2.0f), 2.0f);
-				float t = (1.5f - d) / 3.0f;
-				uint8_t a;
 				uint8_t *p = buf + ((size_t)py * CLOUD_W + px) * 4;
-				if (t < 0.0f)
-					t = 0.0f;
-				else if (t > 1.0f)
-					t = 1.0f;
-				a = (uint8_t)(255.0f * t * t * (3.0f - 2.0f * t) + 0.5f);
 				p[0] = p[1] = p[2] = 255;
-				p[3] = a;
+				p[3] = smooth_alpha(d, 1.5f);
 			}
 		}
-		memset(&dsc, 0, sizeof(dsc));
-		dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-		dsc.header.cf = LV_COLOR_FORMAT_ARGB8888;
-		dsc.header.w = CLOUD_W;
-		dsc.header.h = CLOUD_H;
-		dsc.header.stride = CLOUD_W * 4;
-		dsc.data_size = sizeof(buf);
-		dsc.data = buf;
+		init_dsc(&dsc, buf, CLOUD_W, CLOUD_H, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+static const lv_image_dsc_t *cloud_lg_image(void)
+{
+	static uint8_t buf[CLOUD_LG_W * CLOUD_LG_H * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < CLOUD_LG_H; py++) {
+			float fy = py + 0.5f - 2.0f;
+			for (int px = 0; px < CLOUD_LG_W; px++) {
+				float fx = px + 0.5f - 2.0f;
+				float d0 = hypotf(fx - 14.0f, fy - 20.0f) - 10.5f;
+				float d1 = hypotf(fx - 29.0f, fy - 14.0f) - 13.0f;
+				float d2 = hypotf(fx - 46.0f, fy - 16.0f) - 11.5f;
+				float d3 = hypotf(fx - 56.0f, fy - 21.0f) - 9.0f;
+				float bx = fx < 16.0f ? 16.0f : (fx > 54.0f ? 54.0f : fx);
+				float d4 = hypotf(fx - bx, fy - 24.5f) - 5.5f;
+				float d = smin(smin(d0, d1, 2.5f), smin(smin(d2, d3, 2.5f), d4, 2.5f), 2.5f);
+				uint8_t *p = buf + ((size_t)py * CLOUD_LG_W + px) * 4;
+				p[0] = p[1] = p[2] = 255;
+				p[3] = smooth_alpha(d, 1.5f);
+			}
+		}
+		init_dsc(&dsc, buf, CLOUD_LG_W, CLOUD_LG_H, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+static const lv_image_dsc_t *fog_band_image(void)
+{
+	static uint8_t buf[FOG_W * FOG_H * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < FOG_H; py++) {
+			float sy = sinf((py + 0.5f) * 3.14159265f / FOG_H);
+			float wy = sy * sy;
+			for (int px = 0; px < FOG_W; px++) {
+				float sx = sinf((px + 0.5f) * 3.14159265f / FOG_W);
+				float wx = sx * sqrtf(sx);
+				uint8_t *p = buf + ((size_t)py * FOG_W + px) * 4;
+				p[0] = p[1] = p[2] = 255;
+				p[3] = (uint8_t)(215.0f * wx * wy + 0.5f);
+			}
+		}
+		init_dsc(&dsc, buf, FOG_W, FOG_H, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+static const lv_image_dsc_t *bolt_image(void)
+{
+	static uint8_t buf[BOLT_W * BOLT_H * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < BOLT_H; py++) {
+			float fy = py + 0.5f;
+			for (int px = 0; px < BOLT_W; px++) {
+				float fx = px + 0.5f;
+				float d0 = seg_dist(fx, fy, 14.5f, 3.0f, 7.0f, 19.5f) - 2.3f;
+				float d1 = seg_dist(fx, fy, 7.0f, 19.5f, 15.0f, 19.5f) - 2.1f;
+				float d2 = seg_dist(fx, fy, 15.0f, 19.5f, 9.0f, 36.5f) - 1.6f;
+				float d = fminf(d0, fminf(d1, d2));
+				uint8_t *p = buf + ((size_t)py * BOLT_W + px) * 4;
+				p[0] = 0x80;
+				p[1] = 0xE6;
+				p[2] = 0xFF;
+				p[3] = smooth_alpha(d, 0.9f);
+			}
+		}
+		init_dsc(&dsc, buf, BOLT_W, BOLT_H, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+static const lv_image_dsc_t *ice_image(void)
+{
+	static uint8_t buf[ICE_SZ * ICE_SZ * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < ICE_SZ; py++) {
+			float fy = py + 0.5f - 5.0f;
+			for (int px = 0; px < ICE_SZ; px++) {
+				float fx = px + 0.5f - 5.0f;
+				float d = (fabsf(fx) + fabsf(fy)) * 0.70710678f - 2.4f;
+				uint8_t *p = buf + ((size_t)py * ICE_SZ + px) * 4;
+				p[0] = 0xFF;
+				p[1] = 0xF8;
+				p[2] = 0xE8;
+				p[3] = smooth_alpha(d, 0.75f);
+			}
+		}
+		init_dsc(&dsc, buf, ICE_SZ, ICE_SZ, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+static const lv_image_dsc_t *glow_image(void)
+{
+	static uint8_t buf[GLOW_SZ * GLOW_SZ * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		float half = GLOW_SZ * 0.5f;
+		for (int py = 0; py < GLOW_SZ; py++) {
+			float fy = py + 0.5f - half;
+			for (int px = 0; px < GLOW_SZ; px++) {
+				float fx = px + 0.5f - half;
+				float r = clamp01f(1.0f - hypotf(fx, fy) / half);
+				uint8_t *p = buf + ((size_t)py * GLOW_SZ + px) * 4;
+				p[0] = 0xBD;
+				p[1] = 0xF4;
+				p[2] = 0xFF;
+				p[3] = (uint8_t)(135.0f * r * r + 0.5f);
+			}
+		}
+		init_dsc(&dsc, buf, GLOW_SZ, GLOW_SZ, sizeof(buf));
+		ready = true;
+	}
+	return &dsc;
+}
+
+const lv_image_dsc_t *opensky_sleep_crescent_icon(void)
+{
+	static uint8_t buf[CRESCENT_SZ * CRESCENT_SZ * 4];
+	static lv_image_dsc_t dsc;
+	static bool ready;
+
+	if (!ready) {
+		for (int py = 0; py < CRESCENT_SZ; py++) {
+			float fy = py + 0.5f;
+			for (int px = 0; px < CRESCENT_SZ; px++) {
+				float fx = px + 0.5f;
+				float d_out = hypotf(fx - 6.0f, fy - 6.0f) - 4.7f;
+				float d_in = hypotf(fx - 8.2f, fy - 4.6f) - 3.9f;
+				float d = fmaxf(d_out, -d_in);
+				uint8_t *p = buf + ((size_t)py * CRESCENT_SZ + px) * 4;
+				p[0] = p[1] = p[2] = 255;
+				p[3] = smooth_alpha(d, 0.7f);
+			}
+		}
+		init_dsc(&dsc, buf, CRESCENT_SZ, CRESCENT_SZ, sizeof(buf));
 		ready = true;
 	}
 	return &dsc;
@@ -201,39 +453,230 @@ static void sky_orb(struct sky *s, int hour, int minute)
 	lv_obj_set_pos(s->orb, 173 + (int)(168 * sin(angle)), 173 - (int)(168 * cos(angle)));
 }
 
+static void apply_weather_overlay(struct sky *s, enum weather_mood mood, int dark, int phase)
+{
+	int n_clouds = 0, n_fog = 0, n_drops = 0, n_flakes = 0, n_ice = 0, n_bolts = 0;
+	unsigned cloud_rgb = dark ? 0x9FB6CE : 0xFFFFFF;
+	lv_opa_t cloud_opa = dark ? 76 : 165;
+	unsigned drop_rgb = dark ? 0xB8D8F5 : 0x2F5E85;
+	lv_opa_t drop_opa = dark ? 110 : 95;
+	int drop_w = 2;
+	lv_opa_t fog_opa = dark ? 85 : 135;
+
+	lv_obj_set_hidden(s->wx_glow, !(mood == WX_CLEAR && !dark));
+	for (int i = 0; i < N_STARS; i++) {
+		bool show_star = phase == 3 && ((i < 5 && (mood == WX_NONE || mood == WX_CLEAR || mood == WX_PARTLY_CLOUDY || mood == WX_CLOUDY)) ||
+						(i >= 5 && mood == WX_CLEAR));
+		lv_obj_set_hidden(s->stars[i], !show_star);
+		if (show_star)
+			lv_obj_set_style_bg_opa(s->stars[i], mood == WX_CLOUDY ? LV_OPA_40 : LV_OPA_COVER, 0);
+	}
+
+	switch (mood) {
+	case WX_PARTLY_CLOUDY:
+		n_clouds = 2;
+		cloud_opa = dark ? 72 : 160;
+		break;
+	case WX_CLOUDY:
+		n_clouds = 4;
+		cloud_rgb = dark ? 0x8AA2BD : 0xF5F9FC;
+		cloud_opa = dark ? 90 : 180;
+		break;
+	case WX_OVERCAST:
+		n_clouds = 4;
+		n_fog = 1;
+		cloud_rgb = dark ? 0x6F849C : 0xE5ECF2;
+		cloud_opa = dark ? 110 : 195;
+		fog_opa = dark ? 55 : 85;
+		break;
+	case WX_FOG:
+		n_fog = N_WX_FOG;
+		fog_opa = dark ? 105 : 155;
+		break;
+	case WX_DRIZZLE:
+		n_clouds = 2;
+		n_drops = 6;
+		cloud_rgb = dark ? 0x7A93AE : 0xEAEFF5;
+		cloud_opa = dark ? 95 : 175;
+		drop_w = 1;
+		drop_opa = dark ? 95 : 85;
+		break;
+	case WX_RAIN:
+		n_clouds = 4;
+		n_drops = 8;
+		cloud_rgb = dark ? 0x6A849E : 0xDAE4EE;
+		cloud_opa = dark ? 105 : 185;
+		drop_opa = dark ? 125 : 110;
+		break;
+	case WX_HEAVY_RAIN:
+		n_clouds = 4;
+		n_fog = 1;
+		n_drops = N_WX_DROPS;
+		cloud_rgb = dark ? 0x59718A : 0xC8D6E3;
+		cloud_opa = dark ? 120 : 195;
+		drop_opa = dark ? 150 : 130;
+		fog_opa = dark ? 55 : 80;
+		break;
+	case WX_THUNDER:
+		n_clouds = 4;
+		n_drops = 8;
+		n_bolts = N_WX_BOLTS;
+		cloud_rgb = dark ? 0x5E6285 : 0xB8C2D6;
+		cloud_opa = dark ? 125 : 195;
+		drop_opa = dark ? 130 : 115;
+		break;
+	case WX_SLEET:
+		n_clouds = 3;
+		n_drops = 6;
+		n_flakes = 6;
+		cloud_rgb = dark ? 0x718EA8 : 0xE2ECF5;
+		cloud_opa = dark ? 105 : 185;
+		drop_w = 1;
+		drop_opa = dark ? 115 : 100;
+		break;
+	case WX_ICE_PELLETS:
+		n_clouds = 3;
+		n_ice = N_WX_FLAKES;
+		cloud_rgb = dark ? 0x7090AD : 0xE6F2FA;
+		cloud_opa = dark ? 100 : 185;
+		break;
+	case WX_SNOW:
+		n_clouds = 3;
+		n_flakes = 8;
+		cloud_rgb = dark ? 0x8BA6C4 : 0xFFFFFF;
+		cloud_opa = dark ? 90 : 190;
+		break;
+	case WX_HEAVY_SNOW:
+		n_clouds = 4;
+		n_fog = 2;
+		n_flakes = N_WX_FLAKES;
+		cloud_rgb = dark ? 0x7A93B0 : 0xF4F8FC;
+		cloud_opa = dark ? 115 : 205;
+		fog_opa = dark ? 70 : 115;
+		break;
+	case WX_NONE:
+	case WX_CLEAR:
+	default:
+		break;
+	}
+
+	if (s->scenery) {
+		lv_opa_t sc_opa = dark ? 64 : (phase == 2 ? 76 : 96);
+		for (int i = 0; i < 2; i++) {
+			lv_obj_set_hidden(s->clouds[i], mood != WX_NONE || phase == 3);
+			lv_obj_set_style_image_opa(s->clouds[i], sc_opa, 0);
+		}
+	}
+	for (int i = 0; i < N_WX_CLOUDS; i++) {
+		lv_obj_set_hidden(s->wx_clouds[i], i >= n_clouds);
+		if (i < n_clouds) {
+			lv_obj_set_style_image_recolor(s->wx_clouds[i], ui_color_sky(cloud_rgb), 0);
+			lv_obj_set_style_image_recolor_opa(s->wx_clouds[i], LV_OPA_COVER, 0);
+			lv_obj_set_style_image_opa(s->wx_clouds[i], cloud_opa, 0);
+		}
+	}
+	for (int i = 0; i < N_WX_FOG; i++) {
+		lv_obj_set_hidden(s->wx_fog[i], i >= n_fog);
+		if (i < n_fog) {
+			lv_obj_set_style_image_recolor(s->wx_fog[i], ui_color_sky(dark ? 0xA8BFD6 : 0xFFFFFF), 0);
+			lv_obj_set_style_image_recolor_opa(s->wx_fog[i], LV_OPA_COVER, 0);
+			lv_obj_set_style_image_opa(s->wx_fog[i], fog_opa, 0);
+		}
+	}
+	for (int i = 0; i < N_WX_DROPS; i++) {
+		lv_obj_set_hidden(s->wx_drops[i], i >= n_drops);
+		if (i < n_drops) {
+			lv_obj_set_style_line_color(s->wx_drops[i], ui_color_sky(drop_rgb), 0);
+			lv_obj_set_style_line_opa(s->wx_drops[i], drop_opa, 0);
+			lv_obj_set_style_line_width(s->wx_drops[i], drop_w, 0);
+		}
+	}
+	for (int i = 0; i < N_WX_FLAKES; i++) {
+		lv_obj_set_hidden(s->wx_flakes[i], i >= n_flakes);
+		lv_obj_set_style_bg_opa(s->wx_flakes[i], dark ? 190 : 225, 0);
+		lv_obj_set_hidden(s->wx_ice[i], i >= n_ice);
+		lv_obj_set_style_image_opa(s->wx_ice[i], dark ? 185 : 220, 0);
+	}
+	for (int i = 0; i < N_WX_BOLTS; i++)
+		lv_obj_set_hidden(s->wx_bolts[i], i >= n_bolts);
+}
+
 static void sky_update(struct sky *s)
 {
-	time_t now = time(NULL);
-	struct tm *tm = localtime(&now);
-	int valid = tm && tm->tm_year + 1900 >= 2024;
-	int hour = valid ? tm->tm_hour : 12;
+	int minute = 0;
+	int hour = effective_hour(&minute);
 	int phase = hour < 6 ? 3 : hour < 9 ? 0 : hour < 18 ? 1 : hour < 21 ? 2 : 3;
 	int dark = ui_theme_is_dark() || (s->night_dark && phase == 3) ? 1 : 0;
-	if (phase != s->phase) {
-		const lv_image_dsc_t *grad = opensky_grad_image(sky_top[dark][phase], sky_bottom[dark][phase]);
+	struct weather_data w;
+	enum weather_mood mood = weather_current(&w) ? w.mood : WX_NONE;
+	int sleep_step = -1;
+	double sleep_prog = 0.0;
+
+	if (!s->player && app.sys.sleep_left > 0) {
+		int total = app.sys.sleep_total > app.sys.sleep_left ? app.sys.sleep_total : app.sys.sleep_left;
+		sleep_prog = total > 0 ? 1.0 - (double)app.sys.sleep_left / total : 0.0;
+		if (sleep_prog < 0.0)
+			sleep_prog = 0.0;
+		if (sleep_prog > 1.0)
+			sleep_prog = 1.0;
+		sleep_step = (int)(sleep_prog * 20.0 + 0.5);
+	}
+
+	if (phase != s->phase || dark != s->dark || mood != s->mood || sleep_step != s->sleep_step) {
+		unsigned top = mood == WX_NONE ? sky_top[dark][phase] : wx_top[dark][mood];
+		unsigned bot = mood == WX_NONE ? sky_bottom[dark][phase] : wx_bot[dark][mood];
+		const lv_image_dsc_t *grad;
+		unsigned orb_rgb = phase == 3 ? 0xF3F4E9 : 0xFFD678;
+		unsigned orb_shadow = 0xFFDFA2;
+		lv_opa_t orb_shadow_opa = LV_OPA_50;
+
+		if (mood != WX_NONE && (phase == 0 || phase == 2)) {
+			top = mix_rgb(top, sky_top[dark][phase], 64);
+			bot = mix_rgb(bot, sky_bottom[dark][phase], 64);
+		}
+		if (sleep_step >= 0) {
+			unsigned bias = (unsigned)(140.0 + sleep_prog * 95.0);
+			unsigned sun_top = dark ? 0x4A2242 : 0xE89B78;
+			unsigned sun_bot = dark ? 0x8C3D42 : 0xFFE0B8;
+			top = clamp_sky_contrast(dark, mix_rgb(top, sun_top, bias));
+			bot = clamp_sky_contrast(dark, mix_rgb(bot, sun_bot, bias));
+			orb_rgb = mix_rgb(orb_rgb, 0xFF7B47, (unsigned)(150.0 + sleep_prog * 105.0));
+			orb_shadow = 0xFF9F5A;
+			orb_shadow_opa = LV_OPA_80;
+		}
+		s->top_rgb = top;
+		s->bot_rgb = bot;
 		s->phase = phase;
-		lv_obj_set_style_bg_color(s->root, ui_color_sky(sky_top[dark][phase]), 0);
+		s->dark = dark;
+		s->mood = mood;
+		s->sleep_step = sleep_step;
+
+		grad = opensky_grad_image(top, bot);
+		lv_obj_set_style_bg_color(s->root, ui_color_sky(top), 0);
 		lv_obj_set_style_bg_image_src(s->root, grad, 0);
 		lv_obj_set_style_bg_image_opa(s->root, grad ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-		for (int i = 0; i < 5; i++) lv_obj_set_hidden(s->stars[i], phase != 3);
-		if (s->scenery) {
-			lv_opa_t cloud_opa = dark ? 64 : (phase == 2 ? 76 : 96);
-			for (int i = 0; i < 2; i++) {
-				lv_obj_set_hidden(s->clouds[i], phase == 3);
-				lv_obj_set_style_image_opa(s->clouds[i], cloud_opa, 0);
-			}
-			sky_hills(s, dark, phase);
-		}
+		apply_weather_overlay(s, mood, dark, phase);
+		if (s->scenery)
+			sky_hills(s, dark);
 		if (s->player)
 			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
-		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
+		lv_obj_set_style_bg_color(s->orb, ui_color_sky(orb_rgb), 0);
+		lv_obj_set_style_shadow_color(s->orb, ui_color_sky(orb_shadow), 0);
+		lv_obj_set_style_shadow_opa(s->orb, orb_shadow_opa, 0);
 	}
-	if (!s->player) sky_orb(s, hour, valid ? tm->tm_min : 0);
+	if (!s->player)
+		sky_orb(s, hour, minute);
 }
 
 static void sky_tick(lv_timer_t *timer)
 {
 	sky_update(lv_timer_get_user_data(timer));
+}
+
+static void sky_event(uint32_t evs, void *ctx)
+{
+	(void)evs;
+	sky_update(ctx);
 }
 
 static void sky_delete(lv_event_t *event)
@@ -249,9 +692,88 @@ static void sky_delete(lv_event_t *event)
 	free(s);
 }
 
+static void create_weather_layers(struct sky *s)
+{
+	static const int cloud_pos[N_WX_CLOUDS][3] = {
+		{ 28, 62, 1 }, { 258, 66, 1 }, { 18, 130, 0 }, { 294, 124, 0 }
+	};
+	static const int fog_pos[N_WX_FOG][2] = {
+		{ 80, 126 }, { 16, 208 }, { 140, 286 }
+	};
+	static const int drop_pos[N_WX_DROPS][3] = {
+		{ 38, 108, 12 }, { 316, 112, 12 }, { 26, 162, 14 }, { 326, 166, 14 },
+		{ 48, 206, 13 }, { 304, 204, 13 }, { 54, 134, 11 }, { 298, 138, 11 },
+		{ 36, 242, 12 }, { 314, 244, 12 },
+	};
+	static const int flake_pos[N_WX_FLAKES][3] = {
+		{ 40, 108, 5 }, { 312, 112, 5 }, { 26, 168, 4 }, { 326, 172, 4 },
+		{ 48, 218, 5 }, { 302, 222, 5 }, { 34, 138, 3 }, { 318, 140, 3 },
+		{ 56, 260, 4 }, { 296, 258, 4 },
+	};
+	static const int bolt_pos[N_WX_BOLTS][2] = {
+		{ 52, 88 }, { 282, 92 }
+	};
+
+	s->wx_glow = lv_image_create(s->root);
+	lv_image_set_src(s->wx_glow, glow_image());
+	lv_obj_set_pos(s->wx_glow, 274, 52);
+	lv_obj_set_clickable(s->wx_glow, false);
+	lv_obj_set_hidden(s->wx_glow, true);
+
+	for (int i = 0; i < N_WX_FOG; i++) {
+		lv_obj_t *img = lv_image_create(s->root);
+		lv_image_set_src(img, fog_band_image());
+		lv_obj_set_pos(img, fog_pos[i][0], fog_pos[i][1]);
+		lv_obj_set_clickable(img, false);
+		lv_obj_set_hidden(img, true);
+		s->wx_fog[i] = img;
+	}
+	for (int i = 0; i < N_WX_DROPS; i++) {
+		lv_obj_t *line = lv_line_create(s->root);
+		s->drop_pts[i][0] = (lv_point_precise_t){ drop_pos[i][0], drop_pos[i][1] };
+		s->drop_pts[i][1] = (lv_point_precise_t){ drop_pos[i][0] - 4, drop_pos[i][1] + drop_pos[i][2] };
+		lv_line_set_points(line, s->drop_pts[i], 2);
+		lv_obj_set_style_line_width(line, 2, 0);
+		lv_obj_set_style_line_rounded(line, true, 0);
+		lv_obj_set_clickable(line, false);
+		lv_obj_set_hidden(line, true);
+		s->wx_drops[i] = line;
+	}
+	for (int i = 0; i < N_WX_FLAKES; i++) {
+		lv_obj_t *f = sky_shape(s->root, flake_pos[i][0], flake_pos[i][1], flake_pos[i][2], 0xFFFFFF);
+		lv_obj_t *ice = lv_image_create(s->root);
+		lv_obj_set_hidden(f, true);
+		s->wx_flakes[i] = f;
+		lv_image_set_src(ice, ice_image());
+		lv_obj_set_pos(ice, flake_pos[i][0] - 2, flake_pos[i][1] - 2);
+		lv_obj_set_clickable(ice, false);
+		lv_obj_set_hidden(ice, true);
+		s->wx_ice[i] = ice;
+	}
+	for (int i = 0; i < N_WX_BOLTS; i++) {
+		lv_obj_t *b = lv_image_create(s->root);
+		lv_image_set_src(b, bolt_image());
+		lv_obj_set_pos(b, bolt_pos[i][0], bolt_pos[i][1]);
+		lv_obj_set_clickable(b, false);
+		lv_obj_set_hidden(b, true);
+		s->wx_bolts[i] = b;
+	}
+	for (int i = 0; i < N_WX_CLOUDS; i++) {
+		lv_obj_t *c = lv_image_create(s->root);
+		lv_image_set_src(c, cloud_pos[i][2] ? cloud_lg_image() : cloud_image());
+		lv_obj_set_pos(c, cloud_pos[i][0], cloud_pos[i][1]);
+		lv_obj_set_clickable(c, false);
+		lv_obj_set_hidden(c, true);
+		s->wx_clouds[i] = c;
+	}
+}
+
 static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool night_dark)
 {
-	static const int stars[5][2] = { { 60, 92 }, { 82, 55 }, { 272, 60 }, { 290, 85 }, { 58, 260 } };
+	static const int stars[N_STARS][3] = {
+		{ 60, 92, 3 }, { 82, 55, 3 }, { 272, 60, 3 }, { 290, 85, 3 }, { 58, 260, 3 },
+		{ 112, 42, 2 }, { 246, 44, 2 }, { 296, 254, 2 },
+	};
 	struct sky *s;
 	lv_obj_t *ring;
 	if (!screen || !(s = calloc(1, sizeof(*s))))
@@ -264,6 +786,9 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 		player_skies = s;
 	}
 	s->phase = -1;
+	s->dark = -1;
+	s->mood = WX_NONE;
+	s->sleep_step = -2;
 	s->cover_rgb = lv_color_to_u32(ui_color_accent());
 	s->root = lv_obj_create(screen);
 	lv_obj_remove_style_all(s->root);
@@ -287,13 +812,14 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 			s->clouds[c] = img;
 		}
 	}
+	for (int i = 0; i < N_STARS; i++)
+		s->stars[i] = sky_shape(s->root, stars[i][0], stars[i][1], stars[i][2], 0xFFFFFF);
+	create_weather_layers(s);
 	ring = sky_shape(s->root, 12, 12, 336, 0xFFFFFF);
 	lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(ring, 1, 0);
 	lv_obj_set_style_border_color(ring, ui_color_sky(0xFFFFFF), 0);
 	lv_obj_set_style_border_opa(ring, LV_OPA_60, 0);
-	for (int i = 0; i < 5; i++)
-		s->stars[i] = sky_shape(s->root, stars[i][0], stars[i][1], 3, 0xFFFFFF);
 	if (player) {
 		s->progress = lv_arc_create(s->root);
 		lv_obj_set_size(s->progress, 336, 336);
@@ -314,6 +840,7 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 	lv_obj_set_style_shadow_opa(s->orb, LV_OPA_50, 0);
 	sky_update(s);
 	s->timer = lv_timer_create(sky_tick, player ? 1000 : 60000, s);
+	app_listen(s->root, EV_WEATHER | EV_SYS, sky_event, s);
 	lv_obj_add_event_cb(s->root, sky_delete, LV_EVENT_DELETE, s);
 	return s;
 }
@@ -368,5 +895,5 @@ void opensky_sky_player_cover(struct sky *s, const lv_image_dsc_t *cover)
 		}
 	}
 	s->cover_rgb = count ? (unsigned)(r / count) << 16 | (unsigned)(g / count) << 8 | (unsigned)(b / count) : lv_color_to_u32(ui_color_accent());
-	if (s->phase >= 0) sky_hills(s, ui_theme_is_dark() || s->phase == 3 ? 1 : 0, s->phase);
+	if (s->phase >= 0) sky_hills(s, s->dark >= 0 ? s->dark : (ui_theme_is_dark() || s->phase == 3 ? 1 : 0));
 }

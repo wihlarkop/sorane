@@ -21,6 +21,7 @@ enum app_ev {
 	EV_COVER = 1 << 13,
 	EV_EQ = 1 << 14,
 	EV_LYRICS = 1 << 15,
+	EV_WEATHER = 1 << 16,
 };
 
 struct song {
@@ -80,6 +81,7 @@ struct sysstate {
 		bool notes;
 	} ota;
 	int sleep_left;
+	int sleep_total;
 	bool powered;
 	char profile[16];
 	int lowbat;

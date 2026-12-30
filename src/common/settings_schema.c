@@ -43,6 +43,8 @@ const struct set_def set_defs[] = {
 	B("ui.lyrics_awake", "0", "display", "Keep screen on with lyrics"),
 	I("ui.back_px", "60", 30, 120, 5, "display", "Back swipe distance", "px"),
 	I("ui.edge_px", "24", 12, 48, 2, "display", "Edge zone width", "px"),
+	B("weather.enabled", "0", "display", "Weather on sky"),
+	S("weather.city", "", "display", "Weather city"),
 
 	B("lock.enabled", "1", "lock", "Lock screen"),
 	B("lock.song", "1", "lock", "Show song"),

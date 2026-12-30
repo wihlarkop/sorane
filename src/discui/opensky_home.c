@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
+#include "weather.h"
 
 #include <disc/settings.h>
 #include <ctype.h>
@@ -9,7 +10,8 @@
 #include <string.h>
 
 struct home {
-	lv_obj_t *scr, *clock, *date;
+	lv_obj_t *scr, *clock, *date, *temp, *carousel, *player;
+	lv_obj_t *sleep_chip, *sleep_icon, *sleep_lbl;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
 	lv_obj_t *cover, *note, *title, *artist, *format, *progress, *play;
 	int selected, press_x, press_y;
@@ -210,6 +212,50 @@ static void update_clock(uint32_t evs, void *ctx)
 	lv_label_set_text(h->date, buf);
 }
 
+static void update_weather_sleep(uint32_t evs, void *ctx)
+{
+	struct home *h = ctx;
+	struct weather_data w;
+	bool has_wx, show_sleep, dark;
+	char buf[32];
+
+	if (evs && (!app.sys.screen_on || lv_screen_active() != h->scr))
+		return;
+	has_wx = weather_current(&w);
+	if (has_wx) {
+		weather_format_temp(&w, buf, sizeof(buf));
+		lv_label_set_text(h->temp, buf);
+		lv_obj_set_style_text_color(h->temp, ui_color_sky_text(), 0);
+		lv_obj_set_hidden(h->temp, false);
+		lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 48);
+		lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 103);
+		lv_obj_align(h->temp, LV_ALIGN_TOP_MID, 0, 123);
+		lv_obj_align(h->carousel, LV_ALIGN_TOP_MID, 0, 143);
+		lv_obj_align(h->player, LV_ALIGN_TOP_MID, 0, 239);
+	} else {
+		lv_obj_set_hidden(h->temp, true);
+		lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
+		lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 111);
+		lv_obj_align(h->carousel, LV_ALIGN_TOP_MID, 0, 133);
+		lv_obj_align(h->player, LV_ALIGN_TOP_MID, 0, 229);
+	}
+
+	show_sleep = app.sys.sleep_left > 0;
+	lv_obj_set_hidden(h->sleep_chip, !show_sleep);
+	if (show_sleep) {
+		dark = ui_sky_is_dark();
+		snprintf(buf, sizeof(buf), "%dm", (app.sys.sleep_left + 59) / 60);
+		lv_label_set_text(h->sleep_lbl, buf);
+		lv_obj_set_style_bg_color(h->sleep_chip, lv_color_hex(dark ? 0x24162E : 0xFFF4E6), 0);
+		lv_obj_set_style_bg_opa(h->sleep_chip, dark ? 215 : 230, 0);
+		lv_obj_set_style_border_color(h->sleep_chip, lv_color_hex(dark ? 0xFFAE66 : 0xD97D3A), 0);
+		lv_obj_set_style_border_opa(h->sleep_chip, dark ? 150 : 130, 0);
+		lv_obj_set_style_image_recolor(h->sleep_icon, lv_color_hex(dark ? 0xFFD078 : 0xB85200), 0);
+		lv_obj_set_style_text_color(h->sleep_lbl, lv_color_hex(dark ? 0xFFF2DC : 0x4A2300), 0);
+		lv_obj_align(h->sleep_chip, LV_ALIGN_TOP_MID, 0, has_wx ? 309 : 304);
+	}
+}
+
 static void deleted(lv_event_t *e)
 {
 	free(lv_event_get_user_data(e));
@@ -223,6 +269,7 @@ void opensky_home_shown(lv_obj_t *scr)
 		return;
 	player_update(0, h);
 	update_clock(0, h);
+	update_weather_sleep(0, h);
 }
 
 lv_obj_t *opensky_home_create(void)
@@ -239,7 +286,12 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 	h->date = ui_label(scr, app.font.s, "");
 	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 111);
+	h->temp = ui_label(scr, app.font.s, "");
+	lv_obj_set_style_text_opa(h->temp, LV_OPA_90, 0);
+	lv_obj_set_clickable(h->temp, false);
+	lv_obj_set_hidden(h->temp, true);
 	carousel = lv_obj_create(scr);
+	h->carousel = carousel;
 	lv_obj_remove_style_all(carousel);
 	lv_obj_set_size(carousel, 300, 96);
 	lv_obj_align(carousel, LV_ALIGN_TOP_MID, 0, 133);
@@ -275,6 +327,7 @@ lv_obj_t *opensky_home_create(void)
 	}
 	carousel_update(h);
 	player = lv_obj_create(scr);
+	h->player = player;
 	lv_obj_set_size(player, 224, 64);
 	lv_obj_align(player, LV_ALIGN_TOP_MID, 0, 229);
 	lv_obj_set_scrollable(player, false);
@@ -309,10 +362,31 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_align(button, LV_ALIGN_RIGHT_MID, -7, 0);
 	h->play = lv_obj_get_child(button, 0);
 	lv_obj_set_style_text_font(h->play, &lv_font_montserrat_20, 0);
+	h->sleep_chip = lv_obj_create(scr);
+	lv_obj_remove_style_all(h->sleep_chip);
+	lv_obj_set_size(h->sleep_chip, LV_SIZE_CONTENT, 22);
+	lv_obj_set_style_radius(h->sleep_chip, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_border_width(h->sleep_chip, 1, 0);
+	lv_obj_set_style_pad_hor(h->sleep_chip, 9, 0);
+	lv_obj_set_style_pad_ver(h->sleep_chip, 0, 0);
+	lv_obj_set_flex_flow(h->sleep_chip, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(h->sleep_chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_column(h->sleep_chip, 4, 0);
+	lv_obj_set_clickable(h->sleep_chip, false);
+	lv_obj_set_scrollable(h->sleep_chip, false);
+	h->sleep_icon = lv_image_create(h->sleep_chip);
+	lv_image_set_src(h->sleep_icon, opensky_sleep_crescent_icon());
+	lv_obj_set_style_image_recolor_opa(h->sleep_icon, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(h->sleep_icon, false);
+	h->sleep_lbl = ui_label(h->sleep_chip, &lv_font_montserrat_14, "");
+	lv_obj_set_clickable(h->sleep_lbl, false);
+	lv_obj_set_hidden(h->sleep_chip, true);
 	app_listen(scr, EV_STATUS | EV_SONG | EV_COVER | EV_SECOND | EV_SETTINGS, player_update, h);
 	player_update(0, h);
 	app_listen(scr, EV_SECOND | EV_SETTINGS, update_clock, h);
+	app_listen(scr, EV_WEATHER | EV_SYS | EV_SETTINGS | EV_SECOND, update_weather_sleep, h);
 	lv_obj_add_event_cb(scr, deleted, LV_EVENT_DELETE, h);
 	update_clock(0, h);
+	update_weather_sleep(0, h);
 	return scr;
 }
