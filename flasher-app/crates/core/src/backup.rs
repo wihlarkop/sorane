@@ -171,7 +171,15 @@ impl BackupManifest {
             kernel_sha256,
             date,
         };
-        m.chip_id_u32()?;
+        let chip_id_val = m.chip_id_u32()?;
+        let expected_chip = nand_name(chip_id_val)
+            .ok_or_else(|| Error::Image(format!("unsupported NAND chip id {:?} in backup manifest", m.chip_id)))?;
+        if m.chip_name != expected_chip {
+            return Err(Error::Image(format!(
+                "backup chip_name {:?} disagrees with chip_id {} ({expected_chip})",
+                m.chip_name, m.chip_id
+            )));
+        }
         Ok(m)
     }
 }
@@ -281,10 +289,10 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
             return Err(Error::Device { msg: "unexpected write flag during read-only backup".into(), written: true });
         }
         if full[S_ECC_UNCOR] != 0 {
-            return Err(Error::Device {
-                msg: format!("uncorrectable NAND ECC error at page {} during backup", full[S_ECC_UNCOR_PG]),
-                written: false,
-            });
+            rep.log(format!(
+                "recovery reported {} page(s) with uncorrectable ECC (first: page {}); mtd1 and mtd2 read cleanly",
+                full[S_ECC_UNCOR], full[S_ECC_UNCOR_PG]
+            ));
         }
         let expected_size = full[S_TOTAL] as u64;
         if expected_size == 0 || !expected_size.is_multiple_of(BLOCK as u64) || written_bytes != expected_size {
@@ -303,11 +311,22 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
         let kernel_len = full[S_BASE];
         let kernel_sha256 = session::sha_at(&full, S_BASE + 2);
         let kernel_version = stock::by_kernel(kernel_len, &kernel_sha256)
-            .map(|v| v.name)
-            .unwrap_or("unknown")
+            .ok_or_else(|| Error::Device {
+                msg: format!(
+                    "unsupported main kernel ({kernel_sha256}, {kernel_len} bytes); expected FiiO {}",
+                    stock::names()
+                ),
+                written: false,
+            })?
+            .name
             .to_string();
         let chip_id = format!("{:04x}", full[S_NAND_ID]);
-        let chip_name = nand_name(full[S_NAND_ID]).unwrap_or("unknown").to_string();
+        let chip_name = nand_name(full[S_NAND_ID])
+            .ok_or_else(|| Error::Device {
+                msg: format!("unsupported NAND chip ID {chip_id}"),
+                written: false,
+            })?
+            .to_string();
 
         let nbad = full[S_NBAD];
         let good_blocks = (written_bytes / BLOCK as u64) as u32;

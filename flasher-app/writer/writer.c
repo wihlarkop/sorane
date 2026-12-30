@@ -293,7 +293,7 @@ static int base_match(u32 w, const u8 *d)
     return -1;
 }
 
-/* first call for a partition: bad blocks (ECC off), length from its own header */
+/* first call for a partition: bad blocks (ECC on), length from its own header */
 static int gate_open_part(void)
 {
     const struct plan *p = PLAN;
