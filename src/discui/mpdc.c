@@ -9,6 +9,7 @@
 #include <disc/paths.h>
 #include <disc/strpool.h>
 #include <disc/text.h>
+#include <errno.h>
 #include <poll.h>
 #include <sorane/types.h>
 #include <stdio.h>
@@ -999,14 +1000,14 @@ bool mpdc_play_next(const char *uri)
 	return true;
 }
 
-static bool playlist_write(const char *name, char *const *uris, int n, bool append)
+static bool playlist_write(const char *name, char *const *uris, int n, enum m3u_mode mode)
 {
-	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, append ? M3U_APPEND : M3U_REPLACE);
+	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, mode);
 
 	if (ok)
 		app_notify(EV_PLAYLISTS);
 	else
-		ui_toast("Could not save the playlist");
+		ui_toast(mode == M3U_CREATE && errno == EEXIST ? "A playlist with this name exists" : "Could not save the playlist");
 	return ok;
 }
 
@@ -1019,7 +1020,7 @@ static bool playlist_rewrite(const char *name, const struct items *it)
 		return false;
 	for (int i = 0; i < it->n; i++)
 		uris[i] = it->v[i].uri;
-	ok = playlist_write(name, uris, it->n, false);
+	ok = playlist_write(name, uris, it->n, M3U_REPLACE);
 	free(uris);
 	return ok;
 }
@@ -1223,9 +1224,37 @@ static int cmp_pl(const void *a, const void *b)
 	return nat_cmp(x, y);
 }
 
+static int hex_val(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+static void unescape_order(char *s)
+{
+	char *o = s;
+
+	for (; *s; s++) {
+		if (*s == '%' && hex_val(s[1]) >= 0 && hex_val(s[2]) >= 0) {
+			int b = hex_val(s[1]) << 4 | hex_val(s[2]);
+			*o++ = b ? (char)b : '%';
+			s += 2;
+		} else {
+			*o++ = *s;
+		}
+	}
+	*o = 0;
+}
+
 static int split_tabs(const char *s, char ***out)
 {
-	char **v = NULL, *dup = strdup(s ? s : ""), *save = NULL, *tok;
+	bool escaped = s && s[0] == '\t';
+	char **v = NULL, *dup = strdup(s ? (escaped ? s + 1 : s) : ""), *save = NULL, *tok;
 	int n = 0;
 
 	*out = NULL;
@@ -1250,6 +1279,8 @@ static int split_tabs(const char *s, char ***out)
 			free(dup);
 			return 0;
 		}
+		if (escaped)
+			unescape_order(t);
 		v[n++] = t;
 	}
 	free(dup);
@@ -1304,19 +1335,38 @@ int mpdc_playlists(char ***names)
 
 void mpdc_playlist_order_set(char **names, int n)
 {
-	size_t len = 1;
+	static const char hex[] = "0123456789ABCDEF";
+	size_t len = 2, o = 0;
 	char *s;
 
-	for (int i = 0; i < n; i++)
-		len += strlen(names[i]) + 1;
-	s = calloc(1, len);
+	if (n <= 0) {
+		state_set("pl.order", "");
+		return;
+	}
+	for (int i = 0; i < n; i++) {
+		for (const char *p = names[i]; *p; p++)
+			len += (*p == '%' || *p == '\t' || *p == '\n' || *p == '\r') ? 3 : 1;
+		len++;
+	}
+	s = malloc(len);
 	if (!s)
 		return;
+	s[o++] = '\t';
 	for (int i = 0; i < n; i++) {
-		strcat(s, names[i]);
+		for (const char *p = names[i]; *p; p++) {
+			unsigned char c = (unsigned char)*p;
+			if (c == '%' || c == '\t' || c == '\n' || c == '\r') {
+				s[o++] = '%';
+				s[o++] = hex[c >> 4];
+				s[o++] = hex[c & 15];
+			} else {
+				s[o++] = (char)c;
+			}
+		}
 		if (i + 1 < n)
-			strcat(s, "\t");
+			s[o++] = '\t';
 	}
+	s[o] = 0;
 	state_set("pl.order", s);
 	free(s);
 }
@@ -1331,7 +1381,7 @@ int mpdc_playlist_append(const char *name, char *const *uris, int n, int request
 	char msg[700];
 	bool queued = true;
 
-	if (!playlist_write(name, uris, n, true))
+	if (!playlist_write(name, uris, n, M3U_APPEND))
 		return -1;
 	if (!strcmp(name, app_loaded_playlist()))
 		queued = mpdc_append_uris(uris, n) == n;
@@ -1345,7 +1395,7 @@ int mpdc_playlist_append(const char *name, char *const *uris, int n, int request
 
 int mpdc_playlist_create(const char *name, char *const *uris, int n)
 {
-	return playlist_write(name, uris, n, false) ? n : -1;
+	return playlist_write(name, uris, n, M3U_CREATE) ? n : -1;
 }
 
 bool mpdc_playlist_rename(const char *from, const char *to)

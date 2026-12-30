@@ -1,4 +1,5 @@
 #include <disc/eq.h>
+#include <disc/fs.h>
 #include <disc/paths.h>
 #include <disc/text.h>
 
@@ -918,23 +919,7 @@ int eq_store_list(struct eq_entry **out)
 
 int eq_write_atomic(const char *path, const char *text)
 {
-	char tmp[520];
-	FILE *f;
-	int ok;
-
-	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	f = fopen(tmp, "w");
-	if (!f)
-		return -1;
-	ok = fputs(text, f) >= 0;
-	ok = fflush(f) == 0 && ok;
-	ok = fsync(fileno(f)) == 0 && ok;
-	ok = fclose(f) == 0 && ok;
-	if (!ok || rename(tmp, path)) {
-		unlink(tmp);
-		return -1;
-	}
-	return 0;
+	return disc_write_atomic(path, text) ? 0 : -1;
 }
 
 int eq_store_save(const char *name, const struct eq_preset *p)

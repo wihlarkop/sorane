@@ -5,6 +5,7 @@
 
 #include <disc/paths.h>
 #include <disc/settings.h>
+#include <errno.h>
 #include <sorane/store.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@
 #include <unistd.h>
 
 #define TICK_MS 500
-#define SAVE_MS 60000
+#define SAVE_MS 10000
 #define COUNT_MS 30000
 #define BOOK_MS (20u * 60 * 1000)
 #define BOOK_SKIP_MS 5000
@@ -50,16 +51,40 @@ static bool in_library(const char *uri)
 
 void favs_save(void)
 {
+	int rc;
+
 	if (!store || !sor_store_is_dirty(store))
 		return;
 	saved_at = mono_ms();
-	if (sor_store_save(store, disc_data_path("sorane.state")))
-		fprintf(stderr, "discui: could not save sorane.state\n");
+	rc = sor_store_save(store, disc_data_path("sorane.state"));
+	if (rc)
+		fprintf(stderr, "discui: could not save sorane.state (%d: %s)\n", rc, strerror(errno));
+}
+
+static void backup_aside(const char *path, const char *tag)
+{
+	char dst[300];
+	int n = snprintf(dst, sizeof(dst), "%s.%s", path, tag);
+
+	if (n < 0 || (size_t)n >= sizeof(dst))
+		return;
+	for (int i = 1; i < 1000 && !access(dst, F_OK); i++) {
+		n = snprintf(dst, sizeof(dst), "%s.%s.%d", path, tag, i);
+		if (n < 0 || (size_t)n >= sizeof(dst))
+			return;
+	}
+	if (!access(dst, F_OK)) {
+		fprintf(stderr, "discui: backup slots full for %s\n", path);
+		return;
+	}
+	fprintf(stderr, "discui: keeping %s as %s\n", path, dst);
+	if (rename(path, dst))
+		perror(dst);
 }
 
 static void load(void)
 {
-	char path[256], bad[264];
+	char path[256], tag[32];
 	struct sor_store_parse_stats st = { 0 };
 	const struct sor_hist_entry *h;
 	int rc;
@@ -68,13 +93,22 @@ static void load(void)
 	rc = sor_store_load(store, path, &st);
 	if (rc == -SOR_ERR_NOT_FOUND)
 		return;
+	if (rc == -SOR_ERR_IO || rc == -SOR_ERR_NO_MEMORY) {
+		fprintf(stderr, "discui: could not load %s (%d)\n", path, rc);
+		return;
+	}
+	if (rc == -SOR_ERR_STALE_VERSION) {
+		snprintf(tag, sizeof(tag), "v%u", st.version);
+		backup_aside(path, tag);
+		return;
+	}
 	if (rc || !st.header_found || st.malformed_lines) {
-		snprintf(bad, sizeof(bad), "%s.bad", path);
-		fprintf(stderr, "discui: damaged sorane.state, kept as %s\n", bad);
-		if (rename(path, bad))
-			perror(bad);
-		if (!rc && st.loaded_records)
-			sor_store_save(store, path);
+		backup_aside(path, "bad");
+		if (!rc && st.loaded_records) {
+			int wrc = sor_store_save(store, path);
+			if (wrc)
+				fprintf(stderr, "discui: could not rewrite %s (%d)\n", path, wrc);
+		}
 	}
 	if (sor_store_hist_recent(store, &h, 1))
 		last_stamp = h->last_played;

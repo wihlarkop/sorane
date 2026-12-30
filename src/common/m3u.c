@@ -1,9 +1,11 @@
 #include <disc/charset.h>
+#include <disc/fs.h>
 #include <disc/m3u.h>
 #include <disc/mpddb.h>
 #include <disc/strpool.h>
 #include <disc/text.h>
 
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,13 +50,23 @@ static void fold_n(char *out, size_t len, const char *s, size_t n)
 	char tmp[FOLD_LEN];
 	size_t i;
 
-	if (n >= sizeof(tmp))
+	if (n >= sizeof(tmp)) {
 		n = sizeof(tmp) - 1;
+		while (n && ((unsigned char)s[n] & 0xC0) == 0x80)
+			n--;
+	}
 	memcpy(tmp, s, n);
 	tmp[n] = 0;
 	if (fold_key(out, len, tmp))
 		return;
-	for (i = 0; i < n && i + 1 < len; i++)
+	if (!len)
+		return;
+	if (n >= len) {
+		n = len - 1;
+		while (n && ((unsigned char)tmp[n] & 0xC0) == 0x80)
+			n--;
+	}
+	for (i = 0; i < n; i++)
 		out[i] = tmp[i] >= 'A' && tmp[i] <= 'Z' ? tmp[i] + 32 : tmp[i];
 	out[i] = 0;
 }
@@ -716,50 +728,80 @@ static bool write_all(FILE *f, char *const *uris, int n)
 	return ok;
 }
 
+static bool copy_existing(FILE *dst, const char *path)
+{
+	FILE *src = fopen(path, "rb");
+	char buf[4096];
+	size_t r;
+	int last = '\n';
+	bool ok = true;
+
+	if (!src)
+		return errno == ENOENT;
+	while ((r = fread(buf, 1, sizeof(buf), src)) > 0) {
+		if (fwrite(buf, 1, r, dst) != r) {
+			ok = false;
+			break;
+		}
+		last = (unsigned char)buf[r - 1];
+	}
+	if (ferror(src))
+		ok = false;
+	fclose(src);
+	if (ok && last != '\n' && fputc('\n', dst) == EOF)
+		ok = false;
+	return ok;
+}
+
 bool m3u_write(const char *dir, const char *name, char *const *uris, int n, enum m3u_mode mode)
 {
 	char path[PATH_LEN], tmp[PATH_LEN + 8], *buf;
 	bool append = mode == M3U_APPEND, ok;
+	int npath;
 	FILE *f;
 
 	if (!name[0] || strpbrk(name, "/\r\n"))
 		return false;
-	snprintf(path, sizeof(path), "%s/%s.m3u", dir, name);
-	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	if (!(f = fopen(append ? path : tmp, append ? "a" : "w")))
+	npath = snprintf(path, sizeof(path), "%s/%s.m3u", dir, name);
+	if (npath < 0 || (size_t)npath >= sizeof(path) ||
+	    snprintf(tmp, sizeof(tmp), "%s.new", path) >= (int)sizeof(tmp))
+		return false;
+	if (!(f = fopen(tmp, "w")))
 		return false;
 	if ((buf = malloc(WRITE_BUF)))
 		setvbuf(f, buf, _IOFBF, WRITE_BUF);
-	ok = write_all(f, uris, n);
+	ok = (!append || copy_existing(f, path)) && write_all(f, uris, n);
 	if (fflush(f) || fsync(fileno(f)))
 		ok = false;
 	if (fclose(f))
 		ok = false;
 	free(buf);
-	if (append)
-		return ok;
 	if (ok && mode == M3U_CREATE)
 		ok = !link(tmp, path);
 	else if (ok)
 		ok = !rename(tmp, path);
 	if (mode == M3U_CREATE || !ok)
 		unlink(tmp);
+	if (ok)
+		disc_sync_dir(dir);
 	return ok;
 }
 
 int m3u_read_entries(const char *path, struct m3u_result *out)
 {
 	FILE *f = fopen(path, "r");
-	char line[PATH_LEN];
+	char *line = NULL;
+	size_t cap = 0;
 
 	memset(out, 0, sizeof(*out));
 	if (!f)
 		return -1;
-	while (fgets(line, sizeof(line), f)) {
+	while (getline(&line, &cap, f) >= 0) {
 		line[strcspn(line, "\r\n")] = 0;
 		if (line[0] && line[0] != '#' && !m3u_result_add(out, line))
 			out->missing++;
 	}
+	free(line);
 	fclose(f);
 	return out->n;
 }

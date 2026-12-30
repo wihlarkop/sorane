@@ -1,3 +1,4 @@
+#include <disc/fs.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
 
@@ -176,7 +177,8 @@ static int load_value(int i, const char *val)
 
 int settings_load(const char *path)
 {
-	char line[1024];
+	char *line = NULL;
+	size_t cap = 0;
 	FILE *f;
 	int bad = 0;
 
@@ -184,7 +186,7 @@ int settings_load(const char *path)
 	f = fopen(path, "r");
 	if (!f)
 		return errno == ENOENT ? 0 : -1;
-	while (fgets(line, sizeof(line), f)) {
+	while (getline(&line, &cap, f) >= 0) {
 		line[strcspn(line, "\r\n")] = 0;
 		char *eq = strchr(line, '=');
 		if (!line[0] || line[0] == '#' || !eq)
@@ -197,40 +199,44 @@ int settings_load(const char *path)
 		int i = set_index(line);
 		if (i < 0) {
 			*eq = '=';
-			char **p = realloc(extra, (n_extra + 1) * sizeof(char *));
+			char *dup = strdup(line);
+			char **p = dup ? realloc(extra, (size_t)(n_extra + 1) * sizeof(char *)) : NULL;
 			if (p) {
 				extra = p;
-				extra[n_extra++] = strdup(line);
+				extra[n_extra++] = dup;
+			} else {
+				free(dup);
 			}
 			continue;
 		}
 		bad += load_value(i, eq + 1);
 	}
+	free(line);
 	fclose(f);
 	return bad;
 }
 
 int settings_save(const char *path)
 {
-	char tmp[512];
+	size_t len = strlen(path) + 5;
+	char *tmp = malloc(len);
 	FILE *f;
 	int fd;
 	bool ok;
 
 	ensure();
-	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	if (fd < 0)
+	if (!tmp)
 		return -1;
-	if (fchmod(fd, 0600)) {
-		close(fd);
-		unlink(tmp);
+	snprintf(tmp, len, "%s.new", path);
+	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) {
+		free(tmp);
 		return -1;
 	}
-	f = fdopen(fd, "w");
-	if (!f) {
+	if (fchmod(fd, 0600) || !(f = fdopen(fd, "w"))) {
 		close(fd);
 		unlink(tmp);
+		free(tmp);
 		return -1;
 	}
 	ok = true;
@@ -238,17 +244,11 @@ int settings_save(const char *path)
 		if (vals[i] && fprintf(f, "%s=%s\n", set_defs[i].key, vals[i]) < 0)
 			ok = false;
 	for (int i = 0; i < n_extra; i++)
-		if (fprintf(f, "%s\n", extra[i]) < 0)
+		if (extra[i] && fprintf(f, "%s\n", extra[i]) < 0)
 			ok = false;
-	if (fflush(f) || fsync(fileno(f)))
-		ok = false;
-	if (fclose(f))
-		ok = false;
-	if (!ok || rename(tmp, path)) {
-		unlink(tmp);
-		return -1;
-	}
-	return 0;
+	ok = disc_finish_atomic(f, tmp, path, ok);
+	free(tmp);
+	return ok ? 0 : -1;
 }
 
 const char *set_get(const char *key)
