@@ -278,9 +278,9 @@ static void update(uint32_t evs, void *ctx)
 	opensky_sky_player_progress(n->sky, n->scrubbing ? n->target : mpd_elapsed_now(),
 		app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms);
 	n->mode = set_get_enum("ui.cover_mode");
-	int size = n->mode == 3 ? 80 : 176;
+	int size = n->mode == 3 ? 80 : 180;
 	lv_obj_set_size(n->cover, size, size);
-	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 48 + (176 - size) / 2);
+	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 52 + (180 - size) / 2);
 	lv_obj_set_size(n->frame, size, size);
 	lv_obj_center(n->frame);
 	lv_obj_set_hidden(n->cover, n->mode == 0);
@@ -325,20 +325,28 @@ static void deleted(lv_event_t *e)
 lv_obj_t *opensky_np_create(void)
 {
 	struct sky_np *n = calloc(1, sizeof(*n));
-	lv_obj_t *b;
+	lv_obj_t *b, *halo;
 
 	n->scr = ui_screen("", NULL);
 	n->sky = opensky_sky_player_create(n->scr);
 	wings_create(n);
+	halo = lv_obj_create(n->scr);
+	lv_obj_remove_style_all(halo);
+	lv_obj_set_size(halo, 196, 196);
+	lv_obj_align(halo, LV_ALIGN_TOP_MID, 0, 44);
+	lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_color(halo, ui_color_sky_frame(), 0);
+	lv_obj_set_style_bg_opa(halo, LV_OPA_30, 0);
+	lv_obj_set_clickable(halo, false);
 	n->disc = lv_image_create(n->scr);
 	lv_image_set_src(n->disc, vinyl_disc());
-	lv_image_set_scale(n->disc, 256 * 176 / vinyl_disc()->header.w);
-	lv_obj_align(n->disc, LV_ALIGN_TOP_MID, 0, 48);
+	lv_image_set_scale(n->disc, 256 * 180 / vinyl_disc()->header.w);
+	lv_obj_align(n->disc, LV_ALIGN_TOP_MID, 0, 52);
 	lv_obj_set_clickable(n->disc, false);
 	n->cover = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->cover);
-	lv_obj_set_size(n->cover, 176, 176);
-	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 48);
+	lv_obj_set_size(n->cover, 180, 180);
+	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 52);
 	lv_obj_set_style_radius(n->cover, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_style_clip_corner(n->cover, true, 0);
 	lv_obj_set_style_bg_color(n->cover, ui_color_surface(), 0);
@@ -354,7 +362,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_center(n->note);
 	n->frame = lv_obj_create(n->cover);
 	lv_obj_remove_style_all(n->frame);
-	lv_obj_set_size(n->frame, 176, 176);
+	lv_obj_set_size(n->frame, 180, 180);
 	lv_obj_center(n->frame);
 	lv_obj_set_style_radius(n->frame, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_style_border_color(n->frame, ui_color_sky_frame(), 0);
