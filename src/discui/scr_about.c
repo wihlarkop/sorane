@@ -169,14 +169,41 @@ static void bullet(lv_obj_t *box, const char *text)
 	lv_obj_set_flex_grow(wrapped(row, app.font.s, ui_color_text(), text), 1);
 }
 
+static void style_glass_card(lv_obj_t *o, int radius)
+{
+	bool dark = ui_theme_is_dark();
+
+	lv_obj_set_style_bg_color(o, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(o, dark ? 34 : LV_OPA_70, 0);
+	lv_obj_set_style_radius(o, radius, 0);
+	lv_obj_set_style_border_width(o, 1, 0);
+	lv_obj_set_style_border_color(o, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(o, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(o, 0, 0);
+}
+
 static lv_obj_t *changelog_create(void *arg)
 {
 	bool offered = arg && !strcmp(arg, "update");
-	lv_obj_t *scr = ui_screen(tr(offered ? "What's new" : "Changelog"), NULL), *box = ui_text_box(scr), *l;
+	bool sky = ui_theme_is_opensky();
+	lv_obj_t *scr = ui_screen(tr(offered ? "What's new" : "Changelog"), NULL), *box, *l;
 	FILE *f = fopen(offered ? disc_run_path("ota.changelog.md") : disc_share_path("CHANGELOG.md"), "r");
 	struct md_block *v = NULL;
 	int n = 0;
 
+	if (sky) {
+		box = lv_obj_create(scr);
+		lv_obj_remove_style_all(box);
+		lv_obj_set_size(box, 252, 240);
+		lv_obj_align(box, LV_ALIGN_TOP_MID, 0, 64);
+		style_glass_card(box, 22);
+		lv_obj_set_style_pad_hor(box, 14, 0);
+		lv_obj_set_style_pad_ver(box, 12, 0);
+		lv_obj_set_scroll_dir(box, LV_DIR_VER);
+		lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+	} else {
+		box = ui_text_box(scr);
+	}
 	if (f) {
 		n = md_read(f, &v);
 		fclose(f);
@@ -187,8 +214,8 @@ static lv_obj_t *changelog_create(void *arg)
 		switch (v[i].kind) {
 		case MD_HEADING:
 			if (v[i].level <= 2) {
-				l = wrapped(box, app.font.l, ui_color_text(), v[i].text);
-				lv_obj_set_style_pad_top(l, i ? 18 : 0, 0);
+				l = wrapped(box, sky ? app.font.m : app.font.l, ui_color_text(), v[i].text);
+				lv_obj_set_style_pad_top(l, i ? (sky ? 12 : 18) : 0, 0);
 			} else {
 				lv_obj_set_style_pad_top(wrapped(box, app.font.s, app.accent, v[i].text), 4, 0);
 			}
@@ -212,6 +239,40 @@ void about_qr(void)
 {
 	lv_obj_t *root = ui_modal(NULL, NULL), *qr, *l;
 
+	if (ui_theme_is_opensky()) {
+		lv_obj_t *card = lv_obj_create(root), *pill = lv_obj_create(root);
+
+		lv_obj_remove_style_all(card);
+		lv_obj_set_size(card, 198, 198);
+		lv_obj_align(card, LV_ALIGN_CENTER, 0, -22);
+		lv_obj_set_style_radius(card, 20, 0);
+		lv_obj_set_style_bg_color(card, lv_color_white(), 0);
+		lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+		lv_obj_set_style_border_width(card, 1, 0);
+		lv_obj_set_style_border_color(card, ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_border(), 0);
+		lv_obj_set_style_border_opa(card, ui_theme_is_dark() ? LV_OPA_30 : LV_OPA_50, 0);
+		lv_obj_set_scrollable(card, false);
+		lv_obj_set_clickable(card, false);
+
+		qr = lv_qrcode_create(card);
+		lv_qrcode_set_size(qr, 168);
+		lv_qrcode_set_dark_color(qr, lv_color_black());
+		lv_qrcode_set_light_color(qr, lv_color_white());
+		lv_qrcode_set_quiet_zone(qr, true);
+		lv_qrcode_update(qr, "https://" DISCFW_REPO, strlen("https://" DISCFW_REPO));
+		lv_obj_center(qr);
+
+		lv_obj_remove_style_all(pill);
+		lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+		style_glass_card(pill, LV_RADIUS_CIRCLE);
+		lv_obj_set_style_pad_hor(pill, 14, 0);
+		lv_obj_set_style_pad_ver(pill, 6, 0);
+		lv_obj_align(pill, LV_ALIGN_CENTER, 0, 102);
+		lv_obj_set_clickable(pill, false);
+		l = ui_label(pill, app.font.s, DISCFW_REPO);
+		lv_obj_set_style_text_color(l, ui_color_text(), 0);
+		return;
+	}
 	qr = lv_qrcode_create(root);
 	lv_qrcode_set_size(qr, 180);
 	lv_qrcode_set_dark_color(qr, lv_color_black());
