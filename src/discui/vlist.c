@@ -3,20 +3,19 @@
 
 #include <disc/settings.h>
 #include <disc/text.h>
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define POOL 12
-#define STRIP_W 32
-#define STRIP_H 172
-#define STRIP_RIGHT 150
+#define COL_W 220
+#define STRIP_W 30
+#define STRIP_H 160
+#define STRIP_RIGHT 154
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24
 #define TAIL_PAD 96
-#define MIN_TEXT_W 44
-#define FADE_TEXT_W 64
-#define EDGE_FADE_PX 14
+#define EDGE_FADE_PX 10
+#define BOT_LIMIT (SCR_H - 30)
 
 struct vl;
 
@@ -284,22 +283,15 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 		drag_restore(r);
 }
 
-static int half_width_at(int screen_y)
-{
-	int dy = screen_y - SCR_R;
-	if (dy <= -SCR_R || dy >= SCR_R)
-		return 0;
-	return (int)sqrtf((float)(SCR_R * SCR_R - dy * dy));
-}
-
 static void layout(struct vl *vl, bool force)
 {
-	lv_area_t c, sa = { 0 };
-	int sy = lv_obj_get_scroll_y(vl->scroller), h, first;
+	lv_area_t c;
+	int sy = lv_obj_get_scroll_y(vl->scroller), h, cw, w, x0, bot_lim, first;
 	bool has_strip = vl->n_letters > 1 && !lv_obj_is_hidden(vl->strip);
 
 	lv_obj_get_coords(vl->scroller, &c);
 	h = lv_area_get_height(&c);
+	cw = lv_area_get_width(&c);
 	if (has_strip) {
 		int strip_x = SCR_R + STRIP_RIGHT - STRIP_W - c.x1;
 		int strip_y = SCR_R - STRIP_H / 2 - c.y1;
@@ -307,9 +299,15 @@ static void layout(struct vl *vl, bool force)
 			lv_obj_set_pos(vl->strip, strip_x, strip_y);
 		else
 			lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
-		lv_obj_update_layout(vl->strip);
-		lv_obj_get_coords(vl->strip, &sa);
 	}
+	w = cw - 12 < COL_W ? cw - 12 : COL_W;
+	x0 = SCR_R - w / 2 - c.x1;
+	if (x0 < 6)
+		x0 = 6;
+	if (x0 + w > cw - 6)
+		x0 = cw - w - 6;
+	bot_lim = c.y2 < BOT_LIMIT ? c.y2 : BOT_LIMIT;
+
 	first = sy / ROW_PITCH;
 	if (first < 0)
 		first = 0;
@@ -323,50 +321,18 @@ static void layout(struct vl *vl, bool force)
 		int y = idx * ROW_PITCH;
 		int top = c.y1 + y - sy + 2;
 		int bot = top + ROW_PITCH - 4;
-		if (bot > c.y2 || top < c.y1 - EDGE_FADE_PX) {
+		if (bot >= bot_lim || top <= c.y1 - EDGE_FADE_PX) {
 			lv_obj_set_hidden(r->obj, true);
 			continue;
 		}
-		int hw_top = half_width_at(top) - 10;
-		int hw_bot = half_width_at(bot) - 10;
-		int hw = hw_top < hw_bot ? hw_top : hw_bot;
-		int x0 = SCR_R - hw - c.x1, x1 = SCR_R + hw - c.x1;
-		if (x0 < 6)
-			x0 = 6;
-		if (has_strip && bot > sa.y1 && top < sa.y2) {
-			if (x1 > sa.x1 - 6 - c.x1)
-				x1 = sa.x1 - 6 - c.x1;
-		} else if (x1 > lv_area_get_width(&c) - 6) {
-			x1 = lv_area_get_width(&c) - 6;
-		}
-		int w = x1 - x0;
-		if (w < 20) {
-			lv_obj_set_hidden(r->obj, true);
-			continue;
-		}
-		lv_obj_set_pos(r->obj, x0, y + 2);
-		lv_obj_set_width(r->obj, w);
-		lv_obj_set_hidden(r->obj, false);
-		if (force || r->idx != idx)
-			render(vl, r, idx, w);
-		else if (r->width != w)
-			fit(r, w);
-
-		int text_w = w - r->left - r->right_w - 10;
 		int opa = LV_OPA_COVER;
-		if (text_w < MIN_TEXT_W) {
-			lv_obj_set_hidden(r->obj, true);
-			continue;
-		}
-		if (text_w < FADE_TEXT_W)
-			opa = (text_w - MIN_TEXT_W) * LV_OPA_COVER / (FADE_TEXT_W - MIN_TEXT_W);
 		if (top < c.y1) {
 			int top_opa = (top - (c.y1 - EDGE_FADE_PX)) * LV_OPA_COVER / EDGE_FADE_PX;
 			if (top_opa < opa)
 				opa = top_opa;
 		}
-		if (bot > c.y2 - EDGE_FADE_PX) {
-			int bot_opa = (c.y2 - bot) * LV_OPA_COVER / EDGE_FADE_PX;
+		if (bot > bot_lim - EDGE_FADE_PX) {
+			int bot_opa = (bot_lim - bot) * LV_OPA_COVER / EDGE_FADE_PX;
 			if (bot_opa < opa)
 				opa = bot_opa;
 		}
@@ -374,7 +340,14 @@ static void layout(struct vl *vl, bool force)
 			lv_obj_set_hidden(r->obj, true);
 			continue;
 		}
+		lv_obj_set_pos(r->obj, x0, y + 2);
+		lv_obj_set_width(r->obj, w);
 		lv_obj_set_style_opa(r->obj, opa, 0);
+		lv_obj_set_hidden(r->obj, false);
+		if (force || r->idx != idx)
+			render(vl, r, idx, w);
+		else if (r->width != w)
+			fit(r, w);
 	}
 }
 
