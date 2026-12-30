@@ -79,9 +79,25 @@ jobs:
         working-directory: flasher-app
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends cargo-1.97 && echo /usr/lib/rust-1.97/bin >> "$GITHUB_PATH"
-      - run: cargo build --release --locked -p discfw-flasher --no-default-features
-      - uses: actions/upload-artifact@v7
+        with:
+          fetch-depth: 0
+      - id: changes
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "${{ github.event.before }}" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "${{ github.event.before }}" "${{ github.sha }}" -- flasher-app; then
+            echo "No changes in flasher-app/; skipping flasher-check."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends cargo-1.97 && echo /usr/lib/rust-1.97/bin >> "$GITHUB_PATH"
+      - if: steps.changes.outputs.run == 'true'
+        run: cargo build --release --locked -p discfw-flasher --no-default-features
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: flasher-check
           path: flasher-app/target/release/discfw-flasher
