@@ -14,6 +14,11 @@
 #define COL_W 62
 #define STRIP_Y 150
 #define STRIP_H 142
+#define SKY_COL_W 56
+#define SKY_F_COL_W 50
+#define SKY_STRIP_Y 132
+#define SKY_STRIP_H 158
+#define SKY_BAR_H 66
 #define BAND_STEP 0.5
 #define PRE_STEP 0.5
 #define GAIN_MAX 24.0
@@ -38,9 +43,36 @@ struct earg {
 };
 
 struct curve {
-	lv_obj_t *chart;
+	lv_obj_t *card, *chart;
 	lv_chart_series_t *tot, *par;
 };
+
+static void sky_style_glass(lv_obj_t *obj, int radius, lv_opa_t light_opa, lv_opa_t dark_opa, lv_opa_t light_bopa, lv_opa_t dark_bopa)
+{
+	bool dark = ui_theme_is_dark();
+
+	lv_obj_set_style_radius(obj, radius, 0);
+	lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(obj, dark ? dark_opa : light_opa, 0);
+	lv_obj_set_style_border_width(obj, 1, 0);
+	lv_obj_set_style_border_color(obj, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(obj, dark ? dark_bopa : light_bopa, 0);
+	lv_obj_set_style_shadow_width(obj, 0, 0);
+}
+
+static void sky_style_pill_btn(lv_obj_t *b)
+{
+	lv_obj_t *l = lv_obj_get_child(b, 0);
+
+	sky_style_glass(b, LV_RADIUS_CIRCLE, LV_OPA_80, 34, LV_OPA_50, LV_OPA_20);
+	lv_obj_set_style_bg_color(b, app.accent, LV_STATE_PRESSED);
+	lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+	lv_obj_set_style_border_opa(b, LV_OPA_TRANSP, LV_STATE_PRESSED);
+	if (l) {
+		lv_obj_set_style_text_color(l, ui_color_text(), 0);
+		lv_obj_set_style_text_color(l, ui_color_on_accent(), LV_STATE_PRESSED);
+	}
+}
 
 static void commit(struct eqed *ed)
 {
@@ -136,14 +168,37 @@ static double round1(double v)
 
 static void curve_new(lv_obj_t *scr, struct curve *c)
 {
-	lv_obj_t *ch = lv_chart_create(scr);
+	lv_obj_t *parent = scr, *ch;
+	bool sky = ui_theme_is_opensky();
+	bool dark = ui_theme_is_dark();
 
-	lv_obj_set_size(ch, 250, 80);
-	lv_obj_align(ch, LV_ALIGN_TOP_MID, 0, CONTENT_Y);
+	c->card = NULL;
+	if (sky) {
+		c->card = lv_obj_create(scr);
+		lv_obj_remove_style_all(c->card);
+		lv_obj_set_size(c->card, 236, 72);
+		lv_obj_align(c->card, LV_ALIGN_TOP_MID, 0, 56);
+		lv_obj_set_scrollable(c->card, false);
+		lv_obj_set_clickable(c->card, false);
+		sky_style_glass(c->card, 16, LV_OPA_70, 34, LV_OPA_50, LV_OPA_20);
+		parent = c->card;
+	}
+	ch = lv_chart_create(parent);
+	if (sky) {
+		lv_obj_set_size(ch, 216, 60);
+		lv_obj_center(ch);
+		lv_obj_set_style_pad_ver(ch, 5, 0);
+		lv_obj_set_style_pad_hor(ch, 0, 0);
+		lv_obj_set_style_line_color(ch, dark ? ui_color_sky_frame() : ui_color_border(), LV_PART_MAIN);
+		lv_obj_set_style_line_opa(ch, LV_OPA_30, LV_PART_MAIN);
+	} else {
+		lv_obj_set_size(ch, 250, 80);
+		lv_obj_align(ch, LV_ALIGN_TOP_MID, 0, CONTENT_Y);
+		lv_obj_set_style_pad_all(ch, 0, 0);
+		lv_obj_set_style_line_color(ch, ui_color_border(), LV_PART_MAIN);
+	}
 	lv_obj_set_style_bg_opa(ch, LV_OPA_TRANSP, 0);
 	lv_obj_set_style_border_width(ch, 0, 0);
-	lv_obj_set_style_pad_all(ch, 0, 0);
-	lv_obj_set_style_line_color(ch, ui_color_border(), LV_PART_MAIN);
 	lv_obj_set_style_line_width(ch, 2, LV_PART_ITEMS);
 	lv_obj_set_style_width(ch, 0, LV_PART_INDICATOR);
 	lv_obj_set_style_height(ch, 0, LV_PART_INDICATOR);
@@ -153,7 +208,8 @@ static void curve_new(lv_obj_t *scr, struct curve *c)
 	lv_chart_set_axis_range(ch, LV_CHART_AXIS_PRIMARY_Y, -CURVE_DB * 10, CURVE_DB * 10);
 	lv_chart_set_div_line_count(ch, 3, 0);
 	c->chart = ch;
-	c->par = lv_chart_add_series(ch, ui_color_faint(), LV_CHART_AXIS_PRIMARY_Y);
+	c->par = lv_chart_add_series(ch, sky ? (dark ? lv_color_hex(0x6C98B5) : lv_color_hex(0x7DA6BF)) : ui_color_faint(),
+				     LV_CHART_AXIS_PRIMARY_Y);
 	c->tot = lv_chart_add_series(ch, app.accent, LV_CHART_AXIS_PRIMARY_Y);
 }
 
@@ -177,15 +233,16 @@ static void curve_update(struct curve *c, const struct eq_preset *p)
 static lv_obj_t *strip_new(lv_obj_t *scr)
 {
 	lv_obj_t *s = lv_obj_create(scr);
+	bool sky = ui_theme_is_opensky();
 
 	lv_obj_remove_style_all(s);
-	lv_obj_set_size(s, SCR_W, STRIP_H);
-	lv_obj_set_pos(s, 0, STRIP_Y);
+	lv_obj_set_size(s, SCR_W, sky ? SKY_STRIP_H : STRIP_H);
+	lv_obj_set_pos(s, 0, sky ? SKY_STRIP_Y : STRIP_Y);
 	lv_obj_set_flex_flow(s, LV_FLEX_FLOW_ROW);
 	lv_obj_set_scroll_dir(s, LV_DIR_HOR);
 	lv_obj_set_scrollbar_mode(s, LV_SCROLLBAR_MODE_OFF);
-	lv_obj_set_style_pad_hor(s, 40, 0);
-	lv_obj_set_style_pad_column(s, 4, 0);
+	lv_obj_set_style_pad_hor(s, sky ? 60 : 40, 0);
+	lv_obj_set_style_pad_column(s, sky ? 6 : 4, 0);
 	return s;
 }
 
@@ -203,9 +260,223 @@ static void attach(lv_obj_t *scr, void *view)
 	lv_obj_add_event_cb(scr, on_delete, LV_EVENT_DELETE, view);
 }
 
+typedef void (*sky_slide_cb)(lv_obj_t *col, int steps, void *ctx);
+
+struct sky_col {
+	lv_obj_t *col, *val, *plus, *slider, *zero, *fill, *minus, *cap;
+	int min, max, repeats;
+	ui_spin_cb spin_cb;
+	sky_slide_cb slide_cb;
+	void *ctx;
+};
+
+static void sky_col_sync_fill(struct sky_col *s, int steps)
+{
+	int span = s->max - s->min;
+	int val_y, zero_y, top, h;
+
+	if (span <= 0)
+		return;
+	if (steps < s->min)
+		steps = s->min;
+	if (steps > s->max)
+		steps = s->max;
+	val_y = SKY_BAR_H - (steps - s->min) * SKY_BAR_H / span;
+	zero_y = SKY_BAR_H - (0 - s->min) * SKY_BAR_H / span;
+	if (steps == 0) {
+		top = zero_y - 2;
+		if (top < 0)
+			top = 0;
+		if (top + 4 > SKY_BAR_H)
+			top = SKY_BAR_H - 4;
+		lv_obj_set_pos(s->fill, 6, top);
+		lv_obj_set_size(s->fill, 12, 4);
+		lv_obj_set_style_radius(s->fill, 2, 0);
+		lv_obj_set_style_bg_color(s->fill, ui_color_text(), 0);
+		lv_obj_set_style_bg_opa(s->fill, LV_OPA_40, 0);
+	} else {
+		if (steps > 0) {
+			top = val_y;
+			h = zero_y - val_y;
+			if (h < 6) {
+				h = 6;
+				top = zero_y - h;
+			}
+		} else {
+			top = zero_y;
+			h = val_y - zero_y;
+			if (h < 6)
+				h = 6;
+		}
+		if (top < 0)
+			top = 0;
+		if (top + h > SKY_BAR_H)
+			h = SKY_BAR_H - top;
+		lv_obj_set_pos(s->fill, 3, top);
+		lv_obj_set_size(s->fill, 18, h);
+		lv_obj_set_style_radius(s->fill, 5, 0);
+		lv_obj_set_style_bg_color(s->fill, app.accent, 0);
+		lv_obj_set_style_bg_opa(s->fill, LV_OPA_COVER, 0);
+	}
+}
+
+static void sky_col_btn(lv_event_t *e)
+{
+	lv_obj_t *b = lv_event_get_target_obj(e);
+	struct sky_col *s = lv_event_get_user_data(e);
+	int dir = (int)(intptr_t)lv_obj_get_user_data(b);
+
+	switch (lv_event_get_code(e)) {
+	case LV_EVENT_PRESSED:
+		s->repeats = 0;
+		break;
+	case LV_EVENT_LONG_PRESSED_REPEAT:
+		s->repeats++;
+		s->spin_cb(s->col, dir * (s->repeats > 30 ? 10 : s->repeats > 10 ? 5 : 1), s->ctx);
+		break;
+	case LV_EVENT_SHORT_CLICKED:
+		s->spin_cb(s->col, dir, s->ctx);
+		break;
+	default:
+		break;
+	}
+}
+
+static void sky_col_val_tap(lv_event_t *e)
+{
+	struct sky_col *s = lv_event_get_user_data(e);
+
+	s->spin_cb(s->col, 0, s->ctx);
+}
+
+static void sky_col_slider(lv_event_t *e)
+{
+	struct sky_col *s = lv_event_get_user_data(e);
+	int v = (int)lv_slider_get_value(s->slider);
+
+	sky_col_sync_fill(s, v);
+	s->slide_cb(s->col, v, s->ctx);
+}
+
+static void sky_col_free(lv_event_t *e)
+{
+	free(lv_event_get_user_data(e));
+}
+
+static lv_obj_t *sky_step_btn(struct sky_col *s, const char *sym, int dir, int y, int width)
+{
+	lv_obj_t *b = lv_button_create(s->col), *l = lv_label_create(b);
+
+	lv_obj_set_pos(b, (width - 40) / 2, y);
+	lv_obj_set_size(b, 40, 22);
+	lv_obj_set_user_data(b, (void *)(intptr_t)dir);
+	lv_label_set_text(l, sym);
+	lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+	lv_obj_center(l);
+	sky_style_pill_btn(b);
+	lv_obj_add_event_cb(b, sky_col_btn, LV_EVENT_PRESSED, s);
+	lv_obj_add_event_cb(b, sky_col_btn, LV_EVENT_SHORT_CLICKED, s);
+	lv_obj_add_event_cb(b, sky_col_btn, LV_EVENT_LONG_PRESSED_REPEAT, s);
+	return b;
+}
+
+static lv_obj_t *sky_col_create(lv_obj_t *parent, int width, int min, int max, bool tappable, ui_spin_cb spin_cb, sky_slide_cb slide_cb,
+				void *ctx)
+{
+	struct sky_col *s = calloc(1, sizeof(*s));
+	bool dark = ui_theme_is_dark();
+	int zero_y = SKY_BAR_H - (0 - min) * SKY_BAR_H / (max - min);
+
+	s->col = lv_obj_create(parent);
+	s->min = min;
+	s->max = max;
+	s->spin_cb = spin_cb;
+	s->slide_cb = slide_cb;
+	s->ctx = ctx;
+
+	lv_obj_remove_style_all(s->col);
+	lv_obj_set_size(s->col, width, 156);
+	lv_obj_set_scrollable(s->col, false);
+	sky_style_glass(s->col, 16, LV_OPA_50, 24, LV_OPA_40, LV_OPA_20);
+	lv_obj_set_user_data(s->col, s);
+	lv_obj_add_event_cb(s->col, sky_col_free, LV_EVENT_DELETE, s);
+
+	s->val = ui_label(s->col, app.font.s, "");
+	lv_obj_set_pos(s->val, 2, 3);
+	lv_obj_set_size(s->val, width - 4, 18);
+	lv_obj_set_style_text_align(s->val, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(s->val, ui_color_text(), 0);
+	if (tappable) {
+		lv_obj_set_clickable(s->val, true);
+		lv_obj_set_style_text_color(s->val, app.accent, LV_STATE_PRESSED);
+		lv_obj_add_event_cb(s->val, sky_col_val_tap, LV_EVENT_SHORT_CLICKED, s);
+	}
+
+	s->plus = sky_step_btn(s, LV_SYMBOL_PLUS, 1, 22, width);
+
+	s->slider = lv_slider_create(s->col);
+	lv_obj_set_pos(s->slider, (width - 24) / 2, 47);
+	lv_obj_set_size(s->slider, 24, SKY_BAR_H);
+	lv_obj_set_ext_click_area(s->slider, 3);
+	lv_slider_set_range(s->slider, min, max);
+	lv_obj_set_style_radius(s->slider, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+	lv_obj_set_style_pad_all(s->slider, 0, LV_PART_MAIN);
+	lv_obj_set_style_bg_color(s->slider, dark ? ui_color_sky_frame() : ui_color_surface(), LV_PART_MAIN);
+	lv_obj_set_style_bg_opa(s->slider, dark ? 28 : LV_OPA_60, LV_PART_MAIN);
+	lv_obj_set_style_border_width(s->slider, 1, LV_PART_MAIN);
+	lv_obj_set_style_border_color(s->slider, dark ? ui_color_sky_frame() : ui_color_border(), LV_PART_MAIN);
+	lv_obj_set_style_border_opa(s->slider, dark ? LV_OPA_20 : LV_OPA_40, LV_PART_MAIN);
+	lv_obj_set_style_clip_corner(s->slider, true, 0);
+	lv_obj_set_style_bg_opa(s->slider, LV_OPA_TRANSP, LV_PART_INDICATOR);
+	lv_obj_set_style_bg_opa(s->slider, LV_OPA_TRANSP, LV_PART_KNOB);
+	lv_obj_set_style_pad_all(s->slider, 0, LV_PART_KNOB);
+
+	s->zero = lv_obj_create(s->slider);
+	lv_obj_remove_style_all(s->zero);
+	lv_obj_set_pos(s->zero, 0, zero_y);
+	lv_obj_set_size(s->zero, 24, 1);
+	lv_obj_set_style_bg_color(s->zero, ui_color_text(), 0);
+	lv_obj_set_style_bg_opa(s->zero, LV_OPA_30, 0);
+	lv_obj_set_clickable(s->zero, false);
+
+	s->fill = lv_obj_create(s->slider);
+	lv_obj_remove_style_all(s->fill);
+	lv_obj_set_size(s->fill, 24, 6);
+	lv_obj_set_style_radius(s->fill, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_clickable(s->fill, false);
+	lv_obj_add_event_cb(s->slider, sky_col_slider, LV_EVENT_VALUE_CHANGED, s);
+
+	s->minus = sky_step_btn(s, LV_SYMBOL_MINUS, -1, 116, width);
+
+	s->cap = ui_label(s->col, app.font.s, "");
+	lv_obj_set_pos(s->cap, 2, 139);
+	lv_obj_set_size(s->cap, width - 4, 16);
+	lv_obj_set_style_text_align(s->cap, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(s->cap, ui_color_text(), 0);
+	lv_obj_set_style_text_opa(s->cap, LV_OPA_80, 0);
+	lv_obj_set_clickable(s->cap, false);
+	return s->col;
+}
+
+static void sky_col_set(lv_obj_t *col, int steps, const char *value, const char *caption, bool active)
+{
+	struct sky_col *s = lv_obj_get_user_data(col);
+	bool dark = ui_theme_is_dark();
+
+	lv_label_set_text(s->val, value);
+	lv_obj_set_style_text_color(s->val, active ? app.accent : ui_color_text(), 0);
+	lv_label_set_text(s->cap, caption);
+	lv_obj_set_style_border_color(col, active ? app.accent : (dark ? ui_color_sky_frame() : ui_color_border()), 0);
+	lv_obj_set_style_border_opa(col, active ? (dark ? LV_OPA_70 : LV_OPA_60) : (dark ? LV_OPA_20 : LV_OPA_40), 0);
+	if (!lv_obj_has_state(s->slider, LV_STATE_PRESSED))
+		lv_slider_set_value(s->slider, steps, LV_ANIM_OFF);
+	sky_col_sync_fill(s, steps);
+}
+
 struct gview {
 	struct eqed *ed;
 	lv_obj_t *scr, *pre, *band[EQ_BANDS], *param;
+	bool sky;
 	struct curve curve;
 };
 
@@ -214,13 +485,20 @@ static const char *const band_names[EQ_BANDS] = { "31", "63", "125", "250", "500
 static void gview_refresh(struct gview *v)
 {
 	struct eq_preset *p = &v->ed->p;
+	double pre_db = eq_preamp_db(p);
 	char buf[32];
 
-	fmt_db(eq_preamp_db(p), buf, sizeof(buf));
-	ui_spin_set(v->pre, buf, tr(p->auto_preamp ? "Auto" : "Preamp"));
+	fmt_db(pre_db, buf, sizeof(buf));
+	if (v->sky)
+		sky_col_set(v->pre, (int)lround(pre_db / PRE_STEP), buf, tr(p->auto_preamp ? "Auto" : "Preamp"), !p->auto_preamp);
+	else
+		ui_spin_set(v->pre, buf, tr(p->auto_preamp ? "Auto" : "Preamp"));
 	for (int i = 0; i < EQ_BANDS; i++) {
 		fmt_db(p->band[i], buf, sizeof(buf));
-		ui_spin_set(v->band[i], buf, band_names[i]);
+		if (v->sky)
+			sky_col_set(v->band[i], (int)lround(p->band[i] / BAND_STEP), buf, band_names[i], fabs(p->band[i]) >= 0.05);
+		else
+			ui_spin_set(v->band[i], buf, band_names[i]);
 	}
 	lv_label_set_text_fmt(lv_obj_get_child(v->param, 0), tr("Parametric (%d)"), p->nparam);
 	curve_update(&v->curve, p);
@@ -241,6 +519,18 @@ static void pre_spin(lv_obj_t *spin, int steps, void *ctx)
 	gview_refresh(v);
 }
 
+static void pre_slide(lv_obj_t *col, int steps, void *ctx)
+{
+	struct gview *v = ctx;
+	struct eq_preset *p = &v->ed->p;
+
+	(void)col;
+	p->preamp = clamp(round1(steps * PRE_STEP), EQ_PREAMP_MIN, EQ_PREAMP_MAX);
+	p->auto_preamp = false;
+	changed(v->ed);
+	gview_refresh(v);
+}
+
 static void band_spin(lv_obj_t *spin, int steps, void *ctx)
 {
 	struct gview *v = ctx;
@@ -249,6 +539,18 @@ static void band_spin(lv_obj_t *spin, int steps, void *ctx)
 	while (i < EQ_BANDS - 1 && v->band[i] != spin)
 		i++;
 	v->ed->p.band[i] = clamp(round1(v->ed->p.band[i] + steps * BAND_STEP), -EQ_BAND_DB, EQ_BAND_DB);
+	changed(v->ed);
+	gview_refresh(v);
+}
+
+static void band_slide(lv_obj_t *col, int steps, void *ctx)
+{
+	struct gview *v = ctx;
+	int i = 0;
+
+	while (i < EQ_BANDS - 1 && v->band[i] != col)
+		i++;
+	v->ed->p.band[i] = clamp(round1(steps * BAND_STEP), -EQ_BAND_DB, EQ_BAND_DB);
 	changed(v->ed);
 	gview_refresh(v);
 }
@@ -271,16 +573,31 @@ static lv_obj_t *gview_create(void *arg)
 		free(v);
 		return NULL;
 	}
+	v->sky = ui_theme_is_opensky();
 	v->scr = ui_screen(v->ed->name, NULL);
 	attach(v->scr, v);
 	curve_new(v->scr, &v->curve);
 	strip = strip_new(v->scr);
-	v->pre = ui_spin(strip, COL_W, true, pre_spin, v);
-	for (int i = 0; i < EQ_BANDS; i++)
-		v->band[i] = ui_spin(strip, COL_W, false, band_spin, v);
+	if (v->sky) {
+		v->pre = sky_col_create(strip, SKY_COL_W, (int)(EQ_PREAMP_MIN / PRE_STEP), (int)(EQ_PREAMP_MAX / PRE_STEP), true, pre_spin,
+					pre_slide, v);
+		for (int i = 0; i < EQ_BANDS; i++)
+			v->band[i] = sky_col_create(strip, SKY_COL_W, -(int)(EQ_BAND_DB / BAND_STEP), (int)(EQ_BAND_DB / BAND_STEP), false,
+						    band_spin, band_slide, v);
+	} else {
+		v->pre = ui_spin(strip, COL_W, true, pre_spin, v);
+		for (int i = 0; i < EQ_BANDS; i++)
+			v->band[i] = ui_spin(strip, COL_W, false, band_spin, v);
+	}
 	v->param = ui_text_button(v->scr, "", open_param, v);
-	lv_obj_set_size(v->param, 180, 40);
-	lv_obj_align(v->param, LV_ALIGN_TOP_MID, 0, STRIP_Y + STRIP_H + 4);
+	if (v->sky) {
+		lv_obj_set_size(v->param, 176, 38);
+		lv_obj_align(v->param, LV_ALIGN_TOP_MID, 0, SKY_STRIP_Y + SKY_STRIP_H + 4);
+		sky_style_pill_btn(v->param);
+	} else {
+		lv_obj_set_size(v->param, 180, 40);
+		lv_obj_align(v->param, LV_ALIGN_TOP_MID, 0, STRIP_Y + STRIP_H + 4);
+	}
 	if (((const struct earg *)arg)->init)
 		commit(v->ed);
 	gview_refresh(v);
@@ -564,8 +881,18 @@ static lv_obj_t *fview_create(void *arg)
 	attach(v->scr, v);
 	curve_new(v->scr, &v->curve);
 	strip = strip_new(v->scr);
-	for (int i = 0; i < F_N; i++)
-		v->col[i] = ui_spin(strip, COL_W, i == F_TYPE || i == F_ON, fview_spin, v);
+	if (ui_theme_is_opensky()) {
+		lv_obj_set_style_pad_hor(strip, 47, 0);
+		lv_obj_set_style_pad_column(strip, 4, 0);
+	}
+	for (int i = 0; i < F_N; i++) {
+		v->col[i] = ui_spin(strip, ui_theme_is_opensky() ? SKY_F_COL_W : COL_W, i == F_TYPE || i == F_ON, fview_spin, v);
+		if (ui_theme_is_opensky()) {
+			sky_style_glass(v->col[i], 14, LV_OPA_40, 24, LV_OPA_30, LV_OPA_20);
+			lv_obj_set_style_pad_ver(v->col[i], 6, 0);
+			lv_obj_set_style_pad_hor(v->col[i], 2, 0);
+		}
+	}
 	fview_refresh(v);
 	return v->scr;
 }

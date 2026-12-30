@@ -168,6 +168,17 @@ static void outs_row(void *ctx, int idx, struct vrow *r)
 		r->icon = LV_SYMBOL_RIGHT;
 		break;
 	}
+	if (ui_theme_is_opensky()) {
+		if (r->active) {
+			if (!r->icon)
+				r->icon = LV_SYMBOL_OK;
+			r->icon_tint = true;
+			r->icon_color = app.accent;
+		} else if (o->rows[idx] == O_PRESETS) {
+			r->icon_tint = true;
+			r->icon_color = app.accent;
+		}
+	}
 }
 
 static void load_presets(struct outs *o)
@@ -252,6 +263,64 @@ static void outs_click(void *ctx, int idx)
 	}
 }
 
+static void eq_list_style_rows(lv_obj_t *list)
+{
+	int n, first;
+	bool dark;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = vlist_count(list);
+	first = vlist_first(list);
+	dark = ui_theme_is_dark();
+	for (int i = first; i < n && i < first + 12; i++) {
+		lv_obj_t *obj = vlist_row_obj(list, i);
+		struct vrow r;
+
+		if (!obj)
+			continue;
+		vlist_get_row(list, i, &r);
+		if (r.header) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 24 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 0, 0);
+		} else if (r.active) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 52 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, app.accent, 0);
+			lv_obj_set_style_border_opa(obj, dark ? LV_OPA_80 : LV_OPA_60, 0);
+		} else if (dark && (r.icon || r.text[0] || r.sub[0] || r.right[0] || r.swatch)) {
+			lv_obj_set_style_bg_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_bg_opa(obj, 34, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_border_opa(obj, LV_OPA_20, 0);
+		}
+	}
+}
+
+static void eq_list_scroll(lv_event_t *e)
+{
+	eq_list_style_rows(lv_event_get_user_data(e));
+}
+
+static void eq_list_attach_opensky(lv_obj_t *list)
+{
+	uint32_t n;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = lv_obj_get_child_count(list);
+	for (uint32_t i = 0; i < n; i++) {
+		lv_obj_t *c = lv_obj_get_child(list, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			lv_obj_add_event_cb(c, eq_list_scroll, LV_EVENT_SCROLL, list);
+			break;
+		}
+	}
+}
+
 static const struct vlist_ops outs_ops = { .count = outs_count, .row = outs_row, .click = outs_click };
 
 static void outs_refresh(uint32_t evs, void *ctx)
@@ -261,6 +330,7 @@ static void outs_refresh(uint32_t evs, void *ctx)
 	(void)evs;
 	build(o);
 	vlist_reload(o->list);
+	eq_list_style_rows(o->list);
 }
 
 static void outs_delete(lv_event_t *e)
@@ -280,8 +350,10 @@ static lv_obj_t *outs_create(void *arg)
 	o->list = vlist_create(o->scr, &outs_ops, o);
 	lv_obj_set_size(o->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(o->list, 0, CONTENT_Y);
+	eq_list_attach_opensky(o->list);
 	build(o);
 	vlist_reload(o->list);
+	eq_list_style_rows(o->list);
 	app_listen(o->scr, EV_SETTINGS | EV_EQ | EV_SYS | EV_MOUNT | EV_VOLUME, outs_refresh, o);
 	lv_obj_add_event_cb(o->scr, outs_delete, LV_EVENT_DELETE, o);
 	return o->scr;
@@ -307,7 +379,23 @@ struct plist {
 	} rows[512];
 	int nrows;
 	char sel[EQ_ID_MAX];
+	char active_id[EQ_ID_MAX];
 };
+
+static void active_preset_id(char *out, size_t len)
+{
+	const char *act = active_output();
+	struct btstatus bt;
+	char key[16];
+
+	if (!strcmp(act, "bt")) {
+		bt_status(&bt);
+		snprintf(out, len, "%s", bt.set ? bt.dev : set_get("eq.bt"));
+	} else {
+		snprintf(key, sizeof(key), "eq.%s", act);
+		snprintf(out, len, "%s", set_get(key));
+	}
+}
 
 static void plist_add(struct plist *p, enum prow kind, int entry)
 {
@@ -323,6 +411,7 @@ static void plist_build(struct plist *p)
 
 	free(p->v);
 	p->n = eq_store_list(&p->v);
+	active_preset_id(p->active_id, sizeof(p->active_id));
 	p->nrows = 0;
 	plist_add(p, P_HEADER_MY, -1);
 	for (int i = 0; i < p->n; i++)
@@ -378,6 +467,18 @@ static void plist_row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->text, sizeof(r->text), "%s", tr("Copy AutoEQ \"ParametricEQ.txt\" files to the EQ folder on the card"));
 		r->dim = true;
 		break;
+	}
+	if (ui_theme_is_opensky()) {
+		if ((p->rows[idx].kind == P_MY || p->rows[idx].kind == P_SD) && p->active_id[0] &&
+		    !strcmp(p->v[e].id, p->active_id)) {
+			r->active = true;
+			r->icon = LV_SYMBOL_OK;
+			r->icon_tint = true;
+			r->icon_color = app.accent;
+		} else if (p->rows[idx].kind == P_NEW || p->rows[idx].kind == P_IMPORT) {
+			r->icon_tint = true;
+			r->icon_color = app.accent;
+		}
 	}
 }
 
@@ -554,6 +655,7 @@ static void plist_refresh(uint32_t evs, void *ctx)
 	(void)evs;
 	plist_build(p);
 	vlist_reload(p->list);
+	eq_list_style_rows(p->list);
 }
 
 static void plist_delete(lv_event_t *e)
@@ -574,9 +676,11 @@ static lv_obj_t *plist_create(void *arg)
 	p->list = vlist_create(p->scr, &plist_ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(p->list, 0, CONTENT_Y);
+	eq_list_attach_opensky(p->list);
 	plist_build(p);
 	vlist_reload(p->list);
-	app_listen(p->scr, EV_EQ | EV_MOUNT, plist_refresh, p);
+	eq_list_style_rows(p->list);
+	app_listen(p->scr, EV_EQ | EV_MOUNT | EV_SETTINGS | EV_SYS, plist_refresh, p);
 	lv_obj_add_event_cb(p->scr, plist_delete, LV_EVENT_DELETE, p);
 	return p->scr;
 }

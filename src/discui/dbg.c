@@ -182,6 +182,7 @@ static void reply_state(struct lconn *c)
 	kv_str(&b, "nav", nav_describe(nav, sizeof(nav)));
 	kv_int(&b, "modal", ui_modal_active());
 	kv_int(&b, "shade", shade_is_open());
+	kv_int(&b, "splash", opensky_splash_active());
 	kv_int(&b, "locked", app.sys.locked);
 	kv_int(&b, "screen", app.sys.screen_on);
 	kv_int(&b, "mpd", app.mpd.connected);
@@ -699,6 +700,8 @@ static void handle(struct client *cl, char *line)
 		run_gesture(&g);
 	} else if (!strcmp(cmd, "wake"))
 		sysc_send("screen on");
+	else if (!strcmp(cmd, "splash"))
+		opensky_splash_start();
 	else if (!strcmp(cmd, "back"))
 		nav_back();
 	else if (!strcmp(cmd, "home"))

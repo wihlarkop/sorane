@@ -40,6 +40,10 @@ lv_color_t ui_color_sky_dim(void);
 bool ui_sky_is_dark(void);
 void opensky_sky_player_hide_orb(bool hide);
 bool opensky_sky_player_orb_hit(struct sky *sky, int x, int y);
+void opensky_splash_start(void);
+void opensky_splash_boot(bool reopen);
+bool opensky_splash_active(void);
+void opensky_splash_skip(void);
 
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */
 enum sor_theme_id {
