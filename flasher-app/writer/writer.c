@@ -200,11 +200,14 @@ static int step_init(void)
         return fail(E_PLAN, 2);
     if (p->command == CMD_WRITE && (p->npairs == 0 || p->npairs > MAX_PAIRS))
         return fail(E_PLAN, 3);
-    for (k = 0; p->command == CMD_WRITE && k < p->npairs; k++)
+    if (p->command == CMD_WRITE && p->expected_good_blocks > MTD2_BLOCKS)
+        return fail(E_PLAN, 4);
+    for (k = 0; p->command == CMD_WRITE && k < p->npairs; k++) {
+        u32 limit = p->expected_good_blocks != 0 ? p->expected_good_blocks : MTD2_BLOCKS;
         if (p->pair[k].nblocks == 0 || p->pair[k].nblocks > WR_MAX_BLOCKS ||
-            p->start_block + p->pair[k].nblocks > MTD2_BLOCKS ||
-            (p->expected_good_blocks != 0 && p->start_block + p->pair[k].nblocks > p->expected_good_blocks))
+            p->start_block > limit || p->pair[k].nblocks > limit - p->start_block)
             return fail(E_PLAN, 4);
+    }
     if (p->command == CMD_READ && p->blocks_per_step > WR_READ_MAX_BLOCKS)
         return fail(E_PLAN, 5);
 
@@ -441,7 +444,7 @@ static int step_scan(void)
     }
     if (p->expected_good_blocks != 0 && lb != p->expected_good_blocks)
         return fail(E_NO_SPACE, lb);
-    if (lb < p->start_block + chosen()->nblocks)
+    if (p->start_block > lb || chosen()->nblocks > lb - p->start_block)
         return fail(E_NO_SPACE, lb);
     ST->pos = 0;
     STATUS[S_STATE] = ST_WRITE;
@@ -585,8 +588,8 @@ static int step_final(void)
     u8 d[32];
     int r;
     while (budget && ST->pos < total) {
-        u32 idx = p->start_block * PAGES_PER_BLOCK + ST->pos;
-        u32 page = ST->map[idx / PAGES_PER_BLOCK] * PAGES_PER_BLOCK + idx % PAGES_PER_BLOCK;
+        u32 blk = p->start_block + ST->pos / PAGES_PER_BLOCK;
+        u32 page = ST->map[blk] * PAGES_PER_BLOCK + ST->pos % PAGES_PER_BLOCK;
         r = read_page(page, buf);
         if (r < 0)
             return fail(E_FINAL, page);

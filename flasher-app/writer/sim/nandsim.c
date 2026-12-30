@@ -587,6 +587,24 @@ static void backup_restore_tests(void)
     CHECK(st == ST_DONE, "overwrite mtd2 before restore: state %u", st);
     write_raw(MTD2_FIRST + 950, dirty, BLOCK_SIZE);
 
+    /* u32 start_block addition wraparound must fail E_PLAN before touching NAND */
+    erases = programs = 0;
+    make_plan(CMD_WRITE, dump, 4, FLAG_SKIP_SAME);
+    plan.start_block = 0xfffffffe;
+    plan.expected_good_blocks = ngood;
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_PLAN && status_buf[S_DETAIL] == 4 && erases == 0 && programs == 0,
+          "start_block overflow rejected: state %u err %u detail %u erases %u", st, status_buf[S_ERROR], status_buf[S_DETAIL], erases);
+
+    make_plan(CMD_WRITE, dump, 4, FLAG_SKIP_SAME);
+    plan.start_block = 0;
+    plan.expected_good_blocks = MTD2_BLOCKS + 1;
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_PLAN && status_buf[S_DETAIL] == 4 && erases == 0 && programs == 0,
+          "oversized expected_good_blocks rejected: state %u err %u detail %u erases %u", st, status_buf[S_ERROR], status_buf[S_DETAIL], erases);
+
     /* restore gates: wrong chip, wrong kernel, wrong good block count must fail before erase */
     erases = programs = 0;
     sim_image = dump;
