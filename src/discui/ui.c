@@ -262,6 +262,10 @@ lv_obj_t *ui_fullscreen_overlay(void)
 
 void ui_shutdown_overlay(bool reboot)
 {
+	if (ui_theme_is_opensky()) {
+		opensky_shutdown_start(reboot);
+		return;
+	}
 	if (!shutdown) {
 		shutdown = ui_fullscreen_overlay();
 		lv_obj_t *l = ui_label(shutdown, app.font.l, tr(reboot ? "Restarting…" : "Powering off…"));
