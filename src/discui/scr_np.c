@@ -10,6 +10,7 @@
 #include <string.h>
 
 lv_obj_t *opensky_np_create(void);
+void opensky_np_refresh_fav(lv_obj_t *scr);
 
 #define RING 350
 #define COVER 172
@@ -429,8 +430,12 @@ static void menu_picked(int idx, void *ctx)
 	case 8:
 		if (app.mpd.cur.uri[0])
 			favs_toggle(app.mpd.cur.uri);
-		if (nav_top() == &scr_np && !ui_theme_is_opensky())
-			update_heart(lv_obj_get_user_data(lv_screen_active()));
+		if (nav_top() == &scr_np) {
+			if (ui_theme_is_opensky())
+				opensky_np_refresh_fav(lv_screen_active());
+			else
+				update_heart(lv_obj_get_user_data(lv_screen_active()));
+		}
 		break;
 	case 9:
 		nav_push(&scr_beam, NULL);

@@ -14,7 +14,7 @@ void opensky_np_info(void);
 
 struct sky_np {
 	struct sky *sky;
-	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
+	lv_obj_t *scr, *halo, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
 	lv_obj_t *fav_on, *fav_off, *order_icons[5];
 	lv_obj_t *wings[2], *ctl[3];
@@ -119,8 +119,9 @@ void opensky_np_orb_move(int x, int y, bool pressed)
 	if (!total || !np_interactive(n) || app.mpd.song_id != n->orb_song_id ||
 	    (app.mpd.state != PS_PLAY && app.mpd.state != PS_PAUSE)) {
 		n->scrubbing = false;
-		update_pill(n);
 		orb_capture = NULL;
+		opensky_sky_player_progress(n->sky, mpd_elapsed_now(), total);
+		update_pill(n);
 		return;
 	}
 	angle = atan2f(x - 180.0f, 180.0f - y);
@@ -565,7 +566,10 @@ static void update(uint32_t evs, void *ctx)
 	lv_obj_align(n->cover, LV_ALIGN_TOP_MID, 0, 52 + (180 - size) / 2);
 	lv_obj_set_size(n->frame, size, size);
 	lv_obj_center(n->frame);
-	lv_obj_set_hidden(n->cover, n->mode == 0);
+	lv_obj_set_hidden(n->halo, n->mode == 0);
+	lv_obj_set_style_bg_opa(n->cover, n->mode == 0 ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+	lv_obj_set_style_border_width(n->cover, n->mode == 0 ? 0 : 2, 0);
+	lv_obj_set_hidden(n->frame, n->mode == 0);
 	lv_obj_set_hidden(n->disc, n->mode != 3);
 	if (n->mode == 2 || n->mode == 3) {
 		if (!n->anim) {
@@ -578,14 +582,14 @@ static void update(uint32_t evs, void *ctx)
 		n->angle = 0;
 		lv_image_set_rotation(n->image, 0);
 	}
-	if (cover) {
+	if (n->mode != 0 && cover) {
 		lv_image_set_src(n->image, cover);
 		lv_image_set_pivot(n->image, cover->header.w / 2, cover->header.h / 2);
 		lv_image_set_scale(n->image, 256 * (size - 4) / (cover->header.w ? cover->header.w : 360));
 		lv_obj_center(n->image);
 	}
-	lv_obj_set_hidden(n->image, !cover);
-	lv_obj_set_hidden(n->note, !!cover);
+	lv_obj_set_hidden(n->image, n->mode == 0 || !cover);
+	lv_obj_set_hidden(n->note, n->mode == 0 || !!cover);
 	const char *title = app.mpd.cur.uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : app.mpd.cur.uri) : tr("Nothing playing");
 	if (strcmp(lv_label_get_text(n->title), title)) lv_label_set_text(n->title, title);
 	if (strcmp(lv_label_get_text(n->artist), app.mpd.cur.artist)) lv_label_set_text(n->artist, app.mpd.cur.artist);
@@ -605,10 +609,17 @@ static void deleted(lv_event_t *e)
 	free(n);
 }
 
+void opensky_np_refresh_fav(lv_obj_t *scr)
+{
+	struct sky_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
+	if (n)
+		wing_update(n);
+}
+
 lv_obj_t *opensky_np_create(void)
 {
 	struct sky_np *n = calloc(1, sizeof(*n));
-	lv_obj_t *b, *halo;
+	lv_obj_t *b;
 	int artist_y = 284 - lv_font_get_line_height(app.font.s);
 	int title_y = artist_y - 4 - lv_font_get_line_height(app.font.m);
 
@@ -619,15 +630,15 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_user_data(n->scr, n);
 	n->sky = opensky_sky_player_create(n->scr);
 	wings_create(n);
-	halo = lv_obj_create(n->scr);
-	lv_obj_remove_style_all(halo);
-	lv_obj_set_size(halo, 196, 196);
-	lv_obj_align(halo, LV_ALIGN_TOP_MID, 0, 44);
-	lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
-	lv_obj_set_style_bg_color(halo, ui_color_sky_frame(), 0);
-	lv_obj_set_style_bg_opa(halo, LV_OPA_30, 0);
-	lv_obj_set_clickable(halo, false);
-	lv_obj_set_scrollable(halo, false);
+	n->halo = lv_obj_create(n->scr);
+	lv_obj_remove_style_all(n->halo);
+	lv_obj_set_size(n->halo, 196, 196);
+	lv_obj_align(n->halo, LV_ALIGN_TOP_MID, 0, 44);
+	lv_obj_set_style_radius(n->halo, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_color(n->halo, ui_color_sky_frame(), 0);
+	lv_obj_set_style_bg_opa(n->halo, LV_OPA_30, 0);
+	lv_obj_set_clickable(n->halo, false);
+	lv_obj_set_scrollable(n->halo, false);
 	n->disc = lv_image_create(n->scr);
 	lv_image_set_src(n->disc, vinyl_disc());
 	lv_image_set_scale(n->disc, 256 * 180 / vinyl_disc()->header.w);
