@@ -123,7 +123,8 @@ def test_library_song_menu_favorites_view(stack, ui, mpd):
     assert mpd.queue_files() == [DAWN]
 
 
-@pytest.mark.stack(files=state_file(("fav", ROAD, 1), ("fav", "Gone/nothing.flac", 2), ("fav", esc(DAWN), 3)))
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"},
+                   files=state_file(("fav", ROAD, 1), ("fav", "Gone/nothing.flac", 2), ("fav", esc(DAWN), 3)))
 def test_favorites_skip_missing_songs_and_keep_them(stack, ui, mpd):
     library(stack, "Favorites")
     assert texts(ui) == ["Shuffle all", "Dawn", "Morning Road"]
@@ -296,7 +297,8 @@ def test_continue_listening(stack, ui, mpd):
     assert ui.state()["modal"] == 0
 
 
-@pytest.mark.stack(files={"data/sorane.state": "not a state file\n\x01\x02\n"})
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"},
+                   files={"data/sorane.state": "not a state file\n\x01\x02\n"})
 def test_corrupt_state_is_kept_aside(stack, ui, mpd):
     with open(f"{stack.data}/sorane.state.bad") as f:
         assert f.read().startswith("not a state file")
@@ -316,6 +318,7 @@ def test_damaged_line_keeps_the_rest(stack, ui):
     assert texts(ui) == ["Shuffle all", "Dawn"]
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_written_once_a_minute(stack, ui, mpd):
     now_playing(ui, mpd)
     h = heart(ui)
@@ -326,6 +329,7 @@ def test_written_once_a_minute(stack, ui, mpd):
     assert [r[0] for r in records(stack, "fav")] == [LONG]
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_written_on_shutdown(stack, ui, dsys, mpd):
     now_playing(ui, mpd)
     h = heart(ui)

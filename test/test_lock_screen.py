@@ -68,7 +68,7 @@ def test_screen_off_then_wake_shows_lock(stack, ui, dsys):
     assert dsys.state()["locked"] == "1"
 
 
-@pytest.mark.stack(settings={"lock.enabled": "1"})
+@pytest.mark.stack(settings={"lock.enabled": "1", "ui.theme": "discfw-dark"})
 def test_swipe_up_unlocks(stack, ui, dsys):
     sleep_screen(stack, ui, dsys)
     wake(ui)
