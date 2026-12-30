@@ -131,7 +131,7 @@ static void set_state(enum state s, long long now)
 
 static void forget_card(void)
 {
-	uh.card = uh.seen_card = -1;
+	uh.card = uh.seen_card = uh.volpct = -1;
 	uh.stable = 0;
 	uh.id[0] = uh.name[0] = uh.ctl[0] = 0;
 	uh.hw = false;
@@ -228,19 +228,20 @@ static snd_mixer_t *mixer_open(void)
 static void probe_mixer(void)
 {
 	static const char *const prefer[] = { "PCM", "Master", "Headphone", "Speaker" };
-	int best = sizeof(prefer) / sizeof(prefer[0]) + 1;
+	const int nprefer = (int)(sizeof(prefer) / sizeof(prefer[0]));
+	int best = nprefer + 1;
 	snd_mixer_t *m = mixer_open();
 
 	uh.hw = false;
 	for (snd_mixer_elem_t *e = m ? snd_mixer_first_elem(m) : NULL; e; e = snd_mixer_elem_next(e)) {
 		const char *name = snd_mixer_selem_get_name(e);
-		int rank = best - 1;
+		int rank = nprefer;
 		long lo, hi;
 
 		if (!snd_mixer_selem_is_active(e) || !snd_mixer_selem_has_playback_volume(e) ||
 		    snd_mixer_selem_get_playback_dB_range(e, &lo, &hi) < 0 || hi - lo < MIN_RANGE_CDB)
 			continue;
-		for (int i = 0; i < (int)(sizeof(prefer) / sizeof(prefer[0])); i++)
+		for (int i = 0; i < nprefer; i++)
 			if (!strcmp(name, prefer[i]))
 				rank = i;
 		if (rank >= best)

@@ -104,8 +104,10 @@ void power_on_bat(void)
 		screen_reschedule();
 		announce();
 	}
-	if (powered)
+	if (powered) {
+		lowbat_hits = 0;
 		return;
+	}
 	if (!warned && sys.bat.cap <= set_get_int("power.lowbat_warn")) {
 		warned = true;
 		snprintf(msg, sizeof(msg), "Battery low: %d%%", sys.bat.cap);

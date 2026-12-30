@@ -36,7 +36,8 @@ static const char *const stage_names[] = { "none", "pre", "fast", "done" };
 static const char *const vbus_names[] = { "none", "sdp", "adapter", "3", "4", "5", "6", "otg" };
 static int i2c = -1;
 static int limit = 100, resume_drop = 5, ichg = ICHG_NORMAL, temp_max;
-static bool was_powered, too_hot, full_once;
+static int lowbat_off = 3, lowbat_mv = 3400;
+static bool was_powered, too_hot, full_once, was_low;
 static struct {
 	int cap, mv, ma, temp, status;
 	bool powered;
@@ -106,6 +107,8 @@ void power_reload(void)
 	resume_drop = set_get_int("battery.resume_drop");
 	ichg = !strcmp(set_get("battery.current"), "reduced") ? ICHG_REDUCED : ICHG_NORMAL;
 	temp_max = set_get_int("battery.temp_max") * 10;
+	lowbat_off = set_get_int("power.lowbat_off");
+	lowbat_mv = set_get_int("power.lowbat_mv");
 }
 
 void power_charge_full(bool on)
@@ -147,7 +150,7 @@ bool power_tick(void)
 {
 	int ctrl, status, cur, prev_cap = bat.cap, prev_status = bat.status;
 	const char *prev_state = bat.state;
-	bool on, want, boosting;
+	bool on, want, boosting, low, prev_low = was_low;
 
 	bat.cap = read_int(GAUGE "capacity", -1);
 	bat.mv = read_int(GAUGE "voltage_now", 0) / 1000;
@@ -182,7 +185,9 @@ bool power_tick(void)
 		bat.state = too_hot ? "hot" : "held";
 	else
 		bat.state = (const char *[]){ "idle", "charging", "charging", "full" }[(status >> 3) & 3];
-	return prev_cap != bat.cap || prev_state != bat.state || (prev_status ^ bat.status) & 0xf8;
+	low = !bat.powered && (bat.cap <= lowbat_off || (bat.mv > 0 && bat.mv < lowbat_mv));
+	was_low = low;
+	return prev_cap != bat.cap || prev_state != bat.state || (prev_status ^ bat.status) & 0xf8 || low || prev_low;
 }
 
 int power_vbus(bool fresh)
