@@ -33,6 +33,7 @@ bool nav_goto_name(const char *name);
 bool np_continue(bool current);
 
 lv_obj_t *ui_screen(const char *title, lv_obj_t **title_label);
+lv_label_long_mode_t ui_marquee_mode(bool active);
 lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, const char *text);
 lv_obj_t *ui_round_button(lv_obj_t *parent, const char *sym, int size, lv_event_cb_t cb, void *ud);
 lv_obj_t *ui_text_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *ud);

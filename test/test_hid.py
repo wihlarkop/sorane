@@ -137,6 +137,7 @@ def test_cursor_shot(ui, mpd):
     ui.shot("cursor-over-dialog")
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_left_click_works_like_a_tap(ui):
     m = Mouse(ui)
     t = ui.find("Settings")
@@ -156,6 +157,7 @@ def test_mouse_drag_from_top_opens_the_shade(ui):
 
 
 @pytest.mark.parametrize("button", [BTN_RIGHT, BTN_SIDE])
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_right_and_back_buttons_go_back(ui, button):
     ui.tapt("Settings")
     m = Mouse(ui)
@@ -257,7 +259,7 @@ def test_letters_without_a_text_field_do_nothing(ui, mpd):
     assert st["first"] == 0
 
 
-@pytest.mark.stack(settings={"lock.enabled": "1"})
+@pytest.mark.stack(settings={"lock.enabled": "1", "ui.theme": "discfw-dark"})
 def test_keyboard_does_nothing_on_the_lock_screen(stack, ui, dsys):
     ui.tapt("Settings")
     mark = stack.watch.mark()

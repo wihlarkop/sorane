@@ -120,6 +120,11 @@ static void refresh(void)
 		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s" LV_SYMBOL_BLUETOOTH " %d%%", buf[0] ? "   " : "", app.sys.bt_bat);
 	lv_label_set_text(bat_lbl, buf);
 	bool song = set_get_bool("lock.song") && app.mpd.cur.uri[0];
+	lv_label_long_mode_t marquee = ui_marquee_mode(app.mpd.cur.uri[0] != 0);
+	if (lv_label_get_long_mode(song_lbl) != marquee) {
+		lv_label_set_long_mode(song_lbl, marquee);
+		lv_label_set_long_mode(artist_lbl, marquee);
+	}
 	lv_obj_set_hidden(song_lbl, !song);
 	lv_obj_set_hidden(artist_lbl, !song);
 	lv_label_set_text(song_lbl, app.mpd.cur.title);
@@ -198,12 +203,12 @@ void lock_init(void)
 	song_lbl = ui_label(lock, app.font.m, "");
 	lv_obj_set_size(song_lbl, 250, lv_font_get_line_height(app.font.m));
 	lv_obj_set_style_text_align(song_lbl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(song_lbl, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(song_lbl, ui_marquee_mode(false));
 	lv_obj_align(song_lbl, LV_ALIGN_TOP_MID, 0, SONG_Y);
 	artist_lbl = ui_label(lock, app.font.s, "");
 	lv_obj_set_size(artist_lbl, 220, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(artist_lbl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(artist_lbl, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(artist_lbl, ui_marquee_mode(false));
 	lv_obj_set_style_text_color(artist_lbl, ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	lv_obj_align(artist_lbl, LV_ALIGN_TOP_MID, 0, 292);
 	hint = ui_label(lock, &lv_font_montserrat_14, "");

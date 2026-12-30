@@ -3,15 +3,19 @@
 
 #include <disc/settings.h>
 #include <disc/text.h>
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define POOL 12
-#define STRIP_W 40
+#define COL_W 220
+#define STRIP_W 30
+#define STRIP_H 160
+#define STRIP_RIGHT 154
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24
 #define TAIL_PAD 96
+#define EDGE_FADE_PX 10
+#define BOT_LIMIT (SCR_H - 30)
 
 struct vl;
 
@@ -60,12 +64,6 @@ static lv_color_t text_color(const struct vrow *d)
 	if (d->header || d->active)
 		return app.accent;
 	return d->dim ? ui_color_or(0x8a8a8a, ui_color_muted()) : ui_color_text();
-}
-
-static lv_label_long_mode_t text_mode(bool active)
-{
-	const char *m = set_get("ui.marquee");
-	return !strcmp(m, "all") || (!strcmp(m, "active") && active) ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
 }
 
 static int point_x(void)
@@ -218,7 +216,7 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	r->idx = idx;
 	r->text_hash = h;
 	lv_obj_set_style_translate_x(r->text, 0, 0);
-	lv_label_set_long_mode(r->text, text_mode(d.active || d.header));
+	lv_label_set_long_mode(r->text, ui_marquee_mode(d.active));
 	lv_label_set_text(r->icon, d.icon ? d.icon : "");
 	lv_obj_set_hidden(r->icon, !d.icon);
 	if (d.icon_tint)
@@ -243,14 +241,16 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	lv_label_set_text(r->text, d.text);
 	lv_obj_set_style_text_color(r->text, text_color(&d), 0);
 	lv_obj_set_style_text_color(r->sub, d.disabled ? ui_color_or(0x5a5a5a, ui_color_faint()) : ui_color_or(0x9a9a9a, ui_color_muted()), 0);
+	bool empty = !d.icon && !d.text[0] && !d.sub[0] && !d.right[0] && !d.swatch;
 	lv_obj_set_state(r->obj, LV_STATE_DISABLED, d.disabled);
+	lv_obj_set_clickable(r->obj, !empty);
 	if (d.header) {
 		lv_obj_set_style_bg_color(r->obj, ui_color_or(0x1c1c1c, ui_color_surface()), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_COVER, 0);
 		lv_obj_set_style_border_width(r->obj, 0, 0);
 		if (ui_theme_is_opensky())
 			lv_obj_set_style_radius(r->obj, 16, 0);
-	} else if (ui_theme_is_opensky()) {
+	} else if (!empty && ui_theme_is_opensky()) {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_70, 0);
 		lv_obj_set_style_radius(r->obj, 16, 0);
@@ -277,22 +277,31 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 		drag_restore(r);
 }
 
-static int half_width_at(int screen_y)
-{
-	int dy = screen_y - SCR_R;
-	if (dy <= -SCR_R || dy >= SCR_R)
-		return 0;
-	return (int)sqrtf((float)(SCR_R * SCR_R - dy * dy));
-}
-
 static void layout(struct vl *vl, bool force)
 {
 	lv_area_t c;
-	int sy = lv_obj_get_scroll_y(vl->scroller), h, first;
-	int strip = vl->n_letters > 1 ? STRIP_W : 0;
+	int sy = lv_obj_get_scroll_y(vl->scroller), h, cw, w, x0, bot_lim, first;
+	bool has_strip = vl->n_letters > 1 && !lv_obj_is_hidden(vl->strip);
 
 	lv_obj_get_coords(vl->scroller, &c);
 	h = lv_area_get_height(&c);
+	cw = lv_area_get_width(&c);
+	if (has_strip) {
+		int strip_x = SCR_R + STRIP_RIGHT - STRIP_W - c.x1;
+		int strip_y = SCR_R - STRIP_H / 2 - c.y1;
+		if (h >= STRIP_H && strip_y >= 0 && strip_y + STRIP_H <= h)
+			lv_obj_align(vl->strip, LV_ALIGN_TOP_LEFT, strip_x, strip_y);
+		else
+			lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
+	}
+	w = cw - 12 < COL_W ? cw - 12 : COL_W;
+	x0 = SCR_R - w / 2 - c.x1;
+	if (x0 < 6)
+		x0 = 6;
+	if (x0 + w > cw - 6)
+		x0 = cw - w - 6;
+	bot_lim = c.y2 < BOT_LIMIT ? c.y2 : BOT_LIMIT;
+
 	first = sy / ROW_PITCH;
 	if (first < 0)
 		first = 0;
@@ -304,44 +313,35 @@ static void layout(struct vl *vl, bool force)
 			continue;
 		}
 		int y = idx * ROW_PITCH;
-		int center = c.y1 + y - sy + ROW_PITCH / 2;
-		int hw = half_width_at(center) - 10;
-		if (!ui_theme_is_default()) {
-			int top = c.y1 + y - sy + 2;
-			int bottom = top + ROW_PITCH - 4;
-			int edge_hw;
-
-			if (top < c.y1)
-				top = c.y1;
-			if (bottom > c.y2)
-				bottom = c.y2;
-			if (top < 1)
-				top = 1;
-			if (bottom >= SCR_H)
-				bottom = SCR_H - 1;
-			if (top <= bottom) {
-				edge_hw = half_width_at(top) < half_width_at(bottom) ?
-					half_width_at(top) : half_width_at(bottom);
-				if (edge_hw > 10)
-					hw = edge_hw - 10;
-			}
+		int top = c.y1 + y - sy + 2;
+		int bot = top + ROW_PITCH - 4;
+		if (bot >= bot_lim || top <= c.y1 - EDGE_FADE_PX) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
 		}
-		int x0 = SCR_R - hw - c.x1, x1 = SCR_R + hw - c.x1;
-		if (x0 < 6)
-			x0 = 6;
-		if (x1 > lv_area_get_width(&c) - 6 - strip)
-			x1 = lv_area_get_width(&c) - 6 - strip;
-		if (x1 - x0 < 80) {
-			x0 = SCR_R - 40 - c.x1;
-			x1 = x0 + 80;
+		int opa = LV_OPA_COVER;
+		if (top < c.y1) {
+			int top_opa = (top - (c.y1 - EDGE_FADE_PX)) * LV_OPA_COVER / EDGE_FADE_PX;
+			if (top_opa < opa)
+				opa = top_opa;
+		}
+		if (bot > bot_lim - EDGE_FADE_PX) {
+			int bot_opa = (bot_lim - bot) * LV_OPA_COVER / EDGE_FADE_PX;
+			if (bot_opa < opa)
+				opa = bot_opa;
+		}
+		if (opa <= 0) {
+			lv_obj_set_hidden(r->obj, true);
+			continue;
 		}
 		lv_obj_set_pos(r->obj, x0, y + 2);
-		lv_obj_set_width(r->obj, x1 - x0);
+		lv_obj_set_width(r->obj, w);
+		lv_obj_set_style_opa(r->obj, opa, 0);
 		lv_obj_set_hidden(r->obj, false);
 		if (force || r->idx != idx)
-			render(vl, r, idx, x1 - x0);
-		else if (r->width != x1 - x0)
-			fit(r, x1 - x0);
+			render(vl, r, idx, w);
+		else if (r->width != w)
+			fit(r, w);
 	}
 }
 
@@ -358,7 +358,7 @@ static void build_letters(struct vl *vl)
 	uint32_t prev = 0;
 	for (int i = 0; i < vl->count && vl->n_letters < MAX_LETTERS; i++) {
 		uint32_t l = vl->ops->letter(vl->ctx, i);
-		if (l == prev)
+		if (!l || l == prev)
 			continue;
 		bool seen = false;
 		for (int j = 0; j < vl->n_letters; j++)
@@ -370,13 +370,30 @@ static void build_letters(struct vl *vl)
 		}
 		prev = l;
 	}
+	for (int i = 1; i < vl->n_letters; i++) {
+		uint32_t l = vl->letters[i];
+		int f = vl->letter_first[i], j = i - 1;
+		while (j >= 0 && vl->letters[j] > l) {
+			vl->letters[j + 1] = vl->letters[j];
+			vl->letter_first[j + 1] = vl->letter_first[j];
+			j--;
+		}
+		vl->letters[j + 1] = l;
+		vl->letter_first[j + 1] = f;
+	}
 }
 
 static void strip_text(struct vl *vl)
 {
 	char buf[MAX_LETTERS * 6];
-	int o = 0, step = vl->n_letters > 12 ? (vl->n_letters + 11) / 12 : 1;
+	int lh = lv_font_get_line_height(app.font.s);
+	int step_px = lh > 4 ? lh - 2 : lh;
+	int max_lines = (STRIP_H - 12) / (step_px > 0 ? step_px : 1);
+	int o = 0, step;
 
+	if (max_lines < 2)
+		max_lines = 2;
+	step = vl->n_letters > max_lines ? (vl->n_letters + max_lines - 1) / max_lines : 1;
 	for (int i = 0; i < vl->n_letters; i += step) {
 		o += utf8_put(buf + o, vl->letters[i]);
 		buf[o++] = '\n';
@@ -457,8 +474,8 @@ lv_obj_t *vlist_create(lv_obj_t *parent, const struct vlist_ops *ops, void *ctx)
 
 	vl->strip = lv_obj_create(vl->root);
 	lv_obj_remove_style_all(vl->strip);
-	lv_obj_set_size(vl->strip, STRIP_W, 180);
-	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -4, 0);
+	lv_obj_set_size(vl->strip, STRIP_W, STRIP_H);
+	lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
 	lv_obj_set_style_bg_color(vl->strip, ui_color_or(0x303030, ui_color_raised()), 0);
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(vl->strip, ui_color_text(), 0);
@@ -503,6 +520,7 @@ void vlist_reload(lv_obj_t *root)
 	lv_obj_set_height(vl->spacer, vl->count * ROW_PITCH + TAIL_PAD);
 	for (int i = 0; i < POOL; i++) {
 		vl->rows[i].idx = -1;
+		lv_obj_set_style_opa(vl->rows[i].obj, LV_OPA_COVER, 0);
 		lv_obj_set_hidden(vl->rows[i].obj, true);
 	}
 	build_letters(vl);

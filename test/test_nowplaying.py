@@ -4,7 +4,7 @@ import pytest
 
 from harness.ui import PAUSE, PLAY
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.stack(settings={"ui.theme": "discfw-dark"})]
 
 
 DAWN = "Alpha Band/First Light/01 Dawn.flac"

@@ -54,10 +54,10 @@ static const struct {
 	const char *label;
 	enum view v;
 } roots[] = {
-	{ "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
+	{ "Songs", V_SONGS },     { "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
 	{ "Most played", V_MOST },  { "Continue listening", V_BOOKS },
 	{ "Artists", V_ARTISTS }, { "Albums", V_ALBUMS }, { "Cover Flow", V_COVERFLOW },
-	{ "Songs", V_SONGS },     { "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
+	{ "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
 	{ "Years", V_YEARS },     { "Recently added", V_RECENT }, { "Hi-res", V_HIRES },
 };
 
@@ -382,7 +382,7 @@ static void load(struct lib *l)
 	clear(l);
 	l->gen = favs_gen();
 	const char *title = f->v == V_ROOT ? tr("Library") : f->title;
-	if (l->depth == 2 && l->st[0].v == V_ROOT)
+	if ((l->depth == 2 && l->st[0].v == V_ROOT) || (l->depth == 1 && (f->v == V_ALBUMS || f->v == V_FAVS)))
 		for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++)
 			if (f->v == roots[i].v && !strcmp(f->title, roots[i].label))
 				title = tr(roots[i].label);
@@ -538,7 +538,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 	case K_SHUFFLE:
 		r->icon = LV_SYMBOL_SHUFFLE;
 		snprintf(r->text, sizeof(r->text), "%s", tr("Shuffle all"));
-		snprintf(r->right, sizeof(r->right), tr("%d song%s"), l->it.n, l->it.n == 1 ? "" : "s");
+		snprintf(r->sub, sizeof(r->sub), tr("%d song%s"), l->it.n, l->it.n == 1 ? "" : "s");
 		break;
 	}
 }
@@ -1132,5 +1132,7 @@ void library_open_category(bool albums)
 		return;
 	l = lv_obj_get_user_data(lv_screen_active());
 	snprintf(f.title, sizeof(f.title), "%s", albums ? "Albums" : "Favorites");
-	push(l, &f);
+	l->st[0] = f;
+	l->depth = 1;
+	load(l);
 }

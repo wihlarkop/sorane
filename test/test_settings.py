@@ -145,6 +145,7 @@ def test_root_lists_pages_and_each_opens(ui):
         assert ui.state()["nav"] == "home>settings"
 
 
+@pytest.mark.stack(settings={"ui.marquee": "all"})
 def test_power_page_opens_each_profile(ui):
     ui.page("power")
     for value, label in PROFILES:

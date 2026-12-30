@@ -120,7 +120,7 @@ static void player_update(uint32_t evs, void *ctx)
 	lv_obj_set_hidden(h->cover, !uri[0] || !cover);
 	lv_obj_set_hidden(h->note, uri[0] && cover);
 	lv_obj_set_hidden(h->progress, !uri[0]);
-	lv_label_set_long_mode(h->title, uri[0] && strcmp(set_get("ui.marquee"), "off") ? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS);
+	lv_label_set_long_mode(h->title, ui_marquee_mode(uri[0] != 0));
 	lv_label_set_text(h->title, uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : uri) : tr("Nothing playing"));
 	lv_label_set_text(h->artist, uri[0] ? app.mpd.cur.artist : tr("Tap to play"));
 	lv_label_set_text(h->format, show_format ? ext + 1 : "");
