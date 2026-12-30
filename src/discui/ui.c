@@ -8,7 +8,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_MODALS 6
 #define TOAST_MS 2500
 #define VOLUME_MS 1500
 #define NUM_BTN 52
@@ -32,10 +31,10 @@ struct modal {
 	char unit[16];
 	struct tm tm;
 	lv_obj_t *spin[5];
+	struct modal *prev;
 };
 
-static struct modal *modals[MAX_MODALS];
-static int n_modals;
+static struct modal *modal_top;
 static lv_obj_t *toast, *volume, *vol_arc, *vol_label, *shutdown, *lowbat;
 static lv_timer_t *toast_timer, *volume_timer;
 static unsigned toasts;
@@ -267,12 +266,12 @@ void lowbat_update(void)
 
 bool ui_modal_active(void)
 {
-	return n_modals > 0;
+	return modal_top != NULL;
 }
 
 lv_obj_t *ui_modal_top(const char **kind, const char **title)
 {
-	struct modal *m = n_modals ? modals[n_modals - 1] : NULL;
+	struct modal *m = modal_top;
 
 	if (kind)
 		*kind = m ? m->kind : "";
@@ -283,8 +282,8 @@ lv_obj_t *ui_modal_top(const char **kind, const char **title)
 
 bool ui_is_modal_root(const lv_obj_t *obj)
 {
-	for (int i = 0; i < n_modals; i++)
-		if (modals[i]->root == obj)
+	for (struct modal *m = modal_top; m; m = m->prev)
+		if (m->root == obj)
 			return true;
 	return false;
 }
@@ -312,14 +311,13 @@ static void modal_delete(lv_event_t *e)
 
 static void modal_finish(struct modal *m, int result)
 {
-	int i;
+	struct modal **p;
 
-	for (i = 0; i < n_modals && modals[i] != m; i++)
+	for (p = &modal_top; *p && *p != m; p = &(*p)->prev)
 		;
-	if (i == n_modals)
+	if (!*p)
 		return;
-	memmove(modals + i, modals + i + 1, (n_modals - i - 1) * sizeof(*modals));
-	n_modals--;
+	*p = m->prev;
 	lv_obj_set_hidden(m->root, true);
 	lv_obj_delete_async(m->root);
 	if (m->on_close)
@@ -328,9 +326,9 @@ static void modal_finish(struct modal *m, int result)
 
 bool ui_modal_close(void)
 {
-	if (!n_modals)
+	if (!modal_top)
 		return false;
-	modal_finish(modals[n_modals - 1], -1);
+	modal_finish(modal_top, -1);
 	return true;
 }
 
@@ -360,8 +358,8 @@ static struct modal *modal_new(const char *kind, const char *title)
 		lv_obj_set_style_text_color(t, ui_theme_has_grad() && !ui_theme_is_dark() ? ui_color_header_text() : app.accent, 0);
 		lv_obj_align(t, LV_ALIGN_TOP_MID, 0, HEADER_Y);
 	}
-	if (n_modals < MAX_MODALS)
-		modals[n_modals++] = m;
+	m->prev = modal_top;
+	modal_top = m;
 	return m;
 }
 
@@ -698,7 +696,7 @@ void ui_text_input(const char *title, const char *initial, bool secret, void (*c
 
 bool ui_modal_type(const char *text)
 {
-	struct modal *m = n_modals ? modals[n_modals - 1] : NULL;
+	struct modal *m = modal_top;
 
 	if (!m || !m->ta)
 		return false;
@@ -709,7 +707,7 @@ bool ui_modal_type(const char *text)
 
 bool ui_text_key(uint32_t c)
 {
-	struct modal *m = n_modals ? modals[n_modals - 1] : NULL;
+	struct modal *m = modal_top;
 
 	if (!m || !m->ta)
 		return false;
