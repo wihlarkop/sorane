@@ -24,7 +24,7 @@ struct sky_np {
 	bool scrubbing, moved, held, orb_moved;
 	float last_angle, turn;
 	unsigned start, target;
-	int orb_song_id;
+	int orb_song_id, scrub_song_id;
 	unsigned orb_total;
 	float orb_last, orb_fraction, orb_turn;
 	uint32_t sky_text;
@@ -46,6 +46,12 @@ static bool np_interactive(struct sky_np *n)
 {
 	return nav_top() == &scr_np && lv_screen_active() == n->scr && !ui_modal_active() &&
 	       !shade_is_open() && !app.sys.locked && app.sys.screen_on;
+}
+
+static bool scrub_valid(struct sky_np *n, unsigned total)
+{
+	return total && np_interactive(n) && app.mpd.song_id == n->scrub_song_id &&
+	       (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE);
 }
 
 static void update_pill(struct sky_np *n)
@@ -107,10 +113,11 @@ bool opensky_np_orb_begin(int x, int y)
 void opensky_np_orb_move(int x, int y, bool pressed)
 {
 	struct sky_np *n = orb_capture;
+	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
 	float angle, delta;
 	if (!n) return;
-	if (nav_top() != &scr_np || lv_screen_active() != n->scr || ui_modal_active() || shade_is_open() ||
-	    app.sys.locked || app.mpd.song_id != n->orb_song_id) {
+	if (!total || !np_interactive(n) || app.mpd.song_id != n->orb_song_id ||
+	    (app.mpd.state != PS_PLAY && app.mpd.state != PS_PAUSE)) {
 		n->scrubbing = false;
 		update_pill(n);
 		orb_capture = NULL;
@@ -208,53 +215,74 @@ static void cover_event(lv_event_t *e)
 		}
 		return;
 	}
-	if (code == LV_EVENT_PRESSING && !n->scrubbing) {
-		if (abs(p.x - n->press_x) > 12 || abs(p.y - n->press_y) > 12)
-			cancel_tap(n);
-	}
-	if (code == LV_EVENT_PRESS_LOST)
-		cancel_tap(n);
-	if (code == LV_EVENT_RELEASED && !n->held) {
-		int dx = p.x - n->press_x, dy = p.y - n->press_y;
-		if (abs(dx) > 35 && abs(dx) > abs(dy)) {
-			n->moved = true;
-			cancel_tap(n);
-			if (dx < 0) mpdc_next(); else mpdc_prev();
-		} else if (dy < -35 && -dy > abs(dx)) {
-			n->moved = true;
-			cancel_tap(n);
-			if (lyrics_current() || lyrics_pending()) coverview_open(1); else opensky_np_info();
-		}
-	}
-	if (!total)
-		return;
-	lv_obj_get_coords(n->cover, &area);
-	angle = atan2f(p.y - (area.y1 + area.y2) / 2.0f, p.x - (area.x1 + area.x2) / 2.0f);
-	if (code == LV_EVENT_LONG_PRESSED && app.mpd.state != PS_STOP && app.mpd.state != PS_UNKNOWN) {
+	if (code == LV_EVENT_LONG_PRESSED) {
 		n->held = true;
 		cancel_tap(n);
-		n->scrubbing = true;
-		n->last_angle = angle;
-		n->turn = 0;
-		n->start = n->target = mpd_elapsed_now();
-		update_pill(n);
-	} else if (code == LV_EVENT_PRESSING && n->scrubbing) {
-		float delta = angle - n->last_angle;
-		int64_t target;
-		if (delta > (float)M_PI) delta -= 2 * (float)M_PI;
-		if (delta < -(float)M_PI) delta += 2 * (float)M_PI;
-		n->last_angle = angle;
-		n->turn += delta;
-		target = (int64_t)n->start + (int64_t)(n->turn * 60000 / (2 * (float)M_PI));
-		if (target < 0) target = 0;
-		if (target > (int64_t)total - 1000) target = total > 1000 ? total - 1000 : 0;
-		n->target = (unsigned)target;
-		update_pill(n);
-		opensky_sky_player_progress(n->sky, n->target, total);
-	} else if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && n->scrubbing) {
-		if (code == LV_EVENT_RELEASED) mpdc_seek_ms(n->target);
-		n->scrubbing = false;
-		update_pill(n);
+		if (total && (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE)) {
+			lv_obj_get_coords(n->cover, &area);
+			angle = atan2f(p.y - (area.y1 + area.y2) / 2.0f, p.x - (area.x1 + area.x2) / 2.0f);
+			n->scrubbing = true;
+			n->scrub_song_id = app.mpd.song_id;
+			n->last_angle = angle;
+			n->turn = 0;
+			n->start = n->target = mpd_elapsed_now();
+			update_pill(n);
+		}
+		return;
+	}
+	if (code == LV_EVENT_PRESSING) {
+		if (!n->scrubbing) {
+			if (abs(p.x - n->press_x) > 12 || abs(p.y - n->press_y) > 12)
+				cancel_tap(n);
+		} else if (!scrub_valid(n, total)) {
+			n->scrubbing = false;
+			update_pill(n);
+			opensky_sky_player_progress(n->sky, mpd_elapsed_now(), total);
+		} else {
+			float delta;
+			int64_t target;
+			lv_obj_get_coords(n->cover, &area);
+			angle = atan2f(p.y - (area.y1 + area.y2) / 2.0f, p.x - (area.x1 + area.x2) / 2.0f);
+			delta = angle - n->last_angle;
+			if (delta > (float)M_PI) delta -= 2 * (float)M_PI;
+			if (delta < -(float)M_PI) delta += 2 * (float)M_PI;
+			n->last_angle = angle;
+			n->turn += delta;
+			target = (int64_t)n->start + (int64_t)(n->turn * 60000 / (2 * (float)M_PI));
+			if (target < 0) target = 0;
+			if (target > (int64_t)total - 1000) target = total > 1000 ? total - 1000 : 0;
+			n->target = (unsigned)target;
+			update_pill(n);
+			opensky_sky_player_progress(n->sky, n->target, total);
+		}
+		return;
+	}
+	if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+		if (n->scrubbing) {
+			bool commit = code == LV_EVENT_RELEASED && scrub_valid(n, total);
+			if (commit)
+				mpdc_seek_ms(n->target);
+			n->scrubbing = false;
+			update_pill(n);
+			opensky_sky_player_progress(n->sky, commit ? n->target : mpd_elapsed_now(), total);
+			return;
+		}
+		if (code == LV_EVENT_PRESS_LOST) {
+			cancel_tap(n);
+			return;
+		}
+		if (!n->held) {
+			int dx = p.x - n->press_x, dy = p.y - n->press_y;
+			if (abs(dx) > 35 && abs(dx) > abs(dy)) {
+				n->moved = true;
+				cancel_tap(n);
+				if (dx < 0) mpdc_next(); else mpdc_prev();
+			} else if (dy < -35 && -dy > abs(dx)) {
+				n->moved = true;
+				cancel_tap(n);
+				if (lyrics_current() || lyrics_pending()) coverview_open(1); else opensky_np_info();
+			}
+		}
 	}
 }
 
@@ -496,6 +524,18 @@ static void update(uint32_t evs, void *ctx)
 
 	if (!np_interactive(n))
 		cancel_tap(n);
+	if (n->scrubbing) {
+		unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
+		if (orb_capture == n) {
+			if (!total || !np_interactive(n) || app.mpd.song_id != n->orb_song_id ||
+			    (app.mpd.state != PS_PLAY && app.mpd.state != PS_PAUSE)) {
+				n->scrubbing = false;
+				orb_capture = NULL;
+			}
+		} else if (!scrub_valid(n, total)) {
+			n->scrubbing = false;
+		}
+	}
 
 	if (n->sky_text != text_color) {
 		bool dark = ui_sky_is_dark();
