@@ -382,7 +382,7 @@ static void load(struct lib *l)
 	clear(l);
 	l->gen = favs_gen();
 	const char *title = f->v == V_ROOT ? tr("Library") : f->title;
-	if (l->depth == 2 && l->st[0].v == V_ROOT)
+	if ((l->depth == 2 && l->st[0].v == V_ROOT) || (l->depth == 1 && (f->v == V_ALBUMS || f->v == V_FAVS)))
 		for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++)
 			if (f->v == roots[i].v && !strcmp(f->title, roots[i].label))
 				title = tr(roots[i].label);
@@ -1137,5 +1137,7 @@ void library_open_category(bool albums)
 		return;
 	l = lv_obj_get_user_data(lv_screen_active());
 	snprintf(f.title, sizeof(f.title), "%s", albums ? "Albums" : "Favorites");
-	push(l, &f);
+	l->st[0] = f;
+	l->depth = 1;
+	load(l);
 }
