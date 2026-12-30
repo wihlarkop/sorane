@@ -54,10 +54,10 @@ static const struct {
 	const char *label;
 	enum view v;
 } roots[] = {
-	{ "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
+	{ "Songs", V_SONGS },     { "Search…", V_SEARCH }, { "Favorites", V_FAVS },   { "Recently played", V_PLAYED },
 	{ "Most played", V_MOST },  { "Continue listening", V_BOOKS },
 	{ "Artists", V_ARTISTS }, { "Albums", V_ALBUMS }, { "Cover Flow", V_COVERFLOW },
-	{ "Songs", V_SONGS },     { "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
+	{ "Genres", V_GENRES },   { "Composers", V_COMPOSERS },
 	{ "Years", V_YEARS },     { "Recently added", V_RECENT }, { "Hi-res", V_HIRES },
 };
 
