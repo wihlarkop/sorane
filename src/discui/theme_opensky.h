@@ -17,6 +17,7 @@ extern "C" {
 #endif
 
 void opensky_sky_create(lv_obj_t *screen);
+void opensky_sky_create_no_orb(lv_obj_t *screen);
 struct sky;
 struct sky *opensky_sky_player_create(lv_obj_t *screen);
 void opensky_sky_player_progress(struct sky *sky, unsigned elapsed, unsigned total);
