@@ -39,6 +39,7 @@ static struct job *job, *done_job;
 static struct res *done_res;
 static char *mpd_sock;
 static bool flush_pending;
+static bool stopping, thread_started, online_ready;
 
 static struct res cache[CACHE];
 static unsigned age;
@@ -180,7 +181,7 @@ static void run(struct job *j, struct lyr_ctx *cx, struct mpd_connection **c, st
 	r->uri = strdup(j->uri);
 	r->serial = j->serial;
 	r->ok = q.path && lyrics_find(cx, &q, &r->f);
-	if (!r->ok && j->online)
+	if (!r->ok && j->online && online_ready)
 		r->ok = lyrics_online(&q, &r->f);
 	r->ms = (unsigned)(mono_ms() - t0);
 	fprintf(stderr, "discui: lyrics %s%s%s %s %d lines %lld ms: %s\n", r->ok ? r->f.src : "none",
@@ -198,14 +199,23 @@ static void *worker(void *arg)
 	(void)arg;
 	for (;;) {
 		struct job *j;
-		struct res *r = calloc(1, sizeof(*r));
+		struct res *r;
 
 		pthread_mutex_lock(&mu);
-		while (!job)
+		while (!job && !stopping)
 			pthread_cond_wait(&cv, &mu);
+		if (stopping) {
+			pthread_mutex_unlock(&mu);
+			break;
+		}
 		j = job;
 		job = NULL;
 		pthread_mutex_unlock(&mu);
+		r = calloc(1, sizeof(*r));
+		if (!r) {
+			job_free(j);
+			continue;
+		}
 		if (j->flush)
 			lyr_ctx_flush(cx);
 		run(j, cx, &c, r);
@@ -221,6 +231,9 @@ static void *worker(void *arg)
 		pthread_mutex_unlock(&mu);
 		loop_wake();
 	}
+	if (c)
+		mpd_connection_free(c);
+	lyr_ctx_free(cx);
 	return NULL;
 }
 
@@ -357,8 +370,30 @@ int lyrics_lookup_ms(void)
 	return current ? (int)current->ms : -1;
 }
 
+static void lyrics_shutdown(void)
+{
+	lyrics_online_cancel();
+	pthread_mutex_lock(&mu);
+	stopping = true;
+	pthread_cond_signal(&cv);
+	pthread_mutex_unlock(&mu);
+	if (thread_started)
+		pthread_join(thread, NULL);
+	job_free(job);
+	job = NULL;
+	if (online_ready)
+		lyrics_online_cleanup();
+}
+
 void lyrics_init(void)
 {
 	mpd_sock = strdup(MPD_SOCK);
-	pthread_create(&thread, NULL, worker, NULL);
+	online_ready = lyrics_online_init();
+	if (atexit(lyrics_shutdown)) {
+		if (online_ready)
+			lyrics_online_cleanup();
+		online_ready = false;
+		return;
+	}
+	thread_started = pthread_create(&thread, NULL, worker, NULL) == 0;
 }

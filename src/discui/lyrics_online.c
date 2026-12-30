@@ -5,6 +5,7 @@
 #include <curl/curl.h>
 #include <fcntl.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,29 @@
 struct response { char *data; size_t len; };
 struct miss { char *artist, *title; unsigned duration_ms; struct miss *next; };
 static struct miss *misses;
+static atomic_bool cancelled;
+
+bool lyrics_online_init(void)
+{
+	atomic_store(&cancelled, false);
+	return curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+}
+
+void lyrics_online_cancel(void)
+{
+	atomic_store(&cancelled, true);
+}
+
+void lyrics_online_cleanup(void)
+{
+	curl_global_cleanup();
+}
+
+static int progress(void *arg, curl_off_t total, curl_off_t now, curl_off_t up_total, curl_off_t up_now)
+{
+	(void)arg; (void)total; (void)now; (void)up_total; (void)up_now;
+	return atomic_load(&cancelled) ? 1 : 0;
+}
 
 static size_t receive(char *data, size_t size, size_t count, void *arg)
 {
@@ -177,6 +201,9 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
 	curl_easy_setopt(c, CURLOPT_USERAGENT, "Sorane");
 	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 5L);
 	curl_easy_setopt(c, CURLOPT_TIMEOUT, 12L);
+	curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
+	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+	curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, progress);
 	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, receive);
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, &r);
 	rc = curl_easy_perform(c);
