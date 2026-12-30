@@ -16,6 +16,32 @@ export struct ImageInfo {
     sha: string,
 }
 
+export struct ProfileSummary {
+    has-profile: bool,
+    device-title: string,
+    host: string,
+    last-update: string,
+    last-backup: string,
+    history-count: int,
+}
+
+export struct DiscoveredWifiItem {
+    name: string,
+    label: string,
+    target: string,
+    version: string,
+}
+
+export struct HistoryItem {
+    timestamp: string,
+    action: string,
+    transport: string,
+    image: string,
+    sha-prefix: string,
+    result: string,
+    ok: bool,
+}
+
 global Theme {
     out property <color> bg: #13151a;
     out property <color> header: #181b22;
@@ -850,11 +876,98 @@ component LogPanel inherits Rectangle {
     }
 }
 
+component RecentHistoryCard inherits Rectangle {
+    in property <[HistoryItem]> items;
+    in property <int> total-count;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.panel;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Recent history";
+                font-size: 12.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.text;
+            }
+            Text {
+                text: "\{root.total-count} saved";
+                font-size: 11.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+                color: Theme.dim;
+            }
+        }
+
+        for item in root.items: Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            background: Theme.inset;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: LayoutAlignment.center;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 4px;
+                        background: item.ok ? Theme.ok : Theme.danger;
+                    }
+                }
+                Text {
+                    text: item.transport != "" ? "\{item.action} · \{item.transport}" : item.action;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                    color: Theme.text;
+                }
+                Text {
+                    text: item.sha-prefix != "" ? "\{item.image} (\{item.sha-prefix})" : item.image;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    color: Theme.muted;
+                }
+                Text {
+                    text: item.timestamp;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                    color: Theme.dim;
+                }
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     in property <string> version;
     in property <Screen> screen;
     in property <Action> action;
     in property <string> repo;
+    in property <ProfileSummary> profile-summary;
+    in property <[DiscoveredWifiItem]> discovered-devices;
+    in property <bool> wifi-scanning;
+    in property <string> wifi-scan-status;
+    in property <[HistoryItem]> history;
     in property <bool> udev-banner;
     in property <string> udev-msg;
     in property <string> udev-note;
@@ -902,6 +1015,8 @@ export component AppWindow inherits Window {
     callback set-update-transport(UpdateTransport);
     callback wifi-host-changed(string);
     callback wifi-password-changed(string);
+    callback scan-wifi();
+    callback select-discovered-wifi(int);
     callback download();
     callback cancel-download();
     callback next();
@@ -976,6 +1091,57 @@ export component AppWindow inherits Window {
                                 clicked => {
                                     root.copy-udev();
                                 }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.home && root.profile-summary.has-profile: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.inset;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 5px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Badge {
+                                    text: "Last Disc";
+                                    accent: true;
+                                }
+                                Text {
+                                    text: root.profile-summary.device-title;
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                    color: Theme.text;
+                                }
+                                if root.profile-summary.host != "" && root.profile-summary.host != root.profile-summary.device-title: Badge {
+                                    text: root.profile-summary.host;
+                                    tone: Tone.muted;
+                                }
+                            }
+                            if root.profile-summary.last-update != "": Text {
+                                text: "Last update: \{root.profile-summary.last-update}";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                            if root.profile-summary.last-backup != "": Text {
+                                text: "Last backup: \{root.profile-summary.last-backup}";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                            if root.profile-summary.last-update == "" && root.profile-summary.last-backup == "" && root.profile-summary.host != "": Text {
+                                text: "Saved Wi-Fi address: \{root.profile-summary.host}";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
                             }
                         }
                     }
@@ -1319,7 +1485,7 @@ export component AppWindow inherits Window {
                                 padding: 16px;
                                 spacing: 14px;
                                 VerticalLayout {
-                                    spacing: 5px;
+                                    spacing: 6px;
                                     Text {
                                         text: "Address (IP or .local name)";
                                         font-size: 13px;
@@ -1327,16 +1493,91 @@ export component AppWindow inherits Window {
                                         color: Theme.text;
                                     }
 
-                                    LineEdit {
-                                        text <=> root.wifi-host;
-                                        placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
-                                        edited(text) => {
-                                            root.wifi-host-changed(text);
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        LineEdit {
+                                            horizontal-stretch: 1;
+                                            text <=> root.wifi-host;
+                                            placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
+                                            edited(text) => {
+                                                root.wifi-host-changed(text);
+                                            }
+                                        }
+
+                                        Btn {
+                                            text: root.wifi-scanning ? "Scanning…" : "Scan";
+                                            enabled: !root.wifi-scanning;
+                                            clicked => {
+                                                root.scan-wifi();
+                                            }
+                                        }
+                                    }
+
+                                    if root.wifi-scan-status != "": Text {
+                                        text: root.wifi-scan-status;
+                                        font-size: 11.5px;
+                                        wrap: word-wrap;
+                                        color: root.discovered-devices.length > 0 ? Theme.accent-text : Theme.muted;
+                                    }
+
+                                    if root.discovered-devices.length > 0: VerticalLayout {
+                                        spacing: 6px;
+                                        for dev[idx] in root.discovered-devices: Rectangle {
+                                            property <bool> is-selected: root.wifi-host == dev.target;
+                                            height: 30px;
+                                            border-radius: 15px;
+                                            border-width: 1px;
+                                            background: is-selected ? Theme.accent-soft
+                                                : (chip-ta.has-hover ? Theme.panel-hover : Theme.inset);
+                                            border-color: is-selected ? Theme.accent
+                                                : (chip-ta.has-hover ? #3d5d99 : Theme.border);
+                                            accessible-role: button;
+                                            accessible-label: dev.label;
+                                            accessible-action-default => {
+                                                root.select-discovered-wifi(idx);
+                                            }
+                                            HorizontalLayout {
+                                                padding-left: 11px;
+                                                padding-right: 11px;
+                                                spacing: 8px;
+                                                VerticalLayout {
+                                                    horizontal-stretch: 0;
+                                                    alignment: LayoutAlignment.center;
+                                                    Rectangle {
+                                                        width: 7px;
+                                                        height: 7px;
+                                                        border-radius: 4px;
+                                                        background: is-selected ? Theme.accent : Theme.ok;
+                                                    }
+                                                }
+                                                Text {
+                                                    text: dev.label;
+                                                    font-size: 12px;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                    horizontal-stretch: 1;
+                                                    overflow: elide;
+                                                    color: is-selected ? Theme.accent-text : Theme.text;
+                                                }
+                                                if dev.version != "": Text {
+                                                    text: dev.version;
+                                                    font-size: 11px;
+                                                    vertical-alignment: center;
+                                                    horizontal-stretch: 0;
+                                                    color: Theme.muted;
+                                                }
+                                            }
+                                            chip-ta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    root.select-discovered-wifi(idx);
+                                                }
+                                            }
                                         }
                                     }
 
                                     Text {
-                                        text: "Use the player's .local name or IPv4 address from Settings > Wi-Fi (optional :port).";
+                                        text: "Use Scan to find a Disc on Wi-Fi, or enter its .local name or IPv4 address (optional :port).";
                                         font-size: 12px;
                                         wrap: word-wrap;
                                         color: Theme.muted;
@@ -1621,6 +1862,11 @@ export component AppWindow inherits Window {
                             tone: Tone.muted;
                         }
                     }
+                }
+
+                if root.history.length > 0: RecentHistoryCard {
+                    items: root.history;
+                    total-count: root.profile-summary.history-count;
                 }
 
                 LogPanel {

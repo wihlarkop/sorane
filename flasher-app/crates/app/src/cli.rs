@@ -8,6 +8,7 @@ use discfw_flasher_core::backup;
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::session::{self, Job};
 use discfw_flasher_core::platform::udev;
+use discfw_flasher_core::profile::Profile;
 use discfw_flasher_core::release::{self, Channel};
 use discfw_flasher_core::serial::update as usb_update;
 use discfw_flasher_core::ssh::client::PasswordSource;
@@ -221,15 +222,34 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
             if let Flavor::Stock(v) = img.flavor {
                 eprintln!("this is FiiO's stock {} rootfs", v.name);
             }
-            full_write(Job::Write { image: &img, skip_same: !no_skip }, yes, &rep)
+            let desc = img.describe();
+            let sha = img.sha256.clone();
+            let res = full_write(Job::Write { image: &img, skip_same: !no_skip }, yes, &rep);
+            record_cli_firmware("Install", "Mask-ROM", &desc, &sha, None, &res);
+            res
         }
         Cmd::RestoreStock { zip: Some(zip), yes } => {
             let img = image::open(&stock::image_from_zip(&zip, &rep)?)?;
-            full_write(Job::Write { image: &img, skip_same: true }, yes, &rep)
+            let desc = img.describe();
+            let sha = img.sha256.clone();
+            let res = full_write(Job::Write { image: &img, skip_same: true }, yes, &rep);
+            record_cli_firmware("Restore stock", "Mask-ROM", &desc, &sha, None, &res);
+            res
         }
-        Cmd::RestoreStock { zip: None, yes } => full_write(Job::RestoreStock, yes, &rep),
+        Cmd::RestoreStock { zip: None, yes } => {
+            let res = full_write(Job::RestoreStock, yes, &rep);
+            record_cli_firmware("Restore stock", "Mask-ROM", "FiiO stock firmware", "", None, &res);
+            res
+        }
         Cmd::Backup { dir } => {
-            let m = backup::backup(&dir, &rep)?;
+            let res = backup::backup(&dir, &rep);
+            let mut p = Profile::load_default();
+            match &res {
+                Ok(m) => p.record_backup(&dir, &m.describe(), &m.sha256, "Backup saved", true),
+                Err(e) => p.record_backup(&dir, "", "", &e.to_string(), false),
+            }
+            let _ = p.save_default();
+            let m = res?;
             println!(
                 "backup saved to {}\n{}\nsha256: {}\nNothing was written. {AFTER_FULL_WRITE}",
                 dir.display(),
@@ -252,7 +272,14 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
                 ),
                 false,
             )?;
-            let summary = backup::restore(&dir, &rep)?;
+            let res = backup::restore(&dir, &rep);
+            let mut p = Profile::load_default();
+            match &res {
+                Ok(summary) => p.record_firmware_op("Restore backup", "Mask-ROM", &m.describe(), &m.sha256, summary, true, None, None),
+                Err(e) => p.record_firmware_op("Restore backup", "Mask-ROM", &m.describe(), &m.sha256, &e.to_string(), false, None, None),
+            }
+            let _ = p.save_default();
+            let summary = res?;
             eprintln!("{summary}\n{AFTER_FULL_WRITE}");
             Ok(())
         }
@@ -261,15 +288,31 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
             let (img, _) = resolve(src, &rep)?;
             eprintln!("image: {} ({})", img.path.display(), img.describe());
             confirm("Copies the image to the player, restarts it into the image once, then writes the NAND blocks that differ.", yes)?;
+            let desc = img.describe();
+            let sha = img.sha256.clone();
             let summary = if let Some(host) = host {
-                wifi_update::update(
+                let res = wifi_update::update(
                     &img,
                     &host,
                     PasswordSource::Prompt(Box::new(|label| prompt_password(label))),
                     &rep,
-                )?
+                );
+                let mut p = Profile::load_default();
+                match &res {
+                    Ok(s) => p.record_firmware_op("Update", "Wi-Fi", &desc, &sha, s, true, Some(&host), None),
+                    Err(e) => p.record_firmware_op("Update", "Wi-Fi", &desc, &sha, &e.to_string(), false, Some(&host), None),
+                }
+                let _ = p.save_default();
+                res?
             } else {
-                usb_update::update(&img, port.as_deref(), &rep)?
+                let res = usb_update::update(&img, port.as_deref(), &rep);
+                let mut p = Profile::load_default();
+                match &res {
+                    Ok(s) => p.record_firmware_op("Update", "USB", &desc, &sha, s, true, None, None),
+                    Err(e) => p.record_firmware_op("Update", "USB", &desc, &sha, &e.to_string(), false, None, None),
+                }
+                let _ = p.save_default();
+                res?
             };
             eprintln!("{summary}\nThe player now runs the new image; it boots it from the NAND from now on.");
             Ok(())
@@ -394,4 +437,23 @@ fn read_line_no_echo(line: &mut String) -> Result<(), Error> {
 fn read_line_no_echo(line: &mut String) -> Result<(), Error> {
     std::io::stdin().lock().read_line(line)?;
     Ok(())
+}
+
+fn record_cli_firmware(
+    action: &str,
+    transport: &str,
+    descriptor: &str,
+    sha256: &str,
+    host: Option<&str>,
+    res: &Result<(), Error>,
+) {
+    if matches!(res, Err(Error::Cancelled)) {
+        return;
+    }
+    let mut p = Profile::load_default();
+    match res {
+        Ok(()) => p.record_firmware_op(action, transport, descriptor, sha256, "Completed", true, host, None),
+        Err(e) => p.record_firmware_op(action, transport, descriptor, sha256, &e.to_string(), false, host, None),
+    }
+    let _ = p.save_default();
 }
