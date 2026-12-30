@@ -193,25 +193,29 @@ void ui_volume_overlay(void)
 		lv_obj_set_size(volume, SCR_W, SCR_H);
 		lv_obj_set_clickable(volume, false);
 		vol_arc = lv_arc_create(volume);
-		lv_obj_set_size(vol_arc, SCR_W - 6, SCR_H - 6);
+		lv_obj_set_size(vol_arc, ui_theme_is_opensky() ? 336 : SCR_W - 6,
+				ui_theme_is_opensky() ? 336 : SCR_H - 6);
 		lv_obj_center(vol_arc);
 		lv_arc_set_rotation(vol_arc, 135);
-		lv_arc_set_bg_angles(vol_arc, 0, 270);
+		lv_arc_set_bg_angles(vol_arc, 0, ui_theme_is_opensky() ? 90 : 270);
 		lv_arc_set_range(vol_arc, 0, 100);
-		lv_obj_set_style_arc_width(vol_arc, 10, LV_PART_MAIN);
-		lv_obj_set_style_arc_width(vol_arc, 10, LV_PART_INDICATOR);
+		lv_obj_set_style_arc_width(vol_arc, ui_theme_is_opensky() ? 8 : 10, LV_PART_MAIN);
+		lv_obj_set_style_arc_width(vol_arc, ui_theme_is_opensky() ? 8 : 10, LV_PART_INDICATOR);
 		if (!ui_theme_is_default())
 			lv_obj_set_style_arc_color(vol_arc, ui_color_border(), LV_PART_MAIN);
-		lv_obj_set_style_arc_color(vol_arc, ui_color_warning(), LV_PART_INDICATOR);
+		lv_obj_set_style_arc_color(vol_arc, ui_theme_is_opensky() ? ui_color_accent() : ui_color_warning(), LV_PART_INDICATOR);
 		lv_obj_remove_style(vol_arc, NULL, LV_PART_KNOB);
 		lv_obj_set_clickable(vol_arc, false);
-		vol_label = ui_label(volume, &lv_font_montserrat_24, "");
+		vol_label = ui_label(volume, ui_theme_is_opensky() ? app.font.s : &lv_font_montserrat_24, "");
 		lv_obj_set_style_bg_color(vol_label, ui_color_or(0x202020, ui_color_surface()), 0);
 		lv_obj_set_style_text_color(vol_label, ui_color_text(), 0);
 		lv_obj_set_style_bg_opa(vol_label, LV_OPA_90, 0);
 		lv_obj_set_style_radius(vol_label, 18, 0);
-		lv_obj_set_style_pad_all(vol_label, 10, 0);
-		lv_obj_align(vol_label, LV_ALIGN_BOTTOM_MID, 0, -20);
+		lv_obj_set_style_pad_all(vol_label, ui_theme_is_opensky() ? 6 : 10, 0);
+		if (ui_theme_is_opensky())
+			lv_obj_align(vol_label, LV_ALIGN_LEFT_MID, 32, 0);
+		else
+			lv_obj_align(vol_label, LV_ALIGN_BOTTOM_MID, 0, -20);
 		app_listen(volume, EV_VOLUME, volume_changed, NULL);
 	}
 	lv_obj_set_hidden(volume, false);
