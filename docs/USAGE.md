@@ -294,6 +294,8 @@ If the player does not respond, hold **Power** for approximately 6 seconds.
 
 On the player: `discfw ota status | check | install | cancel`.
 
+You can also update over Wi-Fi from a PC with `discfw-flasher update IMAGE --host snowsky-disk-XXXX.local` (or the player's IP address, or **Update → Wi-Fi** in the flasher window). Turn on Wi-Fi and SSH (`net.ssh`), and set **Settings → Wi-Fi → SSH password** for the first connection; the flasher installs its own SSH key in `/usr/data/discfw/ssh/root/authorized_keys` and uses that key afterwards.
+
 ## SSH and SFTP
 
 - Connect with `ssh -4 root@snowsky-disk-XXXX.local`. Because the player has no IPv6, use `-4` or `AddressFamily inet`.
