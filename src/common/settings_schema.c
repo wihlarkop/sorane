@@ -39,7 +39,7 @@ const struct set_def set_defs[] = {
 	I("ui.anim_fps", "12", 4, 30, 1, "display", "Animation frame rate", "fps"),
 	E("ui.start_screen", "last", "last=Last screen|home=Home|folders=Folders|nowplaying=Now playing", "display", "Start screen"),
 	B("ui.index", "1", "display", "Letter index in lists"),
-	E("ui.marquee", "all", "all=All long names|active=Playing item only|off=Off", "display", "Scroll long names"),
+	E("ui.marquee", "active", "all=All long names|active=Playing item only|off=Off", "display", "Scroll long names"),
 	B("ui.lyrics_awake", "0", "display", "Keep screen on with lyrics"),
 	I("ui.back_px", "60", 30, 120, 5, "display", "Back swipe distance", "px"),
 	I("ui.edge_px", "24", 12, 48, 2, "display", "Edge zone width", "px"),

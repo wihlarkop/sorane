@@ -29,7 +29,6 @@ DEFAULT_SETTINGS = {
     "lock.unsynced": "hide",
     "lib.scan": "manual",
     "lyrics.online": "0",
-    "ui.marquee": "all",
 }
 
 RESTART_KEYS = ("ui.font", "ui.accent", "ui.theme", "ui.language")

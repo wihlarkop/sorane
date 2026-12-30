@@ -218,7 +218,7 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	r->idx = idx;
 	r->text_hash = h;
 	lv_obj_set_style_translate_x(r->text, 0, 0);
-	lv_label_set_long_mode(r->text, text_mode(d.active || d.header));
+	lv_label_set_long_mode(r->text, text_mode(d.active));
 	lv_label_set_text(r->icon, d.icon ? d.icon : "");
 	lv_obj_set_hidden(r->icon, !d.icon);
 	if (d.icon_tint)
