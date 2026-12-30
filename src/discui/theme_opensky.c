@@ -359,6 +359,140 @@ void discui_opensky_style_pill(lv_obj_t *obj, bool active)
 				    0);
 }
 
+void discui_opensky_style_glass_card(lv_obj_t *obj, int radius)
+{
+	bool dark;
+
+	if (!obj)
+		return;
+	dark = ui_theme_is_dark();
+	lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(obj, dark ? 38 : LV_OPA_80, 0);
+	lv_obj_set_style_radius(obj, radius, 0);
+	lv_obj_set_style_border_width(obj, 1, 0);
+	lv_obj_set_style_border_color(obj, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(obj, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(obj, 0, 0);
+}
+
+void discui_opensky_style_dialog_btn(lv_obj_t *btn, bool primary)
+{
+	lv_obj_t *lbl;
+	bool dark;
+
+	if (!btn)
+		return;
+	lbl = lv_obj_get_child_count(btn) > 0 ? lv_obj_get_child(btn, 0) : NULL;
+	dark = ui_theme_is_dark();
+	lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_shadow_width(btn, 0, 0);
+	if (primary) {
+		lv_obj_set_style_bg_color(btn, ui_color_accent(), 0);
+		lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+		lv_obj_set_style_border_width(btn, 0, 0);
+		if (lbl)
+			lv_obj_set_style_text_color(lbl, ui_color_on_accent(), 0);
+	} else {
+		lv_obj_set_style_bg_color(btn, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(btn, dark ? 40 : LV_OPA_80, 0);
+		lv_obj_set_style_border_width(btn, 1, 0);
+		lv_obj_set_style_border_color(btn, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+		lv_obj_set_style_border_opa(btn, dark ? LV_OPA_30 : LV_OPA_60, 0);
+		lv_obj_set_style_bg_color(btn, ui_color_accent(), LV_STATE_PRESSED);
+		lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_STATE_PRESSED);
+		if (lbl) {
+			lv_obj_set_style_text_color(lbl, ui_color_text(), 0);
+			lv_obj_set_style_text_color(lbl, ui_color_on_accent(), LV_STATE_PRESSED);
+		}
+	}
+}
+
+void discui_opensky_style_vlist_header(lv_obj_t *obj, bool with_divider)
+{
+	bool dark;
+
+	if (!obj)
+		return;
+	dark = ui_theme_is_dark();
+	lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
+	lv_obj_set_style_radius(obj, 0, 0);
+	lv_obj_set_style_shadow_width(obj, 0, 0);
+	if (with_divider) {
+		lv_obj_set_style_border_side(obj, LV_BORDER_SIDE_BOTTOM, 0);
+		lv_obj_set_style_border_width(obj, 1, 0);
+		lv_obj_set_style_border_color(obj, dark ? ui_color_sky_frame() : ui_color_text(), 0);
+		lv_obj_set_style_border_opa(obj, dark ? 48 : 34, 0);
+	} else {
+		lv_obj_set_style_border_width(obj, 0, 0);
+	}
+}
+
+static void opensky_kb_draw_ok(lv_event_t *e)
+{
+	lv_draw_task_t *task = lv_event_get_draw_task(e);
+	lv_draw_dsc_base_t *base = lv_draw_task_get_draw_dsc(task);
+	lv_obj_t *kb = lv_event_get_target_obj(e);
+	const char *txt;
+
+	if (base->part != LV_PART_ITEMS)
+		return;
+	txt = lv_buttonmatrix_get_button_text(kb, base->id1);
+	if (!txt || strcmp(txt, LV_SYMBOL_OK) != 0)
+		return;
+	if (lv_draw_task_get_type(task) == LV_DRAW_TASK_TYPE_FILL) {
+		lv_draw_fill_dsc_t *fill = lv_draw_task_get_draw_dsc(task);
+		fill->color = ui_color_accent();
+		fill->opa = LV_OPA_COVER;
+	} else if (lv_draw_task_get_type(task) == LV_DRAW_TASK_TYPE_BORDER) {
+		lv_draw_border_dsc_t *border = lv_draw_task_get_draw_dsc(task);
+		border->opa = LV_OPA_TRANSP;
+	} else if (lv_draw_task_get_type(task) == LV_DRAW_TASK_TYPE_LABEL) {
+		lv_draw_label_dsc_t *lbl = lv_draw_task_get_draw_dsc(task);
+		lbl->color = ui_color_on_accent();
+	}
+}
+
+void discui_opensky_style_text_input(lv_obj_t *ta, lv_obj_t *kb)
+{
+	bool dark = ui_theme_is_dark();
+
+	if (ta) {
+		lv_obj_set_style_radius(ta, 16, 0);
+		lv_obj_set_style_pad_hor(ta, 14, 0);
+		lv_obj_set_style_shadow_width(ta, 0, 0);
+		lv_obj_set_style_bg_color(ta, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(ta, dark ? 40 : LV_OPA_80, 0);
+		lv_obj_set_style_text_color(ta, ui_color_text(), 0);
+		lv_obj_set_style_border_width(ta, 1, 0);
+		lv_obj_set_style_border_color(ta, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+		lv_obj_set_style_border_opa(ta, dark ? LV_OPA_30 : LV_OPA_60, 0);
+		lv_obj_set_style_border_color(ta, ui_color_accent(), LV_PART_CURSOR | LV_STATE_FOCUSED);
+	}
+	if (kb) {
+		lv_obj_set_style_radius(kb, 10, LV_PART_ITEMS);
+		lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
+		lv_obj_set_style_bg_color(kb, dark ? ui_color_sky_frame() : ui_color_surface(), LV_PART_ITEMS);
+		lv_obj_set_style_bg_opa(kb, dark ? 42 : LV_OPA_80, LV_PART_ITEMS);
+		lv_obj_set_style_text_color(kb, ui_color_text(), LV_PART_ITEMS);
+		lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
+		lv_obj_set_style_border_color(kb, dark ? ui_color_sky_frame() : ui_color_border(), LV_PART_ITEMS);
+		lv_obj_set_style_border_opa(kb, dark ? LV_OPA_20 : LV_OPA_50, LV_PART_ITEMS);
+		lv_obj_set_style_bg_color(kb, dark ? ui_color_sky_frame() : ui_color_accent_soft(),
+					  LV_PART_ITEMS | LV_STATE_CHECKED);
+		lv_obj_set_style_bg_opa(kb, dark ? 72 : LV_OPA_90, LV_PART_ITEMS | LV_STATE_CHECKED);
+		lv_obj_set_style_text_color(kb, dark ? ui_color_text() : ui_color_accent(),
+					    LV_PART_ITEMS | LV_STATE_CHECKED);
+		lv_obj_set_style_border_color(kb, dark ? ui_color_sky_frame() : ui_color_border(),
+					      LV_PART_ITEMS | LV_STATE_CHECKED);
+		lv_obj_set_style_border_opa(kb, dark ? LV_OPA_30 : LV_OPA_70, LV_PART_ITEMS | LV_STATE_CHECKED);
+		lv_obj_set_style_bg_color(kb, ui_color_accent(), LV_PART_ITEMS | LV_STATE_PRESSED);
+		lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_PRESSED);
+		lv_obj_set_style_text_color(kb, ui_color_on_accent(), LV_PART_ITEMS | LV_STATE_PRESSED);
+		lv_obj_set_send_draw_task_events(kb, true);
+		lv_obj_add_event_cb(kb, opensky_kb_draw_ok, LV_EVENT_DRAW_TASK_ADDED, NULL);
+	}
+}
+
 void discui_opensky_style_header(lv_obj_t *obj)
 {
 	const struct sor_theme_tokens *t;

@@ -16,6 +16,8 @@ use discfw_flasher_core::profile::{self, Profile};
 use discfw_flasher_core::release::{self, Release};
 use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
+use discfw_flasher_core::ssh::settings_backup::{self, SettingsBackupManifest};
+use discfw_flasher_core::ssh::sync::{self, SyncPlan};
 use discfw_flasher_core::ssh::{self, update as wifi_update};
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
@@ -61,13 +63,35 @@ fn spawn_scanner(wanted: Arc<AtomicBool>) -> mpsc::Receiver<Scan> {
 struct Shared {
     events: VecDeque<Event>,
     finished: Option<Result<JobOutput, (String, bool)>>,
+    companion_finished: Option<Result<CompanionOutput, String>>,
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
+    inspected_settings: Option<Result<SettingsBackupManifest, Error>>,
     fetched: Option<Result<(Release, Image), Error>>,
     udev: Option<Result<(), String>>,
     #[cfg(windows)]
     driver: Option<Result<(), String>>,
     wifi_scan: Option<std::io::Result<Vec<DiscoveredDevice>>>,
+}
+
+#[derive(Clone)]
+enum CompanionKind {
+    Sync { target_dir: String },
+    SettingsBackup { dir: PathBuf },
+    SettingsRestore,
+}
+
+#[derive(Clone)]
+struct PendingCompanionMeta {
+    kind: CompanionKind,
+    descriptor: String,
+    wifi_host: String,
+    wifi_label: Option<String>,
+}
+
+struct CompanionOutput {
+    summary: String,
+    descriptor: Option<String>,
 }
 
 #[derive(Clone)]
@@ -126,6 +150,16 @@ struct Flasher {
     shared: Arc<Mutex<Shared>>,
     result: Option<Result<String, (String, bool)>>,
     pending_job: Option<PendingJobMeta>,
+    sync_sources: Vec<PathBuf>,
+    sync_plan: Option<SyncPlan>,
+    sync_remote_dir: String,
+    settings_mode: SettingsMode,
+    settings_dir: Option<PathBuf>,
+    settings_manifest: Option<SettingsBackupManifest>,
+    settings_restore_confirmed: bool,
+    companion_running: bool,
+    companion_done: bool,
+    pending_companion: Option<PendingCompanionMeta>,
     profile: Profile,
     profile_path: Option<PathBuf>,
     profile_dirty: bool,
@@ -194,6 +228,16 @@ impl Flasher {
             shared: Arc::default(),
             result: None,
             pending_job: None,
+            sync_sources: Vec::new(),
+            sync_plan: None,
+            sync_remote_dir: sync::DEFAULT_REMOTE_MUSIC_DIR.into(),
+            settings_mode: SettingsMode::Backup,
+            settings_dir: None,
+            settings_manifest: None,
+            settings_restore_confirmed: false,
+            companion_running: false,
+            companion_done: false,
+            pending_companion: None,
             profile,
             profile_path,
             profile_dirty: true,
@@ -285,6 +329,58 @@ impl Flasher {
                 self.screen = Screen::Done;
                 changed = true;
             }
+            if let Some(r) = sh.companion_finished.take() {
+                self.companion_running = false;
+                self.companion_done = true;
+                self.reporter = None;
+                let (ui_res, ok, desc_override, summary_text) = match r {
+                    Ok(out) => (
+                        Ok(out.summary.clone()),
+                        true,
+                        out.descriptor,
+                        out.summary,
+                    ),
+                    Err(msg) => (Err((msg.clone(), false)), false, None, msg),
+                };
+                if let Some(meta) = self.pending_companion.take() {
+                    let descriptor = desc_override.unwrap_or(meta.descriptor);
+                    match meta.kind {
+                        CompanionKind::Sync { target_dir } => {
+                            self.profile.record_sync(
+                                &target_dir,
+                                &descriptor,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::SettingsBackup { dir } => {
+                            self.profile.record_settings_backup(
+                                &dir,
+                                &descriptor,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::SettingsRestore => {
+                            self.profile.record_settings_restore(
+                                &descriptor,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                    }
+                    self.profile_dirty = true;
+                    self.save_profile();
+                }
+                self.result = Some(ui_res);
+                changed = true;
+            }
             if let Some(res) = sh.wifi_scan.take() {
                 self.wifi_scanning = false;
                 self.discovered_dirty = true;
@@ -321,6 +417,20 @@ impl Flasher {
                     }
                     Err(e) => {
                         self.backup_manifest = None;
+                        self.note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
+            if let Some(res) = sh.inspected_settings.take() {
+                self.busy = false;
+                match res {
+                    Ok(m) => {
+                        self.settings_manifest = Some(m);
+                        self.note = None;
+                    }
+                    Err(e) => {
+                        self.settings_manifest = None;
                         self.note = Some((e.to_string(), Tone::Danger));
                     }
                 }
@@ -371,12 +481,12 @@ impl Flasher {
                 changed = true;
             }
         }
-        if self.screen == Screen::Run
+        if (self.screen == Screen::Run || self.companion_running)
             && let Some((done, total)) = self.progress
         {
             self.last_eta = self.eta.update(done, total);
         }
-        changed || self.screen == Screen::Run
+        changed || self.screen == Screen::Run || self.companion_running
     }
 
     fn go(&mut self, screen: Screen) {
@@ -386,9 +496,48 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if screen != Screen::Connect {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup) {
             self.wifi_password.clear();
         }
+    }
+
+    fn reset_companion_progress(&mut self) {
+        self.companion_running = false;
+        self.companion_done = false;
+        self.pending_companion = None;
+        self.result = None;
+        self.progress = None;
+        self.stage.clear();
+        self.eta.reset();
+        self.last_eta = None;
+        self.log.clear();
+        self.log_model.clear();
+        self.log_added = 0;
+        self.log_copied = false;
+    }
+
+    fn open_sync(&mut self) {
+        self.reset_companion_progress();
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        if self.sync_remote_dir.trim().is_empty() {
+            self.sync_remote_dir = sync::DEFAULT_REMOTE_MUSIC_DIR.into();
+        }
+        self.go(Screen::Sync);
+    }
+
+    fn open_settings_backup(&mut self) {
+        self.reset_companion_progress();
+        self.settings_restore_confirmed = false;
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        self.go(Screen::SettingsBackup);
     }
 
     fn choose(&mut self, action: Action) {
@@ -408,11 +557,68 @@ impl Flasher {
     }
 
     fn back(&mut self) {
+        if self.companion_running {
+            return;
+        }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
+            Screen::Sync | Screen::SettingsBackup => {
+                self.wifi_password.clear();
+                self.go(Screen::Home);
+            }
             _ if self.fetching.is_none() => self.go(Screen::Home),
             _ => {}
         }
+    }
+
+    fn set_sync_sources(&mut self, sources: Vec<PathBuf>) {
+        self.sync_sources = sources;
+        self.sync_plan = None;
+        self.note = None;
+        if self.sync_sources.is_empty() {
+            return;
+        }
+        match sync::build_sync_plan(&self.sync_sources) {
+            Ok(plan) => self.sync_plan = Some(plan),
+            Err(e) => self.note = Some((e.to_string(), Tone::Danger)),
+        }
+    }
+
+    fn set_settings_mode(&mut self, mode: SettingsMode) {
+        if !self.busy && !self.companion_running && mode != self.settings_mode {
+            self.settings_mode = mode;
+            self.settings_restore_confirmed = false;
+            self.note = None;
+            if let Some(dir) = self.settings_dir.clone() {
+                self.inspect_settings_dir(dir);
+            }
+        }
+    }
+
+    fn inspect_settings_dir(&mut self, dir: PathBuf) {
+        self.settings_dir = Some(dir.clone());
+        self.settings_manifest = None;
+        self.settings_restore_confirmed = false;
+        if self.settings_mode == SettingsMode::Backup {
+            if dir.join(settings_backup::MANIFEST_FILE).exists()
+                || dir.join(settings_backup::FILES_DIR).exists()
+            {
+                self.note = Some((
+                    "This folder already contains a settings backup; choose an empty folder.".into(),
+                    Tone::Danger,
+                ));
+            } else {
+                self.note = None;
+            }
+            return;
+        }
+        self.busy = true;
+        self.note = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = settings_backup::inspect_settings_backup(&dir);
+            shared.lock().unwrap().inspected_settings = Some(res);
+        });
     }
 
     fn set_source(&mut self, source: Source) {
@@ -728,6 +934,12 @@ impl Flasher {
     }
 
     fn connect_status(&self) -> (String, Tone, bool) {
+        if self.screen == Screen::Sync {
+            return self.sync_status();
+        }
+        if self.screen == Screen::SettingsBackup {
+            return self.settings_backup_status();
+        }
         if self.action == Action::Update {
             if self.update_transport == UpdateTransport::Wifi {
                 let h = self.wifi_host.trim();
@@ -750,6 +962,216 @@ impl Flasher {
             1 => (format!("Found: {}", self.maskrom_speed), Tone::Ok, true),
             n => (format!("{n} devices in mask-ROM mode; connect only one"), Tone::Danger, false),
         }
+    }
+
+    fn sync_status(&self) -> (String, Tone, bool) {
+        let Some(plan) = &self.sync_plan else {
+            return ("Choose a local folder or audio/lyrics files to sync.".into(), Tone::Muted, false);
+        };
+        let target_dir = match sync::validate_remote_music_dir(&self.sync_remote_dir) {
+            Ok(d) => d,
+            Err(e) => return (e.to_string(), Tone::Danger, false),
+        };
+        let h = self.wifi_host.trim();
+        if h.is_empty() {
+            return ("Enter the player's IP address or .local name (or click Scan).".into(), Tone::Muted, false);
+        }
+        if let Err(e) = ssh::parse_host(h) {
+            return (e.to_string(), Tone::Danger, false);
+        }
+        (
+            format!("Ready to sync {} to {target_dir} on {h}.", plan.describe()),
+            Tone::Ok,
+            true,
+        )
+    }
+
+    fn settings_backup_status(&self) -> (String, Tone, bool) {
+        let Some(dir) = &self.settings_dir else {
+            return ("Choose a local folder for the settings backup.".into(), Tone::Muted, false);
+        };
+        if self.settings_mode == SettingsMode::Backup {
+            if self.note.is_some() {
+                return ("Choose an empty folder for the new settings backup.".into(), Tone::Danger, false);
+            }
+        } else {
+            if self.busy {
+                return ("Inspecting settings backup…".into(), Tone::Muted, false);
+            }
+            if self.settings_manifest.is_none() {
+                return ("Choose a valid settings backup folder containing manifest.json.".into(), Tone::Muted, false);
+            }
+            if !self.settings_restore_confirmed {
+                return ("Confirm above before restoring settings to the Disc.".into(), Tone::Warn, false);
+            }
+        }
+        let h = self.wifi_host.trim();
+        if h.is_empty() {
+            return ("Enter the player's IP address or .local name (or click Scan).".into(), Tone::Muted, false);
+        }
+        if let Err(e) = ssh::parse_host(h) {
+            return (e.to_string(), Tone::Danger, false);
+        }
+        let verb = if self.settings_mode == SettingsMode::Backup {
+            format!("Ready to back up settings from {h} to {}.", dir.display())
+        } else {
+            format!("Ready to restore settings from {} to {h}.", dir.display())
+        };
+        (verb, Tone::Ok, true)
+    }
+
+    fn record_wifi_target_to_profile(&mut self) -> (String, Option<String>) {
+        let host = self.wifi_host.trim().to_string();
+        let label = self
+            .discovered_devices
+            .iter()
+            .find(|d| d.connect_target() == host || d.host == host)
+            .map(|d| d.name.clone());
+        self.profile.set_wifi_host(&host, label.as_deref());
+        self.profile_dirty = true;
+        self.save_profile();
+        (host, label)
+    }
+
+    fn begin_companion_job(&mut self) -> (Reporter, Option<String>) {
+        self.reset_companion_progress();
+        self.note = None;
+        self.companion_running = true;
+        self.started = Instant::now();
+        self.stage = "Connecting to the Disc over Wi-Fi".into();
+        let shared = self.shared.clone();
+        *shared.lock().unwrap() = Shared::default();
+        let sink = shared.clone();
+        let rep = Reporter::new(move |e| sink.lock().unwrap().events.push_back(e));
+        self.reporter = Some(rep.clone());
+        let pw = std::mem::take(&mut self.wifi_password);
+        (rep, (!pw.is_empty()).then_some(pw))
+    }
+
+    fn start_sync(&mut self) {
+        if self.companion_running || self.busy {
+            return;
+        }
+        let (_, _, ready) = self.sync_status();
+        if !ready {
+            return;
+        }
+        let Some(plan) = self.sync_plan.clone() else { return };
+        let sources = self.sync_sources.clone();
+        let remote_dir = match sync::validate_remote_music_dir(&self.sync_remote_dir) {
+            Ok(d) => d,
+            Err(e) => {
+                self.note = Some((e.to_string(), Tone::Danger));
+                return;
+            }
+        };
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::Sync {
+                target_dir: remote_dir.clone(),
+            },
+            descriptor: plan.describe(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = sync::sync_over_ssh(
+                &sources,
+                &remote_dir,
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let out = match res {
+                Ok(s) => Ok(CompanionOutput {
+                    summary: s.describe(),
+                    descriptor: Some(plan.describe()),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
+    }
+
+    fn start_settings_job(&mut self) {
+        if self.companion_running || self.busy {
+            return;
+        }
+        let (_, _, ready) = self.settings_backup_status();
+        if !ready {
+            return;
+        }
+        let Some(dir) = self.settings_dir.clone() else { return };
+        let mode = self.settings_mode;
+        let descriptor = self
+            .settings_manifest
+            .as_ref()
+            .map(|m| m.describe())
+            .unwrap_or_else(|| dir.display().to_string());
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        let kind = match mode {
+            SettingsMode::Backup => CompanionKind::SettingsBackup { dir: dir.clone() },
+            SettingsMode::Restore => CompanionKind::SettingsRestore,
+        };
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind,
+            descriptor: descriptor.clone(),
+            wifi_host: host.clone(),
+            wifi_label: label.clone(),
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let out = match mode {
+                SettingsMode::Backup => {
+                    let res = settings_backup::backup_settings_over_ssh(
+                        &dir,
+                        &host,
+                        label.as_deref(),
+                        PasswordSource::Provided(password.as_deref()),
+                        &rep,
+                    );
+                    if let Some(p) = &mut password {
+                        p.clear();
+                    }
+                    match res {
+                        Ok(m) => Ok(CompanionOutput {
+                            summary: format!(
+                                "Saved {} to {}\n\nSSH keys, Wi-Fi passwords, and login passwords were excluded.",
+                                m.describe(),
+                                dir.display()
+                            ),
+                            descriptor: Some(m.describe()),
+                        }),
+                        Err(e) => Err(e.to_string()),
+                    }
+                }
+                SettingsMode::Restore => {
+                    let res = settings_backup::restore_settings_over_ssh(
+                        &dir,
+                        &host,
+                        PasswordSource::Provided(password.as_deref()),
+                        &rep,
+                    );
+                    if let Some(p) = &mut password {
+                        p.clear();
+                    }
+                    match res {
+                        Ok(s) => Ok(CompanionOutput {
+                            summary: s.describe(),
+                            descriptor: Some(descriptor),
+                        }),
+                        Err(e) => Err(e.to_string()),
+                    }
+                }
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
     }
 
     fn sync(&mut self, ui: &AppWindow) {
@@ -798,6 +1220,38 @@ impl Flasher {
         ui.set_status(status.into());
         ui.set_status_tone(tone);
         ui.set_ready(ready);
+        ui.set_companion_ready(ready);
+        ui.set_companion_running(self.companion_running);
+        ui.set_companion_done(self.companion_done);
+        ui.set_settings_mode(self.settings_mode);
+        let (sync_summary, sync_detail) = match (&self.sync_plan, self.sync_sources.first()) {
+            (Some(plan), Some(first)) => {
+                let detail = if self.sync_sources.len() == 1 {
+                    first.display().to_string()
+                } else {
+                    format!("{} (+{} more)", first.display(), self.sync_sources.len() - 1)
+                };
+                (plan.describe(), detail)
+            }
+            _ => (String::new(), String::new()),
+        };
+        ui.set_sync_source_summary(sync_summary.into());
+        ui.set_sync_source_detail(sync_detail.into());
+        if ui.get_sync_remote_dir().as_str() != self.sync_remote_dir {
+            ui.set_sync_remote_dir(self.sync_remote_dir.as_str().into());
+        }
+        ui.set_settings_dir(
+            self.settings_dir
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default()
+                .into(),
+        );
+        ui.set_settings_backup_info(settings_backup_info(
+            self.settings_manifest.as_ref(),
+            self.settings_dir.as_deref(),
+        ));
+        ui.set_settings_restore_confirmed(self.settings_restore_confirmed);
         #[cfg(windows)]
         ui.set_driver_missing(self.driver == discfw_flasher_core::platform::winusb::DriverState::NoDriver);
         ui.set_stage(self.stage.as_str().into());
@@ -880,6 +1334,18 @@ fn backup_info(m: Option<&BackupManifest>, dir: Option<&std::path::Path>) -> Ima
     }
 }
 
+fn settings_backup_info(m: Option<&SettingsBackupManifest>, dir: Option<&std::path::Path>) -> ImageInfo {
+    match (m, dir) {
+        (Some(m), Some(d)) => ImageInfo {
+            desc: m.describe().into(),
+            release: format!("from {} · {}", m.device_host, format_short_ts(&m.created_at)).into(),
+            path: d.display().to_string().into(),
+            sha: format!("manifest v{} · {} files SHA-256 verified", m.version, m.files.len()).into(),
+        },
+        _ => ImageInfo::default(),
+    }
+}
+
 fn format_short_ts(ts: &str) -> String {
     let trimmed = ts.trim();
     if trimmed.len() >= 16 && trimmed.as_bytes().get(10) == Some(&b'T') {
@@ -928,12 +1394,36 @@ fn profile_summary(p: &Profile) -> ProfileSummary {
             parts.join(" · ")
         })
         .unwrap_or_default();
+    let last_sync = p
+        .last_sync
+        .as_ref()
+        .map(|s| {
+            let mut parts = vec![s.descriptor.clone(), s.target_dir.clone()];
+            if !s.timestamp.is_empty() {
+                parts.push(format_short_ts(&s.timestamp));
+            }
+            parts.join(" · ")
+        })
+        .unwrap_or_default();
+    let last_settings_backup = p
+        .last_settings_backup
+        .as_ref()
+        .map(|b| {
+            let mut parts = vec![b.descriptor.clone(), b.dir.clone()];
+            if !b.timestamp.is_empty() {
+                parts.push(format_short_ts(&b.timestamp));
+            }
+            parts.join(" · ")
+        })
+        .unwrap_or_default();
     ProfileSummary {
         has_profile: true,
         device_title: device_title.into(),
         host: host.into(),
         last_update: last_update.into(),
         last_backup: last_backup.into(),
+        last_sync: last_sync.into(),
+        last_settings_backup: last_settings_backup.into(),
         history_count: p.history.len() as i32,
     }
 }
@@ -1115,6 +1605,76 @@ fn pick_folder(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
     }
 }
 
+fn pick_sync_folder(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new().set_title("Choose music & lyrics folder");
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else { return };
+            let path = folder.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.set_sync_sources(vec![path]);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
+fn pick_sync_files(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title("Choose audio or lyrics files")
+            .add_filter(
+                "Audio & Lyrics",
+                &["flac", "mp3", "m4a", "ogg", "opus", "wav", "aac", "wv", "ape", "dsf", "dff", "lrc", "elrc", "txt", "cue"],
+            );
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(files) = dialog.pick_files().await else { return };
+            let paths: Vec<PathBuf> = files.into_iter().map(|f| f.path().to_path_buf()).collect();
+            let mut fl = app.borrow_mut();
+            fl.set_sync_sources(paths);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
+fn pick_settings_dir(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running {
+            return;
+        }
+        let title = if app.borrow().settings_mode == SettingsMode::Backup {
+            "Choose local folder for settings backup"
+        } else {
+            "Choose saved settings backup folder"
+        };
+        let dialog = rfd::AsyncFileDialog::new().set_title(title);
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else { return };
+            let path = folder.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.inspect_settings_dir(path);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
 fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     let _ = slint::set_xdg_app_id("discfw-flasher");
@@ -1141,6 +1701,8 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             fl.sync(&ui);
         }
     });
+    ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
+    ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
     ui.on_back(handler(&ui, &app, Flasher::back));
     ui.on_set_source({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -1209,6 +1771,41 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_pick_image(pick_file(&ui, &app, false));
     ui.on_pick_zip(pick_file(&ui, &app, true));
     ui.on_pick_backup_dir(pick_folder(&ui, &app));
+    ui.on_pick_sync_folder(pick_sync_folder(&ui, &app));
+    ui.on_pick_sync_files(pick_sync_files(&ui, &app));
+    ui.on_clear_sync_sources(handler(&ui, &app, |fl| {
+        fl.set_sync_sources(Vec::new());
+    }));
+    ui.on_sync_remote_dir_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |dir| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.sync_remote_dir = dir.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_start_sync(handler(&ui, &app, Flasher::start_sync));
+    ui.on_set_settings_mode({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |mode| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.set_settings_mode(mode);
+            fl.sync(&ui);
+        }
+    });
+    ui.on_pick_settings_dir(pick_settings_dir(&ui, &app));
+    ui.on_confirm_settings_restore({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.settings_restore_confirmed = checked;
+            fl.sync(&ui);
+        }
+    });
+    ui.on_start_settings_job(handler(&ui, &app, Flasher::start_settings_job));
     ui.on_start(handler(&ui, &app, Flasher::start));
     ui.on_confirm_unverified({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -1344,6 +1941,66 @@ mod tests {
         assert_eq!(fl.wifi_host, "snowsky-disk-a4c2.local");
         assert_eq!(fl.profile.host.as_deref(), Some("snowsky-disk-a4c2.local"));
         assert_eq!(fl.profile.label.as_deref(), Some("snowsky-disk-a4c2"));
+    }
+
+    #[test]
+    fn companion_sync_and_settings_validation() {
+        let mut p = Profile::default();
+        p.set_wifi_host("snowsky-disk-a4c2.local", Some("Snowsky Disc A4C2"));
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, p, None);
+
+        fl.open_sync();
+        assert_eq!(fl.screen, Screen::Sync);
+        assert_eq!(fl.wifi_host, "snowsky-disk-a4c2.local");
+        let (_, tone, ready) = fl.sync_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Muted);
+
+        let dir = std::env::temp_dir().join(format!("discfw-gui-sync-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let track = dir.join("01.flac");
+        std::fs::write(&track, b"flac").unwrap();
+
+        fl.set_sync_sources(vec![track]);
+        fl.sync_remote_dir = "/media/sd/../etc".into();
+        let (_, tone, ready) = fl.sync_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Danger);
+
+        fl.sync_remote_dir = "/media/sd/Music".into();
+        let (_, tone, ready) = fl.sync_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
+
+        fl.open_settings_backup();
+        assert_eq!(fl.screen, Screen::SettingsBackup);
+        fl.inspect_settings_dir(dir.clone());
+        let (_, tone, ready) = fl.settings_backup_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
+
+        fl.set_settings_mode(SettingsMode::Restore);
+        fl.busy = false;
+        fl.settings_manifest = Some(SettingsBackupManifest {
+            version: 1,
+            created_at: "2026-12-30T18:00:00Z".into(),
+            device_host: "snowsky-disk-a4c2.local".into(),
+            device_label: None,
+            remote_root: "/usr/data/discfw".into(),
+            excluded: vec!["ssh/".into()],
+            files: vec![],
+        });
+        let (_, tone, ready) = fl.settings_backup_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Warn);
+        fl.settings_restore_confirmed = true;
+        let (_, tone, ready) = fl.settings_backup_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1531,5 +2188,101 @@ mod tests {
         ui.set_error("USB write failed: device disconnected during block check.".into());
         ui.set_advice("Nothing was written; the Disc still has its previous system.".into());
         save("done_failed", 680, 740);
+
+        // 9. Home with Companion Tools & updated Profile
+        sample_profile.record_sync_at(
+            "/media/sd/Music",
+            "14 files (11 audio, 3 lyrics) · 312.4 MiB",
+            "Synced 14 files",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            Some("Snowsky Disc A4C2"),
+            "2026-12-30T18:05:00Z".into(),
+        );
+        sample_profile.record_settings_backup_at(
+            std::path::Path::new("C:/Backups/disc-settings"),
+            "7 files (settings, 3 EQ presets, 2 playlists) · 4.8 KiB",
+            "Saved 7 files",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            Some("Snowsky Disc A4C2"),
+            "2026-12-30T18:10:00Z".into(),
+        );
+        ui.set_profile_summary(profile_summary(&sample_profile));
+        ui.set_history(history_model(&sample_profile));
+        ui.set_screen(Screen::Home);
+        save("home_with_tools", 680, 980);
+
+        // 10. Sync Music & Lyrics screen
+        ui.set_screen(Screen::Sync);
+        ui.set_sync_source_summary("14 files (11 audio, 3 lyrics) · 312.4 MiB".into());
+        ui.set_sync_source_detail("C:/Users/Edo/Music/Joe Hisaishi - Studio Ghibli".into());
+        ui.set_sync_remote_dir("/media/sd/Music".into());
+        ui.set_wifi_host("snowsky-disk-a4c2.local".into());
+        ui.set_wifi_password("".into());
+        ui.set_wifi_scanning(false);
+        ui.set_wifi_scan_status("Found 1 Disc player — click to fill:".into());
+        ui.set_discovered_devices(discovered_model(&[DiscoveredDevice {
+            name: "snowsky-disk-a4c2".into(),
+            host: "snowsky-disk-a4c2.local".into(),
+            ip: Some("192.168.1.42".into()),
+            port: 22,
+            version: Some("1.0.2".into()),
+            service: "_discfw._tcp".into(),
+        }]));
+        ui.set_companion_running(true);
+        ui.set_companion_done(false);
+        ui.set_companion_ready(true);
+        ui.set_can_cancel(true);
+        ui.set_stage("Uploading music & lyrics over Wi-Fi".into());
+        ui.set_progress(0.68);
+        ui.set_progress_text("68%  ·  0:34 elapsed  ·  ~0:16 left".into());
+        ui.set_log_expanded(true);
+        let sync_log = Rc::new(VecModel::from(vec![
+            SharedString::from("— Connecting to the Disc over Wi-Fi"),
+            SharedString::from("authenticated with SSH key"),
+            SharedString::from("remounting /media/sd read-write for sync"),
+            SharedString::from("— Uploading music & lyrics over Wi-Fi"),
+            SharedString::from("[10/14] Joe Hisaishi/10 - Path of the Wind.flac (24.1 MiB)"),
+            SharedString::from("[11/14] Joe Hisaishi/10 - Path of the Wind.lrc (1.4 KiB)"),
+        ]));
+        ui.set_log(sync_log.into());
+        save("sync_screen", 680, 1120);
+
+        // 11. Settings Backup / Restore screen
+        ui.set_screen(Screen::SettingsBackup);
+        ui.set_settings_mode(SettingsMode::Restore);
+        ui.set_settings_dir("C:/Users/Edo/Backups/disc-settings".into());
+        ui.set_settings_backup_info(ImageInfo {
+            desc: "7 files (settings, 3 EQ presets, 2 playlists) · 4.8 KiB".into(),
+            release: "from snowsky-disk-a4c2.local · 2026-12-30 18:10".into(),
+            path: "C:/Users/Edo/Backups/disc-settings".into(),
+            sha: "manifest v1 · 7 files SHA-256 verified".into(),
+        });
+        ui.set_settings_restore_confirmed(true);
+        ui.set_companion_running(false);
+        ui.set_companion_done(true);
+        ui.set_done_ok(true);
+        ui.set_companion_ready(true);
+        ui.set_stage("Completed".into());
+        ui.set_progress(1.0);
+        ui.set_progress_text("100%  ·  0:02 elapsed".into());
+        ui.set_result(
+            Rc::new(VecModel::from(vec![SharedString::from(
+                "Restored 7 setting/preset/playlist files (4.8 KiB) to /usr/data/discfw on snowsky-disk-a4c2.local. Restart the Disc if UI or system settings do not reload immediately.",
+            )]))
+            .into(),
+        );
+        let bak_log = Rc::new(VecModel::from(vec![
+            SharedString::from("— Verifying local settings backup"),
+            SharedString::from("— Connecting to the Disc over Wi-Fi"),
+            SharedString::from("authenticated with SSH key"),
+            SharedString::from("— Restoring settings, EQ presets, and playlists"),
+            SharedString::from("[1/7] settings (1.9 KiB)"),
+            SharedString::from("[2/7] eq/Studio.txt (312 B)"),
+            SharedString::from("[7/7] mpd/playlists/Favorites.m3u (640 B)"),
+        ]));
+        ui.set_log(bak_log.into());
+        save("settings_backup_screen", 680, 1250);
     }
 }

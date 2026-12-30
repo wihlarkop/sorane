@@ -2,12 +2,13 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done }
+export enum Screen { home, source, connect, run, done, sync, settings-backup }
 export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
 export enum Channel { stable, nightly }
 export enum UpdateTransport { usb, wifi }
+export enum SettingsMode { backup, restore }
 
 export struct ImageInfo {
     desc: string,
@@ -22,6 +23,8 @@ export struct ProfileSummary {
     host: string,
     last-update: string,
     last-backup: string,
+    last-sync: string,
+    last-settings-backup: string,
     history-count: int,
 }
 
@@ -297,6 +300,193 @@ component UpdateTransportSwitch inherits Rectangle {
             enabled: root.enabled;
             clicked => {
                 root.changed(UpdateTransport.wifi);
+            }
+        }
+    }
+}
+
+component SettingsModeSwitch inherits Rectangle {
+    in property <SettingsMode> mode;
+    in property <bool> enabled: true;
+    callback changed(SettingsMode);
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Back up";
+            selected: root.mode == SettingsMode.backup;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(SettingsMode.backup);
+            }
+        }
+
+        Segment {
+            text: "Restore";
+            selected: root.mode == SettingsMode.restore;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(SettingsMode.restore);
+            }
+        }
+    }
+}
+
+component WifiTargetBox inherits Rectangle {
+    in-out property <string> wifi-host;
+    in-out property <string> wifi-password;
+    in property <bool> wifi-scanning;
+    in property <string> wifi-scan-status;
+    in property <[DiscoveredWifiItem]> discovered-devices;
+    in property <bool> enabled: true;
+    in property <string> password-hint: "Used once to install this computer's Ed25519 key; subsequent connections use key auth.";
+    callback host-changed(string);
+    callback password-changed(string);
+    callback scan-clicked();
+    callback device-selected(int);
+
+    vertical-stretch: 0;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "Address (IP or .local name)";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    enabled: root.enabled;
+                    text <=> root.wifi-host;
+                    placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
+                    edited(text) => {
+                        root.host-changed(text);
+                    }
+                }
+
+                Btn {
+                    text: root.wifi-scanning ? "Scanning…" : "Scan";
+                    enabled: root.enabled && !root.wifi-scanning;
+                    clicked => {
+                        root.scan-clicked();
+                    }
+                }
+            }
+
+            if root.wifi-scan-status != "": Text {
+                text: root.wifi-scan-status;
+                font-size: 11.5px;
+                wrap: word-wrap;
+                color: root.discovered-devices.length > 0 ? Theme.accent-text : Theme.muted;
+            }
+
+            if root.discovered-devices.length > 0: VerticalLayout {
+                spacing: 6px;
+                for dev[idx] in root.discovered-devices: Rectangle {
+                    property <bool> is-selected: root.wifi-host == dev.target;
+                    height: 30px;
+                    border-radius: 15px;
+                    border-width: 1px;
+                    background: is-selected ? Theme.accent-soft
+                        : (chip-ta.has-hover && root.enabled ? Theme.panel-hover : Theme.inset);
+                    border-color: is-selected ? Theme.accent
+                        : (chip-ta.has-hover && root.enabled ? #3d5d99 : Theme.border);
+                    accessible-role: button;
+                    accessible-label: dev.label;
+                    accessible-action-default => {
+                        if root.enabled {
+                            root.device-selected(idx);
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: LayoutAlignment.center;
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 4px;
+                                background: is-selected ? Theme.accent : Theme.ok;
+                            }
+                        }
+                        Text {
+                            text: dev.label;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            color: is-selected ? Theme.accent-text : Theme.text;
+                        }
+                        if dev.version != "": Text {
+                            text: dev.version;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 0;
+                            color: Theme.muted;
+                        }
+                    }
+                    chip-ta := TouchArea {
+                        mouse-cursor: root.enabled ? pointer : default;
+                        clicked => {
+                            if root.enabled {
+                                root.device-selected(idx);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: "Use Scan to find a Disc on Wi-Fi, or enter its .local name or IPv4 address (optional :port).";
+                font-size: 12px;
+                wrap: word-wrap;
+                color: Theme.muted;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 5px;
+            Text {
+                text: "SSH password (first time only)";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            LineEdit {
+                enabled: root.enabled;
+                text <=> root.wifi-password;
+                input-type: InputType.password;
+                placeholder-text: "Leave blank after first SSH key setup";
+                edited(text) => {
+                    root.password-changed(text);
+                }
+            }
+
+            Text {
+                text: root.password-hint;
+                font-size: 12px;
+                wrap: word-wrap;
+                color: Theme.muted;
             }
         }
     }
@@ -637,11 +827,15 @@ component AppHeader inherits Rectangle {
     in property <Screen> screen;
     in property <Action> action;
     in property <bool> done-ok;
+    in property <bool> companion-running;
+    in property <bool> companion-done;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
         : root.screen == Screen.run ? 2
         : root.screen == Screen.done ? 3
         : -1;
+    property <int> companion-step: root.companion-done ? 2 : root.companion-running ? 1 : 0;
     property <string> step1-label: (root.action == Action.backup || root.action == Action.restore-backup) ? "Folder" : "Source";
     property <string> step3-label: root.action == Action.install ? "Install"
         : root.action == Action.update ? "Update"
@@ -712,7 +906,7 @@ component AppHeader inherits Rectangle {
                     }
                 }
 
-                if root.screen != Screen.home: HorizontalLayout {
+                if root.screen != Screen.home && !root.is-companion: HorizontalLayout {
                     spacing: 8px;
                     StepNode {
                         number: 1;
@@ -744,6 +938,33 @@ component AppHeader inherits Rectangle {
                         current: false;
                         done: root.step-index == 3 && root.done-ok;
                         failed: root.step-index == 3 && !root.done-ok;
+                    }
+                }
+
+                if root.is-companion: HorizontalLayout {
+                    spacing: 8px;
+                    StepNode {
+                        number: 1;
+                        label: "Configure";
+                        current: root.companion-step == 0;
+                        done: root.companion-step > 0;
+                    }
+
+                    StepLine { active: root.companion-step > 0; }
+                    StepNode {
+                        number: 2;
+                        label: root.screen == Screen.sync ? "Sync" : "Transfer";
+                        current: root.companion-step == 1;
+                        done: root.companion-step > 1;
+                    }
+
+                    StepLine { active: root.companion-step > 1; }
+                    StepNode {
+                        number: 3;
+                        label: "Done";
+                        current: false;
+                        done: root.companion-step == 2 && root.done-ok;
+                        failed: root.companion-step == 2 && !root.done-ok;
                     }
                 }
             }
@@ -1007,8 +1228,20 @@ export component AppWindow inherits Window {
     in property <[string]> log;
     in property <bool> log-copied;
     in-out property <bool> log-expanded: true;
+    in property <SettingsMode> settings-mode;
+    in property <string> sync-source-summary;
+    in property <string> sync-source-detail;
+    in-out property <string> sync-remote-dir;
+    in property <string> settings-dir;
+    in property <ImageInfo> settings-backup-info;
+    in property <bool> settings-restore-confirmed;
+    in property <bool> companion-running;
+    in property <bool> companion-done;
+    in property <bool> companion-ready;
 
     callback choose(Action);
+    callback open-sync();
+    callback open-settings-backup();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
@@ -1023,6 +1256,15 @@ export component AppWindow inherits Window {
     callback pick-image();
     callback pick-zip();
     callback pick-backup-dir();
+    callback pick-sync-folder();
+    callback pick-sync-files();
+    callback clear-sync-sources();
+    callback sync-remote-dir-changed(string);
+    callback start-sync();
+    callback set-settings-mode(SettingsMode);
+    callback pick-settings-dir();
+    callback confirm-settings-restore(bool);
+    callback start-settings-job();
     callback start();
     callback confirm-unverified(bool);
     callback confirm-downgrade(string);
@@ -1050,9 +1292,11 @@ export component AppWindow inherits Window {
             screen: root.screen;
             action: root.action;
             done-ok: root.done-ok;
+            companion-running: root.companion-running;
+            companion-done: root.companion-done;
         }
 
-        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect: sv := ScrollView {
+        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.sync || root.screen == Screen.settings-backup: sv := ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 width: sv.visible-width;
@@ -1137,7 +1381,19 @@ export component AppWindow inherits Window {
                                 wrap: word-wrap;
                                 color: Theme.muted;
                             }
-                            if root.profile-summary.last-update == "" && root.profile-summary.last-backup == "" && root.profile-summary.host != "": Text {
+                            if root.profile-summary.last-sync != "": Text {
+                                text: "Last sync: \{root.profile-summary.last-sync}";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                            if root.profile-summary.last-settings-backup != "": Text {
+                                text: "Settings backup: \{root.profile-summary.last-settings-backup}";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                            if root.profile-summary.last-update == "" && root.profile-summary.last-backup == "" && root.profile-summary.last-sync == "" && root.profile-summary.last-settings-backup == "" && root.profile-summary.host != "": Text {
                                 text: "Saved Wi-Fi address: \{root.profile-summary.host}";
                                 font-size: 12px;
                                 wrap: word-wrap;
@@ -1156,6 +1412,28 @@ export component AppWindow inherits Window {
                             text: "Player already runs discfw — update over USB or Wi-Fi without mask-ROM.";
                             clicked => {
                                 root.choose(Action.update);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.home: VerticalLayout {
+                        spacing: 8px;
+                        SectionHeading { text: "TOOLS / COMPANION"; }
+                        ActionCard {
+                            heading: "Sync Music & Lyrics";
+                            tag: "Wi-Fi · SSH";
+                            text: "Copy local audio tracks and .lrc lyrics to the Disc SD card and trigger a library rescan.";
+                            clicked => {
+                                root.open-sync();
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Back up / Restore Settings";
+                            tag: "Wi-Fi · SSH";
+                            text: "Archive or restore discfw settings, EQ presets, and playlists (keys & passwords excluded).";
+                            clicked => {
+                                root.open-settings-backup();
                             }
                         }
                     }
@@ -1476,140 +1754,17 @@ export component AppWindow inherits Window {
                             ];
                         }
 
-                        Rectangle {
-                            border-radius: 10px;
-                            border-width: 1px;
-                            border-color: Theme.border;
-                            background: Theme.panel;
-                            VerticalLayout {
-                                padding: 16px;
-                                spacing: 14px;
-                                VerticalLayout {
-                                    spacing: 6px;
-                                    Text {
-                                        text: "Address (IP or .local name)";
-                                        font-size: 13px;
-                                        font-weight: 600;
-                                        color: Theme.text;
-                                    }
-
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        LineEdit {
-                                            horizontal-stretch: 1;
-                                            text <=> root.wifi-host;
-                                            placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
-                                            edited(text) => {
-                                                root.wifi-host-changed(text);
-                                            }
-                                        }
-
-                                        Btn {
-                                            text: root.wifi-scanning ? "Scanning…" : "Scan";
-                                            enabled: !root.wifi-scanning;
-                                            clicked => {
-                                                root.scan-wifi();
-                                            }
-                                        }
-                                    }
-
-                                    if root.wifi-scan-status != "": Text {
-                                        text: root.wifi-scan-status;
-                                        font-size: 11.5px;
-                                        wrap: word-wrap;
-                                        color: root.discovered-devices.length > 0 ? Theme.accent-text : Theme.muted;
-                                    }
-
-                                    if root.discovered-devices.length > 0: VerticalLayout {
-                                        spacing: 6px;
-                                        for dev[idx] in root.discovered-devices: Rectangle {
-                                            property <bool> is-selected: root.wifi-host == dev.target;
-                                            height: 30px;
-                                            border-radius: 15px;
-                                            border-width: 1px;
-                                            background: is-selected ? Theme.accent-soft
-                                                : (chip-ta.has-hover ? Theme.panel-hover : Theme.inset);
-                                            border-color: is-selected ? Theme.accent
-                                                : (chip-ta.has-hover ? #3d5d99 : Theme.border);
-                                            accessible-role: button;
-                                            accessible-label: dev.label;
-                                            accessible-action-default => {
-                                                root.select-discovered-wifi(idx);
-                                            }
-                                            HorizontalLayout {
-                                                padding-left: 11px;
-                                                padding-right: 11px;
-                                                spacing: 8px;
-                                                VerticalLayout {
-                                                    horizontal-stretch: 0;
-                                                    alignment: LayoutAlignment.center;
-                                                    Rectangle {
-                                                        width: 7px;
-                                                        height: 7px;
-                                                        border-radius: 4px;
-                                                        background: is-selected ? Theme.accent : Theme.ok;
-                                                    }
-                                                }
-                                                Text {
-                                                    text: dev.label;
-                                                    font-size: 12px;
-                                                    font-weight: 600;
-                                                    vertical-alignment: center;
-                                                    horizontal-stretch: 1;
-                                                    overflow: elide;
-                                                    color: is-selected ? Theme.accent-text : Theme.text;
-                                                }
-                                                if dev.version != "": Text {
-                                                    text: dev.version;
-                                                    font-size: 11px;
-                                                    vertical-alignment: center;
-                                                    horizontal-stretch: 0;
-                                                    color: Theme.muted;
-                                                }
-                                            }
-                                            chip-ta := TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => {
-                                                    root.select-discovered-wifi(idx);
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Text {
-                                        text: "Use Scan to find a Disc on Wi-Fi, or enter its .local name or IPv4 address (optional :port).";
-                                        font-size: 12px;
-                                        wrap: word-wrap;
-                                        color: Theme.muted;
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    spacing: 5px;
-                                    Text {
-                                        text: "SSH password (first time only)";
-                                        font-size: 13px;
-                                        font-weight: 600;
-                                        color: Theme.text;
-                                    }
-
-                                    LineEdit {
-                                        text <=> root.wifi-password;
-                                        input-type: InputType.password;
-                                        placeholder-text: "Leave blank after the first Wi-Fi update";
-                                        edited(text) => {
-                                            root.wifi-password-changed(text);
-                                        }
-                                    }
-
-                                    Text {
-                                        text: "Used once to install this computer's Ed25519 key; subsequent updates use key auth.";
-                                        font-size: 12px;
-                                        wrap: word-wrap;
-                                        color: Theme.muted;
-                                    }
-                                }
-                            }
+                        WifiTargetBox {
+                            wifi-host <=> root.wifi-host;
+                            wifi-password <=> root.wifi-password;
+                            wifi-scanning: root.wifi-scanning;
+                            wifi-scan-status: root.wifi-scan-status;
+                            discovered-devices: root.discovered-devices;
+                            password-hint: "Used once to install this computer's Ed25519 key; subsequent updates use key auth.";
+                            host-changed(text) => { root.wifi-host-changed(text); }
+                            password-changed(text) => { root.wifi-password-changed(text); }
+                            scan-clicked => { root.scan-wifi(); }
+                            device-selected(idx) => { root.select-discovered-wifi(idx); }
                         }
                     }
 
@@ -1720,6 +1875,372 @@ export component AppWindow inherits Window {
                             && (root.downgrade-warning == "" || root.downgrade-confirmed);
                         back-clicked => { root.back(); }
                         next-clicked => { root.start(); }
+                    }
+
+                    // === SYNC MUSIC & LYRICS SCREEN ===
+                    if root.screen == Screen.sync: PageTitle {
+                        title: "Sync Music & Lyrics";
+                        subtitle: "Upload selected audio tracks and .lrc lyrics to the Disc SD card over Wi-Fi.";
+                    }
+
+                    if root.screen == Screen.sync: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: "Music & lyrics source";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose folder…";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.pick-sync-folder();
+                                    }
+                                }
+
+                                Btn {
+                                    text: "Choose files…";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.pick-sync-files();
+                                    }
+                                }
+
+                                if root.sync-source-summary != "": Btn {
+                                    text: "Clear";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.clear-sync-sources();
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    Text {
+                                        text: root.sync-source-summary != "" ? root.sync-source-summary : "No audio or lyrics files selected yet.";
+                                        font-size: 13px;
+                                        font-weight: root.sync-source-summary != "" ? 600 : 400;
+                                        wrap: word-wrap;
+                                        color: root.sync-source-summary != "" ? Theme.text : Theme.muted;
+                                    }
+                                    if root.sync-source-detail != "": Text {
+                                        text: root.sync-source-detail;
+                                        font-size: 11.5px;
+                                        wrap: char-wrap;
+                                        color: Theme.dim;
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 5px;
+                                Text {
+                                    text: "Destination on Disc SD card";
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                }
+
+                                LineEdit {
+                                    enabled: !root.companion-running;
+                                    text <=> root.sync-remote-dir;
+                                    placeholder-text: "/media/sd/Music";
+                                    edited(text) => {
+                                        root.sync-remote-dir-changed(text);
+                                    }
+                                }
+
+                                Text {
+                                    text: "Only /media/sd/... or /mnt/sd/... paths are allowed. Triggers MPD library rescan after upload.";
+                                    font-size: 11.5px;
+                                    wrap: word-wrap;
+                                    color: Theme.muted;
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.sync: WifiTargetBox {
+                        wifi-host <=> root.wifi-host;
+                        wifi-password <=> root.wifi-password;
+                        wifi-scanning: root.wifi-scanning;
+                        wifi-scan-status: root.wifi-scan-status;
+                        discovered-devices: root.discovered-devices;
+                        enabled: !root.companion-running;
+                        host-changed(text) => { root.wifi-host-changed(text); }
+                        password-changed(text) => { root.wifi-password-changed(text); }
+                        scan-clicked => { root.scan-wifi(); }
+                        device-selected(idx) => { root.select-discovered-wifi(idx); }
+                    }
+
+                    // === SETTINGS BACKUP / RESTORE SCREEN ===
+                    if root.screen == Screen.settings-backup: PageTitle {
+                        title: "Back up / Restore Settings";
+                        subtitle: "Archive or restore /usr/data/discfw settings, EQ presets, and playlists over Wi-Fi.";
+                    }
+
+                    if root.screen == Screen.settings-backup: HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        SettingsModeSwitch {
+                            mode: root.settings-mode;
+                            enabled: !root.companion-running && !root.busy;
+                            changed(m) => {
+                                root.set-settings-mode(m);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.settings-backup: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: root.settings-mode == SettingsMode.backup ? "Local backup destination" : "Saved settings backup folder";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose folder…";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.pick-settings-dir();
+                                    }
+                                }
+                            }
+
+                            if root.settings-dir != "" && (root.settings-mode == SettingsMode.backup || root.settings-backup-info.desc == ""): Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.settings-dir;
+                                        font-size: 12.5px;
+                                        wrap: char-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+                            }
+
+                            if root.settings-mode == SettingsMode.restore && root.settings-backup-info.desc != "": ImageCard {
+                                info: root.settings-backup-info;
+                            }
+
+                            if root.settings-mode == SettingsMode.backup: Text {
+                                text: "Saves settings (passwords stripped), EQ presets, and playlists with manifest.json. SSH keys and Wi-Fi passwords are never backed up.";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.settings-backup && root.settings-mode == SettingsMode.restore && root.settings-backup-info.desc != "": AlertBox {
+                        tone: Tone.warn;
+                        CheckBox {
+                            text: "I understand this will overwrite settings, EQ presets, and playlists on the Disc";
+                            enabled: !root.companion-running;
+                            checked: root.settings-restore-confirmed;
+                            toggled => {
+                                root.confirm-settings-restore(self.checked);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.settings-backup: WifiTargetBox {
+                        wifi-host <=> root.wifi-host;
+                        wifi-password <=> root.wifi-password;
+                        wifi-scanning: root.wifi-scanning;
+                        wifi-scan-status: root.wifi-scan-status;
+                        discovered-devices: root.discovered-devices;
+                        enabled: !root.companion-running;
+                        host-changed(text) => { root.wifi-host-changed(text); }
+                        password-changed(text) => { root.wifi-password-changed(text); }
+                        scan-clicked => { root.scan-wifi(); }
+                        device-selected(idx) => { root.select-discovered-wifi(idx); }
+                    }
+
+                    // === SHARED COMPANION STATUS, PROGRESS & LOG ===
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && root.note != "": AlertBox {
+                        tone: root.note-tone;
+                        Label {
+                            text: root.note;
+                            tone: root.note-tone;
+                        }
+                    }
+
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && !root.companion-running && !root.companion-done: AlertBox {
+                        tone: root.status-tone;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: LayoutAlignment.center;
+                                Rectangle {
+                                    width: 9px;
+                                    height: 9px;
+                                    border-radius: 5px;
+                                    background: root.status-tone == Tone.ok ? Theme.ok
+                                        : root.status-tone == Tone.danger ? Theme.danger
+                                        : root.status-tone == Tone.warn ? Theme.warn
+                                        : Theme.dim;
+                                }
+                            }
+                            Label {
+                                text: root.status;
+                                tone: root.status-tone;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && (root.companion-running || root.companion-done || root.log.length > 0): Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: root.companion-done ? (root.done-ok ? #275339 : #5e2b32) : Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text {
+                                    text: root.companion-done ? (root.done-ok ? "Completed" : "Failed") : root.stage;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                    color: Theme.text;
+                                }
+                                Badge {
+                                    text: root.companion-running ? "Working" : (root.done-ok ? "✓ Complete" : "× Failed");
+                                    tone: root.companion-running ? Tone.muted : (root.done-ok ? Tone.ok : Tone.danger);
+                                    accent: root.companion-running;
+                                }
+                            }
+
+                            if root.companion-running || root.progress > 0: Bar {
+                                value: root.progress;
+                            }
+
+                            if root.progress-text != "": Label {
+                                text: root.progress-text;
+                                tone: Tone.muted;
+                            }
+
+                            if root.companion-done && root.done-ok: VerticalLayout {
+                                spacing: 6px;
+                                for p in root.result: Label {
+                                    text: p;
+                                }
+                            }
+
+                            if root.companion-done && !root.done-ok && root.error != "": Label {
+                                text: root.error;
+                                tone: Tone.danger;
+                            }
+
+                            if root.log.length > 0: LogPanel {
+                                preferred-height: 180px;
+                                vertical-stretch: 0;
+                                lines: root.log;
+                                expanded <=> root.log-expanded;
+                            }
+
+                            if root.log.length > 0: HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: root.log-copied ? "Copied!" : "Copy log";
+                                    clicked => {
+                                        root.copy-log();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.sync: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.companion-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => {
+                                root.cancel();
+                            }
+                        }
+                        if !root.companion-running: Btn {
+                            text: "Back";
+                            clicked => {
+                                root.back();
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: root.companion-done ? "Sync again" : "Sync to Disc";
+                            primary: true;
+                            enabled: !root.companion-running && root.companion-ready;
+                            clicked => {
+                                root.start-sync();
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.settings-backup: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.companion-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => {
+                                root.cancel();
+                            }
+                        }
+                        if !root.companion-running: Btn {
+                            text: "Back";
+                            clicked => {
+                                root.back();
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: root.settings-mode == SettingsMode.backup ? "Back up settings" : "Restore settings";
+                            primary: true;
+                            enabled: !root.companion-running && root.companion-ready;
+                            clicked => {
+                                root.start-settings-job();
+                            }
+                        }
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }

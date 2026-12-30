@@ -105,6 +105,18 @@ void discui_opensky_style_card(lv_obj_t *obj);
 /* Applies pill button styling; `active` switches fill to accent. */
 void discui_opensky_style_pill(lv_obj_t *obj, bool active);
 
+/* Applies Open Sky frosted glass card styling (translucent fill + hairline border). */
+void discui_opensky_style_glass_card(lv_obj_t *obj, int radius);
+
+/* Applies Open Sky dialog pill button styling (`primary` = accent, else frosted). */
+void discui_opensky_style_dialog_btn(lv_obj_t *btn, bool primary);
+
+/* Applies Open Sky transparent section header styling for vlist rows. */
+void discui_opensky_style_vlist_header(lv_obj_t *obj, bool with_divider);
+
+/* Applies Open Sky frosted glass styling to a text input modal textarea and keyboard. */
+void discui_opensky_style_text_input(lv_obj_t *ta, lv_obj_t *kb);
+
 /* Applies screen header styling (centered, primary text, circular scroll). */
 void discui_opensky_style_header(lv_obj_t *obj);
 

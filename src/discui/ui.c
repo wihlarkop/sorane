@@ -515,6 +515,10 @@ static void dialog_button(struct modal *m, const char *text, int result, int w, 
 	lv_obj_set_user_data(b, (void *)(intptr_t)result);
 	lv_obj_set_size(b, w, 48);
 	lv_obj_align(b, LV_ALIGN_CENTER, x, y);
+	if (ui_theme_is_opensky()) {
+		discui_opensky_style_dialog_btn(b, !grey);
+		return;
+	}
 	if (grey) {
 		lv_obj_set_style_bg_color(b, ui_color_or(0x404040, ui_color_raised()), 0);
 		lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
@@ -569,15 +573,32 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 	struct modal *m = modal_new(kind, NULL);
 	char wrapped[512];
 	lv_obj_t *box, *l;
+	bool sky = ui_theme_is_opensky();
+	int text_w = sky ? LV_MIN(width, 236) : width;
 	int top = width > 260 ? 70 : 60, avail = btn_top - top - 8;
-	int lh = lv_font_get_line_height(app.font.l), h = lh > 0 && avail >= lh ? (avail / lh) * lh : avail;
+	int lh = lv_font_get_line_height(app.font.l), h;
 
+	if (sky) {
+		int card_top = btn_top < 210 ? 76 : 84;
+		int card_bot = btn_top + 48 + (btn_top < 210 ? 8 : 14);
+		lv_obj_t *card = lv_obj_create(m->root);
+
+		lv_obj_remove_style_all(card);
+		lv_obj_set_size(card, 268, card_bot - card_top);
+		lv_obj_align(card, LV_ALIGN_TOP_MID, 0, card_top);
+		lv_obj_set_clickable(card, false);
+		lv_obj_set_scrollable(card, false);
+		discui_opensky_style_glass_card(card, 24);
+		top = card_top + 14;
+		avail = btn_top - top - 12;
+	}
+	h = lh > 0 && avail >= lh ? (avail / lh) * lh : avail;
 	top += (avail - h) / 2;
 	snprintf(wrapped, sizeof(wrapped), "%s", tr(text));
-	wrap_at_spaces(wrapped, app.font.l, width);
+	wrap_at_spaces(wrapped, app.font.l, text_w);
 	box = lv_obj_create(m->root);
 	lv_obj_remove_style_all(box);
-	lv_obj_set_size(box, width, h);
+	lv_obj_set_size(box, text_w, h);
 	lv_obj_set_scroll_dir(box, LV_DIR_VER);
 	lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
 	lv_obj_align(box, LV_ALIGN_TOP_MID, 0, top);
@@ -586,9 +607,11 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 	m->cb = cb;
 	m->ctx = ctx;
 	m->on_close = on_close;
-	lv_obj_set_width(l, width);
+	lv_obj_set_width(l, text_w);
 	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+	if (sky)
+		lv_obj_set_style_text_color(l, ui_color_text(), 0);
 	lv_obj_update_layout(l);
 	if (lv_obj_get_height(l) <= h)
 		lv_obj_center(l);
@@ -719,7 +742,9 @@ void ui_text_input(const char *title, const char *initial, bool secret, void (*c
 	lv_obj_set_style_text_font(kb, &lv_font_montserrat_20, 0);
 	lv_obj_set_style_pad_all(kb, 0, 0);
 	lv_obj_set_style_pad_gap(kb, 4, 0);
-	if (!ui_theme_is_default()) {
+	if (ui_theme_is_opensky()) {
+		discui_opensky_style_text_input(m->ta, kb);
+	} else if (!ui_theme_is_default()) {
 		lv_obj_set_style_bg_color(m->ta, ui_color_surface(), 0);
 		lv_obj_set_style_text_color(m->ta, ui_color_text(), 0);
 		lv_obj_set_style_border_color(m->ta, ui_color_border(), 0);
