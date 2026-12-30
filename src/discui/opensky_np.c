@@ -21,18 +21,20 @@ struct sky_np {
 	lv_timer_t *anim, *tap_timer, *heart_timer;
 	int mode, angle, pill_y;
 	int press_x, press_y;
-	bool scrubbing, moved, held, orb_moved;
+	bool scrubbing, moved, held, orb_moved, disc_set;
 	float last_angle, turn;
 	unsigned start, target;
 	int orb_song_id, scrub_song_id;
 	unsigned orb_total;
 	float orb_last, orb_fraction, orb_turn;
-	uint32_t sky_text;
+	uint32_t sky_text, pending_evs;
+	lv_label_long_mode_t marquee_mode;
 };
 
 static struct sky_np *orb_capture;
 
 static void wing_update(struct sky_np *n);
+static void update_anim(struct sky_np *n);
 
 static void cancel_tap(struct sky_np *n)
 {
@@ -106,6 +108,7 @@ bool opensky_np_orb_begin(int x, int y)
 	n->orb_fraction = (float)n->target / total;
 	n->orb_turn = 0;
 	n->orb_last = atan2f(x - 180.0f, 180.0f - y);
+	update_anim(n);
 	update_pill(n);
 	return true;
 }
@@ -122,6 +125,7 @@ void opensky_np_orb_move(int x, int y, bool pressed)
 		orb_capture = NULL;
 		opensky_sky_player_progress(n->sky, mpd_elapsed_now(), total);
 		update_pill(n);
+		update_anim(n);
 		return;
 	}
 	angle = atan2f(x - 180.0f, 180.0f - y);
@@ -143,6 +147,7 @@ void opensky_np_orb_move(int x, int y, bool pressed)
 		n->scrubbing = false;
 		orb_capture = NULL;
 		update_pill(n);
+		update_anim(n);
 	}
 }
 
@@ -163,17 +168,47 @@ static void heart_hide(lv_timer_t *timer)
 	lv_obj_set_hidden(n->heart, true);
 }
 
+static bool animate(struct sky_np *n)
+{
+	char key[48];
+
+	snprintf(key, sizeof(key), "power.%s.anim", app.sys.profile[0] ? app.sys.profile : "balanced");
+	return !n->scrubbing && (n->mode == 2 || n->mode == 3) && app.mpd.state == PS_PLAY &&
+	       app.sys.screen_on && lv_screen_active() == n->scr && !ui_modal_active() &&
+	       !shade_is_open() && set_get_bool(key);
+}
+
 static void animate_cover(lv_timer_t *timer)
 {
 	struct sky_np *n = lv_timer_get_user_data(timer);
 	int fps = set_get_int("ui.anim_fps");
-	char key[48];
 
-	snprintf(key, sizeof(key), "power.%s.anim", app.sys.profile[0] ? app.sys.profile : "balanced");
-	if (n->scrubbing || app.mpd.state != PS_PLAY || !app.sys.screen_on || lv_screen_active() != n->scr || ui_modal_active() || !set_get_bool(key))
+	if (!animate(n)) {
+		update_anim(n);
 		return;
+	}
 	n->angle = (n->angle + (n->mode == 3 ? 2000 : 300) / (fps > 0 ? fps : 10)) % 3600;
 	lv_image_set_rotation(n->image, n->angle);
+}
+
+static void update_anim(struct sky_np *n)
+{
+	int fps = set_get_int("ui.anim_fps");
+	uint32_t period = 1000 / (fps > 0 ? fps : 10);
+
+	if (animate(n)) {
+		if (!n->anim)
+			n->anim = lv_timer_create(animate_cover, period, n);
+		else
+			lv_timer_set_period(n->anim, period);
+	} else if (n->anim) {
+		lv_timer_delete(n->anim);
+		n->anim = NULL;
+	}
+	if (n->mode != 2 && n->mode != 3 && n->angle) {
+		n->angle = 0;
+		lv_image_set_rotation(n->image, 0);
+	}
 }
 
 static void cover_event(lv_event_t *e)
@@ -227,6 +262,7 @@ static void cover_event(lv_event_t *e)
 			n->last_angle = angle;
 			n->turn = 0;
 			n->start = n->target = mpd_elapsed_now();
+			update_anim(n);
 			update_pill(n);
 		}
 		return;
@@ -239,6 +275,7 @@ static void cover_event(lv_event_t *e)
 			n->scrubbing = false;
 			update_pill(n);
 			opensky_sky_player_progress(n->sky, mpd_elapsed_now(), total);
+			update_anim(n);
 		} else {
 			float delta;
 			int64_t target;
@@ -266,6 +303,7 @@ static void cover_event(lv_event_t *e)
 			n->scrubbing = false;
 			update_pill(n);
 			opensky_sky_player_progress(n->sky, commit ? n->target : mpd_elapsed_now(), total);
+			update_anim(n);
 			return;
 		}
 		if (code == LV_EVENT_PRESS_LOST) {
@@ -520,8 +558,6 @@ static void wings_create(struct sky_np *n)
 static void update(uint32_t evs, void *ctx)
 {
 	struct sky_np *n = ctx;
-	const lv_image_dsc_t *cover = cover_current();
-	uint32_t text_color = lv_color_to_u32(ui_color_sky_text());
 
 	if (!np_interactive(n))
 		cancel_tap(n);
@@ -537,6 +573,20 @@ static void update(uint32_t evs, void *ctx)
 			n->scrubbing = false;
 		}
 	}
+	if (evs && (!app.sys.screen_on || lv_screen_active() != n->scr)) {
+		update_anim(n);
+		n->pending_evs |= evs & ~EV_SECOND;
+		return;
+	}
+	if (evs) {
+		evs |= n->pending_evs;
+		n->pending_evs = 0;
+	} else {
+		n->pending_evs = 0;
+	}
+
+	const lv_image_dsc_t *cover = cover_current();
+	uint32_t text_color = lv_color_to_u32(ui_color_sky_text());
 
 	if (n->sky_text != text_color) {
 		bool dark = ui_sky_is_dark();
@@ -571,17 +621,13 @@ static void update(uint32_t evs, void *ctx)
 	lv_obj_set_style_border_width(n->cover, n->mode == 0 ? 0 : 2, 0);
 	lv_obj_set_hidden(n->frame, n->mode == 0);
 	lv_obj_set_hidden(n->disc, n->mode != 3);
-	if (n->mode == 2 || n->mode == 3) {
-		if (!n->anim) {
-			int fps = set_get_int("ui.anim_fps");
-			n->anim = lv_timer_create(animate_cover, 1000 / (fps > 0 ? fps : 10), n);
-		}
-	} else if (n->anim) {
-		lv_timer_delete(n->anim);
-		n->anim = NULL;
-		n->angle = 0;
-		lv_image_set_rotation(n->image, 0);
+	if (n->mode == 3 && !n->disc_set) {
+		const lv_image_dsc_t *disc = vinyl_disc();
+		lv_image_set_src(n->disc, disc);
+		lv_image_set_scale(n->disc, 256 * 180 / (disc->header.w ? disc->header.w : 180));
+		n->disc_set = true;
 	}
+	update_anim(n);
 	if (n->mode != 0 && cover) {
 		lv_image_set_src(n->image, cover);
 		lv_image_set_pivot(n->image, cover->header.w / 2, cover->header.h / 2);
@@ -590,10 +636,18 @@ static void update(uint32_t evs, void *ctx)
 	}
 	lv_obj_set_hidden(n->image, n->mode == 0 || !cover);
 	lv_obj_set_hidden(n->note, n->mode == 0 || !!cover);
+	lv_label_long_mode_t marquee = app.mpd.cur.uri[0] && strcmp(set_get("ui.marquee"), "off")
+		? LV_LABEL_LONG_MODE_SCROLL_CIRCULAR : LV_LABEL_LONG_MODE_DOTS;
+	if (n->marquee_mode != marquee) {
+		n->marquee_mode = marquee;
+		lv_label_set_long_mode(n->title, marquee);
+		lv_label_set_long_mode(n->artist, marquee);
+	}
 	const char *title = app.mpd.cur.uri[0] ? (app.mpd.cur.title[0] ? app.mpd.cur.title : app.mpd.cur.uri) : tr("Nothing playing");
 	if (strcmp(lv_label_get_text(n->title), title)) lv_label_set_text(n->title, title);
 	if (strcmp(lv_label_get_text(n->artist), app.mpd.cur.artist)) lv_label_set_text(n->artist, app.mpd.cur.artist);
-	lv_label_set_text(n->play, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+	const char *play_sym = app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY;
+	if (strcmp(lv_label_get_text(n->play), play_sym)) lv_label_set_text(n->play, play_sym);
 }
 
 static void deleted(lv_event_t *e)
@@ -614,6 +668,13 @@ void opensky_np_refresh_fav(lv_obj_t *scr)
 	struct sky_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
 	if (n)
 		wing_update(n);
+}
+
+void opensky_np_shown(lv_obj_t *scr)
+{
+	struct sky_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
+	if (n)
+		update(0, n);
 }
 
 lv_obj_t *opensky_np_create(void)
@@ -640,8 +701,6 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_clickable(n->halo, false);
 	lv_obj_set_scrollable(n->halo, false);
 	n->disc = lv_image_create(n->scr);
-	lv_image_set_src(n->disc, vinyl_disc());
-	lv_image_set_scale(n->disc, 256 * 180 / vinyl_disc()->header.w);
 	lv_obj_align(n->disc, LV_ALIGN_TOP_MID, 0, 52);
 	lv_obj_set_clickable(n->disc, false);
 	n->cover = lv_obj_create(n->scr);
@@ -686,15 +745,16 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_text_color(n->elapsed_bold, ui_color_sky_ink(), 0);
 	lv_obj_set_style_text_color(n->duration, ui_color_sky_ink(), 0);
 	lv_obj_set_style_text_opa(n->duration, LV_OPA_70, 0);
+	n->marquee_mode = LV_LABEL_LONG_MODE_DOTS;
 	n->title = ui_label(n->scr, app.font.m, "");
 	lv_obj_set_size(n->title, 200, lv_font_get_line_height(app.font.m));
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(n->title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(n->title, n->marquee_mode);
 	lv_obj_align(n->title, LV_ALIGN_TOP_MID, 0, title_y);
 	n->artist = ui_label(n->scr, app.font.s, "");
 	lv_obj_set_size(n->artist, 200, lv_font_get_line_height(app.font.s));
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
-	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+	lv_label_set_long_mode(n->artist, n->marquee_mode);
 	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, artist_y);
 	n->ctl[0] = b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, -51, 290);

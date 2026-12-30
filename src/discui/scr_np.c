@@ -11,6 +11,7 @@
 
 lv_obj_t *opensky_np_create(void);
 void opensky_np_refresh_fav(lv_obj_t *scr);
+void opensky_np_shown(lv_obj_t *scr);
 
 #define RING 350
 #define COVER 172
@@ -620,8 +621,10 @@ static lv_obj_t *create(void *arg)
 
 static void shown(lv_obj_t *scr)
 {
-	if (ui_theme_is_opensky())
+	if (ui_theme_is_opensky()) {
+		opensky_np_shown(scr);
 		return;
+	}
 	struct np *n = lv_obj_get_user_data(scr);
 	update_state(n);
 }
