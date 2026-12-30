@@ -356,8 +356,7 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
     run
 }
 
-/// Validates manifest.json and verifies mtd2.bin length and SHA-256 (no device needed).
-pub fn inspect(dir: &Path) -> Result<BackupManifest> {
+fn open_verified_meta(dir: &Path) -> Result<(BackupManifest, &'static stock::Version, std::path::PathBuf, File)> {
     let manifest_path = dir.join(MANIFEST_FILE);
     let bytes = fs::read(&manifest_path)
         .map_err(|e| Error::Image(format!("{}: {e}", manifest_path.display())))?;
@@ -377,7 +376,7 @@ pub fn inspect(dir: &Path) -> Result<BackupManifest> {
         )));
     }
     let img_path = dir.join(&m.image);
-    let mut f = File::open(&img_path)
+    let f = File::open(&img_path)
         .map_err(|e| Error::Image(format!("{}: {e}", img_path.display())))?;
     let actual_len = f.metadata()?.len();
     if actual_len != m.size {
@@ -388,14 +387,37 @@ pub fn inspect(dir: &Path) -> Result<BackupManifest> {
             m.size
         )));
     }
+    Ok((m, v, img_path, f))
+}
+
+/// Validates manifest.json and verifies mtd2.bin length and SHA-256 (no device needed).
+pub fn inspect(dir: &Path) -> Result<BackupManifest> {
+    let (m, _, img_path, f) = open_verified_meta(dir)?;
+    let mut r = f.take(m.size + 1);
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
+    let mut total = 0u64;
     loop {
-        let n = f.read(&mut buf)?;
+        let n = r.read(&mut buf)?;
         if n == 0 {
             break;
         }
+        total += n as u64;
+        if total > m.size {
+            return Err(Error::Image(format!(
+                "{} grew past {} bytes while reading",
+                img_path.display(),
+                m.size
+            )));
+        }
         h.update(&buf[..n]);
+    }
+    if total != m.size {
+        return Err(Error::Image(format!(
+            "{} is {total} bytes, manifest requires {}",
+            img_path.display(),
+            m.size
+        )));
     }
     let got_sha = hex(&h.finalize());
     if got_sha != m.sha256 {
@@ -410,12 +432,26 @@ pub fn inspect(dir: &Path) -> Result<BackupManifest> {
 
 /// Restores mtd2 from a verified backup directory using the existing verified write path and gates.
 pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
-    let m = inspect(dir)?;
-    let v = stock::by_kernel(m.kernel_len, &m.kernel_sha256)
-        .ok_or_else(|| Error::Image(format!("unsupported kernel {} in manifest", m.kernel_version)))?;
+    let (m, v, img_path, f) = open_verified_meta(dir)?;
     let chip_id = m.chip_id_u32()?;
-    let img_path = dir.join(&m.image);
-    let mut f = File::open(&img_path)?;
+    let mut all_data = Vec::with_capacity(m.size as usize);
+    f.take(m.size + 1).read_to_end(&mut all_data)?;
+    if all_data.len() as u64 != m.size {
+        return Err(Error::Image(format!(
+            "{} is {} bytes, manifest requires {}",
+            img_path.display(),
+            all_data.len(),
+            m.size
+        )));
+    }
+    let got_sha = hex(&Sha256::digest(&all_data));
+    if got_sha != m.sha256 {
+        return Err(Error::Image(format!(
+            "{} sha256 is {got_sha}, manifest requires {}",
+            img_path.display(),
+            m.sha256
+        )));
+    }
 
     let (_lock, _awake, mut rom) = session::open_and_boot(rep)?;
 
@@ -440,10 +476,10 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
     while start_block < m.blocks {
         chunk_idx += 1;
         let count = (m.blocks - start_block).min(WRITE_CHUNK_BLOCKS);
+        let start_byte = start_block as usize * BLOCK;
         let byte_len = count as usize * BLOCK;
-        let mut data = vec![0u8; byte_len];
-        f.read_exact(&mut data).map_err(|e| mark_written(e.into(), any_written))?;
-        let sha: [u8; 32] = Sha256::digest(&data).into();
+        let data = &all_data[start_byte..start_byte + byte_len];
+        let sha: [u8; 32] = Sha256::digest(data).into();
 
         rep.log(format!("backup restore chunk {chunk_idx}/{total_chunks}: blocks {start_block}..{}", start_block + count));
         let plan = Plan {
@@ -461,7 +497,7 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
             &mut rom,
             &plan,
             &[v],
-            Some(&data),
+            Some(data),
             None,
             None,
             |s| {
