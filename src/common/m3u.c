@@ -31,7 +31,7 @@ struct m3u_index {
 	char **uri;
 	int n, cap;
 	struct key *by_name, *by_stem;
-	bool sorted;
+	bool sorted, oom;
 };
 
 static uint32_t fnv(const char *s)
@@ -104,17 +104,25 @@ static bool cue_track(const char *uri)
 
 void m3u_index_add(struct m3u_index *ix, const char *uri)
 {
-	if (cue_track(uri))
+	char *s;
+
+	if (cue_track(uri) || ix->oom)
 		return;
 	if (ix->n == ix->cap) {
 		int cap = ix->cap ? ix->cap * 2 : 1024;
-		char **v = realloc(ix->uri, cap * sizeof(char *));
-		if (!v)
+		char **v = realloc(ix->uri, (size_t)cap * sizeof(char *));
+		if (!v) {
+			ix->oom = true;
 			return;
+		}
 		ix->uri = v;
 		ix->cap = cap;
 	}
-	ix->uri[ix->n++] = strpool_add(ix->pool, uri);
+	if (!(s = strpool_add(ix->pool, uri))) {
+		ix->oom = true;
+		return;
+	}
+	ix->uri[ix->n++] = s;
 	ix->sorted = false;
 }
 
@@ -132,6 +140,10 @@ struct m3u_index *m3u_index_load(const char *db_path)
 		if (ix)
 			mpddb_read(f, add_song, ix);
 		fclose(f);
+	}
+	if (ix && ix->oom) {
+		m3u_index_free(ix);
+		return NULL;
 	}
 	return ix;
 }
@@ -161,19 +173,23 @@ static int cmp_key(const void *a, const void *b)
 	return x->i - y->i;
 }
 
-static void index_sort(struct m3u_index *ix)
+static bool index_sort(struct m3u_index *ix)
 {
 	char f[FOLD_LEN];
 
+	if (ix->oom)
+		return false;
 	if (ix->sorted)
-		return;
+		return true;
 	free(ix->by_name);
 	free(ix->by_stem);
-	ix->by_name = malloc((ix->n + 1) * sizeof(struct key));
-	ix->by_stem = malloc((ix->n + 1) * sizeof(struct key));
+	ix->by_name = malloc((size_t)(ix->n + 1) * sizeof(struct key));
+	ix->by_stem = malloc((size_t)(ix->n + 1) * sizeof(struct key));
 	if (!ix->by_name || !ix->by_stem) {
-		ix->n = 0;
-		return;
+		free(ix->by_name);
+		free(ix->by_stem);
+		ix->by_name = ix->by_stem = NULL;
+		return false;
 	}
 	for (int i = 0; i < ix->n; i++) {
 		const char *b = base_of(ix->uri[i]);
@@ -186,6 +202,7 @@ static void index_sort(struct m3u_index *ix)
 	qsort(ix->by_name, ix->n, sizeof(struct key), cmp_key);
 	qsort(ix->by_stem, ix->n, sizeof(struct key), cmp_key);
 	ix->sorted = true;
+	return true;
 }
 
 static int range(const struct key *v, int n, uint32_t h, int *lo)
@@ -588,7 +605,10 @@ int m3u_resolve_text(struct m3u_index *ix, const struct m3u_where *w, const char
 	memset(out, 0, sizeof(*out));
 	if (!c)
 		return -1;
-	index_sort(ix);
+	if (!ix || !index_sort(ix)) {
+		free(c);
+		return -1;
+	}
 	c->ix = ix;
 	c->w = w;
 	learn_first(c, text);

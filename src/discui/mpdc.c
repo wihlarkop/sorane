@@ -2023,12 +2023,62 @@ static int cmp_added_desc(const void *a, const void *b)
 	return uri_cmp(x, y);
 }
 
+static int recent_from_mpd(int newest, struct items *out)
+{
+	struct mpd_connection *c = mpdc();
+	struct mpd_song *s;
+	unsigned start = 0;
+
+	memset(out, 0, sizeof(*out));
+	if (!c)
+		return -1;
+	for (;;) {
+		unsigned end = start + PAGE, got = 0;
+		bool ok = true;
+		if (!mpd_search_db_songs(c, true))
+			break;
+		mpd_search_add_expression(c, "(added-since \"1\")");
+		mpd_search_add_window(c, start, end);
+		if (!mpd_search_commit(c))
+			break;
+		while ((s = mpd_recv_song(c))) {
+			if (ok) {
+				long added = (long)mpd_song_get_added(s);
+				if (newest <= 0 || out->n < newest) {
+					ok = items_add(out, s);
+					if (ok && newest > 0)
+						heap_up(out->v, out->n - 1);
+				} else if (added > out->v[0].added) {
+					if ((ok = items_add(out, s))) {
+						item_free(out, &out->v[0]);
+						out->v[0] = out->v[--out->n];
+						heap_down(out->v, out->n, 0);
+					}
+				}
+			}
+			mpd_song_free(s);
+			got++;
+		}
+		if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS || !ok) {
+			mpdc_check("find");
+			items_free(out);
+			return -1;
+		}
+		if (got < end - start)
+			return out->n;
+		start = end;
+	}
+	mpdc_check("find");
+	items_free(out);
+	return -1;
+}
+
 int mpdc_recent_songs(int newest, struct items *out)
 {
 	int n = scan_db(NULL, newest, out);
 
 	if (n < 0)
-		n = mpdc_songs("(added-since \"1\")", newest, out);
+		n = recent_from_mpd(newest, out);
 	if (n > 1)
 		qsort(out->v, n, sizeof(struct item), cmp_added_desc);
 	return n;

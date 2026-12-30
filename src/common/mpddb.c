@@ -107,6 +107,8 @@ static char *join(const char *dir, const char *name)
 	size_t a = dir ? strlen(dir) : 0, b = strlen(name);
 	char *p = malloc(a + b + 2);
 
+	if (!p)
+		return NULL;
 	if (a) {
 		memcpy(p, dir, a);
 		p[a++] = '/';
@@ -115,14 +117,21 @@ static char *join(const char *dir, const char *name)
 	return p;
 }
 
-static void defer(struct reader *r, struct song *s, char *target, int level)
+static bool defer(struct reader *r, struct song *s, char *target, int level)
 {
 	if (r->np == r->cap) {
-		r->cap = r->cap ? r->cap * 2 : 32;
-		r->v = realloc(r->v, r->cap * sizeof(*r->v));
+		int ncap = r->cap ? r->cap * 2 : 32;
+		struct pending *nv = realloc(r->v, (size_t)ncap * sizeof(*r->v));
+		if (!nv) {
+			free(target);
+			return false;
+		}
+		r->v = nv;
+		r->cap = ncap;
 	}
 	r->v[r->np++] = (struct pending){ *s, target, level };
 	memset(s, 0, sizeof(*s));
+	return true;
 }
 
 static void match(struct reader *r, const struct song *file, int level)
@@ -157,7 +166,7 @@ int mpddb_read(FILE *f, mpddb_cb cb, void *ctx)
 	size_t cap = 0;
 	ssize_t len;
 	int depth = 0, lineno = 0;
-	bool format = false, body = false, in_song = false, in_playlist = false;
+	bool format = false, body = false, in_song = false, in_playlist = false, oom = false;
 	struct song s = { 0 };
 	struct reader r = { cb, ctx, 0, NULL, 0, 0 };
 
@@ -181,7 +190,11 @@ int mpddb_read(FILE *f, mpddb_cb cb, void *ctx)
 				continue;
 			}
 			if (depth >= 1 && playlist[depth - 1] && s.target && !strncmp(s.target, "../", 3)) {
-				defer(&r, &s, join(depth >= 2 ? dirs[depth - 2] : NULL, s.target + 3), depth - 1);
+				char *t = join(depth >= 2 ? dirs[depth - 2] : NULL, s.target + 3);
+				if (!t || !defer(&r, &s, t, depth - 1)) {
+					oom = true;
+					break;
+				}
 			} else {
 				match(&r, &s, depth);
 				if (!s.hidden)
@@ -193,6 +206,10 @@ int mpddb_read(FILE *f, mpddb_cb cb, void *ctx)
 			in_playlist = strcmp(line, "playlist_end");
 		} else if ((p = after(line, "song_begin: "))) {
 			s.uri = join(depth ? dirs[depth - 1] : NULL, p);
+			if (!s.uri) {
+				oom = true;
+				break;
+			}
 			in_song = true;
 		} else if (after(line, "directory: ")) {
 			next_playlist = false;
@@ -203,7 +220,12 @@ int mpddb_read(FILE *f, mpddb_cb cb, void *ctx)
 				break;
 			playlist[depth] = next_playlist;
 			next_playlist = false;
-			dirs[depth++] = strdup(p);
+			dirs[depth] = strdup(p);
+			if (!dirs[depth]) {
+				oom = true;
+				break;
+			}
+			depth++;
 		} else if (after(line, "end: ")) {
 			if (!depth)
 				break;
@@ -213,7 +235,7 @@ int mpddb_read(FILE *f, mpddb_cb cb, void *ctx)
 			in_playlist = true;
 		}
 	}
-	bool ok = body && !in_song && !in_playlist && !depth && feof(f);
+	bool ok = !oom && body && !in_song && !in_playlist && !depth && feof(f);
 	flush(&r, 0, ok);
 	for (int i = 0; i < r.np; i++) {
 		song_clear(&r.v[i].s);
