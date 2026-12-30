@@ -5,6 +5,7 @@ import shutil
 import pytest
 
 from harness.clients import Mpd
+from harness.media import tone
 from harness.ui import STOP
 from harness.util import until
 
@@ -13,6 +14,7 @@ pytestmark = pytest.mark.ui
 
 ROOT = ["Songs", "Search…", "Favorites", "Recently played", "Most played", "Artists", "Albums", "Cover Flow", "Genres", "Composers", "Years", "Recently added", "Hi-res", "",
         "Scan for changes"]
+OPENSKY_ROOT = [*ROOT[:-2], "Surprise me", "", "Scan for changes"]
 VIEW_MENU = ["Play", "Shuffle", "Add to queue", "Add to playlist…"]
 ONCE = pytest.mark.stack(settings={"play.order": "once"})
 
@@ -88,12 +90,26 @@ def idle_changes(m):
     return out
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_root_rows(ui, mpd):
     ui.goto("library")
     assert view(ui) == ("Library", 1)
     rows = ui.rows()
     assert rows.texts() == ROOT
     assert rows[-1].sub == f"{mpd.dict('stats')['songs']} songs"
+
+
+def test_opensky_root_includes_surprise_me(ui, mpd):
+    ui.goto("library")
+    assert view(ui) == ("Library", 1)
+    rows = ui.rows()
+    assert rows.texts() == OPENSKY_ROOT
+    assert rows[0].text == "Songs"
+    assert rows[1].text == "Search…"
+    assert rows[-1].sub == f"{mpd.dict('stats')['songs']} songs"
+    surprise = rows[rows.index("Surprise me")]
+    assert surprise.icon is not None
+    assert surprise.sub == "Random album"
 
 
 @pytest.mark.parametrize("label, tag", [("Artists", "albumartist"), ("Genres", "genre"), ("Composers", "composer")])
@@ -420,3 +436,63 @@ def test_scan_for_changes_starts_an_update(stack, ui, mpd):
     assert "changed: update" in idle_changes(watch)
     mpd.wait_updated()
     assert mpd.records('find file "New Band/Fresh.flac"')
+
+
+def clear_music(stack, mpd):
+    for entry in os.listdir(stack.music):
+        p = os.path.join(stack.music, entry)
+        if os.path.isdir(p):
+            shutil.rmtree(p)
+        else:
+            os.unlink(p)
+    mpd.cmd("update")
+    mpd.wait_updated()
+
+
+@ONCE
+def test_surprise_me_plays_random_album(ui, mpd):
+    library(ui)
+    since = ui.state()["toastn"]
+    ui.tap_row("Surprise me")
+    assert ui.wait_nav("home>library>nowplaying")["nav"] == "home>library>nowplaying"
+    mpd.wait(lambda s: s["state"] == "play", what="playing surprise album")
+    cur = mpd.current()
+    album_name = cur["Album"]
+    assert album_name
+    assert ui.wait_toast(since)["toast"] == f"Surprise: {album_name}"
+    q_albums = {r.get("Album") for r in mpd.queue()}
+    assert q_albums == {album_name}
+    assert mpd.status()["random"] == "0"
+
+
+@pytest.mark.stack(copy_music=True)
+def test_surprise_me_single_tracks_fallback(stack, ui, mpd):
+    clear_music(stack, mpd)
+    tone(os.path.join(stack.music, "Single One.flac"), seconds=3, freq=440, tags={"title": "Single One"})
+    tone(os.path.join(stack.music, "Single Two.flac"), seconds=3, freq=520, tags={"title": "Single Two"})
+    mpd.cmd("update")
+    mpd.wait_updated()
+    assert mpd.dict("stats")["albums"] == "0"
+    assert mpd.dict("stats")["songs"] == "2"
+
+    library(ui)
+    since = ui.state()["toastn"]
+    ui.tap_row("Surprise me")
+    assert ui.wait_nav("home>library>nowplaying")["nav"] == "home>library>nowplaying"
+    st = mpd.wait(lambda s: s["state"] == "play", what="playing shuffled mix")
+    assert st["random"] == "1"
+    assert int(st["playlistlength"]) == 2
+    assert ui.wait_toast(since)["toast"] == "Surprise: Shuffled mix"
+
+
+@pytest.mark.stack(copy_music=True)
+def test_surprise_me_empty_library_toast(stack, ui, mpd):
+    clear_music(stack, mpd)
+    assert mpd.dict("stats")["songs"] == "0"
+
+    library(ui)
+    since = ui.state()["toastn"]
+    ui.tap_row("Surprise me")
+    assert ui.wait_toast(since)["toast"] == "No music in library"
+    assert ui.state()["nav"] == "home>library"
+    assert mpd.queue_files() == []

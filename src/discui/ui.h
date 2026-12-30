@@ -82,7 +82,7 @@ struct vrow {
 	char text[256];
 	char sub[160];
 	char right[32];
-	bool active, dim, header, swatch, disabled, icon_tint;
+	bool active, dim, header, swatch, disabled, icon_tint, accent_tint;
 	lv_color_t swatch_color, icon_color;
 };
 

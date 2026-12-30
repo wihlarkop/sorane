@@ -264,13 +264,24 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 		lv_obj_set_style_border_width(r->obj, 0, 0);
 		lv_obj_set_style_radius(r->obj, 12, 0);
 	} else if (!empty && ui_theme_is_opensky()) {
-		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
-		lv_obj_set_style_bg_opa(r->obj, LV_OPA_70, 0);
-		lv_obj_set_style_radius(r->obj, 16, 0);
-		lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
-		lv_obj_set_style_border_width(r->obj, 1, 0);
-		lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
-		lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
+		if (d.accent_tint) {
+			bool dark = ui_theme_is_dark();
+			lv_obj_set_style_bg_color(r->obj, dark ? lv_color_mix(app.accent, ui_color_surface(), 70) : ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_80, 0);
+			lv_obj_set_style_radius(r->obj, 16, 0);
+			lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
+			lv_obj_set_style_border_width(r->obj, 1, 0);
+			lv_obj_set_style_border_color(r->obj, app.accent, 0);
+			lv_obj_set_style_border_opa(r->obj, dark ? LV_OPA_60 : LV_OPA_50, 0);
+		} else {
+			lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_70, 0);
+			lv_obj_set_style_radius(r->obj, 16, 0);
+			lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
+			lv_obj_set_style_border_width(r->obj, 1, 0);
+			lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
+			lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
+		}
 	} else {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
