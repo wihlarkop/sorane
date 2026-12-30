@@ -290,7 +290,7 @@ static void layout(struct vl *vl, bool force)
 		int strip_x = SCR_R + STRIP_RIGHT - STRIP_W - c.x1;
 		int strip_y = SCR_R - STRIP_H / 2 - c.y1;
 		if (h >= STRIP_H && strip_y >= 0 && strip_y + STRIP_H <= h)
-			lv_obj_set_pos(vl->strip, strip_x, strip_y);
+			lv_obj_align(vl->strip, LV_ALIGN_TOP_LEFT, strip_x, strip_y);
 		else
 			lv_obj_align(vl->strip, LV_ALIGN_RIGHT_MID, -(SCR_R - STRIP_RIGHT), 0);
 	}
