@@ -17,30 +17,98 @@ export struct ImageInfo {
 }
 
 global Theme {
-    out property <color> bg: #15171c;
-    out property <color> panel: #1e2128;
-    out property <color> panel-hover: #272b34;
-    out property <color> border: #2e333d;
-    out property <color> text: #e6e8eb;
-    out property <color> muted: #9aa1ab;
+    out property <color> bg: #13151a;
+    out property <color> header: #181b22;
+    out property <color> panel: #1c2028;
+    out property <color> panel-hover: #242934;
+    out property <color> panel-active: #1f2633;
+    out property <color> inset: #14171d;
+    out property <color> border: #2c313d;
+    out property <color> border-subtle: #222631;
+    out property <color> text: #e8eaee;
+    out property <color> muted: #9aa1ad;
+    out property <color> dim: #6f7785;
     out property <color> accent: #4f8cff;
+    out property <color> accent-soft: #1d2d4a;
+    out property <color> accent-text: #8eb5ff;
     out property <color> danger: #ff6b6b;
+    out property <color> danger-soft: #2c1b20;
     out property <color> ok: #46c46e;
+    out property <color> ok-soft: #182b21;
     out property <color> warn: #e8b04b;
+    out property <color> warn-soft: #2b2316;
 }
 
 component Label inherits Text {
     in property <Tone> tone: Tone.text;
-    font-size: 14px;
+    font-size: 13.5px;
     wrap: word-wrap;
-    color: tone == Tone.muted ? Theme.muted : tone == Tone.ok ? Theme.ok : tone == Tone.warn ? Theme.warn : tone == Tone.danger ? Theme.danger : Theme.text;
+    color: tone == Tone.muted ? Theme.muted
+        : tone == Tone.ok ? Theme.ok
+        : tone == Tone.warn ? Theme.warn
+        : tone == Tone.danger ? Theme.danger
+        : Theme.text;
 }
 
-component Title inherits Text {
-    font-size: 20px;
+component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 4px;
+    Text {
+        text: root.title;
+        font-size: 20px;
+        font-weight: 600;
+        wrap: word-wrap;
+        color: Theme.text;
+    }
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        font-size: 13px;
+        wrap: word-wrap;
+        color: Theme.muted;
+    }
+}
+
+component SectionHeading inherits Text {
+    font-size: 11px;
     font-weight: 600;
-    wrap: word-wrap;
-    color: Theme.text;
+    letter-spacing: 0.8px;
+    color: Theme.dim;
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <Tone> tone: Tone.muted;
+    in property <bool> accent: false;
+    horizontal-stretch: 0;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    background: root.accent ? Theme.accent-soft
+        : root.tone == Tone.ok ? Theme.ok-soft
+        : root.tone == Tone.warn ? Theme.warn-soft
+        : root.tone == Tone.danger ? Theme.danger-soft
+        : Theme.inset;
+    border-color: root.accent ? #35528a
+        : root.tone == Tone.ok ? #275339
+        : root.tone == Tone.warn ? #5a4622
+        : root.tone == Tone.danger ? #5e2b32
+        : Theme.border;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.text;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            color: root.accent ? Theme.accent-text
+                : root.tone == Tone.ok ? Theme.ok
+                : root.tone == Tone.warn ? Theme.warn
+                : root.tone == Tone.danger ? Theme.danger
+                : Theme.muted;
+        }
+    }
 }
 
 component Btn inherits Rectangle {
@@ -56,19 +124,23 @@ component Btn inherits Rectangle {
         }
     }
     horizontal-stretch: 0;
-    border-radius: 6px;
-    background: !enabled ? Theme.panel : primary ? Theme.accent : Theme.panel-hover;
-    opacity: enabled && ta.has-hover ? 0.85 : 1;
+    height: 36px;
+    border-radius: 7px;
+    border-width: primary ? 0px : 1px;
+    border-color: enabled ? Theme.border : Theme.border-subtle;
+    background: !enabled ? Theme.inset
+        : primary ? (ta.has-hover ? #5d96ff : Theme.accent)
+        : (ta.has-hover ? Theme.panel-hover : Theme.panel);
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
-        padding-top: 8px;
-        padding-bottom: 8px;
         Text {
             text: root.text;
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 600;
-            color: !root.enabled ? Theme.muted : root.primary ? #ffffff : Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            color: !root.enabled ? Theme.dim : root.primary ? #ffffff : Theme.text;
         }
     }
 
@@ -82,54 +154,21 @@ component Btn inherits Rectangle {
     }
 }
 
-component Radio inherits Rectangle {
-    in property <string> text;
+component RadioDot inherits Rectangle {
     in property <bool> selected;
-    in property <bool> enabled: true;
-    callback clicked();
-    accessible-role: radio-button;
-    accessible-label: text;
-    accessible-checked: selected;
-    accessible-action-default => {
-        if enabled {
-            clicked();
-        }
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        VerticalLayout {
-            alignment: LayoutAlignment.center;
-            Rectangle {
-                width: 16px;
-                height: 16px;
-                border-radius: 8px;
-                border-width: 2px;
-                border-color: root.selected ? Theme.accent : Theme.muted;
-                if root.selected: Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.accent;
-                }
-            }
-        }
-
-        Text {
-            text: root.text;
-            font-size: 14px;
-            wrap: word-wrap;
-            vertical-alignment: center;
-            color: root.enabled ? Theme.text : Theme.muted;
-        }
-    }
-
-    TouchArea {
-        mouse-cursor: root.enabled ? pointer : default;
-        clicked => {
-            if root.enabled {
-                root.clicked();
-            }
-        }
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: root.selected ? Theme.accent : Theme.dim;
+    background: root.selected ? Theme.accent-soft : transparent;
+    if root.selected: Rectangle {
+        x: 5px;
+        y: 5px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.accent;
     }
 }
 
@@ -147,21 +186,23 @@ component Segment inherits Rectangle {
         }
     }
     border-radius: 6px;
-    background: selected ? Theme.panel-hover : transparent;
+    background: selected ? Theme.accent : (ta.has-hover && enabled ? Theme.panel-hover : transparent);
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 7px;
+        padding-bottom: 7px;
         Text {
             text: root.text;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
-            color: root.selected && root.enabled ? Theme.text : Theme.muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: !root.enabled ? Theme.dim : root.selected ? #ffffff : Theme.muted;
         }
     }
 
-    TouchArea {
+    ta := TouchArea {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             if root.enabled {
@@ -176,10 +217,13 @@ component ChannelSwitch inherits Rectangle {
     in property <bool> enabled: true;
     callback changed(Channel);
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     border-width: 1px;
     border-color: Theme.border;
+    background: Theme.inset;
     HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
         Segment {
             text: "Stable";
             selected: root.channel == Channel.stable;
@@ -205,10 +249,13 @@ component UpdateTransportSwitch inherits Rectangle {
     in property <bool> enabled: true;
     callback changed(UpdateTransport);
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     border-width: 1px;
     border-color: Theme.border;
+    background: Theme.inset;
     HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
         Segment {
             text: "USB";
             selected: root.transport == UpdateTransport.usb;
@@ -231,80 +278,135 @@ component UpdateTransportSwitch inherits Rectangle {
 
 component Bar inherits Rectangle {
     in property <float> value;
-    height: 8px;
-    border-radius: 4px;
-    background: Theme.panel;
+    height: 10px;
+    border-radius: 5px;
+    background: Theme.inset;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
     Rectangle {
         x: 0;
+        y: 0;
+        height: parent.height;
         width: parent.width * clamp(root.value, 0, 1);
-        border-radius: 4px;
+        border-radius: 5px;
         background: Theme.accent;
+    }
+}
+
+component AlertBox inherits Rectangle {
+    in property <Tone> tone: Tone.warn;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    background: tone == Tone.danger ? Theme.danger-soft
+        : tone == Tone.ok ? Theme.ok-soft
+        : tone == Tone.warn ? Theme.warn-soft
+        : Theme.panel;
+    border-color: tone == Tone.danger ? #5e2b32
+        : tone == Tone.ok ? #275339
+        : tone == Tone.warn ? #5a4622
+        : Theme.border;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        @children
     }
 }
 
 component ImageCard inherits Rectangle {
     in property <ImageInfo> info;
-    border-radius: 6px;
-    background: Theme.panel;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
     VerticalLayout {
         padding: 12px;
         spacing: 4px;
-        Label {
+        Text {
             text: root.info.desc;
+            font-size: 13.5px;
+            font-weight: 600;
+            wrap: word-wrap;
+            color: Theme.text;
         }
 
-        if root.info.release != "": Label {
+        if root.info.release != "": Text {
             text: root.info.release;
-            tone: Tone.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+            color: Theme.accent-text;
         }
-        Label {
+        Text {
             text: root.info.path;
-            tone: Tone.muted;
+            font-size: 12px;
+            wrap: char-wrap;
+            color: Theme.muted;
         }
 
-        Label {
+        Text {
             text: root.info.sha;
-            tone: Tone.muted;
+            font-size: 11.5px;
+            wrap: char-wrap;
+            color: Theme.dim;
         }
     }
 }
 
-component OptionBody inherits VerticalLayout {
-    spacing: 8px;
-    padding-left: 24px;
-}
-
-component Buttons inherits HorizontalLayout {
-    spacing: 8px;
-    alignment: LayoutAlignment.start;
-}
-
-component Card inherits Rectangle {
+component ActionCard inherits Rectangle {
     in property <string> heading;
     in property <string> text;
+    in property <string> tag;
+    in property <bool> featured: false;
     callback clicked();
+    vertical-stretch: 0;
     accessible-role: button;
     accessible-label: heading;
     accessible-action-default => {
         clicked();
     }
-    border-radius: 8px;
+    border-radius: 10px;
     border-width: 1px;
-    background: ta.has-hover ? Theme.panel-hover : Theme.panel;
-    border-color: ta.has-hover ? Theme.accent : Theme.border;
-    VerticalLayout {
+    background: ta.has-hover ? Theme.panel-hover : (root.featured ? Theme.panel-active : Theme.panel);
+    border-color: ta.has-hover ? Theme.accent : (root.featured ? #35528a : Theme.border);
+    HorizontalLayout {
         padding: 16px;
-        spacing: 4px;
-        Text {
-            text: root.heading;
-            font-size: 16px;
-            font-weight: 600;
-            color: Theme.text;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: LayoutAlignment.start;
+                Text {
+                    text: root.heading;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    color: Theme.text;
+                }
+                if root.tag != "": Badge {
+                    text: root.tag;
+                    accent: root.featured;
+                }
+            }
+
+            Text {
+                text: root.text;
+                font-size: 13px;
+                wrap: word-wrap;
+                color: Theme.muted;
+            }
         }
 
-        Label {
-            text: root.text;
-            tone: Tone.muted;
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: LayoutAlignment.center;
+            Text {
+                text: "›";
+                font-size: 20px;
+                color: ta.has-hover ? Theme.accent : Theme.dim;
+            }
         }
     }
 
@@ -316,51 +418,434 @@ component Card inherits Rectangle {
     }
 }
 
-component Steps inherits VerticalLayout {
-    in property <[string]> lines;
-    spacing: 4px;
-    for line[i] in lines: HorizontalLayout {
-        spacing: 8px;
-        Text {
-            text: "\{i + 1}.";
-            font-size: 14px;
-            font-weight: 600;
-            color: Theme.accent;
-            horizontal-stretch: 0;
+component OptionBody inherits VerticalLayout {
+    padding-left: 44px;
+    padding-right: 14px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+    spacing: 10px;
+}
+
+component OptionCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> badge;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    vertical-stretch: 0;
+    border-radius: 10px;
+    border-width: 1px;
+    background: root.selected ? Theme.panel-active : (header-ta.has-hover && root.enabled ? Theme.panel-hover : Theme.panel);
+    border-color: root.selected ? Theme.accent : Theme.border;
+    VerticalLayout {
+        Rectangle {
+            accessible-role: radio-button;
+            accessible-label: root.title;
+            accessible-checked: root.selected;
+            accessible-action-default => {
+                if root.enabled {
+                    root.clicked();
+                }
+            }
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    padding-top: 2px;
+                    RadioDot {
+                        selected: root.selected;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: LayoutAlignment.start;
+                        Text {
+                            text: root.title;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            color: root.enabled ? Theme.text : Theme.muted;
+                        }
+                        if root.badge != "": Badge {
+                            text: root.badge;
+                            accent: root.selected;
+                        }
+                    }
+
+                    if root.subtitle != "": Text {
+                        text: root.subtitle;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                        color: Theme.muted;
+                    }
+                }
+            }
+
+            header-ta := TouchArea {
+                mouse-cursor: root.enabled ? pointer : default;
+                clicked => {
+                    if root.enabled {
+                        root.clicked();
+                    }
+                }
+            }
         }
 
-        Label {
-            text: line;
-            horizontal-stretch: 1;
+        if root.selected: Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+        @children
+    }
+}
+
+component StepsCard inherits Rectangle {
+    in property <[string]> lines;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        for line[i] in lines: HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: LayoutAlignment.start;
+                Rectangle {
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 11px;
+                    background: Theme.accent-soft;
+                    border-width: 1px;
+                    border-color: #35528a;
+                    Text {
+                        text: "\{i + 1}";
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: Theme.accent-text;
+                    }
+                }
+            }
+
+            Text {
+                text: line;
+                font-size: 13.5px;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.text;
+            }
         }
     }
 }
 
-component LogView inherits Rectangle {
-    in property <[string]> lines;
-    property <bool> pinned: true;
-    min-height: 120px;
-    vertical-stretch: 1;
-    border-radius: 6px;
-    background: Theme.panel;
-    ListView {
-        x: 8px;
-        y: 8px;
-        width: parent.width - 16px;
-        height: parent.height - 16px;
-        scrolled => {
-            root.pinned = self.content-y <= self.visible-height - self.content-height + 4px;
-        }
-        changed content-height => {
-            if root.pinned {
-                self.content-y = min(0px, self.visible-height - self.content-height);
+component StepNode inherits HorizontalLayout {
+    in property <int> number;
+    in property <string> label;
+    in property <bool> current;
+    in property <bool> done;
+    in property <bool> failed;
+    spacing: 6px;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        alignment: LayoutAlignment.center;
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            border-width: 1px;
+            background: root.failed ? Theme.danger
+                : root.done ? Theme.ok
+                : root.current ? Theme.accent
+                : Theme.inset;
+            border-color: root.failed ? Theme.danger
+                : root.done ? Theme.ok
+                : root.current ? Theme.accent
+                : Theme.border;
+            Text {
+                text: root.failed ? "!" : root.done ? "✓" : "\{root.number}";
+                font-size: 11px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: (root.current || root.done || root.failed) ? #ffffff : Theme.dim;
             }
         }
-        for line in root.lines: Text {
-            text: line;
-            font-size: 12px;
-            wrap: word-wrap;
-            color: Theme.muted;
+    }
+
+    Text {
+        text: root.label;
+        font-size: 12px;
+        font-weight: root.current ? 600 : 400;
+        vertical-alignment: center;
+        color: root.failed ? Theme.danger
+            : root.current ? Theme.text
+            : root.done ? Theme.muted
+            : Theme.dim;
+    }
+}
+
+component StepLine inherits VerticalLayout {
+    in property <bool> active;
+    horizontal-stretch: 1;
+    alignment: LayoutAlignment.center;
+    Rectangle {
+        height: 1px;
+        background: root.active ? Theme.ok : Theme.border;
+    }
+}
+
+component AppHeader inherits Rectangle {
+    in property <string> version;
+    in property <Screen> screen;
+    in property <Action> action;
+    in property <bool> done-ok;
+    property <int> step-index: root.screen == Screen.source ? 0
+        : root.screen == Screen.connect ? 1
+        : root.screen == Screen.run ? 2
+        : root.screen == Screen.done ? 3
+        : -1;
+    property <string> step1-label: (root.action == Action.backup || root.action == Action.restore-backup) ? "Folder" : "Source";
+    property <string> step3-label: root.action == Action.install ? "Install"
+        : root.action == Action.update ? "Update"
+        : root.action == Action.backup ? "Backup"
+        : "Restore";
+
+    vertical-stretch: 0;
+    background: Theme.header;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                min-width: 280px;
+                preferred-width: 520px;
+                max-width: 520px;
+                horizontal-stretch: 1000;
+                padding-top: 12px;
+                padding-bottom: root.screen == Screen.home ? 12px : 14px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: LayoutAlignment.center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        text: "Sorane";
+                        font-size: 14px;
+                        font-weight: 600;
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                    }
+
+                    Text {
+                        text: "/";
+                        font-size: 13px;
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
+                        color: Theme.dim;
+                    }
+
+                    Text {
+                        text: "discfw flasher";
+                        font-size: 13.5px;
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
+                        color: Theme.muted;
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    Text {
+                        text: root.version;
+                        font-size: 11.5px;
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
+                        color: Theme.dim;
+                    }
+                }
+
+                if root.screen != Screen.home: HorizontalLayout {
+                    spacing: 8px;
+                    StepNode {
+                        number: 1;
+                        label: root.step1-label;
+                        current: root.step-index == 0;
+                        done: root.step-index > 0;
+                    }
+
+                    StepLine { active: root.step-index > 0; }
+                    StepNode {
+                        number: 2;
+                        label: "Connect";
+                        current: root.step-index == 1;
+                        done: root.step-index > 1;
+                    }
+
+                    StepLine { active: root.step-index > 1; }
+                    StepNode {
+                        number: 3;
+                        label: root.step3-label;
+                        current: root.step-index == 2;
+                        done: root.step-index > 2;
+                    }
+
+                    StepLine { active: root.step-index > 2; }
+                    StepNode {
+                        number: 4;
+                        label: "Done";
+                        current: false;
+                        done: root.step-index == 3 && root.done-ok;
+                        failed: root.step-index == 3 && !root.done-ok;
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+}
+
+component FooterNav inherits HorizontalLayout {
+    in property <string> back-text: "Back";
+    in property <bool> back-enabled: true;
+    in property <string> next-text: "Next";
+    in property <bool> next-enabled: true;
+    callback back-clicked();
+    callback next-clicked();
+    padding-top: 4px;
+    Btn {
+        text: root.back-text;
+        enabled: root.back-enabled;
+        clicked => {
+            root.back-clicked();
+        }
+    }
+
+    Rectangle { horizontal-stretch: 1; }
+    Btn {
+        text: root.next-text;
+        primary: true;
+        enabled: root.next-enabled;
+        clicked => {
+            root.next-clicked();
+        }
+    }
+}
+
+component LogPanel inherits Rectangle {
+    in property <[string]> lines;
+    in-out property <bool> expanded: true;
+    property <bool> pinned: true;
+    vertical-stretch: root.expanded ? 1 : 0;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.panel;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: 8px;
+            Text {
+                text: "Log";
+                font-size: 12.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                color: Theme.text;
+            }
+            Text {
+                text: "(\{root.lines.length} lines)";
+                font-size: 11.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.dim;
+            }
+
+            Rectangle {
+                horizontal-stretch: 0;
+                height: 24px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: toggle-ta.has-hover ? Theme.panel-hover : Theme.inset;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Text {
+                        text: root.expanded ? "Hide" : "Show";
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        color: Theme.muted;
+                    }
+                }
+
+                toggle-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.expanded = !root.expanded;
+                    }
+                }
+            }
+        }
+
+        if root.expanded: Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+        if root.expanded: Rectangle {
+            min-height: 120px;
+            vertical-stretch: 1;
+            background: Theme.inset;
+            border-radius: 8px;
+            ListView {
+                x: 10px;
+                y: 8px;
+                width: parent.width - 20px;
+                height: parent.height - 16px;
+                scrolled => {
+                    root.pinned = self.content-y <= self.visible-height - self.content-height + 4px;
+                }
+                changed content-height => {
+                    if root.pinned {
+                        self.content-y = min(0px, self.visible-height - self.content-height);
+                    }
+                }
+                for line in root.lines: Text {
+                    text: line;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    color: Theme.muted;
+                }
+            }
         }
     }
 }
@@ -407,6 +892,9 @@ export component AppWindow inherits Window {
     in property <string> error;
     in property <string> advice;
     in property <[string]> log;
+    in property <bool> log-copied;
+    in-out property <bool> log-expanded: true;
+
     callback choose(Action);
     callback back();
     callback set-source(Source);
@@ -434,27 +922,36 @@ export component AppWindow inherits Window {
 
     title: "discfw flasher \{version}";
     icon: @image-url("../../../packaging/icon.svg");
-    preferred-width: 660px;
-    preferred-height: 640px;
+    preferred-width: 680px;
+    preferred-height: 740px;
     min-width: 520px;
-    min-height: 460px;
+    min-height: 500px;
     background: Theme.bg;
     default-font-family: "IBM Plex Sans";
 
     VerticalLayout {
+        AppHeader {
+            version: root.version;
+            screen: root.screen;
+            action: root.action;
+            done-ok: root.done-ok;
+        }
+
         if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect: sv := ScrollView {
-            VerticalLayout {
+            vertical-stretch: 1;
+            HorizontalLayout {
                 width: sv.visible-width;
-                padding: 24px;
-                spacing: 16px;
-                alignment: LayoutAlignment.start;
-                if root.screen == Screen.home && root.udev-banner: Rectangle {
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: Theme.warn;
-                    VerticalLayout {
-                        padding: 12px;
-                        spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    width: clamp(sv.visible-width - 48px, 280px, 520px);
+                    padding-top: 24px;
+                    padding-bottom: 28px;
+                    spacing: 16px;
+                    alignment: LayoutAlignment.start;
+
+                    // === HOME SCREEN ===
+                    if root.screen == Screen.home && root.udev-banner: AlertBox {
+                        tone: Tone.warn;
                         Label {
                             text: root.udev-msg;
                             tone: Tone.warn;
@@ -464,7 +961,9 @@ export component AppWindow inherits Window {
                             text: root.udev-note;
                             tone: Tone.muted;
                         }
-                        Buttons {
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: LayoutAlignment.start;
                             if root.has-pkexec: Btn {
                                 text: "Install USB access rule";
                                 primary: true;
@@ -480,392 +979,677 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                }
-                if root.screen == Screen.home: Card {
-                    heading: "Install";
-                    text: "Full write over USB in mask-ROM mode";
-                    clicked => {
-                        root.choose(Action.install);
-                    }
-                }
-                if root.screen == Screen.home: Card {
-                    heading: "Update";
-                    text: "The player already runs discfw: update it over USB or Wi-Fi";
-                    clicked => {
-                        root.choose(Action.update);
-                    }
-                }
-                if root.screen == Screen.home: Card {
-                    heading: "Restore stock firmware";
-                    text: "Put stock system back";
-                    clicked => {
-                        root.choose(Action.restore);
-                    }
-                }
-                if root.screen == Screen.home: Card {
-                    heading: "Back up current firmware";
-                    text: "Mask-ROM, read only: save mtd2 and manifest to a folder";
-                    clicked => {
-                        root.choose(Action.backup);
-                    }
-                }
-                if root.screen == Screen.home: Card {
-                    heading: "Restore from backup";
-                    text: "Put a saved mtd2 backup back over mask-ROM";
-                    clicked => {
-                        root.choose(Action.restore-backup);
-                    }
-                }
-                if root.screen == Screen.home: Text {
-                    text: "Custom firmware for Snowsky Disc: github.com/\{root.repo}";
-                    font-size: 12px;
-                    wrap: word-wrap;
-                    color: link.has-hover ? Theme.accent : Theme.muted;
-                    accessible-role: button;
-                    accessible-action-default => {
-                        root.open-repo();
-                    }
-                    link := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.open-repo();
+
+                    if root.screen == Screen.home: VerticalLayout {
+                        spacing: 8px;
+                        SectionHeading { text: "EVERYDAY"; }
+                        ActionCard {
+                            heading: "Update";
+                            tag: "USB · Wi-Fi";
+                            featured: true;
+                            text: "Player already runs discfw — update over USB or Wi-Fi without mask-ROM.";
+                            clicked => {
+                                root.choose(Action.update);
+                            }
                         }
                     }
-                }
 
-                if root.screen == Screen.source: Title {
-                    text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : root.action == Action.restore ? "Restore stock firmware" : root.action == Action.backup ? "Back up current firmware" : "Restore from backup";
-                }
-                if root.screen == Screen.source && (root.action == Action.backup || root.action == Action.restore-backup): VerticalLayout {
-                    spacing: 12px;
-                    Buttons {
-                        Btn {
-                            text: "Choose backup folder…";
+                    if root.screen == Screen.home: VerticalLayout {
+                        spacing: 8px;
+                        SectionHeading { text: "SETUP & RECOVERY"; }
+                        ActionCard {
+                            heading: "Install";
+                            tag: "Mask-ROM";
+                            text: "Full write of discfw over USB in mask-ROM mode.";
+                            clicked => {
+                                root.choose(Action.install);
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Restore stock firmware";
+                            tag: "Mask-ROM";
+                            text: "Put FiiO's stock system partition back.";
+                            clicked => {
+                                root.choose(Action.restore);
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Back up current firmware";
+                            tag: "Read-only";
+                            text: "Save mtd2 and manifest to a folder over mask-ROM.";
+                            clicked => {
+                                root.choose(Action.backup);
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Restore from backup";
+                            tag: "Mask-ROM";
+                            text: "Write a saved mtd2 backup back over mask-ROM.";
+                            clicked => {
+                                root.choose(Action.restore-backup);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.home: HorizontalLayout {
+                        padding-top: 4px;
+                        alignment: LayoutAlignment.center;
+                        Text {
+                            text: "Custom firmware for Snowsky Disc · github.com/\{root.repo}";
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                            color: link.has-hover ? Theme.accent-text : Theme.dim;
+                            accessible-role: button;
+                            accessible-action-default => {
+                                root.open-repo();
+                            }
+                            link := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.open-repo();
+                                }
+                            }
+                        }
+                    }
+
+                    // === SOURCE SCREEN ===
+                    if root.screen == Screen.source: PageTitle {
+                        title: root.action == Action.install ? "Choose firmware image"
+                            : root.action == Action.update ? "Choose update image"
+                            : root.action == Action.restore ? "Choose stock firmware"
+                            : root.action == Action.backup ? "Choose backup folder"
+                            : "Choose backup to restore";
+                        subtitle: root.action == Action.install ? "Download a verified release or select a local *.squashfs file."
+                            : root.action == Action.update ? "Download a verified release or select a local *.squashfs file to send to the player."
+                            : root.action == Action.restore ? "Download the matching FiiO update automatically or select a local zip."
+                            : root.action == Action.backup ? "Select an empty folder where mtd2.bin and manifest.json will be saved."
+                            : "Select the folder containing mtd2.bin and manifest.json.";
+                    }
+
+                    if root.screen == Screen.source && (root.action == Action.backup || root.action == Action.restore-backup): Rectangle {
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose backup folder…";
+                                    enabled: !root.busy;
+                                    clicked => {
+                                        root.pick-backup-dir();
+                                    }
+                                }
+                            }
+
+                            if root.backup-dir != "" && (root.action == Action.backup || root.backup-info.desc == ""): Rectangle {
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.backup-dir;
+                                        font-size: 12.5px;
+                                        wrap: char-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+                            }
+
+                            if root.action == Action.restore-backup && root.backup-info.desc != "": ImageCard {
+                                info: root.backup-info;
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.source && (root.action == Action.install || root.action == Action.update || root.action == Action.restore): VerticalLayout {
+                        spacing: 10px;
+                        OptionCard {
+                            title: root.action == Action.restore ? "Download matching FiiO update" : "Download latest release";
+                            subtitle: root.action == Action.restore
+                                ? "Automatically fetches the matching firmware from fiio-firmware.fiio.net on connect."
+                                : "Verified release image from GitHub (\{root.repo}).";
+                            badge: "Verified";
+                            selected: root.source == Source.latest;
                             enabled: !root.busy;
                             clicked => {
-                                root.pick-backup-dir();
+                                root.set-source(Source.latest);
                             }
-                        }
-                    }
 
-                    if root.backup-dir != "": Label {
-                        text: root.backup-dir;
-                        tone: Tone.muted;
-                    }
-                    if root.action == Action.restore-backup && root.backup-info.desc != "": ImageCard {
-                        info: root.backup-info;
-                    }
-                    if root.note != "": Label {
-                        text: root.note;
-                        tone: root.note-tone;
-                    }
-                }
-                if root.screen == Screen.source && (root.action == Action.install || root.action == Action.update || root.action == Action.restore): VerticalLayout {
-                    spacing: 12px;
-                    Radio {
-                        text: root.action == Action.restore ? "Download the matching FiiO update from fiio-firmware.fiio.net" : "Download the newest image from GitHub";
-                        selected: root.source == Source.latest;
-                        enabled: !root.busy;
-                        clicked => {
-                            root.set-source(Source.latest);
-                        }
-                    }
-
-                    if root.source == Source.latest && root.action != Action.restore: OptionBody {
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: LayoutAlignment.start;
-                            ChannelSwitch {
-                                channel: root.channel;
-                                enabled: !root.busy;
-                                changed(c) => {
-                                    root.set-channel(c);
+                            if root.source == Source.latest: OptionBody {
+                                if root.action == Action.restore: Label {
+                                    text: "No file selection needed — click Next to connect your Disc in mask-ROM mode.";
+                                    tone: Tone.muted;
                                 }
-                            }
 
-                            Btn {
-                                text: "Download";
-                                primary: true;
-                                enabled: !root.busy;
-                                clicked => {
-                                    root.download();
+                                if root.action != Action.restore: HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: LayoutAlignment.start;
+                                    ChannelSwitch {
+                                        channel: root.channel;
+                                        enabled: !root.busy;
+                                        changed(c) => {
+                                            root.set-channel(c);
+                                        }
+                                    }
+
+                                    Btn {
+                                        text: "Download";
+                                        primary: true;
+                                        enabled: !root.busy;
+                                        clicked => {
+                                            root.download();
+                                        }
+                                    }
                                 }
-                            }
-                        }
 
-                        if root.fetching: Label {
-                            text: root.fetch-text;
-                            tone: Tone.muted;
-                        }
-                        if root.fetching: Bar {
-                            value: root.progress;
-                        }
-                        if root.fetching: Buttons {
-                            Btn {
-                                text: "Cancel";
-                                clicked => {
-                                    root.cancel-download();
+                                if root.action != Action.restore && root.fetching: VerticalLayout {
+                                    spacing: 8px;
+                                    Label {
+                                        text: root.fetch-text;
+                                        tone: Tone.muted;
+                                    }
+                                    Bar {
+                                        value: root.progress;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: LayoutAlignment.start;
+                                        Btn {
+                                            text: "Cancel";
+                                            clicked => {
+                                                root.cancel-download();
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if root.action != Action.restore && root.latest-image.desc != "": ImageCard {
+                                    info: root.latest-image;
                                 }
                             }
                         }
-                        if root.latest-image.desc != "": ImageCard {
-                            info: root.latest-image;
-                        }
-                        if root.note != "": Label {
-                            text: root.note;
-                            tone: root.note-tone;
-                        }
-                    }
-                    Radio {
-                        text: root.action == Action.restore ? "Use a downloaded FiiO update (zip)" : "Use an image file (*.squashfs)";
-                        selected: root.source == Source.file;
-                        enabled: !root.busy;
-                        clicked => {
-                            root.set-source(Source.file);
-                        }
-                    }
 
-                    if root.source == Source.file: OptionBody {
-                        Buttons {
-                            Btn {
-                                text: "Choose file…";
-                                enabled: !root.busy;
-                                clicked => {
-                                    if root.action == Action.restore {
-                                        root.pick-zip();
-                                    } else {
-                                        root.pick-image();
+                        OptionCard {
+                            title: root.action == Action.restore ? "Use a local FiiO update (*.zip)" : "Use a local image file (*.squashfs)";
+                            subtitle: root.action == Action.restore
+                                ? "Extract and verify the stock rootfs from an update archive on this computer."
+                                : "Flash a local *.squashfs file (unverified — requires confirmation before writing).";
+                            badge: "Local file";
+                            selected: root.source == Source.file;
+                            enabled: !root.busy;
+                            clicked => {
+                                root.set-source(Source.file);
+                            }
+
+                            if root.source == Source.file: OptionBody {
+                                HorizontalLayout {
+                                    alignment: LayoutAlignment.start;
+                                    Btn {
+                                        text: "Choose file…";
+                                        enabled: !root.busy;
+                                        clicked => {
+                                            if root.action == Action.restore {
+                                                root.pick-zip();
+                                            } else {
+                                                root.pick-image();
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if root.action == Action.restore && root.zip-path != "": Rectangle {
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: Theme.border-subtle;
+                                    background: Theme.inset;
+                                    VerticalLayout {
+                                        padding: 10px;
+                                        Text {
+                                            text: root.zip-path;
+                                            font-size: 12.5px;
+                                            wrap: char-wrap;
+                                            color: Theme.muted;
+                                        }
+                                    }
+                                }
+
+                                if root.action != Action.restore && root.file-image.desc != "": ImageCard {
+                                    info: root.file-image;
+                                }
+                                if root.action != Action.restore && root.file-image.desc != "": HorizontalLayout {
+                                    alignment: LayoutAlignment.start;
+                                    Badge {
+                                        text: "Unverified local image — confirmation required on next step";
+                                        tone: Tone.warn;
                                     }
                                 }
                             }
                         }
+                    }
 
-                        if root.action == Action.restore && root.zip-path != "": Label {
-                            text: root.zip-path;
-                            tone: Tone.muted;
-                        }
-                        if root.action != Action.restore && root.file-image.desc != "": ImageCard {
-                            info: root.file-image;
-                        }
-                        if root.action != Action.restore && root.file-image.desc != "": Label {
-                            text: "Unverified image";
-                            tone: Tone.warn;
-                        }
-                        if root.note != "": Label {
+                    if root.screen == Screen.source && root.note != "": AlertBox {
+                        tone: root.note-tone;
+                        Label {
                             text: root.note;
                             tone: root.note-tone;
                         }
                     }
-                }
 
-                if root.screen == Screen.connect: Title {
-                    text: root.action == Action.update ? "Connect the player" : "Put the Disc in mask-ROM mode";
-                }
-                if root.screen == Screen.connect && root.action == Action.update: HorizontalLayout {
-                    alignment: LayoutAlignment.start;
-                    UpdateTransportSwitch {
-                        transport: root.update-transport;
-                        changed(t) => {
-                            root.set-update-transport(t);
+                    if root.screen == Screen.source && root.action == Action.update: Rectangle {
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        background: Theme.inset;
+                        HorizontalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            Badge {
+                                text: "Next";
+                                accent: true;
+                            }
+                            Label {
+                                text: "Connect over USB (player mode) or Wi-Fi (SSH) to transfer and apply the update.";
+                                tone: Tone.muted;
+                                horizontal-stretch: 1;
+                            }
                         }
                     }
-                }
-                if root.screen == Screen.connect && (root.action != Action.update || root.update-transport == UpdateTransport.usb): Steps {
-                    lines: root.action == Action.update ? [
-                        "Turn the player on; it must run discfw in player mode.",
-                        "Connect it to this computer with a USB data cable.",
-                    ] : [
-                        "Unplug USB and turn the Disc off (hold Power until it is off).",
-                        "Hold Volume Down.",
-                        "While holding it, plug the USB cable into this computer. The screen stays black.",
-                        "Release Volume Down after about 3 seconds.",
-                    ];
-                }
-                if root.screen == Screen.connect && root.action == Action.update && root.update-transport == UpdateTransport.wifi: VerticalLayout {
-                    spacing: 12px;
-                    Steps {
-                        lines: [
-                            "Turn on Wi-Fi and SSH on the player (Settings > Wi-Fi).",
-                            "On the first Wi-Fi update, set Settings > Wi-Fi > SSH password on the player.",
+
+                    if root.screen == Screen.source: FooterNav {
+                        back-enabled: !root.fetching;
+                        next-enabled: root.can-next;
+                        back-clicked => { root.back(); }
+                        next-clicked => { root.next(); }
+                    }
+
+                    // === CONNECT SCREEN ===
+                    if root.screen == Screen.connect: PageTitle {
+                        title: root.action == Action.update ? "Connect the player" : "Put the Disc in mask-ROM mode";
+                        subtitle: root.action == Action.update
+                            ? "Choose USB or Wi-Fi to reach the player running discfw."
+                            : "Follow these steps so the Disc appears in mask-ROM mode over USB.";
+                    }
+
+                    if root.screen == Screen.connect && root.action == Action.update: HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        UpdateTransportSwitch {
+                            transport: root.update-transport;
+                            changed(t) => {
+                                root.set-update-transport(t);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.connect && (root.action != Action.update || root.update-transport == UpdateTransport.usb): StepsCard {
+                        lines: root.action == Action.update ? [
+                            "Turn the player on; it must run discfw in player mode.",
+                            "Connect it to this computer with a USB data cable.",
+                        ] : [
+                            "Unplug USB and turn the Disc off (hold Power until it is off).",
+                            "Hold Volume Down.",
+                            "While holding it, plug the USB cable into this computer. The screen stays black.",
+                            "Release Volume Down after about 3 seconds.",
                         ];
                     }
 
-                    VerticalLayout {
-                        spacing: 4px;
-                        Label {
-                            text: "Address (IP or .local name)";
+                    if root.screen == Screen.connect && root.action == Action.update && root.update-transport == UpdateTransport.wifi: VerticalLayout {
+                        spacing: 12px;
+                        StepsCard {
+                            lines: [
+                                "Turn on Wi-Fi and SSH on the player (Settings > Wi-Fi).",
+                                "On the first Wi-Fi update, set Settings > Wi-Fi > SSH password on the player.",
+                            ];
                         }
-                        LineEdit {
-                            text <=> root.wifi-host;
-                            placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
-                            edited(text) => {
-                                root.wifi-host-changed(text);
+
+                        Rectangle {
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.panel;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 14px;
+                                VerticalLayout {
+                                    spacing: 5px;
+                                    Text {
+                                        text: "Address (IP or .local name)";
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        color: Theme.text;
+                                    }
+
+                                    LineEdit {
+                                        text <=> root.wifi-host;
+                                        placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
+                                        edited(text) => {
+                                            root.wifi-host-changed(text);
+                                        }
+                                    }
+
+                                    Text {
+                                        text: "Use the player's .local name or IPv4 address from Settings > Wi-Fi (optional :port).";
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    spacing: 5px;
+                                    Text {
+                                        text: "SSH password (first time only)";
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        color: Theme.text;
+                                    }
+
+                                    LineEdit {
+                                        text <=> root.wifi-password;
+                                        input-type: InputType.password;
+                                        placeholder-text: "Leave blank after the first Wi-Fi update";
+                                        edited(text) => {
+                                            root.wifi-password-changed(text);
+                                        }
+                                    }
+
+                                    Text {
+                                        text: "Used once to install this computer's Ed25519 key; subsequent updates use key auth.";
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
                             }
                         }
                     }
 
-                    VerticalLayout {
-                        spacing: 4px;
+                    if root.screen == Screen.connect: AlertBox {
+                        tone: root.status-tone;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: LayoutAlignment.center;
+                                Rectangle {
+                                    width: 9px;
+                                    height: 9px;
+                                    border-radius: 5px;
+                                    background: root.status-tone == Tone.ok ? Theme.ok
+                                        : root.status-tone == Tone.danger ? Theme.danger
+                                        : root.status-tone == Tone.warn ? Theme.warn
+                                        : Theme.dim;
+                                }
+                            }
+
+                            Label {
+                                text: root.status;
+                                tone: root.status-tone;
+                                horizontal-stretch: 1;
+                            }
+                        }
+
+                        if root.driver-missing: Label {
+                            text: "Windows has no driver for the Disc in mask-ROM mode yet.";
+                            tone: Tone.warn;
+                        }
+                        if root.driver-missing: HorizontalLayout {
+                            alignment: LayoutAlignment.start;
+                            Btn {
+                                text: "Install WinUSB driver (administrator)";
+                                primary: true;
+                                clicked => {
+                                    root.bind-driver();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.connect && root.action != Action.update: Label {
+                        text: root.action == Action.backup
+                            ? "Read-only dump of mtd2. Nothing on the Disc is erased or written."
+                            : "Writes only the rootfs partition (mtd2). Takes a few minutes — keep USB connected.";
+                        tone: Tone.muted;
+                    }
+
+                    if root.screen == Screen.connect && root.note != "": AlertBox {
+                        tone: root.note-tone;
                         Label {
-                            text: "SSH password (first time only)";
+                            text: root.note;
+                            tone: root.note-tone;
+                        }
+                    }
+
+                    if root.screen == Screen.connect && (root.action == Action.install || root.action == Action.update) && root.source == Source.file: AlertBox {
+                        tone: Tone.warn;
+                        CheckBox {
+                            text: "I understand this image is unverified and want to flash it";
+                            checked: root.unverified-confirmed;
+                            toggled => {
+                                root.confirm-unverified(self.checked);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.connect && root.action == Action.restore-backup: AlertBox {
+                        tone: Tone.warn;
+                        Label {
+                            text: "Type flash to confirm restoring this backup onto mtd2.";
+                            tone: Tone.warn;
                         }
                         LineEdit {
-                            text <=> root.wifi-password;
-                            input-type: InputType.password;
-                            placeholder-text: "Leave blank after the first Wi-Fi update";
+                            placeholder-text: "flash";
                             edited(text) => {
-                                root.wifi-password-changed(text);
+                                root.confirm-restore(text);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.connect && root.downgrade-warning != "": AlertBox {
+                        tone: Tone.warn;
+                        Label {
+                            text: root.downgrade-warning;
+                            tone: Tone.warn;
+                        }
+                        LineEdit {
+                            placeholder-text: "downgrade";
+                            edited(text) => {
+                                root.confirm-downgrade(text);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.connect: FooterNav {
+                        next-text: root.action == Action.install ? "Install"
+                            : root.action == Action.update ? "Update"
+                            : root.action == Action.restore ? "Restore stock"
+                            : root.action == Action.backup ? "Back up"
+                            : "Restore backup";
+                        next-enabled: root.ready
+                            && ((root.action != Action.install && root.action != Action.update) || root.source != Source.file || root.unverified-confirmed)
+                            && (root.action != Action.restore-backup || root.restore-confirmed)
+                            && (root.downgrade-warning == "" || root.downgrade-confirmed);
+                        back-clicked => { root.back(); }
+                        next-clicked => { root.start(); }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+
+        // === RUN SCREEN ===
+        if root.screen == Screen.run: HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: 24px;
+            padding-right: 24px;
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                min-width: 280px;
+                preferred-width: 520px;
+                max-width: 520px;
+                horizontal-stretch: 1000;
+                padding-top: 24px;
+                padding-bottom: 24px;
+                spacing: 14px;
+
+                Rectangle {
+                    vertical-stretch: 0;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: Theme.panel;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: root.stage;
+                                font-size: 17px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                                color: Theme.text;
+                            }
+                            Badge {
+                                text: root.can-cancel ? "Preparing" : "Writing";
+                                tone: root.can-cancel ? Tone.muted : Tone.warn;
+                                accent: root.can-cancel;
+                            }
+                        }
+
+                        Bar {
+                            value: root.progress;
+                        }
+
+                        Label {
+                            text: root.progress-text;
+                            tone: Tone.muted;
+                        }
+
+                        if !root.can-cancel: AlertBox {
+                            tone: Tone.warn;
+                            Label {
+                                text: "Writing — do not unplug or turn off the Disc.";
+                                tone: Tone.warn;
                             }
                         }
                     }
                 }
-                if root.screen == Screen.connect: Label {
-                    text: root.status;
-                    tone: root.status-tone;
-                }
-                if root.screen == Screen.connect && root.driver-missing: Label {
-                    text: "Windows has no driver for the Disc in mask-ROM mode yet";
-                    tone: Tone.warn;
-                }
-                if root.screen == Screen.connect && root.driver-missing: Buttons {
-                    Btn {
-                        text: "Install WinUSB driver (administrator)";
-                        primary: true;
-                        clicked => {
-                            root.bind-driver();
-                        }
-                    }
-                }
-                if root.screen == Screen.connect && root.action != Action.update: Label {
-                    text: root.action == Action.backup ? "Read-only dump of mtd2. Nothing on the Disc is erased or written." : "Writes only the rootfs partition. Takes about a few minutes. Keep USB connected";
-                    tone: Tone.muted;
+
+                LogPanel {
+                    lines: root.log;
+                    expanded <=> root.log-expanded;
                 }
 
-                if root.screen == Screen.connect && root.note != "": Label {
-                    text: root.note;
-                    tone: root.note-tone;
-                }
-                if root.screen == Screen.connect && (root.action == Action.install || root.action == Action.update) && root.source == Source.file: CheckBox {
-                    text: "I understand this image is unverified and want to flash it";
-                    checked: root.unverified-confirmed;
-                    toggled => { root.confirm-unverified(self.checked); }
-                }
-                if root.screen == Screen.connect && root.action == Action.restore-backup: VerticalLayout {
-                    Label { text: "Type flash to confirm restoring this backup onto mtd2."; tone: Tone.warn; }
-                    LineEdit { edited(text) => { root.confirm-restore(text); } }
-                }
-                if root.screen == Screen.connect && root.downgrade-warning != "": VerticalLayout {
-                    Label { text: root.downgrade-warning; tone: Tone.warn; }
-                    LineEdit { edited(text) => { root.confirm-downgrade(text); } }
-                }
-                if root.screen == Screen.source: Buttons {
+                if root.can-cancel: HorizontalLayout {
+                    alignment: LayoutAlignment.start;
                     Btn {
-                        text: "Back";
-                        enabled: !root.fetching;
+                        text: "Cancel";
                         clicked => {
-                            root.back();
-                        }
-                    }
-                    Btn {
-                        text: "Next";
-                        primary: true;
-                        enabled: root.can-next;
-                        clicked => {
-                            root.next();
+                            root.cancel();
                         }
                     }
                 }
-                if root.screen == Screen.connect: Buttons {
-                    Btn {
-                        text: "Back";
-                        clicked => {
-                            root.back();
-                        }
-                    }
-                    Btn {
-                        text: root.action == Action.install ? "Install" : root.action == Action.update ? "Update" : root.action == Action.restore ? "Restore stock" : root.action == Action.backup ? "Back up" : "Restore backup";
-                        primary: true;
-                        enabled: root.ready && ((root.action != Action.install && root.action != Action.update) || root.source != Source.file || root.unverified-confirmed) && (root.action != Action.restore-backup || root.restore-confirmed) && (root.downgrade-warning == "" || root.downgrade-confirmed);
-                        clicked => {
-                            root.start();
-                        }
-                    }
-                }
+                if !root.log-expanded: Rectangle { vertical-stretch: 1; }
             }
+            Rectangle { horizontal-stretch: 1; }
         }
-        if root.screen == Screen.run: VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Title {
-                text: root.stage;
-            }
 
-            Bar {
-                value: root.progress;
-            }
+        // === DONE SCREEN ===
+        if root.screen == Screen.done: HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: 24px;
+            padding-right: 24px;
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                min-width: 280px;
+                preferred-width: 520px;
+                max-width: 520px;
+                horizontal-stretch: 1000;
+                padding-top: 24px;
+                padding-bottom: 24px;
+                spacing: 14px;
 
-            Label {
-                text: root.progress-text;
-                tone: Tone.muted;
-            }
+                Rectangle {
+                    vertical-stretch: 0;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: root.done-ok ? #275339 : #5e2b32;
+                    background: Theme.panel;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: LayoutAlignment.start;
+                            Badge {
+                                text: root.done-ok ? "✓ Complete" : "× Failed";
+                                tone: root.done-ok ? Tone.ok : Tone.danger;
+                            }
+                            Text {
+                                text: root.done-ok ? "Done" : "Operation failed";
+                                font-size: 18px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                color: Theme.text;
+                            }
+                        }
 
-            LogView {
-                lines: root.log;
-            }
+                        if root.done-ok: VerticalLayout {
+                            spacing: 8px;
+                            for p in root.result: Label {
+                                text: p;
+                            }
+                        }
 
-            if root.can-cancel: Buttons {
-                Btn {
-                    text: "Cancel";
-                    clicked => {
-                        root.cancel();
+                        if !root.done-ok: Label {
+                            text: root.error;
+                            tone: Tone.danger;
+                        }
+                        if !root.done-ok: Label {
+                            text: root.advice;
+                            tone: Tone.muted;
+                        }
+                    }
+                }
+
+                LogPanel {
+                    lines: root.log;
+                    expanded <=> root.log-expanded;
+                }
+
+                if !root.log-expanded: Rectangle { vertical-stretch: 1; }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Btn {
+                        text: root.log-copied ? "Copied!" : "Copy log";
+                        clicked => {
+                            root.copy-log();
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+                    Btn {
+                        text: "Back to start";
+                        primary: true;
+                        clicked => {
+                            root.again();
+                        }
                     }
                 }
             }
-            if !root.can-cancel: Label {
-                text: "Writing — do not unplug or turn off the Disc.";
-                tone: Tone.warn;
-            }
-        }
-        if root.screen == Screen.done: VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Title {
-                text: root.done-ok ? "Done" : "Failed";
-            }
-
-            if root.done-ok: VerticalLayout {
-                spacing: 12px;
-                for p in root.result: Label {
-                    text: p;
-                }
-            }
-            if !root.done-ok: Label {
-                text: root.error;
-                tone: Tone.danger;
-            }
-            if !root.done-ok: Label {
-                text: root.advice;
-                tone: Tone.muted;
-            }
-            LogView {
-                lines: root.log;
-            }
-
-            Buttons {
-                Btn {
-                    text: "Back to start";
-                    primary: true;
-                    clicked => {
-                        root.again();
-                    }
-                }
-                Btn {
-                    text: "Copy log";
-                    clicked => {
-                        root.copy-log();
-                    }
-                }
-            }
+            Rectangle { horizontal-stretch: 1; }
         }
     }
 }

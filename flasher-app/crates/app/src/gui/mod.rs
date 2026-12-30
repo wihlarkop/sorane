@@ -101,6 +101,7 @@ struct Flasher {
     fetching: Option<Reporter>,
     shared: Arc<Mutex<Shared>>,
     result: Option<Result<String, (String, bool)>>,
+    log_copied: bool,
     scans: mpsc::Receiver<Scan>,
     scan_wanted: Arc<AtomicBool>,
     clipboard: Option<arboard::Clipboard>,
@@ -144,6 +145,7 @@ impl Flasher {
             fetching: None,
             shared: Arc::default(),
             result: None,
+            log_copied: false,
             scans: spawn_scanner(scan_wanted.clone()),
             scan_wanted,
             clipboard: None,
@@ -248,6 +250,7 @@ impl Flasher {
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
         self.note = None;
+        self.log_copied = false;
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
@@ -476,6 +479,7 @@ impl Flasher {
         self.stage = "Starting".into();
         self.progress = None;
         self.result = None;
+        self.log_copied = false;
         self.started = Instant::now();
         let action = self.action;
         let image = self.image().cloned();
@@ -615,6 +619,7 @@ impl Flasher {
         while self.log_model.row_count() > self.log.len() {
             self.log_model.remove(0);
         }
+        ui.set_log_copied(self.log_copied);
     }
 }
 
@@ -889,11 +894,14 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_again(handler(&ui, &app, |fl| {
         fl.latest = None;
         fl.file = None;
+        fl.log_copied = false;
         fl.go(Screen::Home);
     }));
     ui.on_copy_log(handler(&ui, &app, |fl| {
         let text = fl.log.iter().map(String::as_str).collect::<Vec<_>>().join("\n");
-        let _ = fl.copy(text);
+        if fl.copy(text).is_ok() {
+            fl.log_copied = true;
+        }
     }));
     ui.on_open_repo(|| {
         let _ = open::that_detached(format!("https://github.com/{}", release::REPO));
@@ -918,5 +926,178 @@ pub fn run(initial: Option<PathBuf>) {
     if let Err(e) = window(initial) {
         eprintln!("discfw-flasher: cannot open a window ({e}); use the command line (discfw-flasher --help)");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn state_flow_and_wifi_validation() {
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new(log_model);
+        assert_eq!(fl.screen, Screen::Home);
+
+        fl.choose(Action::Update);
+        assert_eq!(fl.screen, Screen::Source);
+        assert_eq!(fl.action, Action::Update);
+        assert!(!fl.can_next());
+
+        fl.set_update_transport(UpdateTransport::Wifi);
+        assert_eq!(fl.update_transport, UpdateTransport::Wifi);
+        let (msg, tone, ready) = fl.connect_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Muted);
+        assert!(msg.contains("IP address"));
+
+        fl.wifi_host = "bad host".into();
+        let (_, tone, ready) = fl.connect_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Danger);
+
+        fl.wifi_host = "snowsky-disk-1234.local".into();
+        let (msg, tone, ready) = fl.connect_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
+        assert!(msg.contains("snowsky-disk-1234.local"));
+    }
+
+    #[test]
+    #[ignore = "renders headless Slint software previews when DISCFW_SCREENSHOT_DIR is set"]
+    fn render_ui_screenshots() {
+        use std::io::Write;
+        use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+        use slint::platform::{Platform, WindowAdapter};
+
+        struct HeadlessPlatform {
+            window: Rc<MinimalSoftwareWindow>,
+        }
+
+        impl Platform for HeadlessPlatform {
+            fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+                Ok(self.window.clone())
+            }
+        }
+
+        let out_dir = PathBuf::from(
+            std::env::var("DISCFW_SCREENSHOT_DIR").expect("set DISCFW_SCREENSHOT_DIR"),
+        );
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(HeadlessPlatform {
+            window: window.clone(),
+        }))
+        .unwrap();
+
+        let ui = AppWindow::new().unwrap();
+        ui.set_version("0.1.0 (a16bab5)".into());
+        ui.set_repo("wihlarkop/sorane".into());
+        ui.set_has_pkexec(false);
+        ui.set_udev_banner(false);
+
+        let save = |name: &str, w: u32, h: u32| {
+            window.set_size(slint::PhysicalSize::new(w, h));
+            ui.show().unwrap();
+            slint::platform::update_timers_and_animations();
+            let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+            window.draw_if_needed(|renderer| {
+                renderer.render(&mut buf, w as usize);
+            });
+            let path = out_dir.join(format!("{name}.ppm"));
+            let mut f = std::fs::File::create(path).unwrap();
+            writeln!(f, "P6\n{w} {h}\n255").unwrap();
+            let bytes: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            f.write_all(&bytes).unwrap();
+        };
+
+        // 1. Home (default) & Home (wide)
+        ui.set_screen(Screen::Home);
+        save("home", 680, 740);
+        save("home_wide", 960, 740);
+
+        // 2. Source (Update - Latest with downloaded release)
+        ui.set_screen(Screen::Source);
+        ui.set_action(Action::Update);
+        ui.set_source(Source::Latest);
+        ui.set_channel(Channel::Stable);
+        ui.set_latest_image(ImageInfo {
+            desc: "discfw 1.0.2-sorane (182 blocks)".into(),
+            release: "Sorane Next v0.1.0".into(),
+            path: "C:/Users/Edo/AppData/Local/discfw-flasher/cache/discfw-1.0.2.squashfs".into(),
+            sha: "sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08".into(),
+        });
+        ui.set_can_next(true);
+        save("source_update", 680, 740);
+
+        // 3. Source (Update - Local file)
+        ui.set_source(Source::File);
+        ui.set_file_image(ImageInfo {
+            desc: "discfw 1.0.2-dev (184 blocks)".into(),
+            release: "".into(),
+            path: "C:/Users/Edo/Downloads/discfw-next-dev.squashfs".into(),
+            sha: "sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into(),
+        });
+        save("source_update_file", 680, 740);
+
+        // 4. Connect (Update - Wi-Fi)
+        ui.set_screen(Screen::Connect);
+        ui.set_action(Action::Update);
+        ui.set_source(Source::Latest);
+        ui.set_update_transport(UpdateTransport::Wifi);
+        ui.set_wifi_host("snowsky-disk-a4c2.local".into());
+        ui.set_wifi_password("••••••••".into());
+        ui.set_status("Ready to connect to snowsky-disk-a4c2.local.".into());
+        ui.set_status_tone(Tone::Ok);
+        ui.set_ready(true);
+        save("connect_wifi", 680, 740);
+
+        // 5. Connect (Install - Mask-ROM)
+        ui.set_action(Action::Install);
+        ui.set_status("Waiting for the Disc in mask-ROM mode…".into());
+        ui.set_status_tone(Tone::Muted);
+        ui.set_ready(false);
+        save("connect_maskrom", 680, 740);
+
+        // 6. Run (Update in progress)
+        ui.set_screen(Screen::Run);
+        ui.set_action(Action::Update);
+        ui.set_stage("Writing changed NAND blocks".into());
+        ui.set_progress(0.64);
+        ui.set_progress_text("64%  ·  0:42 elapsed".into());
+        ui.set_can_cancel(false);
+        ui.set_log_expanded(true);
+        let log = Rc::new(VecModel::from(vec![
+            SharedString::from("— Connecting to snowsky-disk-a4c2.local"),
+            SharedString::from("Connected via Ed25519 key authentication"),
+            SharedString::from("— Uploading rootfs image (23.4 MiB)"),
+            SharedString::from("SHA-256 verified on player"),
+            SharedString::from("— Arming trial boot from /usr/data/discfw/boot"),
+            SharedString::from("Player restarted into trial image"),
+            SharedString::from("— Writing changed NAND blocks"),
+            SharedString::from("discflash: 117 / 182 blocks written"),
+        ]));
+        ui.set_log(log.clone().into());
+        save("run", 680, 740);
+
+        // 7. Done (Success)
+        ui.set_screen(Screen::Done);
+        ui.set_done_ok(true);
+        ui.set_result(
+            Rc::new(VecModel::from(vec![
+                SharedString::from("Updated 117 of 182 blocks (65 unchanged blocks skipped) and verified SHA-256."),
+                SharedString::from("The player now runs the new version and starts it from the NAND from now on."),
+            ]))
+            .into(),
+        );
+        save("done", 680, 740);
+
+        // 8. Done (Failed)
+        ui.set_action(Action::Install);
+        ui.set_done_ok(false);
+        ui.set_error("USB write failed: device disconnected during block check.".into());
+        ui.set_advice("Nothing was written; the Disc still has its previous system.".into());
+        save("done_failed", 680, 740);
     }
 }
