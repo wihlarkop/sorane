@@ -140,7 +140,8 @@ static void layout_mode(struct np *n)
 	}
 	lv_obj_align(n->box, LV_ALIGN_CENTER, 0, -30);
 	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, -30);
-	lv_obj_set_width(n->title, n->mode == CM_NONE ? 280 : 250);
+	lv_obj_set_width(n->title, n->mode == CM_NONE ? 200 : 250);
+	lv_obj_set_width(n->artist, n->mode == CM_NONE ? 200 : 240);
 	lv_obj_align(n->title, LV_ALIGN_CENTER, 0, n->mode == CM_NONE ? -30 : 72);
 	lv_obj_align(n->artist, LV_ALIGN_CENTER, 0, n->mode == CM_NONE ? 4 : 98);
 	n->angle = 0;
@@ -527,6 +528,7 @@ static lv_obj_t *create(void *arg)
 	lv_obj_set_clickable(n->img, false);
 
 	n->title = ui_label(n->scr, app.font.l, "");
+	lv_obj_set_height(n->title, lv_font_get_line_height(app.font.l));
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(n->title, ui_color_text(), 0);
 	lv_obj_set_style_text_align(n->title, LV_TEXT_ALIGN_CENTER, 0);

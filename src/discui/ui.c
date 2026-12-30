@@ -66,7 +66,7 @@ lv_obj_t *ui_screen(const char *title, lv_obj_t **title_label)
 	ui_apply_bg(scr);
 	lv_obj_set_scrollable(scr, false);
 	t = ui_label(scr, app.font.title, title);
-	lv_obj_set_size(t, 230, lv_font_get_line_height(app.font.title));
+	lv_obj_set_size(t, 188, lv_font_get_line_height(app.font.title));
 	if (!ui_theme_is_default())
 		lv_obj_set_style_text_color(t, ui_color_header_text(), 0);
 	lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
@@ -352,7 +352,7 @@ static struct modal *modal_new(const char *kind, const char *title)
 	lv_obj_add_event_cb(m->root, modal_delete, LV_EVENT_DELETE, m);
 	if (title && *title) {
 		lv_obj_t *t = ui_label(m->root, app.font.title, title);
-		lv_obj_set_size(t, 220, lv_font_get_line_height(app.font.title));
+		lv_obj_set_size(t, 188, lv_font_get_line_height(app.font.title));
 		lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
 		lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 		lv_obj_set_style_text_color(t, ui_theme_has_grad() && !ui_theme_is_dark() ? ui_color_header_text() : app.accent, 0);
@@ -534,15 +534,24 @@ static void wrap_at_spaces(char *s, const lv_font_t *f, int width)
 	}
 }
 
-static struct modal *question(const char *kind, const char *text, int y, int width, void *cb, void *ctx, void (*on_close)(struct modal *m, int result))
+static struct modal *question(const char *kind, const char *text, int btn_top, int width, void *cb, void *ctx, void (*on_close)(struct modal *m, int result))
 {
 	struct modal *m = modal_new(kind, NULL);
 	char wrapped[512];
-	lv_obj_t *l;
+	lv_obj_t *box, *l;
+	int top = width > 260 ? 70 : 60, avail = btn_top - top - 8;
+	int lh = lv_font_get_line_height(app.font.l), h = lh > 0 && avail >= lh ? (avail / lh) * lh : avail;
 
+	top += (avail - h) / 2;
 	snprintf(wrapped, sizeof(wrapped), "%s", tr(text));
 	wrap_at_spaces(wrapped, app.font.l, width);
-	l = ui_label(m->root, app.font.l, wrapped);
+	box = lv_obj_create(m->root);
+	lv_obj_remove_style_all(box);
+	lv_obj_set_size(box, width, h);
+	lv_obj_set_scroll_dir(box, LV_DIR_VER);
+	lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+	lv_obj_align(box, LV_ALIGN_TOP_MID, 0, top);
+	l = ui_label(box, app.font.l, wrapped);
 	snprintf(m->title, sizeof(m->title), "%s", text);
 	m->cb = cb;
 	m->ctx = ctx;
@@ -550,19 +559,23 @@ static struct modal *question(const char *kind, const char *text, int y, int wid
 	lv_obj_set_width(l, width);
 	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_align(l, LV_ALIGN_CENTER, 0, y);
+	lv_obj_update_layout(l);
+	if (lv_obj_get_height(l) <= h)
+		lv_obj_center(l);
+	else
+		lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 0);
 	return m;
 }
 
 void ui_confirm(const char *text, const char *yes, void (*cb)(void *ctx), void *ctx)
 {
-	two_buttons(question("confirm", text, -40, 260, cb, ctx, confirm_closed), "Cancel", yes, 60, true);
+	two_buttons(question("confirm", text, 180 + 60 - 24, 260, cb, ctx, confirm_closed), "Cancel", yes, 60, true);
 }
 
 void ui_confirm_more(const char *text, const char *yes, const char *more, ui_pick_cb cb, void *ctx)
 {
 	int up = more ? 20 : 0;
-	struct modal *m = question("confirm", text, -40 - up, 280, cb, ctx, menu_closed);
+	struct modal *m = question("confirm", text, 180 + 60 - up - 24, 280, cb, ctx, menu_closed);
 
 	two_buttons(m, "Cancel", yes, 60 - up, true);
 	if (more)
@@ -571,7 +584,7 @@ void ui_confirm_more(const char *text, const char *yes, const char *more, ui_pic
 
 void ui_choice(const char *text, const char *a, const char *b, ui_pick_cb cb, void *ctx)
 {
-	two_buttons(question("choice", text, -40, 260, cb, ctx, menu_closed), a, b, 60, false);
+	two_buttons(question("choice", text, 180 + 60 - 24, 260, cb, ctx, menu_closed), a, b, 60, false);
 }
 
 lv_obj_t *ui_text_box(lv_obj_t *parent)

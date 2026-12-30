@@ -175,7 +175,7 @@ static void scan(void)
 static lv_obj_t *centered(lv_obj_t *parent, const lv_font_t *font, int y)
 {
 	lv_obj_t *l = ui_label(parent, font, "");
-	lv_obj_set_width(l, 260);
+	lv_obj_set_size(l, 260, lv_font_get_line_height(font));
 	lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
