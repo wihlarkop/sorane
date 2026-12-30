@@ -247,25 +247,36 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	lv_obj_set_style_text_color(r->text, text_color(&d), 0);
 	lv_obj_set_style_text_color(r->sub, d.disabled ? ui_color_or(0x5a5a5a, ui_color_faint()) : ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	bool empty = !d.icon && !d.text[0] && !d.sub[0] && !d.right[0] && !d.swatch;
+	bool sky_hdr = d.header && ui_theme_is_opensky();
+	const lv_font_t *tf = sky_hdr && !d.sub[0] ? app.font.s : app.font.m;
+	lv_obj_set_style_text_font(r->text, tf, 0);
+	lv_obj_set_height(r->text, lv_font_get_line_height(tf));
+	if (sky_hdr && !d.icon)
+		left = 14;
 	lv_obj_set_state(r->obj, LV_STATE_DISABLED, d.disabled);
 	lv_obj_set_clickable(r->obj, !empty);
-	if (d.header) {
+	if (sky_hdr) {
+		discui_opensky_style_vlist_header(r->obj, !d.sub[0]);
+	} else if (d.header) {
 		lv_obj_set_style_bg_color(r->obj, ui_color_or(0x1c1c1c, ui_color_surface()), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_COVER, 0);
+		lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
 		lv_obj_set_style_border_width(r->obj, 0, 0);
-		if (ui_theme_is_opensky())
-			lv_obj_set_style_radius(r->obj, 16, 0);
+		lv_obj_set_style_radius(r->obj, 12, 0);
 	} else if (!empty && ui_theme_is_opensky()) {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_70, 0);
 		lv_obj_set_style_radius(r->obj, 16, 0);
+		lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
 		lv_obj_set_style_border_width(r->obj, 1, 0);
 		lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
 		lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
 	} else {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
+		lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
 		lv_obj_set_style_border_width(r->obj, 0, 0);
+		lv_obj_set_style_radius(r->obj, 12, 0);
 	}
 	lv_label_set_text(r->sub, d.sub);
 	lv_obj_set_hidden(r->sub, !d.sub[0]);
@@ -275,6 +286,8 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	if (d.sub[0]) {
 		lv_obj_align(r->text, LV_ALIGN_TOP_LEFT, 0, 4);
 		lv_obj_align(r->sub, LV_ALIGN_BOTTOM_LEFT, 0, -4);
+	} else if (sky_hdr) {
+		lv_obj_align(r->text, LV_ALIGN_BOTTOM_LEFT, 0, -6);
 	} else {
 		lv_obj_align(r->text, LV_ALIGN_LEFT_MID, 0, 0);
 	}

@@ -83,9 +83,7 @@ static void queue_style_rows(lv_obj_t *list)
 			continue;
 		vlist_get_row(list, i, &r);
 		if (r.header) {
-			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
-			lv_obj_set_style_bg_opa(obj, dark ? 24 : LV_OPA_80, 0);
-			lv_obj_set_style_border_width(obj, 0, 0);
+			continue;
 		} else if (r.active) {
 			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
 			lv_obj_set_style_bg_opa(obj, dark ? 52 : LV_OPA_80, 0);
