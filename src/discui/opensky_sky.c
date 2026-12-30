@@ -185,7 +185,7 @@ static void sky_delete(lv_event_t *event)
 
 static struct sky *sky_create(lv_obj_t *screen, bool player)
 {
-	static const int stars[5][2] = { { 60, 92 }, { 82, 55 }, { 290, 85 }, { 310, 142 }, { 48, 176 } };
+	static const int stars[5][2] = { { 60, 92 }, { 82, 55 }, { 272, 60 }, { 290, 85 }, { 58, 260 } };
 	struct sky *s;
 	lv_obj_t *ring;
 	if (!screen || !(s = calloc(1, sizeof(*s))))
@@ -210,7 +210,7 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 		s->hills[0] = sky_shape(s->root, -110, 255, 440, 0xFFFFFF);
 		s->hills[1] = sky_shape(s->root, -10, 290, 440, 0xFFFFFF);
 		for (int c = 0; c < 2; c++) {
-			int x = c ? 274 : 42, y = c ? 70 : 68;
+			int x = c ? 262 : 56, y = 74;
 			s->clouds[c * 4] = sky_shape(s->root, x, y, 16, 0xFFFFFF);
 			s->clouds[c * 4 + 1] = sky_shape(s->root, x + 10, y - 7, 24, 0xFFFFFF);
 			s->clouds[c * 4 + 2] = sky_shape(s->root, x + 26, y, 16, 0xFFFFFF);

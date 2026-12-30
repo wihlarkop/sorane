@@ -16,8 +16,8 @@ struct sky_np {
 	struct sky *sky;
 	lv_obj_t *scr, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
-	lv_obj_t *fav_on, *fav_off, *order;
-	lv_obj_t *wings[2];
+	lv_obj_t *fav_on, *fav_off, *order_icons[5];
+	lv_obj_t *wings[2], *ctl[3];
 	lv_timer_t *anim, *tap_timer, *heart_timer;
 	int mode, angle, pill_y;
 	int press_x, press_y;
@@ -288,13 +288,85 @@ static void wing_favorite(lv_event_t *e)
 	wing_update(n);
 }
 
+static const char *const wing_orders[5] = { "seq", "random", "noloop", "single", "once" };
+
+static lv_obj_t *wing_line(lv_obj_t *parent, const lv_point_precise_t *pts, size_t n)
+{
+	lv_obj_t *line = lv_line_create(parent);
+	lv_obj_set_size(line, 26, 26);
+	lv_obj_set_pos(line, 0, 0);
+	lv_line_set_points(line, pts, (uint32_t)n);
+	lv_obj_set_style_line_color(line, ui_color_sky_ink(), 0);
+	lv_obj_set_style_line_width(line, 2, 0);
+	lv_obj_set_style_line_rounded(line, true, 0);
+	lv_obj_set_clickable(line, false);
+	return line;
+}
+
+static lv_obj_t *wing_order_icon(lv_obj_t *parent, int mode)
+{
+	static const lv_point_precise_t seq_top[] = { { 4, 10 }, { 4, 7 }, { 6, 5 }, { 21, 5 } };
+	static const lv_point_precise_t seq_top_h[] = { { 18, 2 }, { 21, 5 }, { 18, 8 } };
+	static const lv_point_precise_t seq_bot[] = { { 21, 16 }, { 21, 19 }, { 19, 21 }, { 4, 21 } };
+	static const lv_point_precise_t seq_bot_h[] = { { 7, 18 }, { 4, 21 }, { 7, 24 } };
+	static const lv_point_precise_t rnd_a[] = { { 3, 7 }, { 8, 7 }, { 16, 19 }, { 21, 19 } };
+	static const lv_point_precise_t rnd_b[] = { { 3, 19 }, { 8, 19 }, { 16, 7 }, { 21, 7 } };
+	static const lv_point_precise_t rnd_top_h[] = { { 18, 4 }, { 21, 7 }, { 18, 10 } };
+	static const lv_point_precise_t rnd_bot_h[] = { { 18, 16 }, { 21, 19 }, { 18, 22 } };
+	static const lv_point_precise_t nl_top[] = { { 3, 8 }, { 21, 8 } };
+	static const lv_point_precise_t nl_top_h[] = { { 17, 4 }, { 21, 8 }, { 17, 12 } };
+	static const lv_point_precise_t nl_bot[] = { { 3, 18 }, { 21, 18 } };
+	static const lv_point_precise_t nl_bot_h[] = { { 17, 14 }, { 21, 18 }, { 17, 22 } };
+	static const lv_point_precise_t one_stem[] = { { 11, 11 }, { 13, 9 }, { 13, 17 } };
+	static const lv_point_precise_t one_base[] = { { 11, 17 }, { 15, 17 } };
+	static const lv_point_precise_t once_stem[] = { { 11, 10 }, { 13, 8 }, { 13, 17 } };
+	lv_obj_t *icon = lv_obj_create(parent);
+
+	lv_obj_remove_style_all(icon);
+	lv_obj_set_size(icon, 26, 26);
+	lv_obj_center(icon);
+	lv_obj_set_clickable(icon, false);
+	if (mode == 0 || mode == 3) {
+		wing_line(icon, seq_top, 4);
+		wing_line(icon, seq_top_h, 3);
+		wing_line(icon, seq_bot, 4);
+		wing_line(icon, seq_bot_h, 3);
+		if (mode == 3) {
+			wing_line(icon, one_stem, 3);
+			wing_line(icon, one_base, 2);
+		}
+	} else if (mode == 1) {
+		wing_line(icon, rnd_a, 4);
+		wing_line(icon, rnd_b, 4);
+		wing_line(icon, rnd_top_h, 3);
+		wing_line(icon, rnd_bot_h, 3);
+	} else if (mode == 2) {
+		wing_line(icon, nl_top, 2);
+		wing_line(icon, nl_top_h, 3);
+		wing_line(icon, nl_bot, 2);
+		wing_line(icon, nl_bot_h, 3);
+	} else {
+		lv_obj_t *ring = lv_obj_create(icon);
+		lv_obj_remove_style_all(ring);
+		lv_obj_set_size(ring, 22, 22);
+		lv_obj_center(ring);
+		lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+		lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+		lv_obj_set_style_border_width(ring, 2, 0);
+		lv_obj_set_style_border_color(ring, ui_color_sky_ink(), 0);
+		lv_obj_set_clickable(ring, false);
+		wing_line(icon, once_stem, 3);
+		wing_line(icon, one_base, 2);
+	}
+	return icon;
+}
+
 static void wing_order(lv_event_t *e)
 {
-	static const char *const orders[] = { "seq", "random", "noloop", "single", "once" };
 	struct sky_np *n = lv_event_get_user_data(e);
 	int i;
-	for (i = 0; i < 5; i++) if (!strcmp(orders[i], mpdc_order())) break;
-	mpdc_set_order(orders[(i + 1) % 5]);
+	for (i = 0; i < 5; i++) if (!strcmp(wing_orders[i], mpdc_order())) break;
+	mpdc_set_order(wing_orders[(i + 1) % 5]);
 	wing_update(n);
 }
 
@@ -305,11 +377,8 @@ static void wing_update(struct sky_np *n)
 	if (!n->fav_on) return;
 	lv_obj_set_hidden(n->fav_on, !favorite);
 	lv_obj_set_hidden(n->fav_off, favorite);
-	lv_obj_set_style_text_font(n->order, !strcmp(order, "random") || !strcmp(order, "seq") ? app.font.icon : app.font.s, 0);
-	lv_label_set_text(n->order, !strcmp(order, "random") ? LV_SYMBOL_SHUFFLE :
-		!strcmp(order, "seq") ? LV_SYMBOL_LOOP : !strcmp(order, "noloop") ? "SEQ" :
-		!strcmp(order, "single") ? "R1" : "ONE");
-	lv_obj_center(n->order);
+	for (int i = 0; i < 5; i++)
+		lv_obj_set_hidden(n->order_icons[i], strcmp(order, wing_orders[i]) != 0);
 }
 
 static lv_obj_t *wing_button(lv_obj_t *parent, int x, int y, lv_event_cb_t cb, void *ctx)
@@ -360,9 +429,8 @@ static void wings_create(struct sky_np *n)
 		for (int x = -1; x <= 1; x += 2)
 			wing_piece(b, x * 6, y * 6, 8, 8, 2);
 	b = wing_button(n->scr, 308, 227, wing_order, n);
-	n->order = ui_label(b, app.font.icon, "");
-	lv_obj_set_style_text_color(n->order, ui_color_sky_ink(), 0);
-	lv_obj_center(n->order);
+	for (int i = 0; i < 5; i++)
+		n->order_icons[i] = wing_order_icon(b, i);
 	wing_update(n);
 }
 
@@ -373,12 +441,20 @@ static void update(uint32_t evs, void *ctx)
 	uint32_t text_color = lv_color_to_u32(ui_color_sky_text());
 
 	if (n->sky_text != text_color) {
+		bool dark = ui_sky_is_dark();
+		lv_color_t ctl_bg = dark ? ui_color_sky_frame() : app.accent;
+		lv_color_t ctl_fg = dark ? ui_color_sky_ink() : ui_color_on_accent();
 		n->sky_text = text_color;
 		lv_obj_set_style_text_color(n->title, ui_color_sky_text(), 0);
 		lv_obj_set_style_text_color(n->artist, ui_color_sky_text(), 0);
 		lv_obj_set_style_text_color(n->note, ui_color_sky_text(), 0);
 		for (int i = 0; i < 2; i++)
-			lv_obj_set_style_arc_opa(n->wings[i], ui_sky_is_dark() ? LV_OPA_60 : LV_OPA_50, LV_PART_MAIN);
+			lv_obj_set_style_arc_opa(n->wings[i], dark ? LV_OPA_60 : LV_OPA_50, LV_PART_MAIN);
+		for (int i = 0; i < 3; i++) {
+			lv_obj_set_style_bg_color(n->ctl[i], ctl_bg, 0);
+			lv_obj_set_style_bg_opa(n->ctl[i], LV_OPA_COVER, 0);
+			lv_obj_set_style_text_color(lv_obj_get_child(n->ctl[i], 0), ctl_fg, 0);
+		}
 	}
 	if (evs & (EV_COVER | EV_SONG) || !evs)
 		opensky_sky_player_cover(n->sky, cover);
@@ -512,12 +588,12 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_style_text_align(n->artist, LV_TEXT_ALIGN_CENTER, 0);
 	lv_label_set_long_mode(n->artist, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
 	lv_obj_align(n->artist, LV_ALIGN_TOP_MID, 0, artist_y);
-	b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
+	n->ctl[0] = b = ui_round_button(n->scr, LV_SYMBOL_PREV, 44, control, (void *)0);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, -51, 290);
-	b = ui_round_button(n->scr, LV_SYMBOL_PLAY, 48, control, (void *)1);
+	n->ctl[1] = b = ui_round_button(n->scr, LV_SYMBOL_PLAY, 48, control, (void *)1);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 288);
 	n->play = lv_obj_get_child(b, 0);
-	b = ui_round_button(n->scr, LV_SYMBOL_NEXT, 44, control, (void *)2);
+	n->ctl[2] = b = ui_round_button(n->scr, LV_SYMBOL_NEXT, 44, control, (void *)2);
 	lv_obj_align(b, LV_ALIGN_TOP_MID, 51, 290);
 	n->heart = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->heart);
