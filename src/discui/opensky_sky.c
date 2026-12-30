@@ -41,6 +41,11 @@ lv_color_t ui_color_sky_ink(void)
 	return ui_color_sky(0x06324B);
 }
 
+lv_color_t ui_color_sky_dim(void)
+{
+	return ui_color_sky(0x04101C);
+}
+
 bool ui_sky_is_dark(void)
 {
 	time_t now = time(NULL);
