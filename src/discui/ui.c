@@ -299,8 +299,10 @@ unsigned ui_toast_count(void)
 	return toasts;
 }
 
-static void modal_free(struct modal *m)
+static void modal_delete(lv_event_t *e)
 {
+	struct modal *m = lv_event_get_user_data(e);
+
 	for (int i = 0; i < m->n_items; i++)
 		free(m->items[i]);
 	free(m->items);
@@ -318,10 +320,10 @@ static void modal_finish(struct modal *m, int result)
 		return;
 	memmove(modals + i, modals + i + 1, (n_modals - i - 1) * sizeof(*modals));
 	n_modals--;
+	lv_obj_set_hidden(m->root, true);
 	lv_obj_delete_async(m->root);
 	if (m->on_close)
 		m->on_close(m, result);
-	modal_free(m);
 }
 
 bool ui_modal_close(void)
@@ -349,6 +351,7 @@ static struct modal *modal_new(const char *kind, const char *title)
 	lv_obj_set_size(m->root, SCR_W, SCR_H);
 	ui_apply_bg(m->root);
 	lv_obj_set_scrollable(m->root, false);
+	lv_obj_add_event_cb(m->root, modal_delete, LV_EVENT_DELETE, m);
 	if (title && *title) {
 		lv_obj_t *t = ui_label(m->root, app.font.title, title);
 		lv_obj_set_size(t, 220, lv_font_get_line_height(app.font.title));
