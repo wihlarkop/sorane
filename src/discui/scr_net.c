@@ -65,40 +65,124 @@ static void enc(char *out, size_t len, const char *key, const char *val)
 	kv_free(&b);
 }
 
-static void net_style_info_modal(void)
+struct net_kv {
+	const char *key;
+	const char *val;
+};
+
+static void net_open_info_card(const char *title, const char *hero, const char *badge, bool badge_on,
+			       const struct net_kv *rows, size_t n_rows)
 {
-	lv_obj_t *m;
-	bool dark;
+	lv_obj_t *m, *box = NULL, *hdr, *h_lbl, *pill, *p_lbl;
+	bool dark = ui_theme_is_dark();
 	uint32_t n;
 
-	if (!ui_theme_is_opensky())
-		return;
+	ui_info(title, "");
 	m = ui_modal_top(NULL, NULL);
 	if (!m)
 		return;
-	dark = ui_theme_is_dark();
 	n = lv_obj_get_child_count(m);
 	for (uint32_t i = 0; i < n; i++) {
-		lv_obj_t *box = lv_obj_get_child(m, i);
-		if (lv_obj_get_scroll_dir(box) != LV_DIR_VER)
-			continue;
-		lv_obj_set_size(box, 264, 236);
-		lv_obj_align(box, LV_ALIGN_TOP_MID, 0, CONTENT_Y);
-		lv_obj_set_style_bg_color(box, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
-		lv_obj_set_style_bg_opa(box, dark ? 34 : LV_OPA_70, 0);
-		lv_obj_set_style_radius(box, 22, 0);
-		lv_obj_set_style_border_width(box, 1, 0);
-		lv_obj_set_style_border_color(box, dark ? ui_color_sky_frame() : ui_color_border(), 0);
-		lv_obj_set_style_border_opa(box, dark ? LV_OPA_20 : LV_OPA_50, 0);
-		lv_obj_set_style_shadow_width(box, 0, 0);
-		lv_obj_set_style_pad_hor(box, 12, 0);
-		lv_obj_set_style_pad_ver(box, 12, 0);
-		if (lv_obj_get_child_count(box) > 0) {
-			lv_obj_t *lbl = lv_obj_get_child(box, 0);
-			lv_obj_set_width(lbl, 240);
-			lv_obj_set_style_text_color(lbl, ui_color_text(), 0);
+		lv_obj_t *c = lv_obj_get_child(m, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			box = c;
+			break;
 		}
-		break;
+	}
+	if (!box)
+		return;
+
+	lv_obj_clean(box);
+	lv_obj_set_size(box, 260, 244);
+	lv_obj_align(box, LV_ALIGN_TOP_MID, 0, CONTENT_Y);
+	lv_obj_set_style_bg_color(box, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(box, dark ? 36 : LV_OPA_70, 0);
+	lv_obj_set_style_radius(box, 22, 0);
+	lv_obj_set_style_border_width(box, 1, 0);
+	lv_obj_set_style_border_color(box, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(box, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(box, 0, 0);
+	lv_obj_set_style_pad_hor(box, 16, 0);
+	lv_obj_set_style_pad_top(box, 14, 0);
+	lv_obj_set_style_pad_bottom(box, 14, 0);
+	lv_obj_set_style_pad_row(box, 0, 0);
+	lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+	lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_scroll_dir(box, LV_DIR_VER);
+	lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+
+	hdr = lv_obj_create(box);
+	lv_obj_remove_style_all(hdr);
+	lv_obj_set_size(hdr, LV_PCT(100), LV_SIZE_CONTENT);
+	lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_COLUMN);
+	lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_bottom(hdr, 10, 0);
+	lv_obj_set_style_pad_row(hdr, 6, 0);
+	lv_obj_set_style_border_side(hdr, LV_BORDER_SIDE_BOTTOM, 0);
+	lv_obj_set_style_border_width(hdr, 1, 0);
+	lv_obj_set_style_border_color(hdr, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(hdr, dark ? 44 : LV_OPA_40, 0);
+	lv_obj_set_scrollable(hdr, false);
+	lv_obj_set_clickable(hdr, false);
+
+	h_lbl = ui_label(hdr, app.font.m, hero && hero[0] ? hero : "—");
+	lv_obj_set_width(h_lbl, 224);
+	lv_label_set_long_mode(h_lbl, LV_LABEL_LONG_MODE_DOTS);
+	lv_obj_set_style_text_align(h_lbl, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(h_lbl, ui_color_text(), 0);
+
+	if (badge && badge[0]) {
+		pill = lv_obj_create(hdr);
+		lv_obj_remove_style_all(pill);
+		lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+		lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+		lv_obj_set_style_bg_color(pill,
+					  badge_on ? (dark ? ui_color_sky_frame() : ui_color_accent_soft())
+						   : (dark ? ui_color_sky_frame() : ui_color_raised()),
+					  0);
+		lv_obj_set_style_bg_opa(pill, badge_on ? (dark ? 52 : LV_OPA_COVER) : (dark ? 28 : LV_OPA_80), 0);
+		lv_obj_set_style_border_width(pill, 1, 0);
+		lv_obj_set_style_border_color(pill, badge_on ? app.accent : (dark ? ui_color_sky_frame() : ui_color_border()), 0);
+		lv_obj_set_style_border_opa(pill, badge_on ? (dark ? LV_OPA_70 : LV_OPA_60) : (dark ? 36 : LV_OPA_40), 0);
+		lv_obj_set_style_pad_hor(pill, 10, 0);
+		lv_obj_set_style_pad_ver(pill, 2, 0);
+		lv_obj_set_scrollable(pill, false);
+		lv_obj_set_clickable(pill, false);
+
+		p_lbl = ui_label(pill, app.font.s, badge);
+		lv_obj_set_style_text_color(p_lbl, badge_on ? app.accent : ui_color_text(), 0);
+		if (!badge_on)
+			lv_obj_set_style_text_opa(p_lbl, dark ? 190 : 170, 0);
+	}
+
+	for (size_t i = 0; i < n_rows; i++) {
+		lv_obj_t *row = lv_obj_create(box), *kl, *vl;
+
+		lv_obj_remove_style_all(row);
+		lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+		lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+		lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+		lv_obj_set_style_pad_ver(row, 8, 0);
+		lv_obj_set_style_pad_column(row, 10, 0);
+		if (i + 1 < n_rows) {
+			lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+			lv_obj_set_style_border_width(row, 1, 0);
+			lv_obj_set_style_border_color(row, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+			lv_obj_set_style_border_opa(row, dark ? 28 : LV_OPA_30, 0);
+		}
+		lv_obj_set_scrollable(row, false);
+		lv_obj_set_clickable(row, false);
+
+		kl = ui_label(row, app.font.s, rows[i].key);
+		lv_obj_set_style_text_color(kl, ui_color_text(), 0);
+		lv_obj_set_style_text_opa(kl, dark ? 168 : 155, 0);
+		lv_obj_set_flex_grow(kl, 0);
+
+		vl = ui_label(row, app.font.s, rows[i].val && rows[i].val[0] ? rows[i].val : "—");
+		lv_obj_set_flex_grow(vl, 1);
+		lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_WRAP);
+		lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_RIGHT, 0);
+		lv_obj_set_style_text_color(vl, ui_color_text(), 0);
 	}
 }
 
@@ -264,12 +348,29 @@ static void wifi_details(struct wifi *w)
 					      "IP", "Gateway", "DNS", "MAC", "Hostname" };
 	char buf[1600] = "", v[160];
 
+	if (ui_theme_is_opensky()) {
+		char vals[12][160], ssid[128] = "", state[32] = "";
+		struct net_kv rows[12];
+		bool connected;
+
+		for (size_t i = 0; i < 12; i++) {
+			kv_get(w->status, keys[i], vals[i], sizeof(vals[i]));
+			rows[i] = (struct net_kv){ tr(labels[i]), vals[i][0] ? vals[i] : "—" };
+		}
+		kv_get(w->status, "ssid", ssid, sizeof(ssid));
+		kv_get(w->status, "wpa_state", state, sizeof(state));
+		connected = !strcmp(state, "COMPLETED");
+		net_open_info_card(tr("Wi-Fi status"),
+				   ssid[0] ? ssid : tr("Not connected"),
+				   connected ? tr("Connected") : state[0] ? state : tr("Wi-Fi is off"),
+				   connected, rows, 12);
+		return;
+	}
 	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
 		kv_get(w->status, keys[i], v, sizeof(v));
 		snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s: %s\n", tr(labels[i]), v[0] ? v : "—");
 	}
 	ui_info(tr("Wi-Fi status"), buf);
-	net_style_info_modal();
 }
 
 static void wifi_style_rows(struct wifi *w)
@@ -662,12 +763,28 @@ static void bt_details(struct bt *b)
 		snprintf(bat, sizeof(bat), "%d %%", d->battery);
 	if (d->rssi)
 		snprintf(rssi, sizeof(rssi), "%d dBm", d->rssi);
+	if (ui_theme_is_opensky()) {
+		struct net_kv rows[9] = {
+			{ tr("Address"), d->mac },
+			{ tr("Paired"), tr(d->paired ? "yes" : "no") },
+			{ tr("Connected"), tr(d->connected ? "yes" : "no") },
+			{ tr("Audio output"), tr(d->audio ? "yes" : "no") },
+			{ tr("Codec"), d->codec[0] ? codec_label(d->codec) : "—" },
+			{ tr("Codec setting"), codec_label(d->codec_pref) },
+			{ tr("Absolute volume"), d->absvol },
+			{ tr("Battery"), bat },
+			{ tr("Signal"), rssi },
+		};
+		net_open_info_card(tr("Device"), d->name,
+				   d->connected ? tr("Connected") : d->paired ? tr("Paired") : tr("Not paired"),
+				   d->connected, rows, 9);
+		return;
+	}
 	snprintf(buf, sizeof(buf),
 		 tr("Name: %s\nAddress: %s\nPaired: %s\nConnected: %s\nAudio output: %s\nCodec: %s\nCodec setting: %s\nAbsolute volume: %s\nBattery: %s\nSignal: %s"),
 		 d->name, d->mac, tr(d->paired ? "yes" : "no"), tr(d->connected ? "yes" : "no"), tr(d->audio ? "yes" : "no"),
 		 d->codec[0] ? codec_label(d->codec) : "—", codec_label(d->codec_pref), d->absvol, bat, rssi);
 	ui_info(tr("Device"), buf);
-	net_style_info_modal();
 }
 
 static bool codec_offered(const struct dev *d, const char *name)
