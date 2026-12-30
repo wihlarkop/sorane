@@ -455,14 +455,25 @@ static void collect(const char *dir, int depth, bool recursive, struct strv *out
 	}
 	if (nf) {
 		char *rel = mpdc_uri_for_path(dir), **plain = calloc(nf + 1, sizeof(char *));
-		for (int i = 0; i < nf; i++)
-			if (!cue[i])
-				plain[nr++] = names[i];
+		int m = -1;
 		uris = NULL;
-		if (nr)
-			*missing += mpdc_resolve(dir, plain, nr, &uris);
-		for (int i = 0, j = 0; i < nf; i++)
-			strv_push(out, cue[i] ? join(rel ? rel : "", names[i]) : uris[j++]);
+		if (plain) {
+			for (int i = 0; i < nf; i++)
+				if (!cue[i])
+					plain[nr++] = names[i];
+			m = nr ? mpdc_resolve(dir, plain, nr, &uris) : 0;
+		} else {
+			for (int i = 0; i < nf; i++)
+				if (!cue[i])
+					nr++;
+		}
+		*missing += m < 0 ? nr : m;
+		for (int i = 0, j = 0; i < nf; i++) {
+			if (cue[i])
+				strv_push(out, join(rel ? rel : "", names[i]));
+			else if (m >= 0 && uris)
+				strv_push(out, uris[j++]);
+		}
 		free(uris);
 		free(plain);
 		free(rel);

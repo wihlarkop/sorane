@@ -355,29 +355,40 @@ static int menu_map[12];
 
 static void play_next(const char *file)
 {
-	char *dir = strdup(file), *slash = strrchr(dir, '/'), **one;
-	char *name = slash + 1;
+	char *dir = strdup(file), *slash, **one = NULL;
+	char *name;
 
+	if (!dir)
+		return;
+	slash = strrchr(dir, '/');
+	if (!slash) {
+		free(dir);
+		return;
+	}
 	*slash = 0;
-	mpdc_resolve(dir, &name, 1, &one);
-	if (one)
+	name = slash + 1;
+	if (mpdc_resolve(dir, &name, 1, &one) >= 0 && one) {
 		ui_play_next(one[0]);
-	fsdir_free_strv(one, one ? 1 : 0);
+		fsdir_free_strv(one, 1);
+	}
 	free(dir);
 }
 
 static void append_queue(const char *dir, bool recursive, const char *file)
 {
 	char **uris;
-	int n = 1, added;
+	int n = 1, added = -1;
 
 	if (file) {
-		char *dir_copy = strdup(file), *slash = strrchr(dir_copy, '/'), **one;
-		*slash = 0;
-		char *name = slash + 1;
-		mpdc_resolve(dir_copy, &name, 1, &one);
-		added = mpdc_append_uris(one, 1);
-		fsdir_free_strv(one, 1);
+		char *dir_copy = strdup(file), *slash, **one = NULL;
+		if (dir_copy && (slash = strrchr(dir_copy, '/'))) {
+			char *name = slash + 1;
+			*slash = 0;
+			if (mpdc_resolve(dir_copy, &name, 1, &one) >= 0 && one) {
+				added = mpdc_append_uris(one, 1);
+				fsdir_free_strv(one, 1);
+			}
+		}
 		free(dir_copy);
 	} else {
 		n = collect(dir, recursive, &uris);
