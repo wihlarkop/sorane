@@ -538,7 +538,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 	case K_SHUFFLE:
 		r->icon = LV_SYMBOL_SHUFFLE;
 		snprintf(r->text, sizeof(r->text), "%s", tr("Shuffle all"));
-		snprintf(r->right, sizeof(r->right), tr("%d song%s"), l->it.n, l->it.n == 1 ? "" : "s");
+		snprintf(r->sub, sizeof(r->sub), tr("%d song%s"), l->it.n, l->it.n == 1 ? "" : "s");
 		break;
 	}
 }

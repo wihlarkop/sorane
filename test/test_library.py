@@ -171,7 +171,7 @@ def test_songs_view_lists_all_songs_and_plays_from_tap(ui, mpd):
     total = int(mpd.dict("stats")["songs"])
     library(ui, "Songs")
     rows = ui.rows()
-    assert (rows[0].text, rows[0].right) == ("Shuffle all", f"{total} songs")
+    assert (rows[0].text, rows[0].sub) == ("Shuffle all", f"{total} songs")
     assert len(rows) == total + 1
     assert {"Dawn", "Long Song", "Снег", "Deep"} <= set(rows.texts())
     ui.tap_row("Morning Road")
