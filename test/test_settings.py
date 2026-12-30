@@ -133,6 +133,12 @@ def test_every_schema_page_is_reachable():
     assert profile_pages <= set(PAGES)
 
 
+OPENSKY_ROOT = [("wifi", "Wi-Fi"), ("bluetooth", "Bluetooth"), ("audio", "Audio"), ("playback", "Playback"),
+                ("library", "Library"), ("display", "Display"), ("power", "Power & Battery"),
+                ("system", "System"), ("about", "About")]
+
+
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_root_lists_pages_and_each_opens(ui):
     ui.goto("settings")
     assert ui.rows().texts() == [title for _, title in ROOT]
@@ -143,6 +149,45 @@ def test_root_lists_pages_and_each_opens(ui):
         assert title in ui.texts()
         ui.back()
         assert ui.state()["nav"] == "home>settings"
+
+
+def test_root_lists_opensky_pages_and_subpages(ui):
+    ui.goto("settings")
+    assert ui.rows().texts() == [title for _, title in OPENSKY_ROOT]
+    for i, (pid, title) in enumerate(OPENSKY_ROOT):
+        ui.row(i)
+        st = ui.state()
+        assert (st["nav"], st["page"]) == ("home>settings>settings_page", pid)
+        assert title in ui.texts()
+        ui.back()
+        assert ui.state()["nav"] == "home>settings"
+
+    ui.tap_row("Display")
+    assert ui.rows().texts()[0] == "Lock screen"
+    ui.tap_row("Lock screen")
+    assert ui.state()["page"] == "lock"
+    ui.back()
+    ui.back()
+
+    ui.tap_row("Power & Battery")
+    headers = [r.text for r in ui.rows().items if r.header]
+    assert headers == ["Battery", "Power"]
+    ui.back()
+
+    ui.tap_row("System")
+    texts = ui.rows().texts()
+    assert texts[:3] == ["Buttons", "Time", "Modes"]
+    assert "Bluetooth receiver…" in texts
+    assert "AirPlay receiver…" in texts
+    assert "RTP receiver…" in texts
+    assert "Reboot" in texts
+    assert "Power off" in texts
+    assert "Reset all settings…" in texts
+    ui.tap_row("Buttons")
+    assert ui.state()["page"] == "buttons"
+    ui.back()
+    ui.tap_row("Time")
+    assert ui.state()["page"] == "time"
 
 
 @pytest.mark.stack(settings={"ui.marquee": "all"})

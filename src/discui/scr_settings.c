@@ -40,6 +40,83 @@ static const struct page_def pages[] = {
 };
 #define N_PAGES (int)(sizeof(pages) / sizeof(pages[0]))
 
+static const struct page_def opensky_pages[] = {
+	{ "wifi", "Wi-Fi", LV_SYMBOL_WIFI },            { "bluetooth", "Bluetooth", LV_SYMBOL_BLUETOOTH },
+	{ "audio", "Audio", LV_SYMBOL_VOLUME_MAX },     { "playback", "Playback", LV_SYMBOL_PLAY },
+	{ "library", "Library", LV_SYMBOL_DIRECTORY },  { "display", "Display", LV_SYMBOL_IMAGE },
+	{ "power", "Power & Battery", LV_SYMBOL_BATTERY_3 },
+	{ "system", "System", LV_SYMBOL_SETTINGS },     { "about", "About", LV_SYMBOL_FILE },
+};
+#define N_OPENSKY_PAGES (int)(sizeof(opensky_pages) / sizeof(opensky_pages[0]))
+
+static const struct page_def *active_pages(int *n)
+{
+	if (ui_theme_is_opensky()) {
+		*n = N_OPENSKY_PAGES;
+		return opensky_pages;
+	}
+	*n = N_PAGES;
+	return pages;
+}
+
+static void settings_style_rows(lv_obj_t *list)
+{
+	int n, first;
+	bool dark;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = vlist_count(list);
+	first = vlist_first(list);
+	dark = ui_theme_is_dark();
+	for (int i = first; i < n && i < first + 12; i++) {
+		lv_obj_t *obj = vlist_row_obj(list, i);
+		struct vrow r;
+
+		if (!obj)
+			continue;
+		vlist_get_row(list, i, &r);
+		if (r.header) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 24 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 0, 0);
+		} else if (r.active) {
+			lv_obj_set_style_bg_color(obj, dark ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(obj, dark ? 52 : LV_OPA_80, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, app.accent, 0);
+			lv_obj_set_style_border_opa(obj, dark ? LV_OPA_80 : LV_OPA_60, 0);
+		} else if (dark && (r.icon || r.text[0] || r.sub[0] || r.right[0] || r.swatch)) {
+			lv_obj_set_style_bg_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_bg_opa(obj, 34, 0);
+			lv_obj_set_style_border_width(obj, 1, 0);
+			lv_obj_set_style_border_color(obj, ui_color_sky_frame(), 0);
+			lv_obj_set_style_border_opa(obj, LV_OPA_20, 0);
+		}
+	}
+}
+
+static void settings_list_scroll(lv_event_t *e)
+{
+	settings_style_rows(lv_event_get_user_data(e));
+}
+
+static void settings_attach_opensky(lv_obj_t *list)
+{
+	uint32_t n;
+
+	if (!ui_theme_is_opensky() || !list)
+		return;
+	n = lv_obj_get_child_count(list);
+	for (uint32_t i = 0; i < n; i++) {
+		lv_obj_t *c = lv_obj_get_child(list, i);
+		if (lv_obj_get_scroll_dir(c) == LV_DIR_VER) {
+			lv_obj_add_event_cb(c, settings_list_scroll, LV_EVENT_SCROLL, list);
+			break;
+		}
+	}
+}
+
 enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 
 enum action {
@@ -83,6 +160,8 @@ static const char *page_title(const char *id)
 {
 	static char buf[64];
 
+	if (ui_theme_is_opensky() && !strcmp(id, "power"))
+		return tr("Power & Battery");
 	for (int i = 0; i < N_PAGES; i++)
 		if (!strcmp(pages[i].id, id))
 			return tr(pages[i].title);
@@ -99,21 +178,34 @@ static const char *page_title(const char *id)
 
 static int root_count(void *ctx)
 {
+	int n;
+
 	(void)ctx;
-	return N_PAGES;
+	active_pages(&n);
+	return n;
 }
 
 static void root_row(void *ctx, int idx, struct vrow *r)
 {
+	int n;
+	const struct page_def *p = active_pages(&n);
+
 	(void)ctx;
-	r->icon = pages[idx].icon;
-	snprintf(r->text, sizeof(r->text), "%s", tr(pages[idx].title));
+	r->icon = p[idx].icon;
+	if (ui_theme_is_opensky()) {
+		r->icon_tint = true;
+		r->icon_color = app.accent;
+	}
+	snprintf(r->text, sizeof(r->text), "%s", tr(p[idx].title));
 }
 
 static void root_click(void *ctx, int idx)
 {
+	int n;
+	const struct page_def *p = active_pages(&n);
+
 	(void)ctx;
-	nav_push(&scr_settings_page, (void *)pages[idx].id);
+	nav_push(&scr_settings_page, (void *)p[idx].id);
 }
 
 static const struct vlist_ops root_ops = { .count = root_count, .row = root_row, .click = root_click };
@@ -126,7 +218,9 @@ static lv_obj_t *root_create(void *arg)
 	list = vlist_create(scr, &root_ops, NULL);
 	lv_obj_set_size(list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(list, 0, CONTENT_Y);
+	settings_attach_opensky(list);
 	vlist_reload(list);
+	settings_style_rows(list);
 	return scr;
 }
 
@@ -303,6 +397,24 @@ static void battery_rows(struct spage *p)
 
 static void system_rows(struct spage *p)
 {
+	if (ui_theme_is_opensky()) {
+		add_page(p, "buttons");
+		add_page(p, "time");
+		add_header(p, "Modes");
+		if (disc_has("storage"))
+			add_action(p, A_STORAGE, "USB storage…", NULL);
+		if (disc_has("usbdac"))
+			add_action(p, A_USBDAC, "USB DAC…", NULL);
+		add_action(p, A_BTRX, "Bluetooth receiver…", NULL);
+		add_action(p, A_AIRPLAY, "AirPlay receiver…", NULL);
+		add_action(p, A_RTP, "RTP receiver…", NULL);
+		add_header(p, "Power & reset");
+		add_action(p, A_REBOOT, "Reboot", NULL);
+		add_action(p, A_POWEROFF, "Power off", NULL);
+		add_action(p, A_RESET_UI, "Forget folder positions…", NULL);
+		add_action(p, A_RESET_SETTINGS, "Reset all settings…", NULL);
+		return;
+	}
 	if (disc_has("storage"))
 		add_action(p, A_STORAGE, "USB storage…", NULL);
 	if (disc_has("usbdac"))
@@ -638,6 +750,14 @@ static void build(struct spage *p)
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
 	}
+	if (ui_theme_is_opensky() && !strcmp(p->id, "display"))
+		add_page(p, "lock");
+	if (ui_theme_is_opensky() && !strcmp(p->id, "power")) {
+		add_header(p, "Battery");
+		battery_rows(p);
+		add_settings(p, "battery");
+		add_header(p, "Power");
+	}
 	add_settings(p, p->id);
 	if (!strcmp(p->id, "power")) {
 		char line[64];
@@ -689,6 +809,10 @@ static void row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		r->icon = LV_SYMBOL_RIGHT;
+		if (ui_theme_is_opensky()) {
+			r->icon_tint = true;
+			r->icon_color = app.accent;
+		}
 		r->active = s->accent;
 		break;
 	}
@@ -1113,10 +1237,11 @@ static void fetch_battery(struct spage *p)
 
 static void refresh(struct spage *p)
 {
-	if (!strcmp(p->id, "battery"))
+	if (!strcmp(p->id, "battery") || (ui_theme_is_opensky() && !strcmp(p->id, "power")))
 		fetch_battery(p);
 	build(p);
 	vlist_reload(p->list);
+	settings_style_rows(p->list);
 }
 
 static void timer_cb(lv_timer_t *t)
@@ -1153,11 +1278,12 @@ static lv_obj_t *page_create(void *arg)
 	p->list = vlist_create(p->scr, &page_ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(p->list, 0, CONTENT_Y);
+	settings_attach_opensky(p->list);
 	if (!strcmp(p->id, "about")) {
 		fetch_bt_addr(p);
 		p->packages = about_entries("packages");
 	}
-	if (!strcmp(p->id, "battery") || !strcmp(p->id, "about"))
+	if (!strcmp(p->id, "battery") || !strcmp(p->id, "about") || (ui_theme_is_opensky() && !strcmp(p->id, "power")))
 		p->timer = lv_timer_create(timer_cb, 3000, p);
 	else if (!strcmp(p->id, "library"))
 		p->timer = lv_timer_create(timer_cb, 2000, p);
