@@ -115,6 +115,33 @@ fn stage_name(state: u32) -> &'static str {
     }
 }
 
+pub(crate) fn check_writer_version(s: &[u32]) -> Result<()> {
+    if s.len() <= S_VERSION || s[S_MAGIC] != STATUS_MAGIC || s[S_VERSION] != PROTO_VERSION {
+        return Err(Error::Device {
+            msg: format!(
+                "running writer protocol version {} (magic {:#010x}) does not match flasher protocol version {PROTO_VERSION}",
+                s.get(S_VERSION).copied().unwrap_or(0),
+                s.get(S_MAGIC).copied().unwrap_or(0),
+            ),
+            written: false,
+        });
+    }
+    Ok(())
+}
+
+fn verify_running_writer(rom: &mut MaskRom) -> Result<()> {
+    rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
+    rom.write(WR_PLAN, &[0u8; PLAN_SIZE as usize], |_| {})?;
+    rom.flush_caches()?;
+    rom.start1(WR_LOAD)?;
+    rom.wait_ready(Duration::from_secs(15)).map_err(|e| Error::Device {
+        msg: format!("writer version probe did not return: {e}"),
+        written: false,
+    })?;
+    let s = words(&rom.read(WR_STATUS, 64)?);
+    check_writer_version(&s)
+}
+
 pub(crate) fn open_and_boot(rep: &Reporter) -> Result<(lock::Lock, power::Awake, MaskRom)> {
     let lock = lock::acquire()?;
     let info = wait_for_device(rep, Duration::from_secs(24 * 3600))?;
@@ -128,6 +155,7 @@ pub(crate) fn open_and_boot(rep: &Reporter) -> Result<(lock::Lock, power::Awake,
     boot_spl(&mut rom, rep)?;
     rep.stage("Loading the writer");
     rom.write_verified(WR_LOAD, WRITER)?;
+    verify_running_writer(&mut rom)?;
     Ok((lock, awake, rom))
 }
 
@@ -156,6 +184,9 @@ pub(crate) fn run_plan(
         rep.check()?;
         let s = words(&rom.read(WR_STATUS, 1024)?);
         let state = s[S_STATE];
+        if state != ST_NEW {
+            check_writer_version(&s)?;
+        }
         if state != last_state {
             if last_state != u32::MAX && last_state != ST_NEW {
                 rep.log(format!("{}: {:.1} s", stage_name(last_state), phase_start.elapsed().as_secs_f64()));
@@ -418,5 +449,45 @@ mod tests {
         assert_eq!(r.matches("= FiiO recovery 18").count(), 2, "{r}");
         let r = probe_report(&status(&"ab".repeat(32), false));
         assert!(r.contains("= no FiiO version known (V2.57 or V2.73)") && r.matches("!= FiiO recovery 18").count() == 2, "{r}");
+    }
+
+    #[test]
+    fn writer_bin_matches_sources() {
+        use std::collections::BTreeMap;
+        let core_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let writer_dir = core_dir.join("../../writer");
+        let stamp_path = core_dir.join("payload/writer.sha256");
+        let stamp = std::fs::read_to_string(&stamp_path)
+            .unwrap_or_else(|e| panic!("missing {}: {e} (run make -C flasher-app/writer install)", stamp_path.display()));
+        let mut recorded = BTreeMap::new();
+        for line in stamp.lines() {
+            let Some((hash, name)) = line.split_once("  ") else {
+                panic!("malformed line in {}: {line:?}", stamp_path.display());
+            };
+            recorded.insert(name, hash);
+        }
+        let bin_hash = recorded.remove("writer.bin").expect("writer.bin entry in writer.sha256");
+        assert_eq!(crate::sha256_hex(WRITER), bin_hash, "embedded payload/writer.bin is stale; run make -C flasher-app/writer install");
+        let mut on_disk = Vec::new();
+        for entry in std::fs::read_dir(&writer_dir).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let name = entry.file_name().into_string().unwrap();
+            let ext = path.extension().and_then(|e| e.to_str());
+            if name == "Makefile" || matches!(ext, Some("c" | "h" | "S" | "ld")) {
+                on_disk.push(name);
+            }
+        }
+        on_disk.sort();
+        for name in &on_disk {
+            let want = recorded.remove(name.as_str())
+                .unwrap_or_else(|| panic!("writer/{name} missing from writer.sha256; run make -C flasher-app/writer install"));
+            let bytes = std::fs::read(writer_dir.join(name)).unwrap();
+            assert_eq!(crate::sha256_hex(&bytes), want, "writer/{name} changed without rebuilding payload/writer.bin");
+        }
+        assert!(recorded.is_empty(), "extra entries in writer.sha256: {recorded:?}");
     }
 }

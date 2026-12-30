@@ -18,7 +18,7 @@
 
 #define PLAN_MAGIC      0x50574644u
 #define STATUS_MAGIC    0x53574644u
-#define PROTO_VERSION   3u
+#define PROTO_VERSION   4u
 #define PLAN_SIZE       512u
 #define MAX_PAIRS       4u
 

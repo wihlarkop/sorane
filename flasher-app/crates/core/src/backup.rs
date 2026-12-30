@@ -242,8 +242,11 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
 
         let status = loop {
             rep.check()?;
-            let s = session::words(&rom.read(WR_STATUS, 512)?);
+            let s = session::words(&rom.read(WR_STATUS, 1024)?);
             let state = s[S_STATE];
+            if state != ST_NEW {
+                session::check_writer_version(&s)?;
+            }
             if state != last_state {
                 last_state = state;
                 match state {

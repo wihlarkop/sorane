@@ -90,7 +90,7 @@ mod tests {
         let w = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
         assert_eq!(b.len(), 512);
         assert_eq!(&b[0..4], b"DFWP");
-        assert_eq!(w(4), 3);
+        assert_eq!(w(4), PROTO_VERSION);
         assert_eq!(w(16), 2);
         assert_eq!(w(32), 4_051_008);
         assert_eq!(b[36], 0x95);

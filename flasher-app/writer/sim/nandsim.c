@@ -755,6 +755,17 @@ int main(void)
     st = run();
     CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_IMAGE_SHA && erases == 0, "image/plan mismatch: error %u", status_buf[S_ERROR]);
 
+    /* zeroed plan (version handshake probe) reports S_MAGIC/S_VERSION and fails E_PLAN without touching NAND */
+    erases = programs = protect_writes = 0;
+    memset(&plan, 0, sizeof plan);
+    sim_plan = (const u8 *)&plan;
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_MAGIC] == STATUS_MAGIC && status_buf[S_VERSION] == PROTO_VERSION &&
+          status_buf[S_ERROR] == E_PLAN && status_buf[S_DETAIL] == 1 &&
+          erases == 0 && programs == 0 && protect_writes == 0,
+          "version handshake probe: state %u magic %08x ver %u err %u erases %u",
+          st, status_buf[S_MAGIC], status_buf[S_VERSION], status_buf[S_ERROR], erases);
+
     make_plan(CMD_WRITE, img, n, 0);
     plan.version = 99;
     st = run();

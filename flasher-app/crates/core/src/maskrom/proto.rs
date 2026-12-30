@@ -14,7 +14,7 @@ pub const WR_READ_MAX_BLOCKS: u32 = 64;
 
 pub const PLAN_MAGIC: u32 = 0x5057_4644;
 pub const STATUS_MAGIC: u32 = 0x5357_4644;
-pub const PROTO_VERSION: u32 = 3;
+pub const PROTO_VERSION: u32 = 4;
 pub const PLAN_SIZE: u32 = 512;
 pub const MAX_PAIRS: u32 = 4;
 
