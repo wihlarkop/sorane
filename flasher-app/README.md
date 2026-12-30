@@ -34,9 +34,10 @@ The macOS and Windows binaries and the image `discfw-VERSION.squashfs` are in th
 ## Commands
 
 ```
-discfw-flasher install --allow-unverified IMAGE   full write in mask-ROM mode
-discfw-flasher update --allow-unverified IMAGE    update a player that runs discfw
-discfw-flasher backup DIR                         mask-ROM mode, read only: dump mtd2 and manifest
+discfw-flasher install --allow-unverified IMAGE             full write in mask-ROM mode
+discfw-flasher update --allow-unverified IMAGE              update a player that runs discfw over USB
+discfw-flasher update --allow-unverified IMAGE --host HOST  update a player that runs discfw over Wi-Fi (SSH)
+discfw-flasher backup DIR                                   mask-ROM mode, read only: dump mtd2 and manifest
 discfw-flasher restore-backup DIR                 full write of mtd2 from a saved backup
 discfw-flasher restore-stock                      full write of FiiO's system that goes with the player's kernel (--zip FILE: use a downloaded FiiO update)
 discfw-flasher probe                              mask-ROM mode, read only: check the player, write nothing
@@ -68,8 +69,10 @@ The writer works in short steps. Thus, the program shows the real progress and k
 
 The flasher copies the image to the player. The player starts the
 image one time from `/usr/data`. Then `discflash` writes only the blocks that changed. The player must be in Player
-mode, because USB DAC mode has no console. On Windows, the player must run a discfw image built on 2026-12-02 or later
+mode for USB (USB DAC mode has no console). On Windows, USB update requires a discfw image built on 2026-12-02 or later
 (USB class `0xef 02 01`).
+
+For Wi-Fi (`discfw-flasher update IMAGE --host HOST`, or **Wi-Fi** in the window), turn on Wi-Fi and SSH on the player. On the first Wi-Fi update from a computer, set **Settings → Wi-Fi → SSH password** on the player; the flasher creates its own Ed25519 key in the user app data folder, adds it to `/usr/data/discfw/ssh/root/authorized_keys`, remembers the player's SSH host key, and uses key authentication afterwards. `discflash` runs detached on the player so a dropped Wi-Fi link does not interrupt the write.
 
 ## USB access
 

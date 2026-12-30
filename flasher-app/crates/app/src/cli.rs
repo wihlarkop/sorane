@@ -1,4 +1,4 @@
-use std::io::{BufRead, Write};
+use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -8,8 +8,10 @@ use discfw_flasher_core::backup;
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::session::{self, Job};
 use discfw_flasher_core::platform::udev;
-use discfw_flasher_core::serial::update;
 use discfw_flasher_core::release::{self, Channel};
+use discfw_flasher_core::serial::update as usb_update;
+use discfw_flasher_core::ssh::client::PasswordSource;
+use discfw_flasher_core::ssh::update as wifi_update;
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 
 #[derive(Parser)]
@@ -65,13 +67,17 @@ pub enum Cmd {
         /// directory containing mtd2.bin and manifest.json
         dir: PathBuf,
     },
-    /// Update a player that runs discfw, over its USB serial console (no mask-ROM needed)
+    /// Update a player that runs discfw, over USB or Wi-Fi (no mask-ROM needed)
     Update {
         #[command(flatten)]
         src: Source,
-        /// serial port (default: the one discfw player found)
-        #[arg(long)]
+        /// USB serial port (default: the one discfw player found)
+        #[arg(long, conflicts_with = "host")]
         port: Option<String>,
+        /// IP address or hostname of the Disc for Wi-Fi update over SSH
+        #[arg(long, value_name = "IP_OR_NAME", conflicts_with = "port")]
+        host: Option<String>,
+        /// do not ask for confirmation
         #[arg(long, short)]
         yes: bool,
     },
@@ -250,12 +256,21 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
             eprintln!("{summary}\n{AFTER_FULL_WRITE}");
             Ok(())
         }
-        Cmd::Update { src, port, yes } => {
+        Cmd::Update { src, port, host, yes } => {
             confirm_source(&src)?;
             let (img, _) = resolve(src, &rep)?;
             eprintln!("image: {} ({})", img.path.display(), img.describe());
             confirm("Copies the image to the player, restarts it into the image once, then writes the NAND blocks that differ.", yes)?;
-            let summary = update::update(&img, port.as_deref(), &rep)?;
+            let summary = if let Some(host) = host {
+                wifi_update::update(
+                    &img,
+                    &host,
+                    PasswordSource::Prompt(Box::new(|label| prompt_password(label))),
+                    &rep,
+                )?
+            } else {
+                usb_update::update(&img, port.as_deref(), &rep)?
+            };
             eprintln!("{summary}\nThe player now runs the new image; it boots it from the NAND from now on.");
             Ok(())
         }
@@ -308,5 +323,75 @@ fn udev_cmd(install: bool) -> Result<(), Error> {
         return Err(Error::Io(std::io::Error::other(format!("run as root, or:\n{}", udev::install_command()))));
     }
     println!("installed {}", Path::new(udev::RULE_PATH).display());
+    Ok(())
+}
+
+fn prompt_password(label: &str) -> Result<String, Error> {
+    eprint!("SSH password for root@{label} (Settings > Wi-Fi > SSH password, first time only): ");
+    let _ = std::io::stderr().flush();
+    let is_tty = std::io::stdin().is_terminal();
+    let mut line = String::new();
+    if is_tty {
+        read_line_no_echo(&mut line)?;
+        eprintln!();
+    } else {
+        std::io::stdin().lock().read_line(&mut line)?;
+    }
+    Ok(line.trim_end_matches(['\r', '\n']).to_string())
+}
+
+#[cfg(windows)]
+fn read_line_no_echo(line: &mut String) -> Result<(), Error> {
+    use windows_sys::Win32::System::Console::{
+        ENABLE_ECHO_INPUT, GetConsoleMode, GetStdHandle, STD_INPUT_HANDLE, SetConsoleMode,
+    };
+    struct Restore(*mut core::ffi::c_void, u32);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            unsafe { SetConsoleMode(self.0, self.1) };
+        }
+    }
+    let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+    let mut mode = 0u32;
+    let _guard = if unsafe { GetConsoleMode(handle, &mut mode) } != 0 {
+        unsafe { SetConsoleMode(handle, mode & !ENABLE_ECHO_INPUT) };
+        Some(Restore(handle, mode))
+    } else {
+        None
+    };
+    std::io::stdin().lock().read_line(line)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn read_line_no_echo(line: &mut String) -> Result<(), Error> {
+    use std::process::{Command, Stdio};
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let _ = Command::new("stty")
+                .arg("echo")
+                .stdin(Stdio::inherit())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+    let _guard = Command::new("stty")
+        .arg("-echo")
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .ok()
+        .filter(|s| s.success())
+        .map(|_| Restore);
+    std::io::stdin().lock().read_line(line)?;
+    Ok(())
+}
+
+#[cfg(not(any(windows, unix)))]
+fn read_line_no_echo(line: &mut String) -> Result<(), Error> {
+    std::io::stdin().lock().read_line(line)?;
     Ok(())
 }

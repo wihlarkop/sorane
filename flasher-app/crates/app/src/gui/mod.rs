@@ -10,8 +10,10 @@ use discfw_flasher_core::backup::{self, BackupManifest};
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::{session, usb};
 use discfw_flasher_core::platform::udev;
-use discfw_flasher_core::serial::{console, update};
 use discfw_flasher_core::release::{self, Release};
+use discfw_flasher_core::serial::{console, update as usb_update};
+use discfw_flasher_core::ssh::client::PasswordSource;
+use discfw_flasher_core::ssh::{self, update as wifi_update};
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
 
@@ -69,6 +71,9 @@ struct Flasher {
     action: Action,
     source: Source,
     channel: Channel,
+    update_transport: UpdateTransport,
+    wifi_host: String,
+    wifi_password: String,
     latest: Option<(Image, Release)>,
     file: Option<Image>,
     unverified_confirmed: bool,
@@ -109,6 +114,9 @@ impl Flasher {
             action: Action::Install,
             source: Source::Latest,
             channel: Channel::Stable,
+            update_transport: UpdateTransport::Usb,
+            wifi_host: String::new(),
+            wifi_password: String::new(),
             latest: None,
             file: None,
             unverified_confirmed: false,
@@ -243,6 +251,9 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
+        if screen != Screen::Connect {
+            self.wifi_password.clear();
+        }
     }
 
     fn choose(&mut self, action: Action) {
@@ -279,6 +290,13 @@ impl Flasher {
         }
     }
 
+    fn set_update_transport(&mut self, transport: UpdateTransport) {
+        if transport != self.update_transport {
+            self.update_transport = transport;
+            self.note = None;
+        }
+    }
+
     fn image(&self) -> Option<&Image> {
         match self.source {
             Source::Latest => self.latest.as_ref().map(|(img, _)| img),
@@ -307,7 +325,7 @@ impl Flasher {
     fn check(&mut self, img: Result<Image, Error>) -> Option<Image> {
         let refusal = match &img {
             Ok(i) if self.action == Action::Update && !i.has_discflash => {
-                Some("This image has no /usr/sbin/discflash, so it cannot update over USB serial; use Install.".into())
+                Some("This image has no /usr/sbin/discflash, so it cannot update over USB or Wi-Fi; use Install.".into())
             }
             Ok(i) if self.action == Action::Update && matches!(i.flavor, Flavor::Stock(_)) => Some("The stock firmware goes back with Restore stock, not Update.".into()),
             Ok(_) => None,
@@ -438,6 +456,9 @@ impl Flasher {
             return;
         }
         let ready = match self.action {
+            Action::Update if self.update_transport == UpdateTransport::Wifi => {
+                !self.wifi_host.trim().is_empty() && ssh::parse_host(&self.wifi_host).is_ok()
+            }
             Action::Update => self.ports.len() == 1,
             _ => self.maskrom == 1,
         };
@@ -456,13 +477,22 @@ impl Flasher {
         self.progress = None;
         self.result = None;
         self.started = Instant::now();
-        self.screen = Screen::Run;
         let action = self.action;
         let image = self.image().cloned();
         let zip = if self.source == Source::File { self.stock_zip.clone() } else { None };
         let backup_dir = self.backup_dir.clone();
+        let update_target = if action == Action::Update && self.update_transport == UpdateTransport::Wifi {
+            let pw = std::mem::take(&mut self.wifi_password);
+            UpdateTarget::Wifi {
+                host: self.wifi_host.trim().to_string(),
+                password: (!pw.is_empty()).then_some(pw),
+            }
+        } else {
+            UpdateTarget::Usb
+        };
+        self.screen = Screen::Run;
         std::thread::spawn(move || {
-            let r = run_job(action, image, zip, backup_dir, &rep);
+            let r = run_job(action, image, zip, backup_dir, update_target, &rep);
             let done = match r {
                 Ok(s) => Ok(s),
                 Err(e) => {
@@ -476,6 +506,16 @@ impl Flasher {
 
     fn connect_status(&self) -> (String, Tone, bool) {
         if self.action == Action::Update {
+            if self.update_transport == UpdateTransport::Wifi {
+                let h = self.wifi_host.trim();
+                if h.is_empty() {
+                    return ("Enter the player's IP address or .local name.".into(), Tone::Muted, false);
+                }
+                if let Err(e) = ssh::parse_host(h) {
+                    return (e.to_string(), Tone::Danger, false);
+                }
+                return (format!("Ready to connect to {h}."), Tone::Ok, true);
+            }
             return match self.ports.len() {
                 0 => ("Waiting for discfw's USB console…".into(), Tone::Muted, false),
                 1 => (format!("Found the player on {}", self.ports[0]), Tone::Ok, true),
@@ -504,6 +544,13 @@ impl Flasher {
         ui.set_udev_note(self.udev_note.as_deref().unwrap_or_default().into());
         ui.set_source(self.source);
         ui.set_channel(self.channel);
+        ui.set_update_transport(self.update_transport);
+        if ui.get_wifi_host().as_str() != self.wifi_host {
+            ui.set_wifi_host(self.wifi_host.as_str().into());
+        }
+        if ui.get_wifi_password().as_str() != self.wifi_password {
+            ui.set_wifi_password(self.wifi_password.as_str().into());
+        }
         ui.set_zip_path(self.stock_zip.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
         ui.set_backup_dir(self.backup_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default().into());
         ui.set_backup_info(backup_info(self.backup_manifest.as_ref(), self.backup_dir.as_deref()));
@@ -599,7 +646,19 @@ fn backup_info(m: Option<&BackupManifest>, dir: Option<&std::path::Path>) -> Ima
     }
 }
 
-fn run_job(action: Action, image: Option<Image>, zip: Option<PathBuf>, backup_dir: Option<PathBuf>, rep: &Reporter) -> Result<String, Error> {
+enum UpdateTarget {
+    Usb,
+    Wifi { host: String, password: Option<String> },
+}
+
+fn run_job(
+    action: Action,
+    image: Option<Image>,
+    zip: Option<PathBuf>,
+    backup_dir: Option<PathBuf>,
+    update_target: UpdateTarget,
+    rep: &Reporter,
+) -> Result<String, Error> {
     match action {
         Action::Install => {
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
@@ -618,7 +677,16 @@ fn run_job(action: Action, image: Option<Image>, zip: Option<PathBuf>, backup_di
         }
         Action::Update => {
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
-            let s = update::update(&img, None, rep)?;
+            let s = match update_target {
+                UpdateTarget::Usb => usb_update::update(&img, None, rep)?,
+                UpdateTarget::Wifi { host, mut password } => {
+                    let res = wifi_update::update(&img, &host, PasswordSource::Provided(password.as_deref()), rep);
+                    if let Some(p) = &mut password {
+                        p.clear();
+                    }
+                    res?
+                }
+            };
             Ok(format!("{s}\n\nThe player now runs the new version and starts it from the NAND from now on."))
         }
         Action::Backup => {
@@ -741,6 +809,33 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             let Some(ui) = weak.upgrade() else { return };
             let mut fl = app.borrow_mut();
             fl.set_channel(channel);
+            fl.sync(&ui);
+        }
+    });
+    ui.on_set_update_transport({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |transport| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.set_update_transport(transport);
+            fl.sync(&ui);
+        }
+    });
+    ui.on_wifi_host_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |host| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.wifi_host = host.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_wifi_password_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |pw| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.wifi_password = pw.to_string();
             fl.sync(&ui);
         }
     });

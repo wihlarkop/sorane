@@ -22,6 +22,22 @@ pub fn dir() -> PathBuf {
     base.unwrap_or_else(std::env::temp_dir).join("discfw-flasher")
 }
 
+/// Persistent per-user data directory (`discfw-flasher` under AppData / Application Support / XDG_DATA_HOME).
+pub fn data_dir() -> Result<PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    }
+    .ok_or_else(|| Error::Net("Cannot locate persistent application data folder".into()))?;
+    Ok(base.join("discfw-flasher"))
+}
+
 pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(concat!("discfw-flasher/", env!("CARGO_PKG_VERSION")))

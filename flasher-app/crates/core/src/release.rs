@@ -116,15 +116,7 @@ pub fn latest(channel: Channel) -> Result<Release> {
 }
 
 fn history_dir(channel: Channel) -> Result<PathBuf> {
-    let base = if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
-    } else {
-        std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    }.ok_or_else(|| Error::Net("Cannot locate persistent release history".into()))?;
-    Ok(base.join("discfw-flasher").join("release-sequences").join(channel.name()))
+    Ok(cache::data_dir()?.join("release-sequences").join(channel.name()))
 }
 
 pub fn highest(channel: Channel) -> Result<u64> {
