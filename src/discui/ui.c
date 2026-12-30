@@ -146,7 +146,7 @@ void ui_toast(const char *text)
 		lv_obj_set_style_border_width(toast, ui_theme_is_default() ? 0 : 1, 0);
 		lv_obj_set_style_border_color(toast, ui_color_border(), 0);
 		lv_obj_set_style_border_opa(toast, LV_OPA_COVER, 0);
-		lv_obj_set_style_bg_opa(toast, ui_theme_is_default() ? LV_OPA_90 : LV_OPA_COVER, 0);
+		lv_obj_set_style_bg_opa(toast, LV_OPA_COVER, 0);
 		if (!ui_theme_is_default()) {
 			lv_obj_set_style_shadow_width(toast, 12, 0);
 			lv_obj_set_style_shadow_color(toast, lv_color_black(), 0);
