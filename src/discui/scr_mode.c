@@ -10,8 +10,63 @@
 
 enum kind { K_STORAGE, K_USBDAC, K_BTRX, K_AIRPLAY, K_RTP };
 
-static lv_obj_t *status, *detail, *vol, *title, *artist, *controls, *play_lbl, *pair, *wifi;
+static lv_obj_t *status, *detail, *vol, *title, *artist, *controls, *play_lbl, *pair, *wifi, *wifi_pill;
 static enum kind kind;
+
+static void style_glass_obj(lv_obj_t *o, int radius)
+{
+	bool dark = ui_theme_is_dark();
+
+	lv_obj_set_style_bg_color(o, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(o, dark ? 34 : LV_OPA_70, 0);
+	lv_obj_set_style_radius(o, radius, 0);
+	lv_obj_set_style_border_width(o, 1, 0);
+	lv_obj_set_style_border_color(o, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(o, dark ? LV_OPA_20 : LV_OPA_50, 0);
+	lv_obj_set_style_shadow_width(o, 0, 0);
+}
+
+static void style_glass_btn(lv_obj_t *b)
+{
+	style_glass_obj(b, LV_RADIUS_CIRCLE);
+	lv_obj_set_style_text_color(lv_obj_get_child(b, 0), ui_color_text(), 0);
+	lv_obj_set_style_bg_opa(b, ui_theme_is_dark() ? LV_OPA_30 : LV_OPA_COVER, LV_STATE_PRESSED);
+}
+
+static void style_sky_slider(lv_obj_t *s, int width)
+{
+	bool dark = ui_theme_is_dark();
+
+	lv_obj_set_size(s, width, 8);
+	lv_obj_set_ext_click_area(s, 8);
+	lv_obj_set_style_radius(s, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+	lv_obj_set_style_bg_color(s, dark ? ui_color_sky_frame() : ui_color_border(), LV_PART_MAIN);
+	lv_obj_set_style_bg_opa(s, dark ? 34 : LV_OPA_50, LV_PART_MAIN);
+	lv_obj_set_style_bg_color(s, app.accent, LV_PART_INDICATOR);
+	lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_INDICATOR);
+	lv_obj_set_style_bg_color(s, app.accent, LV_PART_KNOB);
+	lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_KNOB);
+	lv_obj_set_style_border_width(s, dark ? 0 : 2, LV_PART_KNOB);
+	lv_obj_set_style_border_color(s, ui_color_surface(), LV_PART_KNOB);
+	lv_obj_set_style_pad_all(s, 5, LV_PART_KNOB);
+}
+
+static lv_obj_t *make_sky_ring(lv_obj_t *scr)
+{
+	lv_obj_t *ring = lv_obj_create(scr);
+
+	lv_obj_remove_style_all(ring);
+	lv_obj_set_size(ring, 336, 336);
+	lv_obj_center(ring);
+	lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+	lv_obj_set_style_border_width(ring, 1, 0);
+	lv_obj_set_style_border_color(ring, ui_color_sky_frame(), 0);
+	lv_obj_set_style_border_opa(ring, ui_theme_is_dark() ? LV_OPA_20 : LV_OPA_60, 0);
+	lv_obj_set_clickable(ring, false);
+	lv_obj_set_scrollable(ring, false);
+	return ring;
+}
 
 static void rate_text(char *buf, size_t len, int r)
 {
@@ -99,6 +154,8 @@ static void refresh_rtp(bool spdif)
 	lv_obj_set_hidden(controls, idle);
 	wifi_line(app.sys.rtp.ssid, app.sys.rtp.ip);
 	lv_obj_set_hidden(wifi, !idle);
+	if (wifi_pill)
+		lv_obj_set_hidden(wifi_pill, !idle);
 }
 
 static void refresh_airplay(bool spdif)
@@ -127,6 +184,8 @@ static void refresh_airplay(bool spdif)
 	lv_obj_set_hidden(controls, !show_controls);
 	wifi_line(app.sys.ap.ssid, app.sys.ap.ip);
 	lv_obj_set_hidden(wifi, show_controls);
+	if (wifi_pill)
+		lv_obj_set_hidden(wifi_pill, show_controls);
 }
 
 static void refresh(uint32_t evs, void *ctx)
@@ -241,25 +300,144 @@ static void create_btrx(lv_obj_t *scr)
 	lv_obj_align(pair, LV_ALIGN_TOP_MID, 0, 206);
 }
 
+static void create_btrx_opensky(lv_obj_t *scr)
+{
+	lv_obj_t *card, *b;
+
+	card = lv_obj_create(scr);
+	lv_obj_remove_style_all(card);
+	lv_obj_set_size(card, 260, 116);
+	lv_obj_align(card, LV_ALIGN_TOP_MID, 0, 84);
+	style_glass_obj(card, 22);
+	lv_obj_set_scrollable(card, false);
+	lv_obj_set_clickable(card, false);
+
+	title = centered_label(card, app.font.title, 236, 10);
+	lv_obj_set_style_text_color(title, ui_color_text(), 0);
+	status = centered_label(card, app.font.s, 236, 37);
+	lv_obj_set_style_text_color(status, app.accent, 0);
+	detail = centered_label(card, app.font.l, 236, 58);
+	lv_obj_set_style_text_color(detail, ui_color_text(), 0);
+	artist = centered_label(card, app.font.s, 228, 86);
+	lv_obj_set_style_text_color(artist, ui_color_text(), 0);
+	lv_obj_set_style_text_opa(artist, LV_OPA_80, 0);
+
+	controls = lv_obj_create(scr);
+	lv_obj_remove_style_all(controls);
+	lv_obj_set_size(controls, 196, 54);
+	lv_obj_align(controls, LV_ALIGN_TOP_MID, 0, 206);
+	lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_scrollable(controls, false);
+	if (kind != K_RTP) {
+		b = ui_round_button(controls, LV_SYMBOL_PREV, 44, on_ctl, "prev");
+		lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_20, 0);
+		style_glass_btn(b);
+	}
+	b = ui_round_button(controls, LV_SYMBOL_PLAY, 52, on_ctl, "play_pause");
+	play_lbl = lv_obj_get_child(b, 0);
+	lv_obj_set_style_text_font(play_lbl, &lv_font_montserrat_20, 0);
+	if (kind != K_RTP) {
+		b = ui_round_button(controls, LV_SYMBOL_NEXT, 44, on_ctl, "next");
+		lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_20, 0);
+		style_glass_btn(b);
+	}
+	if (kind == K_AIRPLAY || kind == K_RTP) {
+		wifi_pill = lv_obj_create(scr);
+		lv_obj_remove_style_all(wifi_pill);
+		lv_obj_set_size(wifi_pill, 278, 30);
+		lv_obj_align(wifi_pill, LV_ALIGN_TOP_MID, 0, 218);
+		style_glass_obj(wifi_pill, LV_RADIUS_CIRCLE);
+		lv_obj_set_scrollable(wifi_pill, false);
+		lv_obj_set_clickable(wifi_pill, false);
+		wifi = ui_label(wifi_pill, app.font.s, "");
+		lv_obj_set_size(wifi, 258, lv_font_get_line_height(app.font.s));
+		lv_obj_set_style_text_align(wifi, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_set_style_text_color(wifi, ui_color_text(), 0);
+		lv_obj_set_style_text_opa(wifi, LV_OPA_90, 0);
+		lv_label_set_long_mode(wifi, ui_marquee_mode(false));
+		lv_obj_center(wifi);
+		return;
+	}
+	pair = ui_text_button(scr, tr("Pair a phone"), on_pair, NULL);
+	lv_obj_set_height(pair, 40);
+	lv_obj_set_style_pad_hor(pair, 20, 0);
+	lv_obj_align(pair, LV_ALIGN_TOP_MID, 0, 212);
+}
+
 static lv_obj_t *create(void *arg)
 {
 	lv_obj_t *scr = ui_screen("", NULL), *icon, *t, *b;
-	const char *m = disc_boot_mode();
-	bool rx_layout;
+	const char *m = disc_boot_mode(), *sym;
+	bool rx_layout, sky = ui_theme_is_opensky();
 
 	(void)arg;
+	wifi_pill = NULL;
 	kind = !strcmp(m, "storage")   ? K_STORAGE
 	       : !strcmp(m, "btrx")    ? K_BTRX
 	       : !strcmp(m, "airplay") ? K_AIRPLAY
 	       : !strcmp(m, "rtp")     ? K_RTP
 				       : K_USBDAC;
 	rx_layout = kind != K_STORAGE && kind != K_USBDAC;
-	icon = ui_label(scr, app.font.icon_big,
-			kind == K_STORAGE ? LV_SYMBOL_USB : kind == K_BTRX ? LV_SYMBOL_BLUETOOTH : kind == K_AIRPLAY || kind == K_RTP ? LV_SYMBOL_WIFI : LV_SYMBOL_AUDIO);
-	lv_obj_set_style_text_color(icon, app.accent, 0);
-	lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, rx_layout ? 34 : 50);
+	sym = kind == K_STORAGE ? LV_SYMBOL_USB : kind == K_BTRX ? LV_SYMBOL_BLUETOOTH : kind == K_AIRPLAY || kind == K_RTP ? LV_SYMBOL_WIFI : LV_SYMBOL_AUDIO;
+	if (sky) {
+		lv_obj_t *badge = lv_obj_create(scr);
+		int bsz = rx_layout ? 42 : 54;
+
+		make_sky_ring(scr);
+		lv_obj_remove_style_all(badge);
+		lv_obj_set_size(badge, bsz, bsz);
+		lv_obj_align(badge, LV_ALIGN_TOP_MID, 0, rx_layout ? 34 : 44);
+		style_glass_obj(badge, LV_RADIUS_CIRCLE);
+		lv_obj_set_scrollable(badge, false);
+		lv_obj_set_clickable(badge, false);
+		icon = ui_label(badge, rx_layout ? &lv_font_montserrat_20 : app.font.icon, sym);
+		lv_obj_set_style_text_color(icon, app.accent, 0);
+		lv_obj_center(icon);
+	} else {
+		icon = ui_label(scr, app.font.icon_big, sym);
+		lv_obj_set_style_text_color(icon, app.accent, 0);
+		lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, rx_layout ? 34 : 50);
+	}
 	if (rx_layout) {
-		create_btrx(scr);
+		if (sky)
+			create_btrx_opensky(scr);
+		else
+			create_btrx(scr);
+	} else if (sky) {
+		lv_obj_t *card = lv_obj_create(scr), *pill;
+
+		lv_obj_remove_style_all(card);
+		lv_obj_set_size(card, 248, 136);
+		lv_obj_align(card, LV_ALIGN_TOP_MID, 0, 104);
+		style_glass_obj(card, 22);
+		lv_obj_set_scrollable(card, false);
+		lv_obj_set_clickable(card, false);
+
+		t = ui_label(card, app.font.title, tr(kind == K_STORAGE ? "USB storage" : "USB DAC"));
+		lv_obj_set_style_text_color(t, ui_color_text(), 0);
+		lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 10);
+
+		pill = lv_obj_create(card);
+		lv_obj_remove_style_all(pill);
+		lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+		lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+		lv_obj_set_style_bg_color(pill, ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent_soft(), 0);
+		lv_obj_set_style_bg_opa(pill, ui_theme_is_dark() ? 38 : LV_OPA_COVER, 0);
+		lv_obj_set_style_pad_hor(pill, 12, 0);
+		lv_obj_set_style_pad_ver(pill, 4, 0);
+		lv_obj_set_clickable(pill, false);
+		lv_obj_align(pill, LV_ALIGN_TOP_MID, 0, 40);
+		status = ui_label(pill, app.font.s, "");
+		lv_obj_set_style_text_color(status, app.accent, 0);
+
+		detail = ui_label(card, app.font.s, "");
+		lv_obj_set_width(detail, 224);
+		lv_label_set_long_mode(detail, LV_LABEL_LONG_MODE_WRAP);
+		lv_obj_set_style_text_align(detail, LV_TEXT_ALIGN_CENTER, 0);
+		lv_obj_set_style_text_color(detail, ui_color_text(), 0);
+		lv_obj_set_style_text_opa(detail, LV_OPA_80, 0);
+		lv_obj_align(detail, LV_ALIGN_TOP_MID, 0, 74);
 	} else {
 		t = ui_label(scr, app.font.title, tr(kind == K_STORAGE ? "USB storage" : "USB DAC"));
 		lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 110);
@@ -274,13 +452,22 @@ static lv_obj_t *create(void *arg)
 	}
 	if (kind != K_STORAGE) {
 		vol = lv_slider_create(scr);
-		lv_obj_set_width(vol, rx_layout ? 180 : 200);
+		if (sky)
+			style_sky_slider(vol, rx_layout ? 184 : 192);
+		else
+			lv_obj_set_width(vol, rx_layout ? 180 : 200);
 		lv_slider_set_range(vol, 0, 100);
-		lv_obj_align(vol, LV_ALIGN_TOP_MID, 0, rx_layout ? 274 : 232);
+		lv_obj_align(vol, LV_ALIGN_TOP_MID, 0, sky ? (rx_layout ? 271 : 252) : (rx_layout ? 274 : 232));
 		lv_obj_add_event_cb(vol, vol_changed, LV_EVENT_VALUE_CHANGED, NULL);
 	}
 	b = ui_text_button(scr, tr("Back to player"), on_leave, NULL);
-	lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, rx_layout ? -24 : -44);
+	if (sky) {
+		lv_obj_set_height(b, rx_layout ? 40 : 42);
+		lv_obj_set_style_pad_hor(b, 20, 0);
+		lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, rx_layout ? -28 : -36);
+	} else {
+		lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, rx_layout ? -24 : -44);
+	}
 	app_listen(scr, EV_SYS | EV_VOLUME | EV_SETTINGS, refresh, NULL);
 	refresh(0, NULL);
 	return scr;
