@@ -3,7 +3,7 @@
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -188,24 +188,6 @@ fn is_lower_hex(s: &str, len: usize) -> bool {
     s.len() == len && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn utc_now_iso8601() -> String {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let (h, m, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = y + if mo <= 2 { 1 } else { 0 };
-    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
-}
-
 /// Dumps mtd2 over mask-ROM (strictly read-only), verifies device-side SHA-256, and writes mtd2.bin + manifest.json atomically.
 pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
     let dest_img = dir.join(IMAGE_FILE);
@@ -359,7 +341,7 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
             kernel_version,
             kernel_len,
             kernel_sha256,
-            date: utc_now_iso8601(),
+            date: crate::utc_now_iso8601(),
         };
         let mut mf = File::create(&tmp_manifest)?;
         mf.write_all(manifest.to_json_pretty()?.as_bytes())?;

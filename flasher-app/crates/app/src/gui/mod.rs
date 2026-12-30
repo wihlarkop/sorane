@@ -7,9 +7,12 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use discfw_flasher_core::backup::{self, BackupManifest};
+use discfw_flasher_core::discovery::{self, DiscoveredDevice};
+use discfw_flasher_core::eta::{self, EtaTracker};
 use discfw_flasher_core::image::{self, Flavor, Image};
 use discfw_flasher_core::maskrom::{session, usb};
 use discfw_flasher_core::platform::udev;
+use discfw_flasher_core::profile::{self, Profile};
 use discfw_flasher_core::release::{self, Release};
 use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
@@ -57,13 +60,32 @@ fn spawn_scanner(wanted: Arc<AtomicBool>) -> mpsc::Receiver<Scan> {
 #[derive(Default)]
 struct Shared {
     events: VecDeque<Event>,
-    finished: Option<Result<String, (String, bool)>>,
+    finished: Option<Result<JobOutput, (String, bool)>>,
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
     fetched: Option<Result<(Release, Image), Error>>,
     udev: Option<Result<(), String>>,
     #[cfg(windows)]
     driver: Option<Result<(), String>>,
+    wifi_scan: Option<std::io::Result<Vec<DiscoveredDevice>>>,
+}
+
+#[derive(Clone)]
+struct PendingJobMeta {
+    action: Action,
+    action_label: String,
+    transport_label: String,
+    descriptor: String,
+    sha256: String,
+    backup_dir: Option<PathBuf>,
+    wifi_host: Option<String>,
+    wifi_label: Option<String>,
+}
+
+struct JobOutput {
+    summary: String,
+    descriptor: Option<String>,
+    sha256: Option<String>,
 }
 
 struct Flasher {
@@ -93,6 +115,8 @@ struct Flasher {
     driver: discfw_flasher_core::platform::winusb::DriverState,
     stage: String,
     progress: Option<(u64, u64)>,
+    eta: EtaTracker,
+    last_eta: Option<Duration>,
     log: VecDeque<String>,
     log_added: usize,
     log_model: Rc<VecModel<SharedString>>,
@@ -101,6 +125,14 @@ struct Flasher {
     fetching: Option<Reporter>,
     shared: Arc<Mutex<Shared>>,
     result: Option<Result<String, (String, bool)>>,
+    pending_job: Option<PendingJobMeta>,
+    profile: Profile,
+    profile_path: Option<PathBuf>,
+    profile_dirty: bool,
+    wifi_scanning: bool,
+    wifi_scan_status: String,
+    discovered_devices: Vec<DiscoveredDevice>,
+    discovered_dirty: bool,
     log_copied: bool,
     scans: mpsc::Receiver<Scan>,
     scan_wanted: Arc<AtomicBool>,
@@ -109,14 +141,28 @@ struct Flasher {
 
 impl Flasher {
     fn new(log_model: Rc<VecModel<SharedString>>) -> Self {
+        let profile_path = profile::default_path().ok();
+        let profile = profile_path
+            .as_deref()
+            .and_then(|p| Profile::load_from(p).ok())
+            .unwrap_or_default();
+        Self::new_with_profile(log_model, profile, profile_path)
+    }
+
+    fn new_with_profile(
+        log_model: Rc<VecModel<SharedString>>,
+        profile: Profile,
+        profile_path: Option<PathBuf>,
+    ) -> Self {
         let scan_wanted = Arc::new(AtomicBool::new(true));
+        let initial_host = profile.host.clone().unwrap_or_default();
         Flasher {
             screen: Screen::Home,
             action: Action::Install,
             source: Source::Latest,
             channel: Channel::Stable,
             update_transport: UpdateTransport::Usb,
-            wifi_host: String::new(),
+            wifi_host: initial_host,
             wifi_password: String::new(),
             latest: None,
             file: None,
@@ -137,6 +183,8 @@ impl Flasher {
             driver: discfw_flasher_core::platform::winusb::DriverState::Absent,
             stage: String::new(),
             progress: None,
+            eta: EtaTracker::new(),
+            last_eta: None,
             log: VecDeque::new(),
             log_added: 0,
             log_model,
@@ -145,10 +193,24 @@ impl Flasher {
             fetching: None,
             shared: Arc::default(),
             result: None,
+            pending_job: None,
+            profile,
+            profile_path,
+            profile_dirty: true,
+            wifi_scanning: false,
+            wifi_scan_status: String::new(),
+            discovered_devices: Vec::new(),
+            discovered_dirty: true,
             log_copied: false,
             scans: spawn_scanner(scan_wanted.clone()),
             scan_wanted,
             clipboard: None,
+        }
+    }
+
+    fn save_profile(&self) {
+        if let Some(path) = &self.profile_path {
+            let _ = self.profile.save_to(path);
         }
     }
 
@@ -169,15 +231,80 @@ impl Flasher {
                         self.push_log(format!("— {s}"));
                         self.stage = s;
                         self.progress = None;
+                        self.eta.reset();
+                        self.last_eta = None;
                     }
                     Event::Log(s) => self.push_log(s),
-                    Event::Progress { done, total } => self.progress = Some((done, total)),
+                    Event::Progress { done, total } => {
+                        self.progress = Some((done, total));
+                        self.last_eta = self.eta.update(done, total);
+                    }
                 }
             }
             if let Some(r) = sh.finished.take() {
-                self.result = Some(r);
+                let (ui_res, ok, desc_override, sha_override, summary_text) = match r {
+                    Ok(out) => (
+                        Ok(out.summary.clone()),
+                        true,
+                        out.descriptor,
+                        out.sha256,
+                        out.summary,
+                    ),
+                    Err((msg, written)) => (
+                        Err((msg.clone(), written)),
+                        false,
+                        None,
+                        None,
+                        msg,
+                    ),
+                };
+                if let Some(meta) = self.pending_job.take() {
+                    let descriptor = desc_override.unwrap_or(meta.descriptor);
+                    let sha = sha_override.unwrap_or(meta.sha256);
+                    if meta.action == Action::Backup {
+                        if let Some(dir) = meta.backup_dir {
+                            self.profile.record_backup(&dir, &descriptor, &sha, &summary_text, ok);
+                        }
+                    } else {
+                        self.profile.record_firmware_op(
+                            &meta.action_label,
+                            &meta.transport_label,
+                            &descriptor,
+                            &sha,
+                            &summary_text,
+                            ok,
+                            meta.wifi_host.as_deref(),
+                            meta.wifi_label.as_deref(),
+                        );
+                    }
+                    self.profile_dirty = true;
+                    self.save_profile();
+                }
+                self.result = Some(ui_res);
                 self.reporter = None;
                 self.screen = Screen::Done;
+                changed = true;
+            }
+            if let Some(res) = sh.wifi_scan.take() {
+                self.wifi_scanning = false;
+                self.discovered_dirty = true;
+                match res {
+                    Ok(devs) => {
+                        self.wifi_scan_status = if devs.is_empty() {
+                            "No Disc players answered mDNS; enter IP or .local manually.".into()
+                        } else {
+                            format!(
+                                "Found {} Disc player{} — click to fill:",
+                                devs.len(),
+                                if devs.len() == 1 { "" } else { "s" }
+                            )
+                        };
+                        self.discovered_devices = devs;
+                    }
+                    Err(e) => {
+                        self.wifi_scan_status = format!("Scan failed ({e}); enter IP or .local manually.");
+                    }
+                }
                 changed = true;
             }
             if let Some(img) = sh.opened.take() {
@@ -244,6 +371,11 @@ impl Flasher {
                 changed = true;
             }
         }
+        if self.screen == Screen::Run
+            && let Some((done, total)) = self.progress
+        {
+            self.last_eta = self.eta.update(done, total);
+        }
         changed || self.screen == Screen::Run
     }
 
@@ -267,6 +399,11 @@ impl Flasher {
         self.stock_zip = None;
         self.backup_dir = None;
         self.backup_manifest = None;
+        if action == Action::Update && self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
         self.go(Screen::Source);
     }
 
@@ -297,7 +434,36 @@ impl Flasher {
         if transport != self.update_transport {
             self.update_transport = transport;
             self.note = None;
+            if transport == UpdateTransport::Wifi && self.wifi_host.trim().is_empty()
+                && let Some(saved) = &self.profile.host
+            {
+                self.wifi_host = saved.clone();
+            }
         }
+    }
+
+    fn scan_wifi(&mut self) {
+        if self.wifi_scanning {
+            return;
+        }
+        self.wifi_scanning = true;
+        self.wifi_scan_status = "Scanning local network for Disc players…".into();
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = discovery::scan_disc_devices(None);
+            shared.lock().unwrap().wifi_scan = Some(res);
+        });
+    }
+
+    fn select_discovered_wifi(&mut self, index: usize) {
+        let Some(dev) = self.discovered_devices.get(index).cloned() else {
+            return;
+        };
+        let target = dev.connect_target();
+        self.wifi_host = target.clone();
+        self.profile.set_wifi_host(&target, Some(&dev.name));
+        self.profile_dirty = true;
+        self.save_profile();
     }
 
     fn image(&self) -> Option<&Image> {
@@ -478,6 +644,8 @@ impl Flasher {
         self.log_added = 0;
         self.stage = "Starting".into();
         self.progress = None;
+        self.eta.reset();
+        self.last_eta = None;
         self.result = None;
         self.log_copied = false;
         self.started = Instant::now();
@@ -485,6 +653,57 @@ impl Flasher {
         let image = self.image().cloned();
         let zip = if self.source == Source::File { self.stock_zip.clone() } else { None };
         let backup_dir = self.backup_dir.clone();
+        let (action_label, transport_label) = match action {
+            Action::Install => ("Install", "Mask-ROM"),
+            Action::Update if self.update_transport == UpdateTransport::Wifi => ("Update", "Wi-Fi"),
+            Action::Update => ("Update", "USB"),
+            Action::Restore => ("Restore stock", "Mask-ROM"),
+            Action::Backup => ("Backup", "Mask-ROM"),
+            Action::RestoreBackup => ("Restore backup", "Mask-ROM"),
+        };
+        let (meta_desc, meta_sha) = if let Some(img) = &image {
+            (img.describe(), img.sha256.clone())
+        } else if let Some(m) = &self.backup_manifest {
+            (m.describe(), m.sha256.clone())
+        } else if let Some(z) = &zip {
+            (
+                z.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "FiiO stock zip".into()),
+                String::new(),
+            )
+        } else if action == Action::Restore {
+            ("FiiO stock firmware".into(), String::new())
+        } else if let Some(d) = &backup_dir {
+            (d.display().to_string(), String::new())
+        } else {
+            (action_label.into(), String::new())
+        };
+        let (wifi_host_meta, wifi_label_meta) =
+            if action == Action::Update && self.update_transport == UpdateTransport::Wifi {
+                let host = self.wifi_host.trim().to_string();
+                let label = self
+                    .discovered_devices
+                    .iter()
+                    .find(|d| d.connect_target() == host || d.host == host)
+                    .map(|d| d.name.clone());
+                self.profile.set_wifi_host(&host, label.as_deref());
+                self.profile_dirty = true;
+                self.save_profile();
+                (Some(host), label)
+            } else {
+                (None, None)
+            };
+        self.pending_job = Some(PendingJobMeta {
+            action,
+            action_label: action_label.into(),
+            transport_label: transport_label.into(),
+            descriptor: meta_desc,
+            sha256: meta_sha,
+            backup_dir: backup_dir.clone(),
+            wifi_host: wifi_host_meta,
+            wifi_label: wifi_label_meta,
+        });
         let update_target = if action == Action::Update && self.update_transport == UpdateTransport::Wifi {
             let pw = std::mem::take(&mut self.wifi_password);
             UpdateTarget::Wifi {
@@ -498,7 +717,7 @@ impl Flasher {
         std::thread::spawn(move || {
             let r = run_job(action, image, zip, backup_dir, update_target, &rep);
             let done = match r {
-                Ok(s) => Ok(s),
+                Ok(out) => Ok(out),
                 Err(e) => {
                     let written = matches!(e, Error::Device { written: true, .. });
                     Err((e.to_string(), written))
@@ -582,14 +801,24 @@ impl Flasher {
         #[cfg(windows)]
         ui.set_driver_missing(self.driver == discfw_flasher_core::platform::winusb::DriverState::NoDriver);
         ui.set_stage(self.stage.as_str().into());
-        let elapsed = self.started.elapsed().as_secs();
-        let (frac, pct) = match self.progress {
-            Some((d, t)) if t > 0 => (d as f32 / t as f32, format!("{}%  ·  ", d * 100 / t)),
-            _ => (0.0, String::new()),
+        let frac = match self.progress {
+            Some((d, t)) if t > 0 => d as f32 / t as f32,
+            _ => 0.0,
         };
         ui.set_progress(frac);
         ui.set_fetch_text(format!("{}{}", self.stage, percent(self.progress).map(|p| format!("  {p}%")).unwrap_or_default()).into());
-        ui.set_progress_text(format!("{pct}{}:{:02} elapsed", elapsed / 60, elapsed % 60).into());
+        ui.set_progress_text(eta::format_progress_line(self.progress, self.started.elapsed(), self.last_eta).into());
+        ui.set_wifi_scanning(self.wifi_scanning);
+        ui.set_wifi_scan_status(self.wifi_scan_status.as_str().into());
+        if self.discovered_dirty {
+            self.discovered_dirty = false;
+            ui.set_discovered_devices(discovered_model(&self.discovered_devices));
+        }
+        if self.profile_dirty {
+            self.profile_dirty = false;
+            ui.set_profile_summary(profile_summary(&self.profile));
+            ui.set_history(history_model(&self.profile));
+        }
         ui.set_can_cancel(self.reporter.as_ref().is_some_and(|r| r.can_cancel()));
         match &self.result {
             Some(Ok(s)) => {
@@ -651,6 +880,95 @@ fn backup_info(m: Option<&BackupManifest>, dir: Option<&std::path::Path>) -> Ima
     }
 }
 
+fn format_short_ts(ts: &str) -> String {
+    let trimmed = ts.trim();
+    if trimmed.len() >= 16 && trimmed.as_bytes().get(10) == Some(&b'T') {
+        format!("{} {}", &trimmed[..10], &trimmed[11..16])
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn profile_summary(p: &Profile) -> ProfileSummary {
+    if p.is_empty() {
+        return ProfileSummary::default();
+    }
+    let host = p.host.clone().unwrap_or_default();
+    let device_title = p
+        .label
+        .clone()
+        .filter(|s| !s.is_empty())
+        .or_else(|| (!host.is_empty()).then(|| host.clone()))
+        .unwrap_or_else(|| "Saved Disc".into());
+    let last_update = p
+        .last_update
+        .as_ref()
+        .map(|u| {
+            let mut parts = vec![u.descriptor.clone()];
+            if !u.sha_prefix.is_empty() {
+                parts.push(format!("sha {}", u.sha_prefix));
+            }
+            if !u.timestamp.is_empty() {
+                parts.push(format_short_ts(&u.timestamp));
+            }
+            parts.join(" · ")
+        })
+        .unwrap_or_default();
+    let last_backup = p
+        .last_backup
+        .as_ref()
+        .map(|b| {
+            let mut parts = vec![b.dir.clone()];
+            if !b.sha_prefix.is_empty() {
+                parts.push(format!("sha {}", b.sha_prefix));
+            }
+            if !b.timestamp.is_empty() {
+                parts.push(format_short_ts(&b.timestamp));
+            }
+            parts.join(" · ")
+        })
+        .unwrap_or_default();
+    ProfileSummary {
+        has_profile: true,
+        device_title: device_title.into(),
+        host: host.into(),
+        last_update: last_update.into(),
+        last_backup: last_backup.into(),
+        history_count: p.history.len() as i32,
+    }
+}
+
+fn discovered_model(devs: &[DiscoveredDevice]) -> slint::ModelRc<DiscoveredWifiItem> {
+    let items: Vec<DiscoveredWifiItem> = devs
+        .iter()
+        .map(|d| DiscoveredWifiItem {
+            name: d.name.as_str().into(),
+            label: d.display_label().into(),
+            target: d.connect_target().into(),
+            version: d.version.as_deref().unwrap_or_default().into(),
+        })
+        .collect();
+    Rc::new(VecModel::from(items)).into()
+}
+
+fn history_model(p: &Profile) -> slint::ModelRc<HistoryItem> {
+    let items: Vec<HistoryItem> = p
+        .history
+        .iter()
+        .take(3)
+        .map(|h| HistoryItem {
+            timestamp: format_short_ts(&h.timestamp).into(),
+            action: h.action.as_str().into(),
+            transport: h.transport.as_str().into(),
+            image: h.image.as_str().into(),
+            sha_prefix: h.sha_prefix.as_str().into(),
+            result: h.result.as_str().into(),
+            ok: h.ok,
+        })
+        .collect();
+    Rc::new(VecModel::from(items)).into()
+}
+
 enum UpdateTarget {
     Usb,
     Wifi { host: String, password: Option<String> },
@@ -663,25 +981,38 @@ fn run_job(
     backup_dir: Option<PathBuf>,
     update_target: UpdateTarget,
     rep: &Reporter,
-) -> Result<String, Error> {
+) -> Result<JobOutput, Error> {
     match action {
         Action::Install => {
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
             let out = session::run(session::Job::Write { image: &img, skip_same: true }, rep)?;
-            Ok(format!("{}\n\n{AFTER_FULL_WRITE}", out.summary))
+            Ok(JobOutput {
+                summary: format!("{}\n\n{AFTER_FULL_WRITE}", out.summary),
+                descriptor: Some(img.describe()),
+                sha256: Some(img.sha256),
+            })
         }
         Action::Restore => {
-            let out = match zip {
+            let (out, desc, sha) = match zip {
                 Some(zip) => {
                     let img = image::open(&stock::image_from_zip(&zip, rep)?)?;
-                    session::run(session::Job::Write { image: &img, skip_same: true }, rep)?
+                    let desc = img.describe();
+                    let sha = img.sha256.clone();
+                    let out = session::run(session::Job::Write { image: &img, skip_same: true }, rep)?;
+                    (out, Some(desc), Some(sha))
                 }
-                None => session::run(session::Job::RestoreStock, rep)?,
+                None => (session::run(session::Job::RestoreStock, rep)?, None, None),
             };
-            Ok(format!("{}\n\n{AFTER_FULL_WRITE}", out.summary))
+            Ok(JobOutput {
+                summary: format!("{}\n\n{AFTER_FULL_WRITE}", out.summary),
+                descriptor: desc,
+                sha256: sha,
+            })
         }
         Action::Update => {
             let img = image.ok_or_else(|| Error::Image("no image".into()))?;
+            let desc = img.describe();
+            let sha = img.sha256.clone();
             let s = match update_target {
                 UpdateTarget::Usb => usb_update::update(&img, None, rep)?,
                 UpdateTarget::Wifi { host, mut password } => {
@@ -692,22 +1023,34 @@ fn run_job(
                     res?
                 }
             };
-            Ok(format!("{s}\n\nThe player now runs the new version and starts it from the NAND from now on."))
+            Ok(JobOutput {
+                summary: format!("{s}\n\nThe player now runs the new version and starts it from the NAND from now on."),
+                descriptor: Some(desc),
+                sha256: Some(sha),
+            })
         }
         Action::Backup => {
             let dir = backup_dir.ok_or_else(|| Error::Image("no backup folder".into()))?;
             let m = backup::backup(&dir, rep)?;
-            Ok(format!(
-                "Backup saved to {}\n{}\nsha256 {}\n\nNothing was written. {AFTER_FULL_WRITE}",
-                dir.display(),
-                m.describe(),
-                m.sha256
-            ))
+            Ok(JobOutput {
+                summary: format!(
+                    "Backup saved to {}\n{}\nsha256 {}\n\nNothing was written. {AFTER_FULL_WRITE}",
+                    dir.display(),
+                    m.describe(),
+                    m.sha256
+                ),
+                descriptor: Some(m.describe()),
+                sha256: Some(m.sha256),
+            })
         }
         Action::RestoreBackup => {
             let dir = backup_dir.ok_or_else(|| Error::Image("no backup folder".into()))?;
             let s = backup::restore(&dir, rep)?;
-            Ok(format!("{s}\n\n{AFTER_FULL_WRITE}"))
+            Ok(JobOutput {
+                summary: format!("{s}\n\n{AFTER_FULL_WRITE}"),
+                descriptor: None,
+                sha256: None,
+            })
         }
     }
 }
@@ -844,6 +1187,18 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             fl.sync(&ui);
         }
     });
+    ui.on_scan_wifi(handler(&ui, &app, Flasher::scan_wifi));
+    ui.on_select_discovered_wifi({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |idx| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            if idx >= 0 {
+                fl.select_discovered_wifi(idx as usize);
+            }
+            fl.sync(&ui);
+        }
+    });
     ui.on_download(handler(&ui, &app, Flasher::download_latest));
     ui.on_cancel_download(handler(&ui, &app, |fl| {
         if let Some(r) = &fl.fetching {
@@ -936,7 +1291,7 @@ mod tests {
     #[test]
     fn state_flow_and_wifi_validation() {
         let log_model = Rc::new(VecModel::default());
-        let mut fl = Flasher::new(log_model);
+        let mut fl = Flasher::new_with_profile(log_model, Profile::default(), None);
         assert_eq!(fl.screen, Screen::Home);
 
         fl.choose(Action::Update);
@@ -961,6 +1316,34 @@ mod tests {
         assert!(ready);
         assert_eq!(tone, Tone::Ok);
         assert!(msg.contains("snowsky-disk-1234.local"));
+    }
+
+    #[test]
+    fn prefill_and_discovered_device_selection() {
+        let mut p = Profile::default();
+        p.set_wifi_host("192.168.1.42", Some("Studio Disc"));
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, p, None);
+        assert_eq!(fl.wifi_host, "192.168.1.42");
+
+        // Manual edit must not be overwritten when switching transport.
+        fl.choose(Action::Update);
+        fl.wifi_host.clear();
+        fl.set_update_transport(UpdateTransport::Wifi);
+        assert_eq!(fl.wifi_host, "192.168.1.42");
+
+        fl.discovered_devices = vec![DiscoveredDevice {
+            name: "snowsky-disk-a4c2".into(),
+            host: "snowsky-disk-a4c2.local".into(),
+            ip: Some("192.168.1.88".into()),
+            port: 22,
+            version: Some("1.0.2".into()),
+            service: "_discfw._tcp".into(),
+        }];
+        fl.select_discovered_wifi(0);
+        assert_eq!(fl.wifi_host, "snowsky-disk-a4c2.local");
+        assert_eq!(fl.profile.host.as_deref(), Some("snowsky-disk-a4c2.local"));
+        assert_eq!(fl.profile.label.as_deref(), Some("snowsky-disk-a4c2"));
     }
 
     #[test]
@@ -1001,10 +1384,12 @@ mod tests {
             window.set_size(slint::PhysicalSize::new(w, h));
             ui.show().unwrap();
             slint::platform::update_timers_and_animations();
+            window.request_redraw();
             let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-            window.draw_if_needed(|renderer| {
+            let drawn = window.draw_if_needed(|renderer| {
                 renderer.render(&mut buf, w as usize);
             });
+            assert!(drawn, "screenshot {name} was not rendered");
             let path = out_dir.join(format!("{name}.ppm"));
             let mut f = std::fs::File::create(path).unwrap();
             writeln!(f, "P6\n{w} {h}\n255").unwrap();
@@ -1012,10 +1397,34 @@ mod tests {
             f.write_all(&bytes).unwrap();
         };
 
-        // 1. Home (default) & Home (wide)
+        // 1. Home (default), Home (wide), and Home (with saved Disc profile)
         ui.set_screen(Screen::Home);
         save("home", 680, 740);
         save("home_wide", 960, 740);
+
+        let mut sample_profile = Profile::default();
+        sample_profile.record_backup_at(
+            std::path::Path::new("C:/Backups/disc-2026-12-30"),
+            "mtd2 backup (1024 blocks)",
+            "a1b2c3d4e5f600001111222233334444",
+            "Backup saved",
+            true,
+            "2026-12-30T16:40:00Z".into(),
+        );
+        sample_profile.record_firmware_op_at(
+            "Update",
+            "Wi-Fi",
+            "discfw 1.0.2-sorane (182 blocks)",
+            "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "Updated 117 of 182 blocks (65 unchanged blocks skipped) and verified SHA-256.",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            Some("Snowsky Disc A4C2"),
+            "2026-12-30T17:15:00Z".into(),
+        );
+        ui.set_profile_summary(profile_summary(&sample_profile));
+        ui.set_history(history_model(&sample_profile));
+        save("home_with_profile", 680, 740);
 
         // 2. Source (Update - Latest with downloaded release)
         ui.set_screen(Screen::Source);
@@ -1041,17 +1450,38 @@ mod tests {
         });
         save("source_update_file", 680, 740);
 
-        // 4. Connect (Update - Wi-Fi)
+        // 4. Connect (Update - Wi-Fi with mDNS scan results)
         ui.set_screen(Screen::Connect);
         ui.set_action(Action::Update);
         ui.set_source(Source::Latest);
         ui.set_update_transport(UpdateTransport::Wifi);
         ui.set_wifi_host("snowsky-disk-a4c2.local".into());
         ui.set_wifi_password("••••••••".into());
+        ui.set_wifi_scanning(false);
+        ui.set_wifi_scan_status("Found 2 Disc players — click to fill:".into());
+        ui.set_discovered_devices(discovered_model(&[
+            DiscoveredDevice {
+                name: "snowsky-disk-a4c2".into(),
+                host: "snowsky-disk-a4c2.local".into(),
+                ip: Some("192.168.1.42".into()),
+                port: 22,
+                version: Some("1.0.2".into()),
+                service: "_discfw._tcp".into(),
+            },
+            DiscoveredDevice {
+                name: "snowsky-disk-7b19".into(),
+                host: "snowsky-disk-7b19.local".into(),
+                ip: Some("192.168.1.91".into()),
+                port: 22,
+                version: Some("1.0.1".into()),
+                service: "_ssh._tcp".into(),
+            },
+        ]));
         ui.set_status("Ready to connect to snowsky-disk-a4c2.local.".into());
         ui.set_status_tone(Tone::Ok);
         ui.set_ready(true);
         save("connect_wifi", 680, 740);
+        save("connect_wifi_scan", 680, 740);
 
         // 5. Connect (Install - Mask-ROM)
         ui.set_action(Action::Install);
@@ -1060,12 +1490,12 @@ mod tests {
         ui.set_ready(false);
         save("connect_maskrom", 680, 740);
 
-        // 6. Run (Update in progress)
+        // 6. Run (Update in progress with live ETA)
         ui.set_screen(Screen::Run);
         ui.set_action(Action::Update);
         ui.set_stage("Writing changed NAND blocks".into());
         ui.set_progress(0.64);
-        ui.set_progress_text("64%  ·  0:42 elapsed".into());
+        ui.set_progress_text("64%  ·  0:42 elapsed  ·  ~0:24 left".into());
         ui.set_can_cancel(false);
         ui.set_log_expanded(true);
         let log = Rc::new(VecModel::from(vec![
@@ -1080,8 +1510,9 @@ mod tests {
         ]));
         ui.set_log(log.clone().into());
         save("run", 680, 740);
+        save("run_with_eta", 680, 740);
 
-        // 7. Done (Success)
+        // 7. Done (Success with recent history)
         ui.set_screen(Screen::Done);
         ui.set_done_ok(true);
         ui.set_result(
@@ -1092,6 +1523,7 @@ mod tests {
             .into(),
         );
         save("done", 680, 740);
+        save("done_history", 680, 740);
 
         // 8. Done (Failed)
         ui.set_action(Action::Install);
