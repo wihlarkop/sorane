@@ -244,7 +244,10 @@ static void save(const struct lyr_query *q, const char *text)
 	close(dir);
 	dir = -1;
 
+	errno = 0;
 	remounted = card_writable();
+	if (!remounted && errno)
+		return;
 	dir = open(dirpath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (dir < 0)
 		goto done;
