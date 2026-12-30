@@ -14,7 +14,7 @@
 struct sky {
 	lv_obj_t *root, *orb, *progress, *stars[5], *clouds[2], *hills[2];
 	lv_timer_t *timer;
-	bool player;
+	bool player, scenery, night_dark;
 	unsigned elapsed, total;
 	unsigned cover_rgb;
 	int phase;
@@ -208,21 +208,24 @@ static void sky_update(struct sky *s)
 	int valid = tm && tm->tm_year + 1900 >= 2024;
 	int hour = valid ? tm->tm_hour : 12;
 	int phase = hour < 6 ? 3 : hour < 9 ? 0 : hour < 18 ? 1 : hour < 21 ? 2 : 3;
-	int dark = ui_theme_is_dark() || (s->player && phase == 3) ? 1 : 0;
+	int dark = ui_theme_is_dark() || (s->night_dark && phase == 3) ? 1 : 0;
 	if (phase != s->phase) {
+		const lv_image_dsc_t *grad = opensky_grad_image(sky_top[dark][phase], sky_bottom[dark][phase]);
 		s->phase = phase;
 		lv_obj_set_style_bg_color(s->root, ui_color_sky(sky_top[dark][phase]), 0);
-		lv_obj_set_style_bg_grad_color(s->root, ui_color_sky(sky_bottom[dark][phase]), 0);
+		lv_obj_set_style_bg_image_src(s->root, grad, 0);
+		lv_obj_set_style_bg_image_opa(s->root, grad ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 		for (int i = 0; i < 5; i++) lv_obj_set_hidden(s->stars[i], phase != 3);
-		if (s->player) {
+		if (s->scenery) {
 			lv_opa_t cloud_opa = dark ? 64 : (phase == 2 ? 76 : 96);
 			for (int i = 0; i < 2; i++) {
 				lv_obj_set_hidden(s->clouds[i], phase == 3);
 				lv_obj_set_style_image_opa(s->clouds[i], cloud_opa, 0);
 			}
 			sky_hills(s, dark, phase);
-			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
 		}
+		if (s->player)
+			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
 	}
 	if (!s->player) sky_orb(s, hour, valid ? tm->tm_min : 0);
@@ -246,7 +249,7 @@ static void sky_delete(lv_event_t *event)
 	free(s);
 }
 
-static struct sky *sky_create(lv_obj_t *screen, bool player)
+static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool night_dark)
 {
 	static const int stars[5][2] = { { 60, 92 }, { 82, 55 }, { 272, 60 }, { 290, 85 }, { 58, 260 } };
 	struct sky *s;
@@ -254,6 +257,8 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 	if (!screen || !(s = calloc(1, sizeof(*s))))
 		return NULL;
 	s->player = player;
+	s->scenery = scenery;
+	s->night_dark = night_dark;
 	if (player) {
 		s->next = player_skies;
 		player_skies = s;
@@ -267,9 +272,9 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 	lv_obj_set_pos(s->root, 0, 0);
 	lv_obj_set_size(s->root, 360, 360);
 	lv_obj_set_style_bg_opa(s->root, LV_OPA_COVER, 0);
-	lv_obj_set_style_bg_grad_dir(s->root, LV_GRAD_DIR_VER, 0);
+	lv_obj_set_style_bg_grad_dir(s->root, LV_GRAD_DIR_NONE, 0);
 	lv_obj_move_to_index(s->root, 0);
-	if (player) {
+	if (scenery) {
 		s->hills[0] = sky_shape(s->root, -110, 255, 440, 0xFFFFFF);
 		s->hills[1] = sky_shape(s->root, -10, 290, 440, 0xFFFFFF);
 		for (int c = 0; c < 2; c++) {
@@ -314,19 +319,30 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 
 void opensky_sky_create(lv_obj_t *screen)
 {
-	(void)sky_create(screen, false);
+	(void)sky_create(screen, false, false, false);
 }
 
 void opensky_sky_create_no_orb(lv_obj_t *screen)
 {
-	struct sky *s = sky_create(screen, false);
+	struct sky *s = sky_create(screen, false, false, false);
 	if (s)
 		lv_obj_set_hidden(s->orb, true);
 }
 
+struct sky *opensky_sky_lock_create(lv_obj_t *screen)
+{
+	return sky_create(screen, false, true, true);
+}
+
 struct sky *opensky_sky_player_create(lv_obj_t *screen)
 {
-	return sky_create(screen, true);
+	return sky_create(screen, true, true, true);
+}
+
+void opensky_sky_refresh(struct sky *s)
+{
+	if (s)
+		sky_update(s);
 }
 
 void opensky_sky_player_progress(struct sky *s, unsigned elapsed, unsigned total)

@@ -301,13 +301,14 @@ void ui_apply_bg(lv_obj_t *obj)
 	t = discui_opensky_tokens();
 	lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
 	if (t->bg_grad_top != t->bg) {
+		const lv_image_dsc_t *grad = opensky_grad_image(t->bg_grad_top, t->bg);
+
 		lv_obj_set_style_bg_color(obj, lv_color_hex(t->bg_grad_top), 0);
-		lv_obj_set_style_bg_grad_color(obj, lv_color_hex(t->bg), 0);
-		lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
-		lv_obj_set_style_bg_main_stop(obj, 0, 0);
-		lv_obj_set_style_bg_grad_stop(obj, 255, 0);
-		lv_obj_set_style_bg_grad_opa(obj, LV_OPA_COVER, 0);
+		lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_NONE, 0);
+		lv_obj_set_style_bg_image_src(obj, grad, 0);
+		lv_obj_set_style_bg_image_opa(obj, grad ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 	} else {
+		lv_obj_set_style_bg_image_src(obj, NULL, 0);
 		lv_obj_set_style_bg_color(obj, lv_color_hex(t->bg), 0);
 		lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_NONE, 0);
 	}

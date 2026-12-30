@@ -85,6 +85,8 @@ static void layout(const lv_image_dsc_t *c)
 
 int lock_cover_px(int *y)
 {
+	if (ui_theme_is_opensky())
+		return opensky_lock_cover_px(y);
 	*y = cover_y;
 	return lock && shown(lock) && shown(cover_box) ? cover_s : 0;
 }
@@ -145,6 +147,10 @@ void lock_update(void)
 {
 	bool show = app.sys.locked && app.sys.screen_on && app.sys.connected;
 
+	if (ui_theme_is_opensky()) {
+		opensky_lock_update();
+		return;
+	}
 	if (!lock)
 		return;
 	lv_obj_set_hidden(lock, !show);
@@ -176,6 +182,10 @@ static void touch(lv_event_t *e)
 
 void lock_init(void)
 {
+	if (ui_theme_is_opensky()) {
+		opensky_lock_init();
+		return;
+	}
 	lock = lv_obj_create(lv_layer_top());
 	lv_obj_remove_style_all(lock);
 	lv_obj_set_size(lock, SCR_W, SCR_H);
