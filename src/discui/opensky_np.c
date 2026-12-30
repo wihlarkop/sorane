@@ -34,6 +34,20 @@ static struct sky_np *orb_capture;
 
 static void wing_update(struct sky_np *n);
 
+static void cancel_tap(struct sky_np *n)
+{
+	if (n->tap_timer) {
+		lv_timer_delete(n->tap_timer);
+		n->tap_timer = NULL;
+	}
+}
+
+static bool np_interactive(struct sky_np *n)
+{
+	return nav_top() == &scr_np && lv_screen_active() == n->scr && !ui_modal_active() &&
+	       !shade_is_open() && !app.sys.locked && app.sys.screen_on;
+}
+
 static void update_pill(struct sky_np *n)
 {
 	unsigned total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
@@ -68,6 +82,7 @@ bool opensky_np_orb_begin(int x, int y)
 	    !opensky_sky_player_orb_hit(n->sky, x, y))
 		return false;
 	orb_capture = n;
+	cancel_tap(n);
 	n->scrubbing = true;
 	n->orb_moved = false;
 	n->orb_song_id = app.mpd.song_id;
@@ -116,6 +131,9 @@ static void tap_play(lv_timer_t *timer)
 {
 	struct sky_np *n = lv_timer_get_user_data(timer);
 	n->tap_timer = NULL;
+	if (!np_interactive(n) || n->scrubbing || n->held || n->moved ||
+	    lv_obj_has_state(n->cover, LV_STATE_PRESSED))
+		return;
 	mpdc_toggle();
 }
 
@@ -173,19 +191,27 @@ static void cover_event(lv_event_t *e)
 					lv_timer_set_repeat_count(n->heart_timer, 1);
 				}
 			}
-		} else {
+		} else if (np_interactive(n)) {
 			n->tap_timer = lv_timer_create(tap_play, 300, n);
 			lv_timer_set_repeat_count(n->tap_timer, 1);
 		}
 		return;
 	}
+	if (code == LV_EVENT_PRESSING && !n->scrubbing) {
+		if (abs(p.x - n->press_x) > 12 || abs(p.y - n->press_y) > 12)
+			cancel_tap(n);
+	}
+	if (code == LV_EVENT_PRESS_LOST)
+		cancel_tap(n);
 	if (code == LV_EVENT_RELEASED && !n->held) {
 		int dx = p.x - n->press_x, dy = p.y - n->press_y;
 		if (abs(dx) > 35 && abs(dx) > abs(dy)) {
 			n->moved = true;
+			cancel_tap(n);
 			if (dx < 0) mpdc_next(); else mpdc_prev();
 		} else if (dy < -35 && -dy > abs(dx)) {
 			n->moved = true;
+			cancel_tap(n);
 			if (lyrics_current() || lyrics_pending()) coverview_open(1); else opensky_np_info();
 		}
 	}
@@ -195,6 +221,7 @@ static void cover_event(lv_event_t *e)
 	angle = atan2f(p.y - (area.y1 + area.y2) / 2.0f, p.x - (area.x1 + area.x2) / 2.0f);
 	if (code == LV_EVENT_LONG_PRESSED && app.mpd.state != PS_STOP && app.mpd.state != PS_UNKNOWN) {
 		n->held = true;
+		cancel_tap(n);
 		n->scrubbing = true;
 		n->last_angle = angle;
 		n->turn = 0;
@@ -222,6 +249,8 @@ static void cover_event(lv_event_t *e)
 
 static void control(lv_event_t *e)
 {
+	struct sky_np *n = lv_obj_get_user_data(lv_obj_get_parent(lv_event_get_target_obj(e)));
+	if (n) cancel_tap(n);
 	switch ((int)(intptr_t)lv_event_get_user_data(e)) {
 	case 0: mpdc_prev(); break;
 	case 1: mpdc_toggle(); break;
@@ -284,8 +313,21 @@ static lv_obj_t *wing_heart(lv_obj_t *parent, bool filled)
 static void wing_favorite(lv_event_t *e)
 {
 	struct sky_np *n = lv_event_get_user_data(e);
+	cancel_tap(n);
 	if (app.mpd.cur.uri[0]) favs_toggle(app.mpd.cur.uri);
 	wing_update(n);
+}
+
+static void wing_queue(lv_event_t *e)
+{
+	cancel_tap(lv_event_get_user_data(e));
+	opensky_np_queue(e);
+}
+
+static void wing_menu(lv_event_t *e)
+{
+	cancel_tap(lv_event_get_user_data(e));
+	opensky_np_menu(e);
 }
 
 static const char *const wing_orders[5] = { "seq", "random", "noloop", "single", "once" };
@@ -365,6 +407,7 @@ static void wing_order(lv_event_t *e)
 {
 	struct sky_np *n = lv_event_get_user_data(e);
 	int i;
+	cancel_tap(n);
 	for (i = 0; i < 5; i++) if (!strcmp(wing_orders[i], mpdc_order())) break;
 	mpdc_set_order(wing_orders[(i + 1) % 5]);
 	wing_update(n);
@@ -412,7 +455,7 @@ static void wings_create(struct sky_np *n)
 		lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, LV_PART_KNOB);
 		lv_obj_set_clickable(arc, false);
 	}
-	b = wing_button(n->scr, 52, 133, opensky_np_queue, NULL);
+	b = wing_button(n->scr, 52, 133, wing_queue, n);
 
 	{
 		static const int widths[] = { 1, 2, 3, 4, 3, 2, 1 };
@@ -424,7 +467,7 @@ static void wings_create(struct sky_np *n)
 	b = wing_button(n->scr, 52, 227, wing_favorite, n);
 	n->fav_off = wing_heart(b, false);
 	n->fav_on = wing_heart(b, true);
-	b = wing_button(n->scr, 308, 133, opensky_np_menu, NULL);
+	b = wing_button(n->scr, 308, 133, wing_menu, n);
 	for (int y = -1; y <= 1; y += 2)
 		for (int x = -1; x <= 1; x += 2)
 			wing_piece(b, x * 6, y * 6, 8, 8, 2);
@@ -439,6 +482,9 @@ static void update(uint32_t evs, void *ctx)
 	struct sky_np *n = ctx;
 	const lv_image_dsc_t *cover = cover_current();
 	uint32_t text_color = lv_color_to_u32(ui_color_sky_text());
+
+	if (!np_interactive(n))
+		cancel_tap(n);
 
 	if (n->sky_text != text_color) {
 		bool dark = ui_sky_is_dark();
