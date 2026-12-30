@@ -115,8 +115,20 @@ bt_start() {
 bt_stop() {
 	for p in bluealsa-loop; do [ -s /run/$p.pid ] && kill "$(cat /run/$p.pid)" 2>/dev/null; rm -f /run/$p.pid; done
 	killall bluealsa 2>/dev/null
-	[ -s /run/patchram.pid ] && kill "$(cat /run/patchram.pid)" 2>/dev/null
+	if [ -s /run/patchram.pid ]; then
+		pid=$(cat /run/patchram.pid)
+		if kill "$pid" 2>/dev/null; then
+			for i in $(seq 1 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+			if kill -0 "$pid" 2>/dev/null; then
+				kill -9 "$pid" 2>/dev/null
+				for i in $(seq 1 5); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+			fi
+		fi
+	fi
 	rm -f /run/patchram.pid
+	if [ "$KERNEL" != mainline ]; then
+		for i in $(seq 1 25); do [ -e /sys/class/bluetooth/hci0 ] || break; sleep 0.2; done
+	fi
 	rfkill block bluetooth
 }
 
