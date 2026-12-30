@@ -97,7 +97,9 @@ static void fade_lines(struct sky_lyr *v)
 		}
 		cy = (a.y1 + a.y2) / 2;
 		d = abs(cy - SCR_R);
-		if ((int)i == v->cur && v->synced) {
+		if (!v->synced) {
+			opa = d <= 88 ? LV_OPA_COVER : d >= 114 ? LV_OPA_TRANSP : (lv_opa_t)((114 - d) * 255 / 26);
+		} else if ((int)i == v->cur) {
 			opa = d <= 70 ? LV_OPA_COVER : d >= 112 ? LV_OPA_TRANSP : (lv_opa_t)((112 - d) * 255 / 42);
 		} else {
 			opa = d <= 28 ? 185 : d >= 110 ? LV_OPA_TRANSP : (lv_opa_t)(185 - (d - 28) * 185 / 82);
@@ -250,7 +252,8 @@ static void list_scroll(lv_event_t *e)
 
 	if (lv_indev_active()) {
 		v->scroll_at = now();
-		v->hold_until = now() + HOLD_MS;
+		if (v->synced)
+			v->hold_until = now() + HOLD_MS;
 	}
 	fade_lines(v);
 }
@@ -258,11 +261,13 @@ static void list_scroll(lv_event_t *e)
 static void rebuild(struct sky_lyr *v)
 {
 	const struct lyr_found *f = lyrics_current();
+	const lv_font_t *base_font;
 	int miss = 0, letters = 0;
 
 	v->lyr = f;
 	v->cur = -1;
 	v->synced = f && f->l.synced;
+	base_font = v->synced ? app.font.s : app.font.m;
 	lv_obj_clean(v->list);
 	lv_obj_scroll_to_y(v->list, 0, LV_ANIM_OFF);
 	if (!f) {
@@ -271,8 +276,8 @@ static void rebuild(struct sky_lyr *v)
 		return;
 	}
 	show_note(v, NULL);
-	lv_obj_set_style_pad_top(v->list, v->synced ? LIST_H / 2 - 22 : 16, 0);
-	lv_obj_set_style_pad_bottom(v->list, v->synced ? LIST_H / 2 - 22 : 24, 0);
+	lv_obj_set_style_pad_top(v->list, v->synced ? LIST_H / 2 - 22 : 32, 0);
+	lv_obj_set_style_pad_bottom(v->list, v->synced ? LIST_H / 2 - 22 : 32, 0);
 	for (int i = 0; i < f->l.n; i++) {
 		const char *t = f->l.v[i].text;
 		lv_obj_t *row = lv_obj_create(v->list);
@@ -280,10 +285,15 @@ static void rebuild(struct sky_lyr *v)
 
 		lv_obj_remove_style_all(row);
 		lv_obj_set_width(row, LIST_W);
-		lv_obj_set_height(row, LV_SIZE_CONTENT);
-		lv_obj_set_style_min_height(row, 44, 0);
-		lv_obj_set_style_pad_ver(row, 6, 0);
-		lv_obj_set_style_pad_hor(row, 4, 0);
+		lv_obj_set_height(row, !v->synced && !t[0] ? 10 : LV_SIZE_CONTENT);
+		if (v->synced) {
+			lv_obj_set_style_min_height(row, 44, 0);
+			lv_obj_set_style_pad_ver(row, 6, 0);
+			lv_obj_set_style_pad_hor(row, 4, 0);
+		} else {
+			lv_obj_set_style_pad_ver(row, t[0] ? 2 : 0, 0);
+			lv_obj_set_style_pad_hor(row, 4, 0);
+		}
 		lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
 		lv_obj_set_clickable(row, v->synced);
 		lv_obj_set_user_data(row, (void *)(intptr_t)i);
@@ -292,12 +302,12 @@ static void rebuild(struct sky_lyr *v)
 		lv_obj_set_width(lbl, LINE_W);
 		lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_WRAP);
 		lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
-		lv_obj_set_style_text_font(lbl, app.font.s, 0);
+		lv_obj_set_style_text_font(lbl, base_font, 0);
 		lv_obj_set_style_text_color(lbl, ui_color_sky_frame(), 0);
 		lv_label_set_text(lbl, v->synced && !t[0] ? "♪" : t);
 		lv_obj_center(lbl);
 		lv_obj_set_clickable(lbl, false);
-		miss += missing_glyphs(t, app.font.s, &letters);
+		miss += missing_glyphs(t, base_font, &letters);
 	}
 	lv_obj_set_hidden(v->list, letters && miss * 2 > letters);
 	if (letters && miss * 2 > letters)
