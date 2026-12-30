@@ -63,6 +63,10 @@ static void pop(void)
 
 bool nav_back(void)
 {
+	if (opensky_splash_active()) {
+		opensky_splash_skip();
+		return true;
+	}
 	if (ui_modal_close())
 		return true;
 	if (shade_is_open()) {
@@ -268,4 +272,5 @@ void nav_start(void)
 		nav_push(target, NULL);
 	}
 	status_update(0, NULL);
+	opensky_splash_boot(reopen[0] != 0);
 }
