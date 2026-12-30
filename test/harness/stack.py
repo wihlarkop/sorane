@@ -28,6 +28,7 @@ DEFAULT_SETTINGS = {
     "ui.cover_mode": "static",
     "lock.unsynced": "hide",
     "lib.scan": "manual",
+    "lyrics.online": "0",
     "ui.marquee": "all",
 }
 
