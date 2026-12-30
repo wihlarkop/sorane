@@ -47,44 +47,49 @@ static void finish(void)
 		listen_counted(track_uri, track_artist, track_album, track_title, duration, seconds);
 	if (enabled && seconds >= 5 && localtime_r(&started, &tm) && tm.tm_year + 1900 >= 2024 &&
 	    localtime_r(&now, &current) && current.tm_year + 1900 >= 2024 && library_mounted()) {
+		errno = 0;
 		bool remounted = disc_card_writable();
 		int err = 0;
 
-		dir = g_build_filename(disc_music_root(), ".discfw", "listening", NULL);
-		if (g_mkdir_with_parents(dir, 0755) != 0) {
-			err = errno;
-			logmsg(LOG_WARNING, "listen: mkdir %s: %s", dir, strerror(err));
+		if (!remounted && errno) {
+			logmsg(LOG_WARNING, "listen: remount rw: %s", strerror(errno));
 		} else {
-			char month[16];
-
-			strftime(month, sizeof(month), "%Y-%m.tsv", &tm);
-			path = g_build_filename(dir, month, NULL);
-			if ((f = fopen(path, "a"))) {
-				if (fprintf(f, "%lld\t%u\t%d\t%s\t%s\t%s\t%s\n", (long long)started, seconds, counted,
-					    track_uri, track_artist, track_album, track_title) < 0)
-					err = errno;
-				if (fflush(f) && !err)
-					err = errno;
-				if (fsync(fileno(f)) && !err)
-					err = errno;
-				if (fclose(f) && !err)
-					err = errno;
-				if (err) {
-					logmsg(LOG_WARNING, "listen: write %s: %s", path, strerror(err));
-				} else {
-					int dfd = open(dir, O_RDONLY | O_DIRECTORY);
-					if (dfd >= 0) {
-						(void)fsync(dfd);
-						close(dfd);
-					}
-				}
-			} else {
+			dir = g_build_filename(disc_music_root(), ".discfw", "listening", NULL);
+			if (g_mkdir_with_parents(dir, 0755) != 0) {
 				err = errno;
-				logmsg(LOG_WARNING, "listen: open %s: %s", path, strerror(err));
+				logmsg(LOG_WARNING, "listen: mkdir %s: %s", dir, strerror(err));
+			} else {
+				char month[16];
+
+				strftime(month, sizeof(month), "%Y-%m.tsv", &tm);
+				path = g_build_filename(dir, month, NULL);
+				if ((f = fopen(path, "a"))) {
+					if (fprintf(f, "%lld\t%u\t%d\t%s\t%s\t%s\t%s\n", (long long)started, seconds, counted,
+						    track_uri, track_artist, track_album, track_title) < 0)
+						err = errno;
+					if (fflush(f) && !err)
+						err = errno;
+					if (fsync(fileno(f)) && !err)
+						err = errno;
+					if (fclose(f) && !err)
+						err = errno;
+					if (err) {
+						logmsg(LOG_WARNING, "listen: write %s: %s", path, strerror(err));
+					} else {
+						int dfd = open(dir, O_RDONLY | O_DIRECTORY);
+						if (dfd >= 0) {
+							(void)fsync(dfd);
+							close(dfd);
+						}
+					}
+				} else {
+					err = errno;
+					logmsg(LOG_WARNING, "listen: open %s: %s", path, strerror(err));
+				}
+				g_free(path);
 			}
-			g_free(path);
+			g_free(dir);
 		}
-		g_free(dir);
 		disc_card_restore(remounted);
 	}
 	g_clear_pointer(&track_uri, g_free);

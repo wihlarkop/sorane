@@ -45,7 +45,9 @@ static void export_run(bool replace)
 	if (eq_store_load(selected, &p) || (n = eq_format(&p, text, sizeof(text))) < 0) {
 		ui_toast("Cannot read the preset"); return;
 	}
+	errno = 0;
 	remounted = card_writable();
+	if (!remounted && errno) { err = errno; goto done; }
 	dir = eqdir(true);
 	if (dir < 0) { err = errno; goto done; }
 	for (int i = 0; i < 100; i++) {

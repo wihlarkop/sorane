@@ -41,5 +41,7 @@ const char *card_write_error(int err)
 		return "SD card is full";
 	if (err == EROFS || err == EACCES || err == EPERM)
 		return "SD card is read-only";
+	if (err == EBUSY || err == EAGAIN)
+		return "SD card is busy; try again";
 	return "Could not write to the SD card";
 }

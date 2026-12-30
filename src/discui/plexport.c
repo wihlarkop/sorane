@@ -171,12 +171,17 @@ static void run(bool overwrite)
 		return;
 	}
 	ui_busy("Exporting…");
+	errno = 0;
 	remounted = card_writable();
-	playlist_dir(dir, sizeof(dir));
-	if (mkdir(dir, 0755) && errno != EEXIST)
+	if (!remounted && errno)
 		error = card_write_error(errno);
-	else if (lstat(dir, &st) || !S_ISDIR(st.st_mode))
-		error = "Playlists on the card is not a folder";
+	else {
+		playlist_dir(dir, sizeof(dir));
+		if (mkdir(dir, 0755) && errno != EEXIST)
+			error = card_write_error(errno);
+		else if (lstat(dir, &st) || !S_ISDIR(st.st_mode))
+			error = "Playlists on the card is not a folder";
+	}
 	for (int i = 0; !error && i < job.n; i++) {
 		int rc;
 
