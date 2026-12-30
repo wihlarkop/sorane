@@ -2,7 +2,7 @@ import pytest
 
 from harness.ui import PLAY
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.stack(settings={"ui.theme": "discfw-dark"})]
 
 TILES = {"Playing": "nowplaying", "Folders": "folders", "Playlists": "playlists", "Library": "library",
          "Queue": "queue", "Settings": "settings"}

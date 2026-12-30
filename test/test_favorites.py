@@ -75,6 +75,7 @@ def confirm(ui, label):
     ui.tapt(label)
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_heart_toggles_and_survives_restart(stack, ui, mpd):
     now_playing(ui, mpd)
     h = heart(ui)
@@ -93,6 +94,7 @@ def test_heart_toggles_and_survives_restart(stack, ui, mpd):
     assert heart(stack.ui).text == "♥"
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_menu_adds_and_removes_favorite(ui, mpd):
     now_playing(ui, mpd)
     for label, mark in (("Add to favorites", "♥"), ("Remove from favorites", "♡")):

@@ -341,7 +341,8 @@ def test_cue_album_shows_its_tracks(stack, ui, mpd):
 FOLDER, SONG, PLAYLIST = "62a0ea", "9a9a9a", "f5c04a"
 
 
-@pytest.mark.stack(copy_music=True, files={"music/Folders/A/B/C/list.m3u": "deep.flac\n",
+@pytest.mark.stack(copy_music=True, settings={"ui.theme": "discfw-dark"},
+                   files={"music/Folders/A/B/C/list.m3u": "deep.flac\n",
                                            "music/Folders/A/B/C/Scans/back.txt": "scan\n",
                                            "data/mpd/playlists/Mix.m3u": "Long/Long Song.flac\n"})
 def test_icon_colors_tell_folders_songs_and_playlists_apart(stack, ui):

@@ -93,7 +93,7 @@ def test_short_swipe_keeps_lock(stack, ui, dsys):
     assert dsys.state()["locked"] == "1"
 
 
-@pytest.mark.stack(settings={"lock.enabled": "1"})
+@pytest.mark.stack(settings={"lock.enabled": "1", "ui.theme": "discfw-dark"})
 def test_taps_while_locked_do_not_reach_the_screen(stack, ui, dsys):
     tile = ui.find("Settings")
     assert tile
@@ -119,6 +119,7 @@ def test_lock_closes_open_modal(stack, ui, dsys):
     assert stack.watch.since(0, "shutdown") == []
 
 
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
 def test_no_lock_when_disabled(stack, ui, dsys):
     assert sleep_screen(stack, ui, dsys)["locked"] == "0"
     st = wake(ui)
