@@ -210,11 +210,11 @@ pub(crate) fn run_plan(
     if status[S_STATE] == ST_FAILED {
         return Err(Error::Device { msg: failure_text(&status, kernels), written: status[S_ERASED] != 0 });
     }
-    Ok(words(&rom.read(WR_STATUS, if plan.command == CMD_PROBE { WR_STATUS_LEN as usize } else { 512 })?))
+    Ok(words(&rom.read(WR_STATUS, if plan.command == CMD_PROBE { WR_STATUS_LEN as usize } else { 1024 })?))
 }
 
 pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
-    let write = |flags, pairs| Plan { command: CMD_WRITE, flags, blocks_per_step: BLOCKS_PER_STEP, mib_per_step: MIB_PER_STEP, pairs, start_block: 0, expected_nand_id: 0, expected_good_blocks: 0 };
+    let write = |flags, pairs| Plan { command: CMD_WRITE, flags, blocks_per_step: BLOCKS_PER_STEP, mib_per_step: MIB_PER_STEP, pairs, start_block: 0, expected_nand_id: 0, expected_good_blocks: 0, expected_bad_sha: [0u8; 32] };
     let (plan, kernels, image_data, mut described) = match &job {
         Job::Write { image, skip_same } => {
             let data = image.load_blocks()?;
@@ -231,7 +231,7 @@ pub fn run(job: Job, rep: &Reporter) -> Result<Outcome> {
             let pairs = kernels.iter().map(|v| Pair { kernel: &v.kernel, nblocks: v.rootfs_blocks(), image_sha: unhex(v.rootfs_blocks_sha256) }).collect();
             (write(FLAG_SKIP_SAME, pairs), kernels, None, None)
         }
-        Job::Probe => (Plan { command: CMD_PROBE, flags: 0, blocks_per_step: 1, mib_per_step: MIB_PER_STEP, pairs: Vec::new(), start_block: 0, expected_nand_id: 0, expected_good_blocks: 0 }, Vec::new(), None, None),
+        Job::Probe => (Plan { command: CMD_PROBE, flags: 0, blocks_per_step: 1, mib_per_step: MIB_PER_STEP, pairs: Vec::new(), start_block: 0, expected_nand_id: 0, expected_good_blocks: 0, expected_bad_sha: [0u8; 32] }, Vec::new(), None, None),
     };
     let (_lock, _awake, mut rom) = open_and_boot(rep)?;
     let full = run_plan(&mut rom, &plan, &kernels, image_data.as_deref(), None, Some(&mut described), |_| Ok(()), rep)?;

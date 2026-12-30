@@ -26,7 +26,8 @@ struct plan {
     u32 start_block;
     u32 expected_nand_id;
     u32 expected_good_blocks;
-    u8 reserved[76];
+    u8 expected_bad_sha[32];
+    u8 reserved[44];
     u8 self_sha[32];
 };
 

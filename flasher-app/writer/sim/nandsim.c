@@ -548,8 +548,18 @@ static u32 run_read(u8 *dst, u32 max_blocks)
 static void backup_restore_tests(void)
 {
     u32 ngood = MTD2_BLOCKS - 3, split = 512, rem = ngood - split, pb, lb, st;
+    u32 bad_list[3] = {MTD2_FIRST + 5, MTD2_FIRST + 17, MTD2_FIRST + 900};
+    u8 bad_le[12], bad_sha[32];
     u8 *orig = image(ngood, 77), *dump = malloc(ngood * BLOCK_SIZE), *dirty = image(40, 99);
     u8 orig_sha[32];
+
+    for (lb = 0; lb < 3; lb++) {
+        bad_le[lb * 4] = (u8)bad_list[lb];
+        bad_le[lb * 4 + 1] = (u8)(bad_list[lb] >> 8);
+        bad_le[lb * 4 + 2] = (u8)(bad_list[lb] >> 16);
+        bad_le[lb * 4 + 3] = (u8)(bad_list[lb] >> 24);
+    }
+    sha(bad_le, sizeof bad_le, bad_sha);
 
     for (pb = MTD2_FIRST, lb = 0; pb < MTD2_FIRST + MTD2_BLOCKS; pb++) {
         if (!bad_block[pb]) {
@@ -633,21 +643,39 @@ static void backup_restore_tests(void)
     CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_BASE_MISMATCH && erases == 0 && programs == 0,
           "restore wrong kernel: state %u err %u erases %u", st, status_buf[S_ERROR], erases);
 
+    /* shifted bad-block position with same good-block count must fail E_BAD_MAP before erase */
+    bad_block[MTD2_FIRST + 900] = 0;
+    page_mem((MTD2_FIRST + 900) * PAGES_PER_BLOCK)[NAND_PAGE] = 0xff;
+    mark_bad(MTD2_FIRST + 901);
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME | FLAG_CHECK_BAD);
+    plan.expected_nand_id = 0x0b12;
+    plan.expected_good_blocks = ngood;
+    memcpy(plan.expected_bad_sha, bad_sha, 32);
+    seal();
+    st = run();
+    CHECK(st == ST_FAILED && status_buf[S_ERROR] == E_BAD_MAP && erases == 0 && programs == 0,
+          "restore shifted bad block: state %u err %u erases %u", st, status_buf[S_ERROR], erases);
+    bad_block[MTD2_FIRST + 901] = 0;
+    page_mem((MTD2_FIRST + 901) * PAGES_PER_BLOCK)[NAND_PAGE] = 0xff;
+    mark_bad(MTD2_FIRST + 900);
+
     /* full 2-chunk restore reproduces original mtd2 byte for byte */
     sim_image = dump;
-    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME);
+    make_plan(CMD_WRITE, dump, split, FLAG_SKIP_SAME | FLAG_CHECK_BAD);
     plan.start_block = 0;
     plan.expected_nand_id = 0x0b12;
     plan.expected_good_blocks = ngood;
+    memcpy(plan.expected_bad_sha, bad_sha, 32);
     seal();
     st = run();
     CHECK(st == ST_DONE, "restore chunk 1: state %u err %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);
 
     sim_image = dump + split * BLOCK_SIZE;
-    make_plan(CMD_WRITE, sim_image, rem, FLAG_SKIP_SAME);
+    make_plan(CMD_WRITE, sim_image, rem, FLAG_SKIP_SAME | FLAG_CHECK_BAD);
     plan.start_block = split;
     plan.expected_nand_id = 0x0b12;
     plan.expected_good_blocks = ngood;
+    memcpy(plan.expected_bad_sha, bad_sha, 32);
     seal();
     st = run();
     CHECK(st == ST_DONE, "restore chunk 2: state %u err %u detail %u", st, status_buf[S_ERROR], status_buf[S_DETAIL]);

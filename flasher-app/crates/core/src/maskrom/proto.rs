@@ -22,6 +22,7 @@ pub const CMD_PROBE: u32 = 1;
 pub const CMD_WRITE: u32 = 2;
 pub const CMD_READ: u32 = 3;
 pub const FLAG_SKIP_SAME: u32 = 1;
+pub const FLAG_CHECK_BAD: u32 = 2;
 
 pub const MTD2_FIRST: u32 = 80;
 pub const MTD2_BLOCKS: u32 = 1024;
@@ -91,6 +92,7 @@ pub const E_FINAL: u32 = 14;
 pub const E_STATE: u32 = 15;
 pub const E_READ_ECC: u32 = 16;
 pub const E_CHIP_MISMATCH: u32 = 17;
+pub const E_BAD_MAP: u32 = 18;
 
 /// Every chip in `writer/chips.h`: the 2 Gbit 2 KiB-page SPI NANDs of FiiO's stock kernel.
 pub const NAND_CHIPS: &[(u32, &str)] = &[
@@ -149,6 +151,7 @@ pub fn error_text(e: u32, detail: u32) -> String {
         E_STATE => format!("writer called in an unexpected state {detail}"),
         E_READ_ECC => format!("uncorrectable NAND error reading page {detail} during backup"),
         E_CHIP_MISMATCH => format!("NAND chip ID {detail:04x} does not match the backup manifest"),
+        E_BAD_MAP => format!("NAND bad-block layout does not match the backup manifest ({detail} bad blocks)"),
         _ => format!("writer error {e} ({detail})"),
     }
 }
@@ -198,6 +201,7 @@ mod tests {
             ("CMD_WRITE", super::CMD_WRITE as u64),
             ("CMD_READ", super::CMD_READ as u64),
             ("FLAG_SKIP_SAME", super::FLAG_SKIP_SAME as u64),
+            ("FLAG_CHECK_BAD", super::FLAG_CHECK_BAD as u64),
             ("MTD2_FIRST", super::MTD2_FIRST as u64),
             ("MTD2_BLOCKS", super::MTD2_BLOCKS as u64),
             ("MAX_BAD", super::MAX_BAD as u64),
@@ -216,7 +220,7 @@ mod tests {
             S_IMG_SHA, S_FINAL_SHA, S_BASE, S_CYCLES, S_ECC_UNCOR, S_ECC_UNCOR_PG, S_PAIR, S_READ_BLOCKS, S_BAD, S_OOB_P0, S_OOB_P1, S_OOB_P0_ECC, ST_NEW, ST_IMAGE, ST_GATE,
             ST_SCAN, ST_WRITE, ST_FINAL, ST_DONE, ST_READ, ST_FAILED, E_OK, E_PLAN, E_NAND_ID, E_SFC, E_IMAGE_SHA,
             E_BASE_HEADER, E_BASE_MISMATCH, E_BASE_ECC, E_TOO_MANY_BAD, E_OOB_UNSTABLE, E_UNLOCK, E_BLOCK, E_NO_SPACE,
-            E_FINAL, E_STATE, E_READ_ECC, E_CHIP_MISMATCH
+            E_FINAL, E_STATE, E_READ_ECC, E_CHIP_MISMATCH, E_BAD_MAP
         );
         let in_header = defs.keys().filter(|k| k.starts_with("S_") || k.starts_with("ST_") || k.starts_with("E_")).count();
         assert!(checked >= in_header, "proto.h has constants the Rust mirror lacks");

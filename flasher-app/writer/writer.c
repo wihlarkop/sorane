@@ -444,6 +444,20 @@ static int step_scan(void)
     }
     if (p->expected_good_blocks != 0 && lb != p->expected_good_blocks)
         return fail(E_NO_SPACE, lb);
+    if (p->flags & FLAG_CHECK_BAD) {
+        struct sha256 bc;
+        u8 bd[32];
+        u32 j;
+        sha256_init(&bc);
+        for (j = 0; j < nbad; j++) {
+            u32 v = STATUS[S_BAD + j];
+            u8 le[4] = {(u8)v, (u8)(v >> 8), (u8)(v >> 16), (u8)(v >> 24)};
+            sha256_update(&bc, le, 4);
+        }
+        sha256_final(&bc, bd);
+        if (!same(bd, p->expected_bad_sha))
+            return fail(E_BAD_MAP, nbad);
+    }
     if (p->start_block > lb || chosen()->nblocks > lb - p->start_block)
         return fail(E_NO_SPACE, lb);
     ST->pos = 0;

@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sha2::{Digest, Sha256};
 
 use crate::image::hex;
-use crate::maskrom::plan::{Pair, Plan};
+use crate::maskrom::plan::{Pair, Plan, bad_blocks_sha};
 use crate::maskrom::proto::*;
 use crate::maskrom::session;
 use crate::stock;
@@ -27,6 +27,7 @@ pub struct BackupManifest {
     pub size: u64,
     pub blocks: u32,
     pub bad_blocks: u32,
+    pub bad_block_positions: Vec<u32>,
     pub sha256: String,
     pub chip_id: String,
     pub chip_name: String,
@@ -63,6 +64,7 @@ impl BackupManifest {
             "size": self.size,
             "blocks": self.blocks,
             "bad_blocks": self.bad_blocks,
+            "bad_block_positions": self.bad_block_positions,
             "sha256": self.sha256,
             "chip_id": self.chip_id,
             "chip_name": self.chip_name,
@@ -111,6 +113,30 @@ impl BackupManifest {
         if blocks == 0 || blocks as u64 * BLOCK as u64 != size || bad_blocks > MAX_BAD || blocks + bad_blocks != MTD2_BLOCKS {
             return Err(Error::Image(format!("inconsistent backup geometry: size={size}, blocks={blocks}, bad_blocks={bad_blocks}")));
         }
+        let bad_arr = obj
+            .get("bad_block_positions")
+            .and_then(|x| x.as_array())
+            .ok_or_else(|| Error::Image(format!("{MANIFEST_FILE} missing array field bad_block_positions")))?;
+        let mut bad_block_positions = Vec::with_capacity(bad_arr.len());
+        for item in bad_arr {
+            let b = item
+                .as_u64()
+                .and_then(|v| u32::try_from(v).ok())
+                .ok_or_else(|| Error::Image("invalid entry in bad_block_positions".into()))?;
+            if !(MTD2_FIRST..MTD2_FIRST + MTD2_BLOCKS).contains(&b) {
+                return Err(Error::Image(format!("bad block {b} outside mtd2")));
+            }
+            if bad_block_positions.last().is_some_and(|&prev| b <= prev) {
+                return Err(Error::Image("bad_block_positions must be strictly increasing".into()));
+            }
+            bad_block_positions.push(b);
+        }
+        if bad_block_positions.len() != bad_blocks as usize {
+            return Err(Error::Image(format!(
+                "bad_block_positions length ({}) disagrees with bad_blocks ({bad_blocks})",
+                bad_block_positions.len()
+            )));
+        }
         let sha256 = req_str("sha256")?;
         if !is_lower_hex(&sha256, 64) {
             return Err(Error::Image("invalid sha256 in backup manifest".into()));
@@ -136,6 +162,7 @@ impl BackupManifest {
             size,
             blocks,
             bad_blocks,
+            bad_block_positions,
             sha256,
             chip_id,
             chip_name,
@@ -193,6 +220,7 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
             start_block: 0,
             expected_nand_id: 0,
             expected_good_blocks: 0,
+            expected_bad_sha: [0u8; 32],
         };
         rom.write(WR_STATUS, &vec![0u8; WR_CLEAR_LEN as usize], |_| {})?;
         rom.write_verified(WR_PLAN, &plan.bytes())?;
@@ -248,7 +276,7 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
         if status[S_STATE] == ST_FAILED {
             return Err(Error::Device { msg: session::failure_text(&status, &[]), written: false });
         }
-        let full = session::words(&rom.read(WR_STATUS, 512)?);
+        let full = session::words(&rom.read(WR_STATUS, 1024)?);
         if full[S_ERASED] != 0 {
             return Err(Error::Device { msg: "unexpected write flag during read-only backup".into(), written: true });
         }
@@ -281,12 +309,28 @@ pub fn backup(dir: &Path, rep: &Reporter) -> Result<BackupManifest> {
         let chip_id = format!("{:04x}", full[S_NAND_ID]);
         let chip_name = nand_name(full[S_NAND_ID]).unwrap_or("unknown").to_string();
 
+        let nbad = full[S_NBAD];
+        let good_blocks = (written_bytes / BLOCK as u64) as u32;
+        if nbad > MAX_BAD || good_blocks + nbad != MTD2_BLOCKS {
+            return Err(Error::Device {
+                msg: format!("inconsistent mtd2 block count: {good_blocks} good + {nbad} bad != {MTD2_BLOCKS}"),
+                written: false,
+            });
+        }
+        let bad_block_positions = full[S_BAD..S_BAD + nbad as usize].to_vec();
+        if bad_block_positions.windows(2).any(|w| w[0] >= w[1])
+            || bad_block_positions.iter().any(|&b| !(MTD2_FIRST..MTD2_FIRST + MTD2_BLOCKS).contains(&b))
+        {
+            return Err(Error::Device { msg: "invalid bad-block list reported by reader".into(), written: false });
+        }
+
         let manifest = BackupManifest {
             format: 1,
             image: IMAGE_FILE.into(),
             size: written_bytes,
-            blocks: (written_bytes / BLOCK as u64) as u32,
-            bad_blocks: full[S_NBAD],
+            blocks: good_blocks,
+            bad_blocks: nbad,
+            bad_block_positions,
             sha256: host_sha,
             chip_id,
             chip_name,
@@ -394,13 +438,14 @@ pub fn restore(dir: &Path, rep: &Reporter) -> Result<String> {
         rep.log(format!("backup restore chunk {chunk_idx}/{total_chunks}: blocks {start_block}..{}", start_block + count));
         let plan = Plan {
             command: CMD_WRITE,
-            flags: FLAG_SKIP_SAME,
+            flags: FLAG_SKIP_SAME | FLAG_CHECK_BAD,
             blocks_per_step: 4,
             mib_per_step: 1,
             pairs: vec![Pair { kernel: &v.kernel, nblocks: count, image_sha: sha }],
             start_block,
             expected_nand_id: chip_id,
             expected_good_blocks: m.blocks,
+            expected_bad_sha: bad_blocks_sha(&m.bad_block_positions),
         };
         let full = session::run_plan(
             &mut rom,

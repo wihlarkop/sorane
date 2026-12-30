@@ -26,6 +26,7 @@
 #define CMD_WRITE       2u
 #define CMD_READ        3u
 #define FLAG_SKIP_SAME  1u
+#define FLAG_CHECK_BAD  2u
 #define WR_READ_MAX_BLOCKS 64u
 
 #define MTD2_FIRST      80u
@@ -102,5 +103,6 @@
 #define E_STATE         15
 #define E_READ_ECC      16
 #define E_CHIP_MISMATCH 17
+#define E_BAD_MAP       18
 
 #endif
