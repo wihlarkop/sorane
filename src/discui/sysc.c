@@ -2,6 +2,7 @@
 #include "lang.h"
 #include "fsdir.h"
 #include "ui.h"
+#include "weather.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -215,6 +216,15 @@ static void parse_power(const char *line)
 	app_notify(EV_SYS | EV_BAT);
 }
 
+static void update_sleep_left(int left)
+{
+	app.sys.sleep_left = left;
+	if (left <= 0)
+		app.sys.sleep_total = 0;
+	else if (left > app.sys.sleep_total)
+		app.sys.sleep_total = left;
+}
+
 static bool volume_fixed(void)
 {
 	const char *m = disc_boot_mode();
@@ -236,8 +246,10 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	} else if (!strcmp(tag, "!state")) {
 		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "wifi_connected", 0);
-		if (was_wifi != app.sys.wifi_connected)
+		if (was_wifi != app.sys.wifi_connected) {
 			lyrics_wifi_changed(app.sys.wifi_connected);
+			weather_wifi_changed(app.sys.wifi_connected);
+		}
 		parse_screen(line, "screen");
 		app.sys.volume = kv_get_int(line, "vol", 0);
 		app.sys.jack = kv_get_int(line, "jack", 35);
@@ -250,14 +262,16 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		parse_rx(line, "rx");
 		parse_ap(line);
 		parse_rtp(line);
-		app.sys.sleep_left = kv_get_int(line, "sleep", 0);
+		update_sleep_left(kv_get_int(line, "sleep", 0));
 		parse_ota(line);
 		parse_power(line);
 	} else if (!strcmp(tag, "!wifi")) {
 		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "connected", 0);
-		if (was_wifi != app.sys.wifi_connected)
+		if (was_wifi != app.sys.wifi_connected) {
 			lyrics_wifi_changed(app.sys.wifi_connected);
+			weather_wifi_changed(app.sys.wifi_connected);
+		}
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!ota")) {
 		parse_ota(line);
@@ -301,7 +315,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	} else if (!strcmp(tag, "!power")) {
 		parse_power(line);
 	} else if (!strcmp(tag, "!sleep")) {
-		app.sys.sleep_left = kv_get_int(line, "left", 0);
+		update_sleep_left(kv_get_int(line, "left", 0));
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!toast")) {
 		kv_get(line, "text", v, sizeof(v));
@@ -320,6 +334,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			disp_set_rotation(set_get_int(key));
 		else if (!strcmp(key, "lyrics.charset") || !strcmp(key, "lyrics.online"))
 			lyrics_invalidate();
+		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city"))
+			weather_settings_changed();
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {
 		app_notify(EV_EQ);
@@ -382,8 +398,10 @@ static void disconnect(void)
 	conn.fd = -1;
 	app.sys.connected = false;
 	app.sys.wifi_connected = false;
-	if (was_wifi)
+	if (was_wifi) {
 		lyrics_wifi_changed(false);
+		weather_wifi_changed(false);
+	}
 	app.sys.bt_dev[0] = 0;
 	app.sys.bt_bat = -1;
 	app_notify(EV_SYS);

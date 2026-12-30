@@ -4,6 +4,7 @@
 #include "theme_opensky.h"
 #include "lang.h"
 #include "ui.h"
+#include "weather.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -112,6 +113,7 @@ static void on_wake(int fd, short revents, void *ctx)
 		;
 	cover_poll();
 	lyrics_poll();
+	weather_poll();
 	plimport_poll();
 	dtsguard_poll();
 }
@@ -302,6 +304,7 @@ int main(int argc, char **argv)
 	state_load();
 	cover_init();
 	lyrics_init();
+	weather_init();
 	through_init();
 	plimport_init();
 	favs_init();
