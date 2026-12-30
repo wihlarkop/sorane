@@ -9,7 +9,7 @@ HINT = "swipe up"
 CLOCK = re.compile(r"^\d\d:\d\d")
 DATE = re.compile(r"^[A-Z][a-z]+day, \d\d ")
 DAWN = "Alpha Band/First Light/01 Dawn.flac"
-SHOWN = {"lock.enabled": "1", "lock.unsynced": "show"}
+SHOWN = {"lock.enabled": "1", "lock.unsynced": "show", "ui.theme": "discfw-dark"}
 
 
 def lock_shown(ui):
