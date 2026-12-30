@@ -50,13 +50,23 @@ static void fold_n(char *out, size_t len, const char *s, size_t n)
 	char tmp[FOLD_LEN];
 	size_t i;
 
-	if (n >= sizeof(tmp))
+	if (n >= sizeof(tmp)) {
 		n = sizeof(tmp) - 1;
+		while (n && ((unsigned char)s[n] & 0xC0) == 0x80)
+			n--;
+	}
 	memcpy(tmp, s, n);
 	tmp[n] = 0;
 	if (fold_key(out, len, tmp))
 		return;
-	for (i = 0; i < n && i + 1 < len; i++)
+	if (!len)
+		return;
+	if (n >= len) {
+		n = len - 1;
+		while (n && ((unsigned char)tmp[n] & 0xC0) == 0x80)
+			n--;
+	}
+	for (i = 0; i < n; i++)
 		out[i] = tmp[i] >= 'A' && tmp[i] <= 'Z' ? tmp[i] + 32 : tmp[i];
 	out[i] = 0;
 }
@@ -760,16 +770,18 @@ bool m3u_write(const char *dir, const char *name, char *const *uris, int n, enum
 int m3u_read_entries(const char *path, struct m3u_result *out)
 {
 	FILE *f = fopen(path, "r");
-	char line[PATH_LEN];
+	char *line = NULL;
+	size_t cap = 0;
 
 	memset(out, 0, sizeof(*out));
 	if (!f)
 		return -1;
-	while (fgets(line, sizeof(line), f)) {
+	while (getline(&line, &cap, f) >= 0) {
 		line[strcspn(line, "\r\n")] = 0;
 		if (line[0] && line[0] != '#' && !m3u_result_add(out, line))
 			out->missing++;
 	}
+	free(line);
 	fclose(f);
 	return out->n;
 }

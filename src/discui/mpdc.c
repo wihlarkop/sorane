@@ -1224,9 +1224,37 @@ static int cmp_pl(const void *a, const void *b)
 	return nat_cmp(x, y);
 }
 
+static int hex_val(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+static void unescape_order(char *s)
+{
+	char *o = s;
+
+	for (; *s; s++) {
+		if (*s == '%' && hex_val(s[1]) >= 0 && hex_val(s[2]) >= 0) {
+			int b = hex_val(s[1]) << 4 | hex_val(s[2]);
+			*o++ = b ? (char)b : '%';
+			s += 2;
+		} else {
+			*o++ = *s;
+		}
+	}
+	*o = 0;
+}
+
 static int split_tabs(const char *s, char ***out)
 {
-	char **v = NULL, *dup = strdup(s ? s : ""), *save = NULL, *tok;
+	bool escaped = s && s[0] == '\t';
+	char **v = NULL, *dup = strdup(s ? (escaped ? s + 1 : s) : ""), *save = NULL, *tok;
 	int n = 0;
 
 	*out = NULL;
@@ -1251,6 +1279,8 @@ static int split_tabs(const char *s, char ***out)
 			free(dup);
 			return 0;
 		}
+		if (escaped)
+			unescape_order(t);
 		v[n++] = t;
 	}
 	free(dup);
@@ -1305,19 +1335,38 @@ int mpdc_playlists(char ***names)
 
 void mpdc_playlist_order_set(char **names, int n)
 {
-	size_t len = 1;
+	static const char hex[] = "0123456789ABCDEF";
+	size_t len = 2, o = 0;
 	char *s;
 
-	for (int i = 0; i < n; i++)
-		len += strlen(names[i]) + 1;
-	s = calloc(1, len);
+	if (n <= 0) {
+		state_set("pl.order", "");
+		return;
+	}
+	for (int i = 0; i < n; i++) {
+		for (const char *p = names[i]; *p; p++)
+			len += (*p == '%' || *p == '\t' || *p == '\n' || *p == '\r') ? 3 : 1;
+		len++;
+	}
+	s = malloc(len);
 	if (!s)
 		return;
+	s[o++] = '\t';
 	for (int i = 0; i < n; i++) {
-		strcat(s, names[i]);
+		for (const char *p = names[i]; *p; p++) {
+			unsigned char c = (unsigned char)*p;
+			if (c == '%' || c == '\t' || c == '\n' || c == '\r') {
+				s[o++] = '%';
+				s[o++] = hex[c >> 4];
+				s[o++] = hex[c & 15];
+			} else {
+				s[o++] = (char)c;
+			}
+		}
 		if (i + 1 < n)
-			strcat(s, "\t");
+			s[o++] = '\t';
 	}
+	s[o] = 0;
 	state_set("pl.order", s);
 	free(s);
 }
