@@ -8,6 +8,8 @@
 
 #define MAX_LINES 2000
 #define MAX_LINE 1000
+#define MAX_JOIN (MAX_LINE * 2)
+#define MAX_BYTES (128 * 1024)
 
 static const char *const credit_labels[] = {
 	"作词", "作詞", "作曲", "编曲", "編曲", "词", "曲", "制作人", "製作人", "出品人", "监制", "監製", "录音", "錄音",
@@ -93,6 +95,9 @@ static char *clean_text(const char *s, size_t n)
 	size_t k = 0;
 	unsigned ms;
 
+	if (!o)
+		return NULL;
+
 	for (size_t i = 0; i < n;) {
 		int l;
 		if ((s[i] == '<' && (l = stamp(s + i, '>', &ms))) || (s[i] == '[' && (l = stamp(s + i, ']', &ms)))) {
@@ -167,36 +172,73 @@ struct vec {
 	struct lyr_line *v;
 	int n, cap;
 	int *seq;
+	size_t bytes;
 };
 
-static void push(struct vec *v, unsigned ms, char *text)
+static bool push(struct vec *v, unsigned ms, char *text)
 {
-	if (v->n >= MAX_LINES) {
+	size_t len;
+
+	if (!text)
+		return false;
+	len = strlen(text);
+	if (v->n >= MAX_LINES || len + 1 > MAX_BYTES - v->bytes) {
 		free(text);
-		return;
+		return false;
 	}
 	if (v->n == v->cap) {
-		v->cap = v->cap ? v->cap * 2 : 64;
-		v->v = realloc(v->v, v->cap * sizeof(*v->v));
-		v->seq = realloc(v->seq, v->cap * sizeof(*v->seq));
+		int ncap = v->cap ? v->cap * 2 : 64;
+		struct lyr_line *nv = realloc(v->v, (size_t)ncap * sizeof(*nv));
+		int *ns;
+		if (!nv) {
+			free(text);
+			return false;
+		}
+		v->v = nv;
+		ns = realloc(v->seq, (size_t)ncap * sizeof(*ns));
+		if (!ns) {
+			free(text);
+			return false;
+		}
+		v->seq = ns;
+		v->cap = ncap;
 	}
+	v->bytes += len + 1;
 	v->seq[v->n] = v->n;
 	v->v[v->n++] = (struct lyr_line){ ms, text };
+	return true;
 }
 
-static char *join(char *a, const char *b)
+static char *join(char *a, const char *b, size_t *bytes)
 {
-	size_t n = strlen(a);
-	if (!*b)
+	size_t n, lb;
+	char *p;
+
+	if (!a || !b || !*b)
 		return a;
+	n = strlen(a);
+	lb = strlen(b);
 	if (!n) {
+		if (lb > MAX_JOIN || (bytes && lb > MAX_BYTES - *bytes))
+			return a;
+		p = strdup(b);
+		if (!p)
+			return a;
 		free(a);
-		return strdup(b);
+		if (bytes)
+			*bytes += lb;
+		return p;
 	}
-	a = realloc(a, n + strlen(b) + 2);
-	a[n] = '\n';
-	strcpy(a + n + 1, b);
-	return a;
+	if (n + 1 + lb > MAX_JOIN || (bytes && lb + 1 > MAX_BYTES - *bytes))
+		return a;
+	p = realloc(a, n + lb + 2);
+	if (!p)
+		return a;
+	p[n] = '\n';
+	memcpy(p + n + 1, b, lb + 1);
+	if (bytes)
+		*bytes += lb + 1;
+	return p;
 }
 
 static struct vec *sort_v;
@@ -212,7 +254,17 @@ static bool finish_synced(struct vec *v, struct lyrics *out)
 {
 	int *idx = malloc((v->n + 1) * sizeof(*idx)), k = 0, texts = 0;
 	struct lyr_line *r = malloc((v->n + 1) * sizeof(*r));
+	size_t bytes = v->bytes;
 
+	if (!idx || !r) {
+		free(idx);
+		free(r);
+		for (int i = 0; i < v->n; i++)
+			free(v->v[i].text);
+		free(v->v);
+		free(v->seq);
+		return false;
+	}
 	for (int i = 0; i < v->n; i++)
 		idx[i] = i;
 	sort_v = v;
@@ -224,7 +276,7 @@ static bool finish_synced(struct vec *v, struct lyrics *out)
 			continue;
 		}
 		if (k && r[k - 1].ms == e->ms) {
-			r[k - 1].text = join(r[k - 1].text, e->text);
+			r[k - 1].text = join(r[k - 1].text, e->text, &bytes);
 			free(e->text);
 			continue;
 		}
@@ -283,14 +335,14 @@ bool lrc_parse(const char *s, struct lyrics *out)
 {
 	struct vec tv = { 0 }, pv = { 0 };
 	long offset = 0;
-	int last_first = -1, last_n = 0, timed_text = 0;
+	int last_first = -1, last_n = 0, timed_text = 0, lines = 0;
 
 	memset(out, 0, sizeof(*out));
 	if (!s)
 		return false;
 	if (!strncmp(s, "\xef\xbb\xbf", 3))
 		s += 3;
-	while (*s) {
+	while (*s && lines++ < MAX_LINES * 2) {
 		size_t len = strcspn(s, "\r\n");
 		const char *p = s, *end = s + len;
 		unsigned stamps[16];
@@ -324,6 +376,8 @@ bool lrc_parse(const char *s, struct lyrics *out)
 		if (metaonly && !ns)
 			p = s;
 		char *text = clean_text(p, end - p);
+		if (!text)
+			break;
 		if (ns) {
 			last_first = tv.n;
 			for (int i = 0; i < ns; i++) {
@@ -334,7 +388,7 @@ bool lrc_parse(const char *s, struct lyrics *out)
 			timed_text += text[0] != 0;
 		} else if (text[0] && last_first >= 0) {
 			for (int i = last_first; i < last_first + last_n; i++)
-				tv.v[i].text = join(tv.v[i].text, text);
+				tv.v[i].text = join(tv.v[i].text, text, &tv.bytes);
 		}
 		push(&pv, 0, text);
 		s = *end == '\r' && end[1] == '\n' ? end + 2 : *end ? end + 1 : end;
@@ -372,12 +426,21 @@ bool lrc_from_frags(const struct lyr_frag *f, int n, struct lyrics *out)
 		while (*t == '\n' || *t == '\r')
 			t++;
 		char *c = words ? strndup(t, strcspn(t, "\r\n")) : clean_text(t, strcspn(t, "\r\n"));
+		if (!c)
+			continue;
 		if (start) {
 			push(&tv, f[i].ms, c);
 		} else {
 			size_t a = strlen(tv.v[tv.n - 1].text);
-			tv.v[tv.n - 1].text = realloc(tv.v[tv.n - 1].text, a + strlen(c) + 1);
-			strcpy(tv.v[tv.n - 1].text + a, c);
+			size_t lc = strlen(c);
+			if (a + lc <= MAX_JOIN && lc <= MAX_BYTES - tv.bytes) {
+				char *p = realloc(tv.v[tv.n - 1].text, a + lc + 1);
+				if (p) {
+					memcpy(p + a, c, lc + 1);
+					tv.v[tv.n - 1].text = p;
+					tv.bytes += lc;
+				}
+			}
 			free(c);
 		}
 	}
