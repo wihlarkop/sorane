@@ -41,6 +41,7 @@ void plexport_one(const char *name);
 void plexport_all(void);
 void ui_busy(const char *text);
 void ui_volume_overlay(void);
+bool opensky_np_orb_hit(int x, int y);
 bool opensky_np_orb_begin(int x, int y);
 void opensky_np_orb_move(int x, int y, bool pressed);
 const char *ui_out_symbol(void);

@@ -26,7 +26,7 @@ struct sky_np {
 	unsigned start, target;
 	int orb_song_id;
 	unsigned orb_total;
-	float orb_last, orb_fraction;
+	float orb_last, orb_fraction, orb_turn;
 	uint32_t sky_text;
 };
 
@@ -70,7 +70,7 @@ static void update_pill(struct sky_np *n)
 	lv_obj_align(n->duration, LV_ALIGN_LEFT_MID, (n->scrubbing ? 17 : 13) + left_size.x, 0);
 }
 
-bool opensky_np_orb_begin(int x, int y)
+bool opensky_np_orb_hit(int x, int y)
 {
 	struct sky_np *n;
 	unsigned total;
@@ -78,9 +78,18 @@ bool opensky_np_orb_begin(int x, int y)
 		return false;
 	n = lv_obj_get_user_data(lv_screen_active());
 	total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
-	if (!n || !total || (app.mpd.state != PS_PLAY && app.mpd.state != PS_PAUSE) ||
-	    !opensky_sky_player_orb_hit(n->sky, x, y))
+	return n && total && (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE) &&
+	       opensky_sky_player_orb_hit(n->sky, x, y);
+}
+
+bool opensky_np_orb_begin(int x, int y)
+{
+	struct sky_np *n;
+	unsigned total;
+	if (!opensky_np_orb_hit(x, y))
 		return false;
+	n = lv_obj_get_user_data(lv_screen_active());
+	total = app.mpd.total_ms ? app.mpd.total_ms : app.mpd.cur.duration_ms;
 	orb_capture = n;
 	cancel_tap(n);
 	n->scrubbing = true;
@@ -89,6 +98,7 @@ bool opensky_np_orb_begin(int x, int y)
 	n->orb_total = total;
 	n->target = mpd_elapsed_now();
 	n->orb_fraction = (float)n->target / total;
+	n->orb_turn = 0;
 	n->orb_last = atan2f(x - 180.0f, 180.0f - y);
 	update_pill(n);
 	return true;
@@ -114,7 +124,8 @@ void opensky_np_orb_move(int x, int y, bool pressed)
 	n->orb_fraction += delta / (2 * (float)M_PI);
 	if (n->orb_fraction < 0) n->orb_fraction = 0;
 	if (n->orb_fraction > 1) n->orb_fraction = 1;
-	if (fabsf(delta) > 0.001f) n->orb_moved = true;
+	n->orb_turn += fabsf(delta);
+	if (n->orb_turn > 0.02f) n->orb_moved = true;
 	n->target = (unsigned)(n->orb_fraction * n->orb_total);
 	if (n->target >= n->orb_total) n->target = n->orb_total > 1000 ? n->orb_total - 1000 : 0;
 	opensky_sky_player_progress(n->sky, n->target, n->orb_total);
