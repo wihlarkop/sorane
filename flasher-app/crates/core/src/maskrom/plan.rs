@@ -19,6 +19,9 @@ pub struct Plan {
     pub blocks_per_step: u32,
     pub mib_per_step: u32,
     pub pairs: Vec<Pair>,
+    pub start_block: u32,
+    pub expected_nand_id: u32,
+    pub expected_good_blocks: u32,
 }
 
 pub fn unhex(s: &str) -> [u8; 32] {
@@ -54,6 +57,9 @@ impl Plan {
                 None => b.resize(b.len() + 72, 0),
             }
         }
+        b.extend_from_slice(&self.start_block.to_le_bytes());
+        b.extend_from_slice(&self.expected_nand_id.to_le_bytes());
+        b.extend_from_slice(&self.expected_good_blocks.to_le_bytes());
         b.resize(PLAN_SIZE as usize - 32, 0);
         let self_sha = Sha256::digest(&b);
         b.extend_from_slice(&self_sha);
@@ -69,7 +75,7 @@ mod tests {
     #[test]
     fn layout() {
         let pairs = VERSIONS.iter().enumerate().map(|(i, v)| Pair { kernel: &v.kernel, nblocks: 600 + i as u32, image_sha: [7 + i as u8; 32] }).collect();
-        let p = Plan { command: CMD_WRITE, flags: FLAG_SKIP_SAME, blocks_per_step: 4, mib_per_step: 2, pairs };
+        let p = Plan { command: CMD_WRITE, flags: FLAG_SKIP_SAME, blocks_per_step: 4, mib_per_step: 2, pairs, start_block: 0, expected_nand_id: 0, expected_good_blocks: 0 };
         let b = p.bytes();
         let w = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
         assert_eq!(b.len(), 512);
