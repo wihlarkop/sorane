@@ -5,9 +5,11 @@
 #include <disc/mpddb.h>
 #include <disc/settings.h>
 #include <disc/text.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define DEPTH 6
 #define EXPR 1600
@@ -19,7 +21,7 @@
 
 enum view { V_ROOT, V_SEARCH, V_COVERFLOW, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS,
 	    V_FAVS, V_PLAYED, V_MOST, V_BOOKS };
-enum kind { K_ROOT, K_GAP, K_SCAN, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE };
+enum kind { K_ROOT, K_GAP, K_SCAN, K_SURPRISE, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE };
 
 struct frame {
 	enum view v;
@@ -394,6 +396,8 @@ static void load(struct lib *l)
 		for (int i = 0; i < (int)(sizeof(roots) / sizeof(roots[0])); i++)
 			if (roots[i].v != V_BOOKS || favs_books())
 				add_row(l, K_ROOT, i);
+		if (ui_theme_is_opensky())
+			add_row(l, K_SURPRISE, 0);
 		add_row(l, K_GAP, 0);
 		add_row(l, K_SCAN, 0);
 		if (!mpdc_stats(&l->songs, &albums, &artists, &upd, &play))
@@ -513,6 +517,14 @@ static void row(void *ctx, int idx, struct vrow *r)
 		else if (app.mpd.connected)
 			snprintf(r->sub, sizeof(r->sub), tr("%u song%s"), l->songs, l->songs == 1 ? "" : "s");
 		break;
+	case K_SURPRISE:
+		r->icon = LV_SYMBOL_SHUFFLE;
+		r->icon_tint = true;
+		r->icon_color = app.accent;
+		r->accent_tint = true;
+		snprintf(r->text, sizeof(r->text), "%s", tr("Surprise me"));
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Random album"));
+		break;
 	case K_SECTION:
 		r->header = true;
 		snprintf(r->text, sizeof(r->text), "%s", tr(sections[w->i]));
@@ -627,9 +639,107 @@ static char **uris_of(const struct items *it)
 {
 	char **uris = calloc(it->n + 1, sizeof(char *));
 
+	if (!uris)
+		return NULL;
 	for (int i = 0; i < it->n; i++)
 		uris[i] = it->v[i].uri;
 	return uris;
+}
+
+static uint32_t surprise_rand(void)
+{
+	uint32_t v = 0;
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+
+	if (fd >= 0) {
+		ssize_t r = read(fd, &v, sizeof(v));
+		close(fd);
+		if (r == (ssize_t)sizeof(v))
+			return v;
+	}
+	return (uint32_t)mono_ms() ^ ((uint32_t)getpid() << 16);
+}
+
+static void surprise_me(void)
+{
+	unsigned songs = 0, albums = 0, artists = 0;
+	unsigned long upd = 0, play = 0;
+	struct albums al = { 0 };
+	char msg[320];
+	int al_rc, n;
+
+	if (!app.mpd.connected) {
+		ui_toast("Music service not running");
+		return;
+	}
+	if (!mpdc_stats(&songs, &albums, &artists, &upd, &play))
+		return;
+	if (!songs) {
+		ui_toast("No music in library");
+		return;
+	}
+	al_rc = mpdc_albums((const char *const[]){ NULL }, 1, &al);
+	if (al_rc < 0) {
+		albums_free(&al);
+		if (app.mpd.connected)
+			ui_toast("Could not start playback");
+		return;
+	}
+	if (al.n > 0) {
+		int idx = (int)(surprise_rand() % (uint32_t)al.n);
+		if (al.n > 1 && app.mpd.cur.album[0] && !strcmp(al.v[idx].name, app.mpd.cur.album))
+			idx = (idx + 1 + (int)(surprise_rand() % (uint32_t)(al.n - 1))) % al.n;
+		for (int attempt = 0; attempt < al.n && attempt < 4; attempt++) {
+			const struct album *a = &al.v[(idx + attempt) % al.n];
+			char expr[EXPR], origin[320];
+			struct items tmp = { 0 };
+			int sn;
+			char **uris;
+
+			if (!album_expr(expr, sizeof(expr), a->name, a->artist, ""))
+				continue;
+			sn = mpdc_songs(expr, 0, &tmp);
+			if (sn < 0) {
+				items_free(&tmp);
+				albums_free(&al);
+				if (app.mpd.connected)
+					ui_toast("Could not start playback");
+				return;
+			}
+			if (sn == 0) {
+				items_free(&tmp);
+				continue;
+			}
+			uris = uris_of(&tmp);
+			if (!uris) {
+				items_free(&tmp);
+				albums_free(&al);
+				ui_toast("Out of memory");
+				return;
+			}
+			snprintf(origin, sizeof(origin), "album:%s", a->name);
+			mpdc_set_order(set_get("play.order"));
+			if (mpdc_play_uris(uris, tmp.n, 0, origin) == 0) {
+				nav_push(&scr_np, NULL);
+				snprintf(msg, sizeof(msg), tr("Surprise: %s"), a->name);
+				ui_toast(msg);
+			}
+			free(uris);
+			items_free(&tmp);
+			albums_free(&al);
+			return;
+		}
+	}
+	albums_free(&al);
+	mpdc_set_order("random");
+	n = mpdc_play_all("library:Surprise me");
+	if (n > 0) {
+		nav_push(&scr_np, NULL);
+		snprintf(msg, sizeof(msg), tr("Surprise: %s"), tr("Shuffled mix"));
+		ui_toast(msg);
+	} else if (!n) {
+		ui_toast("No music in library");
+	}
 }
 
 static void play_song(struct lib *l, int item)
@@ -705,6 +815,9 @@ static void click(void *ctx, int idx)
 	switch (w->k) {
 	case K_SCAN:
 		scan_open(false);
+		break;
+	case K_SURPRISE:
+		surprise_me();
 		break;
 	case K_ROOT:
 		n.v = roots[w->i].v;
