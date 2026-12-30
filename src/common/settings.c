@@ -174,7 +174,8 @@ static int load_value(int i, const char *val)
 
 int settings_load(const char *path)
 {
-	char line[1024];
+	char *line = NULL;
+	size_t cap = 0;
 	FILE *f;
 	int bad = 0;
 
@@ -182,7 +183,7 @@ int settings_load(const char *path)
 	f = fopen(path, "r");
 	if (!f)
 		return errno == ENOENT ? 0 : -1;
-	while (fgets(line, sizeof(line), f)) {
+	while (getline(&line, &cap, f) >= 0) {
 		line[strcspn(line, "\r\n")] = 0;
 		char *eq = strchr(line, '=');
 		if (!line[0] || line[0] == '#' || !eq)
@@ -195,15 +196,19 @@ int settings_load(const char *path)
 		int i = set_index(line);
 		if (i < 0) {
 			*eq = '=';
-			char **p = realloc(extra, (n_extra + 1) * sizeof(char *));
+			char *dup = strdup(line);
+			char **p = dup ? realloc(extra, (size_t)(n_extra + 1) * sizeof(char *)) : NULL;
 			if (p) {
 				extra = p;
-				extra[n_extra++] = strdup(line);
+				extra[n_extra++] = dup;
+			} else {
+				free(dup);
 			}
 			continue;
 		}
 		bad += load_value(i, eq + 1);
 	}
+	free(line);
 	fclose(f);
 	return bad;
 }
