@@ -1,14 +1,40 @@
-# discfw (Sorane Next)
+# Sorane (on discfw)
 
 > [!NOTE]
-> This branch (`next`) is **Sorane Next**, a downstream fork of [discfw](https://github.com/olegantonyan/discfw) (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) maintained in [`wihlarkop/sorane`](https://github.com/wihlarkop/sorane). Initial Sorane Next builds are **English-first**, run on stock FiiO Linux 4.4.94 (`MAINLINE=0`), and have **OTA disabled** pending detached signature verification (`#75`). See [`sorane/README.md`](sorane/README.md) for Sorane Next status, V2.73 notes, and migration/restore gates.
+> **Sorane** is a downstream fork of [discfw](https://github.com/olegantonyan/discfw) (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) for the **FiiO Snowsky Disc**, maintained in [`wihlarkop/sorane`](https://github.com/wihlarkop/sorane) on branch `next`.
+> Builds run on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), default to the **Open Sky** theme (with original **discFW** themes preserved), and keep **in-device OTA disabled** pending release signing (`#75`).
 >
 > All upstream `discfw` documentation, attribution, and GPL-3.0-or-later notices are preserved below.
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/build.yml?branch=next&label=build)](https://github.com/wihlarkop/sorane/actions/workflows/build.yml?query=branch%3Anext)
 [![Test status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/test.yml?branch=next&label=tests)](https://github.com/wihlarkop/sorane/actions/workflows/test.yml?query=branch%3Anext)
-[![Latest release](https://img.shields.io/github/v/release/wihlarkop/sorane)](https://github.com/wihlarkop/sorane/releases/latest)
 [![License](https://img.shields.io/github/license/wihlarkop/sorane)](LICENSE)
+
+## What Sorane adds
+
+### Open Sky UI (default theme, discFW preserved)
+- **Dithered RGB565 sky gradients** (`Bayer 8×8`) following the time of day (dawn, day, dusk, night), with sun/moon orb, clouds, stars, and hills.
+- **Animated Concept A2 boot & shutdown splashes** (black-to-navy fade after the stock SNOWSKY logo, reverse sunset/collapse on power off or reboot, tap/Back to skip).
+- **Home, Now Playing, Lyrics, Lock screen & Quick Controls** with frosted glass cards, pill sliders (speaker & sun icons inside the bar), and smooth gestures.
+- **Fixed centered single-column lists** (no curved row sway while scrolling), **Songs** first in Library, direct **Back** to Home from shortcuts, evenly spaced **A–Z** jump strip with dots, and **Surprise me** random album play.
+- **Reorganized 9-row Settings** (`Wi-Fi · Bluetooth · Audio · Playback · Library · Display · Power & Battery · System · About`), glass **Wi-Fi / Bluetooth** two-column detail cards, transparent `vlist` headers, glass confirmation dialogs, and styled keyboard.
+- **Equalizer & Modes:** frosted glass preset list, vertical capsule sliders, parametric filter view, **Mode** screens (USB DAC, BT Receiver, USB Storage, AirPlay), **Changelog** & **QR** cards.
+- **Finish & Extras:** **Constellation Clock Screensaver**, **First-run welcome** (2 steps, once), **Sunset sleep timer** (`☾ 15m` cue), and opt-in **Weather on the sky** (manual city, `wttr.in` on Wi-Fi only, 13 day/night moods mapped from 48 WWO codes, off by default).
+
+### Companion Flasher (`flasher-app/`, Rust + Slint)
+- **Centered 520 px Slint UI** with Sorane branding, 4-step indicator, and collapsible logs.
+- **Wi-Fi SSH firmware updates** (pure-Rust `russh`, TOFU host keys, managed Ed25519 key auth, detached `discflash` write — no USB cable required after setup).
+- **Saved Disc profile & update history** (never stores SSH passwords), **mDNS / `.local` Wi-Fi Scan**, and live **ETA**.
+- **SSH Music & Lyrics Sync** to the Disc SD card (with path-traversal guards & MPD rescan) and **Settings Backup / Restore** (EQ presets, playlists, settings — keys & passwords excluded).
+
+### Compatibility with upstream discFW
+- Sorane/Open Sky UI lives in separate files (`opensky_*.c`, `theme_opensky.*`, `weather*`) with minimal hooks behind `ui_theme_is_opensky()`.
+- Original `discfw-dark` layouts, `settings`, EQ presets, `.m3u` playlists, `discsys` socket protocol, `mtd2` layout, and `discflash` updater remain intact.
+- Bluetooth **Absolute volume** defaults to ON (`bt.abs_volume = 1`).
+
+---
+
+## Upstream discfw overview
 
 Open-source firmware for the [FiiO Snowsky Disc](https://www.fiio.com/disc) music player, with better performance and a longer battery life.
 
