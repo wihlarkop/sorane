@@ -477,7 +477,7 @@ static gboolean wifi_status_poll(gpointer data)
 
 void server_init(void)
 {
-	int lfd = unix_listen(DISCSYS_SOCK, 0666);
+	int lfd = unix_listen(DISCSYS_SOCK, 0600);
 
 	if (lfd < 0) {
 		logmsg(LOG_ERR, "listen %s: %s", DISCSYS_SOCK, strerror(errno));

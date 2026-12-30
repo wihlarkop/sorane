@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static char **vals;
@@ -140,6 +141,8 @@ int set_normalize(const struct set_def *d, const char *val, char *out, size_t le
 	case SET_STR:
 		if (strpbrk(val, "\n\r") || strlen(val) >= len)
 			return -1;
+		if (!strcmp(d->key, "net.mpd_password") && strchr(val, '@'))
+			return -1;
 		snprintf(out, len, "%s", val);
 		return 0;
 	}
@@ -211,13 +214,25 @@ int settings_save(const char *path)
 {
 	char tmp[512];
 	FILE *f;
+	int fd;
 	bool ok;
 
 	ensure();
 	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	f = fopen(tmp, "w");
-	if (!f)
+	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0)
 		return -1;
+	if (fchmod(fd, 0600)) {
+		close(fd);
+		unlink(tmp);
+		return -1;
+	}
+	f = fdopen(fd, "w");
+	if (!f) {
+		close(fd);
+		unlink(tmp);
+		return -1;
+	}
 	ok = true;
 	for (int i = 0; i < set_ndefs; i++)
 		if (vals[i] && fprintf(f, "%s=%s\n", set_defs[i].key, vals[i]) < 0)

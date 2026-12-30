@@ -23,8 +23,21 @@ cfg() { discfw cfg "$1"; }
 pw=$(cfg net.mpd_password)
 rg=$(cfg play.replaygain)
 cs=$(cfg lib.cue_charset)
+net_mpd=$(cfg net.mpd)
+pw_esc=
+if [ -n "$pw" ]; then
+	case "$pw" in
+	*@*)
+		logger -t mpd-run "net.mpd_password contains '@'; disabling network MPD"
+		net_mpd=0
+		pw=
+		;;
+	*) pw_esc=$(printf '%s' "$pw" | sed 's/\\/\\\\/g; s/"/\\"/g') ;;
+	esac
+fi
 
-{
+(
+	umask 077
 	cat <<CONF
 pid_file "/run/mpd.pid"
 state_file "$S/mpd/state"
@@ -62,12 +75,12 @@ playlist_plugin {
 	as_directory "yes"
 }
 CONF
-	if [ "$(cfg net.mpd)" = 1 ]; then
+	if [ "$net_mpd" = 1 ]; then
 		echo 'bind_to_address "any"'
 		echo 'port "6600"'
 	fi
-	if [ -n "$pw" ]; then
-		echo "password \"$pw@read,add,control,admin\""
+	if [ -n "$pw_esc" ]; then
+		printf 'password "%s@read,add,control,admin"\n' "$pw_esc"
 		echo 'default_permissions ""'
 	fi
 	if [ "$(cfg audio.spdif)" = 1 ]; then
@@ -106,7 +119,7 @@ audio_output {
 	enabled "no"
 }
 CONF
-} > $C.new && mv -f $C.new $C
+) > $C.new && chmod 600 $C.new && mv -f $C.new $C
 
 /usr/bin/mpd --no-daemon $C
 rc=$?

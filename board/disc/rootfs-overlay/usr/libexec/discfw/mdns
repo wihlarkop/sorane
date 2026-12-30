@@ -1,0 +1,43 @@
+#!/bin/sh
+# Manages mdnsd with /run/mdns.d so _mpd._tcp is only advertised while net.mpd=1.
+D=/run/mdns.d
+
+build_dir() {
+	rm -rf $D
+	mkdir -p $D
+	for f in /etc/mdns.d/*.service; do
+		[ -e "$f" ] && ln -s "$f" $D/
+	done
+	[ "$(discfw cfg net.mpd)" = 1 ] && printf 'type _mpd._tcp\nport 6600\n' > $D/mpd.service
+}
+
+mode_ok() {
+	case "$(cat /run/discfw.mode 2>/dev/null)" in airplay | rtp) return 1 ;; esac
+	return 0
+}
+
+case "$1" in
+start)
+	mode_ok || exit 0
+	if ! pidof mdnsd > /dev/null; then
+		build_dir
+		mdnsd -s $D
+	fi
+	;;
+restart)
+	mode_ok || exit 0
+	if pidof mdnsd > /dev/null || [ -e /run/dhcp.wlan0.ssid ]; then
+		killall mdnsd 2>/dev/null
+		build_dir
+		mdnsd -s $D
+	fi
+	;;
+stop)
+	killall mdnsd 2>/dev/null
+	rm -rf $D
+	;;
+*)
+	echo "Usage: $0 {start|restart|stop}" >&2
+	exit 2
+	;;
+esac

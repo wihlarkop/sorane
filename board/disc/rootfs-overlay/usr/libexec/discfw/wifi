@@ -1,14 +1,34 @@
 #!/bin/sh
 # Wi-Fi networks (SSIDs stored as hex). Usage: wifi add SSIDHEX psk=HEX|key_mgmt=NONE | remove SSIDHEX | list | status | on | off
+umask 077
 S=/usr/data/discfw/wifi
 C=$S/wpa_supplicant.conf
 [ -s $C ] || printf 'ctrl_interface=/run/wpa_supplicant\nupdate_config=1\n' > $C
+chmod 600 $C
+
+valid_ssid() {
+	case "$1" in '' | *[!0-9a-fA-F]*) return 1 ;; esac
+	[ $(( ${#1} % 2 )) -eq 0 ] && [ "${#1}" -le 64 ]
+}
+
+valid_auth() {
+	case "$1" in
+	key_mgmt=NONE) return 0 ;;
+	psk=*)
+		h=${1#psk=}
+		case "$h" in '' | *[!0-9a-fA-F]*) return 1 ;; esac
+		[ "${#h}" -eq 64 ]
+		return
+		;;
+	esac
+	return 1
+}
 
 drop() {
 	awk -v h="ssid=$1" '
 		/^network=\{/ { b = $0 "\n"; inb = 1; keep = 1; next }
 		inb { b = b $0 "\n"; if ($1 == h) keep = 0; if ($0 ~ /^\}/) { if (keep) printf "%s", b; inb = 0 }; next }
-		{ print }' $C > $C.new && mv $C.new $C
+		{ print }' $C > $C.new && chmod 600 $C.new && mv $C.new $C
 }
 
 apply() {
@@ -23,12 +43,21 @@ unhex() { printf "$(echo "$1" | sed 's/../\\x&/g')"; }
 
 case "$1" in
 add)
+	valid_ssid "$2" && valid_auth "$3" || {
+		echo "invalid SSID hex or auth parameter" >&2
+		exit 2
+	}
 	drop "$2"
 	printf 'network={\n\tssid=%s\n\t%s\n}\n' "$2" "$3" >> $C
+	chmod 600 $C
 	touch $S/enabled
 	apply
 	;;
 remove)
+	valid_ssid "$2" || {
+		echo "invalid SSID hex" >&2
+		exit 2
+	}
 	drop "$2"
 	apply
 	;;
