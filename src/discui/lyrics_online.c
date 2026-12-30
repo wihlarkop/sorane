@@ -1,14 +1,17 @@
 #include "lyrics_online.h"
+#include "cardio.h"
 
 #define JSMN_STATIC
 #include "jsmn.h"
 #include <curl/curl.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define LIMIT (256 * 1024)
@@ -155,29 +158,96 @@ static char *extract(const char *json, size_t len, unsigned duration_ms, bool *v
 
 static void save(const struct lyr_query *q, const char *text)
 {
-	char path[2048];
+	char dirpath[2048], name[256], tmp[64];
 	const char *dot, *slash;
-	int fd;
-	FILE *f;
-	if (!q->path || !(slash = strrchr(q->path, '/'))) return;
+	struct stat st;
+	int dir = -1, fd = -1, err = 0;
+	size_t len, off = 0;
+	bool remounted = false;
+
+	if (!q->path || !(slash = strrchr(q->path, '/')) || slash == q->path)
+		return;
+	if ((size_t)(slash - q->path) >= sizeof(dirpath))
+		return;
+	memcpy(dirpath, q->path, (size_t)(slash - q->path));
+	dirpath[slash - q->path] = 0;
 	if (q->image) {
-		char name[512];
+		char base[240];
 		size_t i;
-		for (i = 0; q->title[i] && i < sizeof(name) - 1; i++)
-			name[i] = q->title[i] == '/' || q->title[i] == '\\' ? '_' : q->title[i];
-		name[i] = 0;
-		if (!i || snprintf(path, sizeof(path), "%.*s/%s.lrc", (int)(slash - q->path), q->path, name) >= (int)sizeof(path)) return;
+		if (!q->title)
+			return;
+		for (i = 0; q->title[i] && i < sizeof(base) - 1; i++) {
+			unsigned char c = (unsigned char)q->title[i];
+			base[i] = c < ' ' || strchr("/\\:*?\"<>|", c) ? '_' : (char)c;
+		}
+		if (q->title[i] && ((unsigned char)q->title[i] & 0xc0) == 0x80) {
+			while (i && (base[i - 1] & 0xc0) == 0x80)
+				i--;
+			if (i && (unsigned char)base[i - 1] >= 0xc0)
+				i--;
+		}
+		base[i] = 0;
+		if (!i || base[0] == '.' || snprintf(name, sizeof(name), "%s.lrc", base) >= (int)sizeof(name))
+			return;
 	} else {
-		dot = strrchr(slash, '.');
-		if (!dot || snprintf(path, sizeof(path), "%.*s.lrc", (int)(dot - q->path), q->path) >= (int)sizeof(path)) return;
+		dot = strrchr(slash + 1, '.');
+		if (!dot || dot == slash + 1 || snprintf(name, sizeof(name), "%.*s.lrc", (int)(dot - (slash + 1)), slash + 1) >= (int)sizeof(name))
+			return;
 	}
-	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
-	if (fd < 0) return;
-	f = fdopen(fd, "w");
-	if (!f) { close(fd); unlink(path); return; }
-	int failed = fputs(text, f) < 0;
-	if (fclose(f)) failed = 1;
-	if (failed) unlink(path);
+	dir = open(dirpath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dir < 0)
+		return;
+	if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT) {
+		close(dir);
+		return;
+	}
+	close(dir);
+	dir = -1;
+
+	remounted = card_writable();
+	dir = open(dirpath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dir < 0)
+		goto done;
+	if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)
+		goto done;
+	for (int i = 0; i < 100; i++) {
+		snprintf(tmp, sizeof(tmp), ".sorane-lyr-%ld-%d.tmp", (long)getpid(), i);
+		fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+		if (fd >= 0 || errno != EEXIST)
+			break;
+	}
+	if (fd < 0)
+		goto done;
+	len = strlen(text);
+	while (off < len) {
+		ssize_t w = write(fd, text + off, len - off);
+		if (w < 0 && errno == EINTR)
+			continue;
+		if (w <= 0) {
+			err = w ? errno : EIO;
+			break;
+		}
+		off += (size_t)w;
+	}
+	if (!err && fsync(fd))
+		err = errno;
+	if (close(fd) && !err)
+		err = errno;
+	fd = -1;
+	if (!err) {
+		if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)
+			err = EEXIST;
+		else if (renameat(dir, tmp, dir, name))
+			err = errno;
+	}
+	if (err)
+		unlinkat(dir, tmp, 0);
+done:
+	if (fd >= 0)
+		close(fd);
+	if (dir >= 0)
+		close(dir);
+	card_restore(remounted);
 }
 
 bool lyrics_online(const struct lyr_query *q, struct lyr_found *out)
