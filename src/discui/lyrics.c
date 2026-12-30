@@ -46,6 +46,7 @@ static bool online_done_cv_init;
 
 static struct job *local_job, *done_local_job, *online_job;
 static struct res *done_local_res, *done_online_res;
+static unsigned done_local_oom, done_online_oom;
 static char *mpd_sock;
 static bool flush_pending;
 static bool stopping, local_started, online_started, online_exited, online_ready;
@@ -258,15 +259,25 @@ static void *local_worker(void *arg)
 		pthread_mutex_unlock(&local_mu);
 		r = calloc(1, sizeof(*r));
 		if (!r) {
+			unsigned s = j->serial;
 			job_free(j);
+			pthread_mutex_lock(&local_mu);
+			done_local_oom = s;
+			pthread_mutex_unlock(&local_mu);
+			loop_wake();
 			continue;
 		}
 		if (j->flush)
 			lyr_ctx_flush(cx);
 		run_local(j, cx, &c, r);
 		if (!r->uri) {
+			unsigned s = j->serial;
 			res_free(r);
 			job_free(j);
+			pthread_mutex_lock(&local_mu);
+			done_local_oom = s;
+			pthread_mutex_unlock(&local_mu);
+			loop_wake();
 			continue;
 		}
 		if (r->ok) {
@@ -308,13 +319,23 @@ static void *online_worker(void *arg)
 		pthread_mutex_unlock(&online_mu);
 		r = calloc(1, sizeof(*r));
 		if (!r) {
+			unsigned s = j->serial;
 			job_free(j);
+			pthread_mutex_lock(&online_mu);
+			done_online_oom = s;
+			pthread_mutex_unlock(&online_mu);
+			loop_wake();
 			continue;
 		}
 		run_online(j, r);
 		job_free(j);
 		if (!r->uri) {
+			unsigned s = r->serial;
 			res_free(r);
+			pthread_mutex_lock(&online_mu);
+			done_online_oom = s;
+			pthread_mutex_unlock(&online_mu);
+			loop_wake();
 			continue;
 		}
 		pthread_mutex_lock(&online_mu);
@@ -355,13 +376,19 @@ void lyrics_poll(void)
 {
 	struct res *lr, *or;
 	struct job *lj;
+	unsigned loom, ooom;
 
 	pthread_mutex_lock(&local_mu);
 	lr = done_local_res;
 	done_local_res = NULL;
 	lj = done_local_job;
 	done_local_job = NULL;
+	loom = done_local_oom;
+	done_local_oom = 0;
 	pthread_mutex_unlock(&local_mu);
+
+	if (loom == serial && !lr)
+		set_current(NULL);
 
 	if (lr) {
 		if (lr->serial != serial) {
@@ -396,7 +423,12 @@ void lyrics_poll(void)
 	pthread_mutex_lock(&online_mu);
 	or = done_online_res;
 	done_online_res = NULL;
+	ooom = done_online_oom;
+	done_online_oom = 0;
 	pthread_mutex_unlock(&online_mu);
+
+	if (ooom == serial && !or)
+		set_current(NULL);
 
 	if (or) {
 		if (or->serial != serial)

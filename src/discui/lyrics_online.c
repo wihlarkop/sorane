@@ -139,22 +139,32 @@ bad:
 static char *extract(const char *json, size_t len, unsigned duration_ms, bool *valid, bool *matched)
 {
 	jsmn_parser p;
-	jsmntok_t tok[2048];
-	int n, best = -1, fallback = -1;
+	jsmntok_t *tok;
+	int n, ntok, best = -1, fallback = -1;
 	double best_diff = 0;
 	bool best_sync = false;
+	char *ret = NULL;
+
 	jsmn_init(&p);
-	n = jsmn_parse(&p, json, len, tok, 2048);
-	if (n < 1 || tok[0].type != JSMN_ARRAY) return NULL;
+	ntok = jsmn_parse(&p, json, len, NULL, 0);
+	if (ntok < 1 || ntok > 16384)
+		return NULL;
+	tok = malloc((size_t)ntok * sizeof(*tok));
+	if (!tok)
+		return NULL;
+	jsmn_init(&p);
+	n = jsmn_parse(&p, json, len, tok, (unsigned int)ntok);
+	if (n < 1 || tok[0].type != JSMN_ARRAY)
+		goto out;
 	*valid = true;
 	for (int i = 1; i < n;) {
 		int end = tok[i].end, plain = -1, sync = -1;
 		double seconds = -1;
-		if (tok[i].type != JSMN_OBJECT) { *valid = false; return NULL; }
+		if (tok[i].type != JSMN_OBJECT) { *valid = false; goto out; }
 		for (int j = i + 1; j + 1 < n && tok[j].start < end;) {
 			jsmntok_t *k = &tok[j], *v = &tok[j + 1];
 			int value_end = v->end;
-			if (k->type != JSMN_STRING) { *valid = false; return NULL; }
+			if (k->type != JSMN_STRING) { *valid = false; goto out; }
 			if (v->type == JSMN_STRING && v->end > v->start) {
 				if (k->end - k->start == 12 && !strncmp(json + k->start, "syncedLyrics", 12)) sync = j + 1;
 				if (k->end - k->start == 11 && !strncmp(json + k->start, "plainLyrics", 11)) plain = j + 1;
@@ -180,7 +190,10 @@ static char *extract(const char *json, size_t len, unsigned duration_ms, bool *v
 		while (i < n && tok[i].start < end) i++;
 	}
 	*matched = best >= 0;
-	return best >= 0 ? decode(json, &tok[best]) : fallback >= 0 ? decode(json, &tok[fallback]) : NULL;
+	ret = best >= 0 ? decode(json, &tok[best]) : fallback >= 0 ? decode(json, &tok[fallback]) : NULL;
+out:
+	free(tok);
+	return ret;
 }
 
 static void save(const struct lyr_query *q, const char *text)
@@ -347,7 +360,10 @@ bool lyrics_online(const struct lyr_query *q, struct lyr_found *out, unsigned se
 	if (!c) return false;
 	a = curl_easy_escape(c, q->artist, 0);
 	t = curl_easy_escape(c, q->title, 0);
-	if (!a || !t || asprintf(&url, "https://lrclib.net/api/search?artist_name=%s&track_name=%s", a, t) < 0) goto done;
+	if (!a || !t || asprintf(&url, "https://lrclib.net/api/search?artist_name=%s&track_name=%s", a, t) < 0) {
+		url = NULL;
+		goto done;
+	}
 	curl_easy_setopt(c, CURLOPT_URL, url);
 	curl_easy_setopt(c, CURLOPT_USERAGENT, "Sorane");
 	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 5L);
