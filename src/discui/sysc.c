@@ -338,7 +338,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			ui_volume_overlay();
 	} else if (!strcmp(tag, "err")) {
 		kv_get(line, "msg", v, sizeof(v));
-		ui_toast(v);
+		if (!scan_handle_error(v))
+			ui_toast(v);
 	}
 }
 

@@ -1016,12 +1016,10 @@ static void click(void *ctx, int idx)
 		return;
 	switch (s->action) {
 	case A_SCAN:
-		if (sysc_send("library scan"))
-			ui_toast("Scanning in background");
+		scan_open(false);
 		break;
 	case A_RESCAN:
-		if (sysc_send("library rescan"))
-			ui_toast("Rescanning all files in background");
+		scan_open(true);
 		break;
 	case A_CLEAR_HISTORY:
 		ui_confirm("Clear recently played and most played?", "Clear", clear_history, NULL);

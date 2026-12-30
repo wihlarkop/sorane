@@ -704,12 +704,7 @@ static void click(void *ctx, int idx)
 
 	switch (w->k) {
 	case K_SCAN:
-		if (app.mpd.updating) {
-			ui_toast("Already scanning");
-		} else {
-			if (sysc_send("library scan"))
-				ui_toast("Scanning in background");
-		}
+		scan_open(false);
 		break;
 	case K_ROOT:
 		n.v = roots[w->i].v;
