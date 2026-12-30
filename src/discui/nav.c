@@ -31,7 +31,7 @@ static void show(struct entry *e)
 {
 	if (status)
 		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, ui_theme_is_opensky() && e->ops == &scr_home ? 32 :
-			     ui_theme_is_opensky() && e->ops == &scr_np ? 23 : STATUS_Y);
+			     ui_theme_is_opensky() && e->ops == &scr_np ? 24 : STATUS_Y);
 	lv_screen_load(e->scr);
 	if (ui_theme_is_opensky())
 		status_update(0, NULL);
@@ -187,7 +187,7 @@ static void status_update(uint32_t evs, void *ctx)
 
 		if (nav_top() == &scr_np) {
 			localtime_r(&now, &tm);
-			if (tm.tm_year >= 125 && (time_synced() || strcmp(set_get("lock.unsynced"), "hide")))
+			if (tm.tm_year >= 124)
 				strftime(clock, sizeof(clock), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
 			if (app.bat.valid)
 				lv_label_set_text_fmt(status, "%s%s%d%%", clock, clock[0] ? "  " : "", app.bat.cap);
@@ -215,6 +215,7 @@ static void status_update(uint32_t evs, void *ctx)
 color:
 	lv_obj_set_style_text_color(status,
 				    !powered && app.bat.valid && app.bat.cap <= 10 ? ui_color_danger()
+				    : ui_theme_is_opensky() && nav_top() == &scr_np ? ui_color_sky_text()
 				    : ui_theme_has_grad() ? ui_color_header_text()
 				    : ui_color_or(0xc0c0c0, ui_color_muted()),
 				    0);

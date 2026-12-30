@@ -168,6 +168,10 @@ static void volume_hide(lv_timer_t *t)
 	(void)t;
 	volume_timer = NULL;
 	lv_obj_set_hidden(volume, true);
+	if (ui_theme_is_opensky()) {
+		status_set_visible(!(app.sys.locked && app.sys.screen_on && app.sys.connected));
+		opensky_sky_player_hide_orb(false);
+	}
 }
 
 static void volume_changed(uint32_t evs, void *ctx)
@@ -211,14 +215,18 @@ void ui_volume_overlay(void)
 		lv_obj_set_style_text_color(vol_label, ui_color_text(), 0);
 		lv_obj_set_style_bg_opa(vol_label, LV_OPA_90, 0);
 		lv_obj_set_style_radius(vol_label, 18, 0);
-		lv_obj_set_style_pad_all(vol_label, ui_theme_is_opensky() ? 6 : 10, 0);
+		lv_obj_set_style_pad_all(vol_label, ui_theme_is_opensky() ? 3 : 10, 0);
 		if (ui_theme_is_opensky())
-			lv_obj_align(vol_label, LV_ALIGN_LEFT_MID, 32, 0);
+			lv_obj_align(vol_label, LV_ALIGN_TOP_MID, 0, 16);
 		else
 			lv_obj_align(vol_label, LV_ALIGN_BOTTOM_MID, 0, -20);
 		app_listen(volume, EV_VOLUME, volume_changed, NULL);
 	}
 	lv_obj_set_hidden(volume, false);
+	if (ui_theme_is_opensky()) {
+		status_set_visible(false);
+		opensky_sky_player_hide_orb(true);
+	}
 	lv_obj_move_foreground(volume);
 	volume_changed(0, NULL);
 	if (volume_timer)

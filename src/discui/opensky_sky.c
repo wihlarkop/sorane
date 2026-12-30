@@ -12,7 +12,10 @@ struct sky {
 	unsigned elapsed, total;
 	unsigned cover_rgb;
 	int phase;
+	struct sky *next;
 };
+
+static struct sky *player_skies;
 
 static const unsigned sky_top[2][4] = {
 	{ 0xF8C9A4, 0x79B9DC, 0xDAC3CB, 0xB4C9DE },
@@ -36,6 +39,32 @@ lv_color_t ui_color_sky_frame(void)
 lv_color_t ui_color_sky_ink(void)
 {
 	return ui_color_sky(0x06324B);
+}
+
+bool ui_sky_is_dark(void)
+{
+	time_t now = time(NULL);
+	struct tm tm;
+	return ui_theme_is_dark() || (localtime_r(&now, &tm) && tm.tm_year >= 124 && (tm.tm_hour < 6 || tm.tm_hour >= 21));
+}
+
+lv_color_t ui_color_sky_text(void)
+{
+	return ui_color_sky(ui_sky_is_dark() ? 0xF7FBFF : 0x06324B);
+}
+
+void opensky_sky_player_hide_orb(bool hide)
+{
+	for (struct sky *s = player_skies; s; s = s->next)
+		lv_obj_set_hidden(s->orb, hide);
+}
+
+bool opensky_sky_player_orb_hit(struct sky *s, int x, int y)
+{
+	lv_area_t a;
+	if (!s || !s->player || lv_obj_is_hidden(s->orb)) return false;
+	lv_obj_get_coords(s->orb, &a);
+	return x >= a.x1 - 15 && x <= a.x2 + 15 && y >= a.y1 - 15 && y <= a.y2 + 15;
 }
 
 static lv_obj_t *sky_shape(lv_obj_t *parent, int x, int y, int size, unsigned color)
@@ -64,18 +93,21 @@ static unsigned mix_rgb(unsigned a, unsigned b, unsigned opacity)
 
 static double luminance(unsigned rgb)
 {
-	double result = 0;
-	const double weights[] = { 0.0722, 0.7152, 0.2126 };
-	for (int i = 0; i < 3; i++) {
-		double c = ((rgb >> (8 * i)) & 255) / 255.0;
-		result += weights[i] * (c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4));
+	static double linear[256];
+	static bool ready;
+	if (!ready) {
+		for (int i = 0; i < 256; i++) {
+			double c = i / 255.0;
+			linear[i] = c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+		}
+		ready = true;
 	}
-	return result;
+	return 0.0722 * linear[rgb & 255] + 0.7152 * linear[(rgb >> 8) & 255] + 0.2126 * linear[(rgb >> 16) & 255];
 }
 
 static bool hills_contrast(int dark, int phase, unsigned first, unsigned second, unsigned opacity)
 {
-	double text = luminance(lv_color_to_u32(ui_color_text()));
+	double text = luminance(lv_color_to_u32(ui_color_sky_text()));
 	for (int y = 230; y < 360; y += 2) {
 		unsigned bg = mix_rgb(sky_top[dark][phase], sky_bottom[dark][phase], y * 255 / 359);
 		unsigned variants[] = { bg, mix_rgb(bg, first, opacity), mix_rgb(bg, second, opacity),
@@ -117,7 +149,7 @@ static void sky_update(struct sky *s)
 	int valid = tm && tm->tm_year + 1900 >= 2024;
 	int hour = valid ? tm->tm_hour : 12;
 	int phase = hour < 6 ? 3 : hour < 9 ? 0 : hour < 18 ? 1 : hour < 21 ? 2 : 3;
-	int dark = ui_theme_is_dark() ? 1 : 0;
+	int dark = ui_theme_is_dark() || (s->player && phase == 3) ? 1 : 0;
 	if (phase != s->phase) {
 		s->phase = phase;
 		lv_obj_set_style_bg_color(s->root, ui_color_sky(sky_top[dark][phase]), 0);
@@ -126,10 +158,11 @@ static void sky_update(struct sky *s)
 		if (s->player) {
 			for (int i = 0; i < 8; i++) lv_obj_set_hidden(s->clouds[i], phase == 3);
 			sky_hills(s, dark, phase);
+			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
 		}
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(phase == 3 ? 0xF3F4E9 : 0xFFD678), 0);
 	}
-	sky_orb(s, hour, valid ? tm->tm_min : 0);
+	if (!s->player) sky_orb(s, hour, valid ? tm->tm_min : 0);
 }
 
 static void sky_tick(lv_timer_t *timer)
@@ -140,6 +173,11 @@ static void sky_tick(lv_timer_t *timer)
 static void sky_delete(lv_event_t *event)
 {
 	struct sky *s = lv_event_get_user_data(event);
+	if (s->player) {
+		struct sky **link = &player_skies;
+		while (*link && *link != s) link = &(*link)->next;
+		if (*link) *link = s->next;
+	}
 	if (s->timer)
 		lv_timer_delete(s->timer);
 	free(s);
@@ -153,6 +191,10 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 	if (!screen || !(s = calloc(1, sizeof(*s))))
 		return NULL;
 	s->player = player;
+	if (player) {
+		s->next = player_skies;
+		player_skies = s;
+	}
 	s->phase = -1;
 	s->cover_rgb = lv_color_to_u32(ui_color_accent());
 	s->root = lv_obj_create(screen);
@@ -203,7 +245,7 @@ static struct sky *sky_create(lv_obj_t *screen, bool player)
 	lv_obj_set_style_shadow_color(s->orb, ui_color_sky(0xFFDFA2), 0);
 	lv_obj_set_style_shadow_opa(s->orb, LV_OPA_50, 0);
 	sky_update(s);
-	s->timer = lv_timer_create(sky_tick, 60000, s);
+	s->timer = lv_timer_create(sky_tick, player ? 1000 : 60000, s);
 	lv_obj_add_event_cb(s->root, sky_delete, LV_EVENT_DELETE, s);
 	return s;
 }
@@ -240,5 +282,5 @@ void opensky_sky_player_cover(struct sky *s, const lv_image_dsc_t *cover)
 		}
 	}
 	s->cover_rgb = count ? (unsigned)(r / count) << 16 | (unsigned)(g / count) << 8 | (unsigned)(b / count) : lv_color_to_u32(ui_color_accent());
-	if (s->phase >= 0) sky_hills(s, ui_theme_is_dark() ? 1 : 0, s->phase);
+	if (s->phase >= 0) sky_hills(s, ui_theme_is_dark() || s->phase == 3 ? 1 : 0, s->phase);
 }
