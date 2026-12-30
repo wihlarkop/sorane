@@ -148,6 +148,7 @@ static void activity(void)
 {
 	int64_t now = mono_ms();
 
+	opensky_saver_touch();
 	if (now - last_activity < ACTIVITY_MS)
 		return;
 	last_activity = now;

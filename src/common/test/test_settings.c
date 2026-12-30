@@ -63,6 +63,15 @@ int main(void)
 	CHECK(set_choice_label(d, 4, buf, sizeof(buf)) && !strcmp(buf, "Non-oversampling"));
 	CHECK(set_choice_index(d, "wideband") == 5);
 
+	d = set_lookup("saver.idle");
+	CHECK(d != NULL);
+	CHECK(!strcmp(d->page, "display"));
+	CHECK(!strcmp(d->def, "0"));
+	CHECK(set_choice_count(d) == 4);
+	CHECK(set_choice(d, 1, buf, sizeof(buf)) && !strcmp(buf, "60"));
+	CHECK(set_choice_label(d, 1, buf, sizeof(buf)) && !strcmp(buf, "1 min"));
+	CHECK(set_get_int("saver.idle") == 0);
+
 	f = fopen(path, "w");
 	fprintf(f, "eq.dac=my:Warm\n");
 	fclose(f);

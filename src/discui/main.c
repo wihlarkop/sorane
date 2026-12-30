@@ -158,6 +158,7 @@ static void second_timer(lv_timer_t *t)
 {
 	(void)t;
 	app_notify(EV_SECOND);
+	opensky_saver_tick();
 }
 
 struct ttf_file {

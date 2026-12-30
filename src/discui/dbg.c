@@ -720,6 +720,8 @@ static void handle(struct client *cl, char *line)
 	} else if (!strcmp(cmd, "saver")) {
 		if (!strcmp(a[0], "close") || !strcmp(a[0], "off"))
 			opensky_saver_close();
+		else if (!strcmp(a[0], "idle"))
+			opensky_saver_idle_advance(v[1]);
 		else
 			opensky_saver_open();
 	} else if (!strcmp(cmd, "weather")) {

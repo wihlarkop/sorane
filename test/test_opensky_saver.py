@@ -109,3 +109,89 @@ def test_saver_closes_on_screen_off(stack, ui, dsys):
     dsys.cmd("action", "lock")
     stack.watch.wait("screen", lambda kv: kv["state"] == "off", since=mark)
     ui.wait(lambda s: s["screen"] == 0 and s["saver"] == 0, what="saver closed on screen off")
+
+
+@pytest.mark.stack(settings={"ui.theme": "opensky-dark"})
+def test_saver_idle_default_off(ui, dsys):
+    assert dsys.get("saver.idle") == "0"
+    ui.cmd("saver", "idle", "300")
+    assert ui.state()["saver"] == 0
+
+
+@pytest.mark.stack(settings={"ui.theme": "opensky-dark"})
+def test_saver_idle_setting_in_display(stack, ui, dsys):
+    ui.page("display")
+    rows = ui.rows()
+    idx = rows.index("Clock screensaver")
+    assert rows[idx].sub == "Off"
+    ui.cmd("find", "Clock screensaver")
+    ui.idle()
+    maybe_shot(ui, "display-saver-setting.png")
+
+    ui.row(idx)
+    st = ui.state()
+    assert (st["modalk"], st["modalt"]) == ("pick", "Clock screensaver")
+    assert ui.rows().texts() == ["Off", "1 min", "2 min", "5 min"]
+
+    mark = stack.watch.mark()
+    ui.row(1)
+    stack.watch.wait("set", lambda kv: kv["key"] == "saver.idle" and kv["val"] == "60", since=mark)
+    assert dsys.get("saver.idle") == "60"
+    ui.wait(lambda _: ui.rows()[ui.rows().index("Clock screensaver")].sub == "1 min",
+            what="Clock screensaver shows 1 min")
+
+
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark", "saver.idle": "60"})
+def test_saver_idle_ignored_on_discfw_dark(ui):
+    ui.cmd("saver", "idle", "120")
+    assert ui.state()["saver"] == 0
+
+
+@pytest.mark.stack(settings={"ui.theme": "opensky-dark", "saver.idle": "60"})
+def test_saver_idle_auto_open_and_reset(ui):
+    assert ui.state()["saver"] == 0
+
+    ui.cmd("saver", "idle", "59")
+    assert ui.state()["saver"] == 0
+    ui.cmd("saver", "idle", "1")
+    assert ui.state()["saver"] == 1
+
+    ui.tap(180, 180)
+    assert ui.state()["saver"] == 0
+    ui.cmd("saver", "idle", "59")
+    assert ui.state()["saver"] == 0
+    ui.cmd("saver", "idle", "1")
+    assert ui.state()["saver"] == 1
+
+    ui.cmd("hid", "add", "kbd")
+    ui.cmd("hid", "ev", "kbd", "1", "57", "1")  # KEY_SPACE press
+    assert ui.state()["saver"] == 0
+    ui.cmd("saver", "idle", "59")
+    assert ui.state()["saver"] == 0
+    ui.cmd("saver", "idle", "1")
+    assert ui.state()["saver"] == 1
+    ui.cmd("hid", "del", "kbd")
+
+
+@pytest.mark.stack(settings={"ui.theme": "opensky-dark", "saver.idle": "60"})
+def test_saver_idle_suppressed_during_overlays_and_sleep(stack, ui, dsys):
+    ui.cmd("splash")
+    assert ui.state()["splash"] == 1
+    ui.cmd("saver", "idle", "120")
+    assert ui.state()["saver"] == 0
+    ui.tap(180, 180)
+    assert ui.state()["splash"] == 0
+
+    ui.cmd("firstrun")
+    assert ui.state()["firstrun"] == 1
+    ui.cmd("saver", "idle", "120")
+    assert ui.state()["saver"] == 0
+    ui.cmd("firstrun", "close")
+    assert ui.state()["firstrun"] == 0
+
+    mark = stack.watch.mark()
+    dsys.cmd("action", "lock")
+    stack.watch.wait("screen", lambda kv: kv["state"] == "off", since=mark)
+    ui.wait(lambda s: s["screen"] == 0, what="screen off")
+    ui.cmd("saver", "idle", "120")
+    assert ui.state()["saver"] == 0

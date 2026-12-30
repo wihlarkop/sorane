@@ -239,6 +239,7 @@ static void gesture(int x, int y, bool pressed)
 
 void input_inject(int x, int y, bool pressed)
 {
+	opensky_saver_touch();
 	gesture(x < 0 ? 0 : x >= SCR_W ? SCR_W - 1 : x, y < 0 ? 0 : y >= SCR_H ? SCR_H - 1 : y, pressed);
 }
 

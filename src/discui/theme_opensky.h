@@ -53,6 +53,9 @@ bool opensky_firstrun_active(void);
 void opensky_saver_open(void);
 void opensky_saver_close(void);
 bool opensky_saver_active(void);
+void opensky_saver_touch(void);
+void opensky_saver_tick(void);
+void opensky_saver_idle_advance(int sec);
 void opensky_shutdown_start(bool reboot);
 
 /* Built-in preset selectors matching src/sorane/theme.c preset IDs. */

@@ -41,6 +41,7 @@ const struct set_def set_defs[] = {
 	B("ui.index", "1", "display", "Letter index in lists"),
 	E("ui.marquee", "active", "all=All long names|active=Playing item only|off=Off", "display", "Scroll long names"),
 	B("ui.lyrics_awake", "0", "display", "Keep screen on with lyrics"),
+	E("saver.idle", "0", "0=Off|60=1 min|120=2 min|300=5 min", "display", "Clock screensaver"),
 	I("ui.back_px", "60", 30, 120, 5, "display", "Back swipe distance", "px"),
 	I("ui.edge_px", "24", 12, 48, 2, "display", "Edge zone width", "px"),
 	B("weather.enabled", "0", "display", "Weather on sky"),
