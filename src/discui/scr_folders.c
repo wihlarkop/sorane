@@ -1,3 +1,4 @@
+#include "cardio.h"
 #include "fsdir.h"
 #include "mpdc.h"
 #include "ui.h"
@@ -36,6 +37,11 @@ static const struct dirlist *dl(struct folders *f)
 	return fsdir_get(f->path);
 }
 
+static bool dir_ok(struct folders *f)
+{
+	return dl(f)->ok && (!at_root(f) || card_present());
+}
+
 static bool valid(struct folders *f, int idx)
 {
 	return idx >= 0 && idx < dl(f)->n;
@@ -64,7 +70,7 @@ static void save_pos(struct folders *f)
 {
 	char key[2100];
 
-	if (!dl(f)->ok)
+	if (!dir_ok(f))
 		return;
 	dir_key(f->path, key, sizeof(key));
 	state_set_int(key, vlist_first(f->list));
@@ -73,7 +79,7 @@ static void save_pos(struct folders *f)
 
 static int count(void *ctx)
 {
-	return dl(ctx)->n + dl(ctx)->nlists;
+	return dir_ok(ctx) ? dl(ctx)->n + dl(ctx)->nlists : 0;
 }
 
 static void row(void *ctx, int idx, struct vrow *r)
@@ -131,13 +137,14 @@ static void load(struct folders *f, const char *path, const char *select)
 	if (path != f->path)
 		snprintf(f->path, sizeof(f->path), "%s", path);
 	l = dl(f);
+	bool ok = dir_ok(f);
 	name = strrchr(f->path, '/');
 	lv_label_set_text(f->title, at_root(f) ? tr("SD card") : name ? name + 1 : f->path);
-	vlist_set_empty(f->list, !l->ok ? (at_root(f) ? "No SD card" : "Folder not found") : "No music here");
+	vlist_set_empty(f->list, !ok ? (at_root(f) ? "No SD card" : "Folder not found") : "No music here");
 	vlist_reload(f->list);
 	dir_key(f->path, key, sizeof(key));
 	first = state_get_int(key, 0);
-	if (select) {
+	if (select && ok) {
 		for (int i = 0; i < l->n; i++)
 			if (!strcmp(l->v[i].name, select)) {
 				if (i < first || i > first + 4)

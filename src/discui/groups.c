@@ -34,9 +34,9 @@ static void key_of(const struct item *it, enum mode m, char *out, size_t len)
 		snprintf(out, len, "b:%s\x1f%s", it->album, dir);
 }
 
-static void add_head(struct groups *g, const struct item *it, enum mode m)
+static bool add_head(struct groups *g, const struct item *it, enum mode m)
 {
-	char dir[1024], head[512], sub[512];
+	char dir[1024], head[512], sub[512], **nh, **ns, *h, *s;
 
 	dir_of(it->uri, dir, sizeof(dir));
 	if (m == G_FOLDER || !it->album[0]) {
@@ -52,11 +52,23 @@ static void add_head(struct groups *g, const struct item *it, enum mode m)
 		else
 			snprintf(sub, sizeof(sub), "%s", artist);
 	}
-	g->head = realloc(g->head, (g->n_heads + 1) * sizeof(char *));
-	g->head_sub = realloc(g->head_sub, (g->n_heads + 1) * sizeof(char *));
-	g->head[g->n_heads] = strdup(head);
-	g->head_sub[g->n_heads] = strdup(sub);
+	if (!(nh = realloc(g->head, (size_t)(g->n_heads + 1) * sizeof(char *))))
+		return false;
+	g->head = nh;
+	if (!(ns = realloc(g->head_sub, (size_t)(g->n_heads + 1) * sizeof(char *))))
+		return false;
+	g->head_sub = ns;
+	h = strdup(head);
+	s = strdup(sub);
+	if (!h || !s) {
+		free(h);
+		free(s);
+		return false;
+	}
+	g->head[g->n_heads] = h;
+	g->head_sub[g->n_heads] = s;
 	g->map[g->n++] = -(++g->n_heads);
+	return true;
 }
 
 void groups_build(struct groups *g, struct pager *p)
@@ -65,17 +77,19 @@ void groups_build(struct groups *g, struct pager *p)
 	char key[2200], prev[2200] = "";
 
 	groups_free(g);
+	if (p->n <= 0)
+		return;
 	if (m < 0 || p->n > GROUP_MAX)
 		m = G_NONE;
-	g->map = malloc((p->n * 2 + 1) * sizeof(int));
+	g->map = malloc(((size_t)p->n * 2 + 1) * sizeof(int));
+	if (!g->map)
+		return;
 	for (int i = 0; i < p->n; i++) {
 		const struct item *it = m != G_NONE ? pager_at(p, i) : NULL;
 		if (it) {
 			key_of(it, m, key, sizeof(key));
-			if (strcmp(key, prev)) {
-				add_head(g, it, m);
+			if (strcmp(key, prev) && add_head(g, it, m))
 				snprintf(prev, sizeof(prev), "%s", key);
-			}
 		}
 		g->map[g->n++] = i;
 	}
