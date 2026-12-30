@@ -30,6 +30,20 @@ pub struct LastBackup {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastSync {
+    pub target_dir: String,
+    pub descriptor: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastSettingsBackup {
+    pub dir: String,
+    pub descriptor: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryEntry {
     pub timestamp: String,
     pub action: String,
@@ -46,6 +60,8 @@ pub struct Profile {
     pub label: Option<String>,
     pub last_update: Option<LastUpdate>,
     pub last_backup: Option<LastBackup>,
+    pub last_sync: Option<LastSync>,
+    pub last_settings_backup: Option<LastSettingsBackup>,
     pub history: Vec<HistoryEntry>,
 }
 
@@ -97,6 +113,8 @@ impl Profile {
             && self.label.is_none()
             && self.last_update.is_none()
             && self.last_backup.is_none()
+            && self.last_sync.is_none()
+            && self.last_settings_backup.is_none()
             && self.history.is_empty()
     }
 
@@ -164,6 +182,20 @@ impl Profile {
                 "timestamp": b.timestamp,
             })
         });
+        let last_sync = self.last_sync.as_ref().map(|s| {
+            json!({
+                "target_dir": s.target_dir,
+                "descriptor": s.descriptor,
+                "timestamp": s.timestamp,
+            })
+        });
+        let last_settings_backup = self.last_settings_backup.as_ref().map(|b| {
+            json!({
+                "dir": b.dir,
+                "descriptor": b.descriptor,
+                "timestamp": b.timestamp,
+            })
+        });
         let history: Vec<Value> = self
             .history
             .iter()
@@ -186,6 +218,8 @@ impl Profile {
             "label": self.label,
             "last_update": last_update,
             "last_backup": last_backup,
+            "last_sync": last_sync,
+            "last_settings_backup": last_settings_backup,
             "history": history,
         });
         serde_json::to_string_pretty(&v)
@@ -231,6 +265,28 @@ impl Profile {
                 })
             });
 
+        let last_sync = obj
+            .get("last_sync")
+            .and_then(|s| s.as_object())
+            .and_then(|s| {
+                Some(LastSync {
+                    target_dir: sanitize_opt_str(s.get("target_dir"))?,
+                    descriptor: sanitize_opt_str(s.get("descriptor")).unwrap_or_default(),
+                    timestamp: sanitize_opt_str(s.get("timestamp"))?,
+                })
+            });
+
+        let last_settings_backup = obj
+            .get("last_settings_backup")
+            .and_then(|b| b.as_object())
+            .and_then(|b| {
+                Some(LastSettingsBackup {
+                    dir: sanitize_opt_str(b.get("dir"))?,
+                    descriptor: sanitize_opt_str(b.get("descriptor")).unwrap_or_default(),
+                    timestamp: sanitize_opt_str(b.get("timestamp"))?,
+                })
+            });
+
         let mut history = Vec::new();
         if let Some(arr) = obj.get("history").and_then(|h| h.as_array()) {
             for item in arr.iter().take(MAX_HISTORY) {
@@ -254,6 +310,8 @@ impl Profile {
             label,
             last_update,
             last_backup,
+            last_sync,
+            last_settings_backup,
             history,
         })
     }
@@ -378,6 +436,145 @@ impl Profile {
             ok,
         });
     }
+
+    pub fn record_sync(
+        &mut self,
+        target_dir: &str,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+    ) {
+        self.record_sync_at(
+            target_dir,
+            descriptor,
+            result,
+            ok,
+            host,
+            label,
+            utc_now_iso8601(),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_sync_at(
+        &mut self,
+        target_dir: &str,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+        timestamp: String,
+    ) {
+        if let Some(h) = host {
+            self.set_wifi_host(h, label);
+        }
+        if ok {
+            self.last_sync = Some(LastSync {
+                target_dir: target_dir.to_string(),
+                descriptor: descriptor.to_string(),
+                timestamp: timestamp.clone(),
+            });
+        }
+        self.push_history(HistoryEntry {
+            timestamp,
+            action: "Music sync".into(),
+            transport: "Wi-Fi".into(),
+            image: descriptor.to_string(),
+            sha_prefix: String::new(),
+            result: short_result(result),
+            ok,
+        });
+    }
+
+    pub fn record_settings_backup(
+        &mut self,
+        dir: &Path,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+    ) {
+        self.record_settings_backup_at(
+            dir,
+            descriptor,
+            result,
+            ok,
+            host,
+            label,
+            utc_now_iso8601(),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_settings_backup_at(
+        &mut self,
+        dir: &Path,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+        timestamp: String,
+    ) {
+        if let Some(h) = host {
+            self.set_wifi_host(h, label);
+        }
+        let dir_str = dir.display().to_string();
+        if ok {
+            self.last_settings_backup = Some(LastSettingsBackup {
+                dir: dir_str.clone(),
+                descriptor: descriptor.to_string(),
+                timestamp: timestamp.clone(),
+            });
+        }
+        self.push_history(HistoryEntry {
+            timestamp,
+            action: "Settings backup".into(),
+            transport: "Wi-Fi".into(),
+            image: if descriptor.is_empty() { dir_str } else { descriptor.to_string() },
+            sha_prefix: String::new(),
+            result: short_result(result),
+            ok,
+        });
+    }
+
+    pub fn record_settings_restore(
+        &mut self,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+    ) {
+        self.record_settings_restore_at(descriptor, result, ok, host, label, utc_now_iso8601());
+    }
+
+    pub fn record_settings_restore_at(
+        &mut self,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+        timestamp: String,
+    ) {
+        if let Some(h) = host {
+            self.set_wifi_host(h, label);
+        }
+        self.push_history(HistoryEntry {
+            timestamp,
+            action: "Settings restore".into(),
+            transport: "Wi-Fi".into(),
+            image: descriptor.to_string(),
+            sha_prefix: String::new(),
+            result: short_result(result),
+            ok,
+        });
+    }
 }
 
 #[cfg(test)]
@@ -475,5 +672,45 @@ mod tests {
         assert!(!reserialized.contains("hunter2"));
         assert!(!reserialized.contains("password"));
         assert!(!reserialized.contains("secret"));
+    }
+
+    #[test]
+    fn records_sync_and_settings_backup_summaries_without_secrets() {
+        let mut p = Profile::default();
+        p.record_sync_at(
+            "/media/sd/Music",
+            "12 files (10 audio, 2 lyrics) · 84.2 MiB",
+            "Synced 12 files",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            Some("Snowsky Disc A4C2"),
+            "2026-12-30T18:00:00Z".into(),
+        );
+        p.record_settings_backup_at(
+            Path::new("C:/Backups/disc-settings"),
+            "4 files (settings, 1 EQ preset, 1 playlist) · 2.1 KiB",
+            "Saved 4 files",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            None,
+            "2026-12-30T18:05:00Z".into(),
+        );
+        p.record_settings_restore_at(
+            "4 files (settings, 1 EQ preset, 1 playlist) · 2.1 KiB",
+            "Restored 4 files",
+            true,
+            Some("snowsky-disk-a4c2.local"),
+            None,
+            "2026-12-30T18:10:00Z".into(),
+        );
+        let raw = p.to_json_pretty().unwrap();
+        let parsed = Profile::from_json_bytes(raw.as_bytes()).unwrap();
+        assert_eq!(parsed, p);
+        assert_eq!(parsed.last_sync.as_ref().unwrap().target_dir, "/media/sd/Music");
+        assert_eq!(parsed.last_settings_backup.as_ref().unwrap().dir, "C:/Backups/disc-settings");
+        assert_eq!(parsed.history.len(), 3);
+        assert_eq!(parsed.history[0].action, "Settings restore");
+        assert_eq!(parsed.history[1].action, "Settings backup");
+        assert_eq!(parsed.history[2].action, "Music sync");
     }
 }

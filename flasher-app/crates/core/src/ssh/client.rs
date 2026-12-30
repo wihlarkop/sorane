@@ -1,7 +1,7 @@
 //! Pure-Rust SSH client for discfw Wi-Fi updates (russh + TOFU known_hosts + app-managed Ed25519 key).
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -14,7 +14,7 @@ use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate, load_secret_key
 use russh::{ChannelMsg, Disconnect};
 use tokio::runtime::Runtime;
 
-use super::{host_label, ssh_dir};
+use super::{RemoteShell, host_label, posix_shell_quote, ssh_dir};
 use crate::{Error, Reporter, Result};
 
 const CHUNK: usize = 32 * 1024;
@@ -523,5 +523,137 @@ impl SshSession {
             return Err(Error::Net(format!("{remote} on the player does not match (sha256 expected {want})")));
         }
         Ok(())
+    }
+
+    /// Streams raw stdout bytes from `cmd` without altering CR/LF newlines.
+    pub fn read_raw(&mut self, cmd: &str, timeout: Duration) -> Result<Vec<u8>> {
+        let deadline = tokio::time::Instant::now() + timeout;
+        self.rt.block_on(async {
+            let mut channel = tokio::time::timeout_at(deadline, self.handle.channel_open_session())
+                .await
+                .map_err(|_| Error::Net("SSH command timed out opening channel".into()))?
+                .map_err(|e| Error::Net(format!("SSH channel error: {e}")))?;
+            tokio::time::timeout_at(deadline, channel.exec(true, cmd))
+                .await
+                .map_err(|_| Error::Net("SSH command timed out starting".into()))?
+                .map_err(|e| Error::Net(format!("SSH exec error: {e}")))?;
+            tokio::time::timeout_at(deadline, channel.eof())
+                .await
+                .map_err(|_| Error::Net("SSH command timed out sending EOF".into()))?
+                .map_err(|e| Error::Net(format!("SSH EOF error: {e}")))?;
+
+            let mut out = Vec::new();
+            let mut err = Vec::new();
+            let mut code = None;
+            loop {
+                let msg = tokio::time::timeout_at(deadline, channel.wait())
+                    .await
+                    .map_err(|_| {
+                        Error::Net(format!(
+                            "no answer from {} within {} s",
+                            host_label(&self.host, self.port),
+                            timeout.as_secs()
+                        ))
+                    })?;
+                let Some(msg) = msg else { break };
+                match msg {
+                    ChannelMsg::Data { data } => out.extend_from_slice(&data),
+                    ChannelMsg::ExtendedData { data, .. } => err.extend_from_slice(&data),
+                    ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
+                    _ => {}
+                }
+            }
+            let Some(rc) = code else {
+                return Err(Error::Net("SSH connection closed before command finished".into()));
+            };
+            if rc != 0 {
+                let detail = String::from_utf8_lossy(&err);
+                return Err(Error::Net(format!("`{cmd}` failed ({rc}): {}", detail.trim())));
+            }
+            Ok(out)
+        })
+    }
+}
+
+impl RemoteShell for SshSession {
+    fn run(&mut self, cmd: &str, timeout: Duration) -> Result<(String, i32)> {
+        SshSession::run(self, cmd, timeout)
+    }
+
+    fn stream_upload(
+        &mut self,
+        reader: &mut dyn Read,
+        remote_path: &str,
+        size: u64,
+        on_progress: &mut dyn FnMut(u64) -> Result<()>,
+    ) -> Result<()> {
+        let quoted = posix_shell_quote(remote_path)?;
+        let cmd = format!("cat > {quoted}");
+        self.rt.block_on(async {
+            let mut channel = tokio::time::timeout(IO_TIMEOUT, self.handle.channel_open_session())
+                .await
+                .map_err(|_| Error::Net("SSH timed out opening upload channel".into()))?
+                .map_err(|e| Error::Net(format!("SSH upload channel error: {e}")))?;
+            tokio::time::timeout(IO_TIMEOUT, channel.exec(true, cmd.as_str()))
+                .await
+                .map_err(|_| Error::Net("SSH timed out starting upload".into()))?
+                .map_err(|e| Error::Net(format!("SSH upload exec error: {e}")))?;
+
+            let mut buf = vec![0u8; CHUNK];
+            let mut sent = 0u64;
+            let mut chunk_idx = 0usize;
+            loop {
+                on_progress(sent)?;
+                let n = reader.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                tokio::time::timeout(IO_TIMEOUT, channel.data_bytes(Bytes::copy_from_slice(&buf[..n])))
+                    .await
+                    .map_err(|_| Error::Net(format!("Wi-Fi connection stalled while uploading {remote_path}")))?
+                    .map_err(|e| Error::Net(format!("Wi-Fi connection lost while uploading {remote_path} ({e})")))?;
+                sent += n as u64;
+                chunk_idx += 1;
+                if chunk_idx.is_multiple_of(4) || sent >= size {
+                    on_progress(sent)?;
+                }
+            }
+            on_progress(sent)?;
+
+            tokio::time::timeout(IO_TIMEOUT, channel.eof())
+                .await
+                .map_err(|_| Error::Net("Wi-Fi connection timed out finishing upload".into()))?
+                .map_err(|e| Error::Net(format!("Wi-Fi connection lost finishing upload ({e})")))?;
+
+            let mut err_buf = Vec::new();
+            let mut code = None;
+            let wait_deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+            loop {
+                let msg = tokio::time::timeout_at(wait_deadline, channel.wait())
+                    .await
+                    .map_err(|_| Error::Net("timed out waiting for upload to flush".into()))?;
+                let Some(msg) = msg else { break };
+                match msg {
+                    ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
+                        err_buf.extend_from_slice(&data);
+                    }
+                    ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
+                    _ => {}
+                }
+            }
+            let Some(rc) = code else {
+                return Err(Error::Net("Wi-Fi connection closed before upload finished".into()));
+            };
+            if rc != 0 {
+                let detail = String::from_utf8_lossy(&err_buf);
+                return Err(Error::Net(format!("copying {remote_path} failed ({rc}): {}", detail.trim())));
+            }
+            Ok(())
+        })
+    }
+
+    fn download_bytes(&mut self, remote_path: &str, timeout: Duration) -> Result<Vec<u8>> {
+        let quoted = posix_shell_quote(remote_path)?;
+        self.read_raw(&format!("cat {quoted}"), timeout)
     }
 }

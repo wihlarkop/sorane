@@ -1,10 +1,56 @@
 pub mod client;
+pub mod settings_backup;
+pub mod sync;
 pub mod update;
 
+use std::io::Read;
 use std::net::Ipv6Addr;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::{Error, Result, cache};
+
+/// POSIX single-quote escaping for arbitrary UTF-8 strings (rejects NUL bytes).
+pub fn posix_shell_quote(s: &str) -> Result<String> {
+    if s.bytes().any(|b| b == 0) {
+        return Err(Error::Image("path contains NUL byte".into()));
+    }
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('\'');
+    for ch in s.chars() {
+        if ch == '\'' {
+            out.push_str("'\\''");
+        } else {
+            out.push(ch);
+        }
+    }
+    out.push('\'');
+    Ok(out)
+}
+
+/// Transport abstraction over an authenticated SSH shell for sync and backup operations.
+pub trait RemoteShell {
+    fn run(&mut self, cmd: &str, timeout: Duration) -> Result<(String, i32)>;
+
+    fn ok(&mut self, cmd: &str, timeout: Duration) -> Result<String> {
+        let (out, rc) = self.run(cmd, timeout)?;
+        if rc != 0 {
+            let detail = out.lines().last().unwrap_or("").to_string();
+            return Err(Error::Net(format!("`{cmd}` failed ({rc}): {detail}")));
+        }
+        Ok(out)
+    }
+
+    fn stream_upload(
+        &mut self,
+        reader: &mut dyn Read,
+        remote_path: &str,
+        size: u64,
+        on_progress: &mut dyn FnMut(u64) -> Result<()>,
+    ) -> Result<()>;
+
+    fn download_bytes(&mut self, remote_path: &str, timeout: Duration) -> Result<Vec<u8>>;
+}
 
 pub fn ssh_dir() -> Result<PathBuf> {
     Ok(cache::data_dir()?.join("ssh"))
