@@ -1,6 +1,7 @@
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
+#include "vinyl_deck.h"
 
 #include <disc/lyrics.h>
 #include <disc/settings.h>
@@ -9,9 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-lv_obj_t *opensky_np_create(void);
 void opensky_np_refresh_fav(lv_obj_t *scr);
-void opensky_np_shown(lv_obj_t *scr);
 
 #define RING 350
 #define COVER 172
@@ -460,6 +459,8 @@ static void menu_picked(int idx, void *ctx)
 		if (nav_top() == &scr_np) {
 			if (ui_theme_is_opensky())
 				opensky_np_refresh_fav(lv_screen_active());
+			else if (ui_theme_has(UI_THEME_FIXED_ARTWORK))
+				vinyl_player_favorite_changed(lv_screen_active());
 			else
 				update_heart(lv_obj_get_user_data(lv_screen_active()));
 		}
@@ -503,6 +504,22 @@ void opensky_np_menu(lv_event_t *e)
 void opensky_np_queue(lv_event_t *e) { open_queue(e); }
 void opensky_np_info(void) { coverview_open(0); }
 
+static void vinyl_menu_picked(int idx, void *ctx)
+{
+	menu_picked(idx >= 6 ? idx + 1 : idx, ctx);
+}
+
+void vinyl_player_menu(lv_event_t *e)
+{
+	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder",
+		"Lyrics", "Song info", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
+
+	(void)e;
+	for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); ++i)
+		items[i] = tr(items[i]);
+	ui_menu(tr("Now playing"), items, sizeof(items) / sizeof(items[0]), vinyl_menu_picked, NULL);
+}
+
 static void on_delete(lv_event_t *e)
 {
 	struct np *n = lv_event_get_user_data(e);
@@ -514,8 +531,10 @@ static void on_delete(lv_event_t *e)
 
 static lv_obj_t *create(void *arg)
 {
-	if (ui_theme_is_opensky())
-		return opensky_np_create();
+	const struct ui_theme_screen *screen = &ui_theme_current()->now_playing;
+
+	if (screen->create)
+		return screen->create();
 	struct np *n = calloc(1, sizeof(*n));
 	const struct sor_theme_tokens *t = discui_opensky_tokens();
 	lv_obj_t *row, *b, *bp, *bn;
@@ -648,8 +667,10 @@ static lv_obj_t *create(void *arg)
 
 static void shown(lv_obj_t *scr)
 {
-	if (ui_theme_is_opensky()) {
-		opensky_np_shown(scr);
+	const struct ui_theme_screen *screen = &ui_theme_current()->now_playing;
+
+	if (screen->shown) {
+		screen->shown(scr);
 		return;
 	}
 	struct np *n = lv_obj_get_user_data(scr);

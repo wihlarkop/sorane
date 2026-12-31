@@ -66,6 +66,10 @@ static void layout(const lv_image_dsc_t *c)
 	}
 	bottom = shown(song_lbl) ? SONG_Y - GAP : SCR_H - HINT_GAP - line_h(hint) - GAP;
 	s = fit(top, bottom, &y);
+	if (ui_theme_current()->lock_background && s > 132) {
+		s = 132;
+		y = LV_CLAMP(top, (SCR_H - s) / 2, bottom - s);
+	}
 	if (s != cover_s || y != cover_y) {
 		cover_s = s;
 		cover_y = y;
@@ -85,8 +89,10 @@ static void layout(const lv_image_dsc_t *c)
 
 int lock_cover_px(int *y)
 {
-	if (ui_theme_is_opensky())
-		return opensky_lock_cover_px(y);
+	const struct ui_theme *theme = ui_theme_current();
+
+	if (theme->lock_cover_px)
+		return theme->lock_cover_px(y);
 	*y = cover_y;
 	return lock && shown(lock) && shown(cover_box) ? cover_s : 0;
 }
@@ -145,10 +151,11 @@ static void on_event(uint32_t evs, void *ctx)
 
 void lock_update(void)
 {
+	const struct ui_theme *theme = ui_theme_current();
 	bool show = app.sys.locked && app.sys.screen_on && app.sys.connected;
 
-	if (ui_theme_is_opensky()) {
-		opensky_lock_update();
+	if (theme->lock_update) {
+		theme->lock_update();
 		return;
 	}
 	if (!lock)
@@ -182,14 +189,18 @@ static void touch(lv_event_t *e)
 
 void lock_init(void)
 {
-	if (ui_theme_is_opensky()) {
-		opensky_lock_init();
+	const struct ui_theme *theme = ui_theme_current();
+
+	if (theme->lock_init) {
+		theme->lock_init();
 		return;
 	}
 	lock = lv_obj_create(lv_layer_top());
 	lv_obj_remove_style_all(lock);
 	lv_obj_set_size(lock, SCR_W, SCR_H);
 	ui_apply_bg(lock);
+	if (theme->lock_background)
+		theme->lock_background(lock);
 	lv_obj_set_scrollable(lock, false);
 	lv_obj_add_event_cb(lock, touch, LV_EVENT_PRESSED, NULL);
 	lv_obj_add_event_cb(lock, touch, LV_EVENT_RELEASED, NULL);
@@ -206,7 +217,7 @@ void lock_init(void)
 	lv_obj_set_style_text_color(date_lbl, ui_theme_has_grad() && !ui_theme_is_dark() ? ui_color_header_text() : ui_color_or(0xb0b0b0, ui_color_muted()), 0);
 	cover_box = lv_obj_create(lock);
 	lv_obj_remove_style_all(cover_box);
-	lv_obj_set_style_radius(cover_box, COVER_R, 0);
+	lv_obj_set_style_radius(cover_box, theme->lock_background ? LV_RADIUS_CIRCLE : COVER_R, 0);
 	lv_obj_set_style_clip_corner(cover_box, true, 0);
 	lv_obj_set_clickable(cover_box, false);
 	cover_img = lv_image_create(cover_box);

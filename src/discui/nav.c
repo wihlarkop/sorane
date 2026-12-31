@@ -281,5 +281,6 @@ void nav_start(void)
 	}
 	status_update(0, NULL);
 	opensky_firstrun_boot(reopen[0] != 0);
-	opensky_splash_boot(reopen[0] != 0);
+	if (ui_theme_current()->boot_splash)
+		ui_theme_current()->boot_splash(reopen[0] != 0);
 }

@@ -80,7 +80,18 @@ static const struct sor_theme_tokens PRESETS[] = {
 		.danger = 0xFF6D65, .warning = 0xFF716E, .ok = 0x34C759,
 		SOR_GEOM_OPENSKY,
 	},
-
+	{
+		.id = "vinyl-deck",
+		.label = "Vinyl Deck",
+		.is_dark = true,
+		.allow_accent_override = false,
+		.bg = 0x151211, .bg_grad_top = 0x151211,
+		.surface = 0x241D19, .surface_alt = 0x352A24, .border = 0x6D5441,
+		.text_primary = 0xF8EADA, .text_muted = 0xE3CDB7, .text_faint = 0xC6B19B,
+		.accent = 0xEAB86F, .accent_soft = 0x513922, .on_accent = 0x21170F,
+		.danger = 0xFFADA1, .warning = 0xEAB86F, .ok = 0xC1DAAD,
+		SOR_GEOM_FLAT,
+	},
 };
 
 static uint32_t blend_rgb24(uint32_t a, uint32_t b, unsigned pct_a)
