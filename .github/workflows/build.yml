@@ -74,6 +74,8 @@ jobs:
   flasher-check:
     if: github.event_name != 'release' || vars.ENABLE_RELEASE == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      ran: ${{ steps.changes.outputs.run }}
     defaults:
       run:
         working-directory: flasher-app
@@ -286,7 +288,8 @@ jobs:
           path: dist
           pattern: discfw-*
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - if: needs.flasher-check.outputs.ran == 'true'
+        uses: actions/download-artifact@v8
         with:
           name: flasher-check
           path: flasher
@@ -297,6 +300,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release download nightly --dir dist --pattern 'discfw-flasher-*'
       - name: check the image with the flasher
+        if: needs.flasher-check.outputs.ran == 'true'
         run: |
           chmod +x flasher/discfw-flasher
           flasher/discfw-flasher check dist/discfw-*.squashfs
