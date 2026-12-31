@@ -2,8 +2,10 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, library-doctor }
 export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
+export enum DoctorCategory { all, covers, tags, duplicates, lyrics }
+export struct DoctorResultItem { category: string, tone: Tone, path: string, detail: string }
 export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
@@ -333,6 +335,65 @@ component SettingsModeSwitch inherits Rectangle {
             enabled: root.enabled;
             clicked => {
                 root.changed(SettingsMode.restore);
+            }
+        }
+    }
+}
+
+component DoctorCategorySwitch inherits Rectangle {
+    in property <DoctorCategory> category;
+    in property <bool> enabled: true;
+    callback changed(DoctorCategory);
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "All";
+            selected: root.category == DoctorCategory.all;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(DoctorCategory.all);
+            }
+        }
+
+        Segment {
+            text: "Covers";
+            selected: root.category == DoctorCategory.covers;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(DoctorCategory.covers);
+            }
+        }
+
+        Segment {
+            text: "Tags";
+            selected: root.category == DoctorCategory.tags;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(DoctorCategory.tags);
+            }
+        }
+
+        Segment {
+            text: "Dupes";
+            selected: root.category == DoctorCategory.duplicates;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(DoctorCategory.duplicates);
+            }
+        }
+
+        Segment {
+            text: "Lyrics";
+            selected: root.category == DoctorCategory.lyrics;
+            enabled: root.enabled;
+            clicked => {
+                root.changed(DoctorCategory.lyrics);
             }
         }
     }
@@ -830,13 +891,17 @@ component AppHeader inherits Rectangle {
     in property <bool> done-ok;
     in property <bool> companion-running;
     in property <bool> companion-done;
+    in property <bool> doctor-running;
+    in property <bool> doctor-has-report;
     property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
+    property <bool> is-doctor: root.screen == Screen.library-doctor;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
         : root.screen == Screen.run ? 2
         : root.screen == Screen.done ? 3
         : -1;
     property <int> companion-step: root.companion-done ? 2 : root.companion-running ? 1 : 0;
+    property <int> doctor-step: root.doctor-running ? 1 : root.doctor-has-report ? 2 : 0;
     property <string> step1-label: (root.action == Action.backup || root.action == Action.restore-backup) ? "Folder" : "Source";
     property <string> step3-label: root.action == Action.install ? "Install"
         : root.action == Action.update ? "Update"
@@ -907,7 +972,7 @@ component AppHeader inherits Rectangle {
                     }
                 }
 
-                if root.screen != Screen.home && !root.is-companion: HorizontalLayout {
+                if root.screen != Screen.home && !root.is-companion && !root.is-doctor: HorizontalLayout {
                     spacing: 8px;
                     StepNode {
                         number: 1;
@@ -966,6 +1031,32 @@ component AppHeader inherits Rectangle {
                         current: false;
                         done: root.companion-step == 2 && root.done-ok;
                         failed: root.companion-step == 2 && !root.done-ok;
+                    }
+                }
+
+                if root.is-doctor: HorizontalLayout {
+                    spacing: 8px;
+                    StepNode {
+                        number: 1;
+                        label: "Folder";
+                        current: root.doctor-step == 0;
+                        done: root.doctor-step > 0;
+                    }
+
+                    StepLine { active: root.doctor-step > 0; }
+                    StepNode {
+                        number: 2;
+                        label: "Audit";
+                        current: root.doctor-step == 1;
+                        done: root.doctor-step > 1;
+                    }
+
+                    StepLine { active: root.doctor-step > 1; }
+                    StepNode {
+                        number: 3;
+                        label: "Report";
+                        current: root.doctor-step == 2;
+                        done: root.doctor-step == 2;
                     }
                 }
             }
@@ -1244,12 +1335,32 @@ export component AppWindow inherits Window {
     in property <int> sky-selected;
     in property <string> sky-active;
     property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
+    property <bool> is-doctor: root.screen == Screen.library-doctor;
     in property <bool> companion-running;
     in property <bool> companion-done;
     in property <bool> companion-ready;
+    in property <string> doctor-root;
+    in property <bool> doctor-running;
+    in property <bool> doctor-has-report;
+    in property <DoctorCategory> doctor-category;
+    in property <string> doctor-summary-line;
+    in property <int> doctor-tracks-count;
+    in property <int> doctor-covers-count;
+    in property <int> doctor-tags-count;
+    in property <int> doctor-dups-count;
+    in property <int> doctor-lyrics-count;
+    in property <string> doctor-truncation-note;
+    in property <[DoctorResultItem]> doctor-items;
+    in property <int> doctor-resize-count;
+    in property <string> doctor-resize-summary;
+    in property <[string]> doctor-resize-previews;
+    in property <bool> doctor-resize-confirmed;
+    in property <string> doctor-action-note;
+    in property <Tone> doctor-action-tone;
 
     callback choose(Action);
     callback open-sync();
+    callback open-library-doctor();
     callback open-settings-backup();
     callback open-hotreload();
     callback open-sky-presets();
@@ -1283,6 +1394,13 @@ export component AppWindow inherits Window {
     callback pick-hotreload-binary();
     callback start-hotreload();
     callback start-hotreload-revert();
+    callback pick-doctor-folder();
+    callback run-doctor-scan();
+    callback set-doctor-category(DoctorCategory);
+    callback export-doctor-json();
+    callback export-doctor-csv();
+    callback confirm-doctor-resize(bool);
+    callback apply-doctor-resize();
     callback start();
     callback confirm-unverified(bool);
     callback confirm-downgrade(string);
@@ -1312,9 +1430,11 @@ export component AppWindow inherits Window {
             done-ok: root.done-ok;
             companion-running: root.companion-running;
             companion-done: root.companion-done;
+            doctor-running: root.doctor-running;
+            doctor-has-report: root.doctor-has-report;
         }
 
-        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.is-companion: sv := ScrollView {
+        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.is-companion || root.is-doctor: sv := ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 width: sv.visible-width;
@@ -1443,6 +1563,15 @@ export component AppWindow inherits Window {
                             text: "Drop audio files or a music folder here to sync to the Disc SD card.";
                             clicked => {
                                 root.open-sync();
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Library Doctor";
+                            tag: "Local · Read-only";
+                            text: "Audit a music folder or SD card for oversized covers, broken/mojibake tags, duplicates, and missing .lrc lyrics.";
+                            clicked => {
+                                root.open-library-doctor();
                             }
                         }
 
@@ -2482,6 +2611,312 @@ export component AppWindow inherits Window {
                                 root.start-hotreload();
                             }
                         }
+                    }
+
+                    // === LIBRARY DOCTOR SCREEN ===
+                    if root.screen == Screen.library-doctor: PageTitle {
+                        title: "Library Doctor";
+                        subtitle: "Read-only audit of a PC music folder or mounted SD card. Dry-run by default — no audio files are ever deleted.";
+                    }
+
+                    if root.screen == Screen.library-doctor: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: "Music folder or mounted SD card";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose folder…";
+                                    enabled: !root.doctor-running;
+                                    clicked => {
+                                        root.pick-doctor-folder();
+                                    }
+                                }
+
+                                Btn {
+                                    text: root.doctor-running ? "Scanning…" : "Run Scan";
+                                    primary: true;
+                                    enabled: !root.doctor-running && root.doctor-root != "";
+                                    clicked => {
+                                        root.run-doctor-scan();
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.doctor-root != "" ? root.doctor-root : "Select a local music folder or SD card root to audit.";
+                                        font-size: 12.5px;
+                                        wrap: char-wrap;
+                                        color: root.doctor-root != "" ? Theme.text : Theme.muted;
+                                    }
+                                }
+                            }
+
+                            if root.doctor-running: VerticalLayout {
+                                spacing: 8px;
+                                Label {
+                                    text: root.stage;
+                                    tone: Tone.muted;
+                                }
+                                Bar {
+                                    value: root.progress;
+                                }
+                                if root.progress-text != "": Label {
+                                    text: root.progress-text;
+                                    tone: Tone.muted;
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-action-note != "": AlertBox {
+                        tone: root.doctor-action-tone;
+                        Label {
+                            text: root.doctor-action-note;
+                            tone: root.doctor-action-tone;
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-has-report && !root.doctor-running: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Audit Summary";
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                    color: Theme.text;
+                                }
+                                Badge {
+                                    text: "\{root.doctor-tracks-count} tracks";
+                                    accent: true;
+                                }
+                            }
+
+                            Label {
+                                text: root.doctor-summary-line;
+                                tone: Tone.muted;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: LayoutAlignment.start;
+                                Badge {
+                                    text: "Covers: \{root.doctor-covers-count}";
+                                    tone: root.doctor-covers-count > 0 ? Tone.warn : Tone.ok;
+                                }
+                                Badge {
+                                    text: "Tags/Paths: \{root.doctor-tags-count}";
+                                    tone: root.doctor-tags-count > 0 ? Tone.warn : Tone.ok;
+                                }
+                                Badge {
+                                    text: "Dupes: \{root.doctor-dups-count}";
+                                    tone: root.doctor-dups-count > 0 ? Tone.warn : Tone.ok;
+                                }
+                                Badge {
+                                    text: "No .lrc: \{root.doctor-lyrics-count}";
+                                    tone: root.doctor-lyrics-count > 0 ? Tone.muted : Tone.ok;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Export JSON…";
+                                    enabled: !root.doctor-running;
+                                    clicked => {
+                                        root.export-doctor-json();
+                                    }
+                                }
+                                Btn {
+                                    text: "Export CSV…";
+                                    enabled: !root.doctor-running;
+                                    clicked => {
+                                        root.export-doctor-csv();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-has-report && !root.doctor-running && root.doctor-truncation-note != "": AlertBox {
+                        tone: Tone.warn;
+                        Label {
+                            text: root.doctor-truncation-note;
+                            tone: Tone.warn;
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-has-report && !root.doctor-running: HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        DoctorCategorySwitch {
+                            category: root.doctor-category;
+                            enabled: !root.doctor-running;
+                            changed(c) => {
+                                root.set-doctor-category(c);
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-has-report && !root.doctor-running: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            if root.doctor-items.length == 0: Label {
+                                text: "No findings in this category.";
+                                tone: Tone.ok;
+                            }
+
+                            for item in root.doctor-items: Rectangle {
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Badge {
+                                            text: item.category;
+                                            tone: item.tone;
+                                        }
+                                        Text {
+                                            text: item.path;
+                                            font-size: 12px;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                            horizontal-stretch: 1;
+                                            wrap: char-wrap;
+                                            color: Theme.text;
+                                        }
+                                    }
+                                    Text {
+                                        text: item.detail;
+                                        font-size: 11.5px;
+                                        wrap: word-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor && root.doctor-has-report && !root.doctor-running && root.doctor-resize-count > 0: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Text {
+                                text: "Cover Art Optimization (Dry-Run Preview)";
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            Label {
+                                text: root.doctor-resize-summary;
+                                tone: Tone.muted;
+                            }
+
+                            Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    for line in root.doctor-resize-previews: Text {
+                                        text: line;
+                                        font-size: 11.5px;
+                                        wrap: char-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+                            }
+
+                            AlertBox {
+                                tone: Tone.warn;
+                                CheckBox {
+                                    text: "Save .orig backups and resize these standalone cover files (never deletes audio or touches symlinks)";
+                                    enabled: !root.doctor-running;
+                                    checked: root.doctor-resize-confirmed;
+                                    toggled => {
+                                        root.confirm-doctor-resize(self.checked);
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Resize Oversized Covers";
+                                    primary: true;
+                                    enabled: !root.doctor-running && root.doctor-resize-confirmed;
+                                    clicked => {
+                                        root.apply-doctor-resize();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.library-doctor: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.doctor-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => {
+                                root.cancel();
+                            }
+                        }
+                        if !root.doctor-running: Btn {
+                            text: "Back";
+                            clicked => {
+                                root.back();
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }

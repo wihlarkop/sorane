@@ -5,6 +5,7 @@ pub mod cache;
 pub mod discovery;
 pub mod eta;
 pub mod image;
+pub mod library_doctor;
 pub mod lzo;
 pub mod manifest;
 pub mod maskrom;

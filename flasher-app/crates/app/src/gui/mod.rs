@@ -10,6 +10,10 @@ use discfw_flasher_core::backup::{self, BackupManifest};
 use discfw_flasher_core::discovery::{self, DiscoveredDevice};
 use discfw_flasher_core::eta::{self, EtaTracker};
 use discfw_flasher_core::image::{self, Flavor, Image};
+use discfw_flasher_core::library_doctor::{
+    self, CoverResizeApplyOptions, CoverResizeOutcome, CoverResizePlan, DoctorConfig,
+    DoctorReport, IssueSeverity,
+};
 use discfw_flasher_core::maskrom::{session, usb};
 use discfw_flasher_core::platform::udev;
 use discfw_flasher_core::profile::{self, Profile};
@@ -19,7 +23,7 @@ use discfw_flasher_core::ssh::client::PasswordSource;
 use discfw_flasher_core::ssh::hotreload::{self, DiscuiBinaryInfo};
 use discfw_flasher_core::ssh::settings_backup::{self, SettingsBackupManifest};
 use discfw_flasher_core::ssh::sky_preset::{self, SkyPreset};
-use discfw_flasher_core::ssh::sync::{self, SyncPlan};
+use discfw_flasher_core::ssh::sync::{self, SyncPlan, format_bytes};
 use discfw_flasher_core::ssh::{self, update as wifi_update};
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
@@ -78,6 +82,8 @@ struct Shared {
     #[cfg(windows)]
     driver: Option<Result<(), String>>,
     wifi_scan: Option<std::io::Result<Vec<DiscoveredDevice>>>,
+    doctor_scan: Option<Result<DoctorReport, Error>>,
+    doctor_resize: Option<Result<CoverResizeOutcome, Error>>,
 }
 
 #[derive(Clone)]
@@ -172,6 +178,14 @@ struct Flasher {
     companion_running: bool,
     companion_done: bool,
     pending_companion: Option<PendingCompanionMeta>,
+    doctor_root: Option<PathBuf>,
+    doctor_running: bool,
+    doctor_report: Option<DoctorReport>,
+    doctor_resize_plan: Option<CoverResizePlan>,
+    doctor_category: DoctorCategory,
+    doctor_resize_confirmed: bool,
+    doctor_action_note: Option<(String, Tone)>,
+    doctor_items_dirty: bool,
     profile: Profile,
     profile_path: Option<PathBuf>,
     profile_dirty: bool,
@@ -254,6 +268,14 @@ impl Flasher {
             companion_running: false,
             companion_done: false,
             pending_companion: None,
+            doctor_root: None,
+            doctor_running: false,
+            doctor_report: None,
+            doctor_resize_plan: None,
+            doctor_category: DoctorCategory::All,
+            doctor_resize_confirmed: false,
+            doctor_action_note: None,
+            doctor_items_dirty: true,
             profile,
             profile_path,
             profile_dirty: true,
@@ -525,6 +547,55 @@ impl Flasher {
                 });
                 changed = true;
             }
+            if let Some(r) = sh.doctor_scan.take() {
+                self.doctor_running = false;
+                self.reporter = None;
+                self.doctor_resize_confirmed = false;
+                match r {
+                    Ok(report) => {
+                        let plan = library_doctor::plan_cover_resizes(
+                            &report,
+                            library_doctor::DEFAULT_MAX_COVER_DIM,
+                            true,
+                        );
+                        self.doctor_resize_plan = Some(plan);
+                        self.doctor_report = Some(report);
+                        self.doctor_items_dirty = true;
+                    }
+                    Err(Error::Cancelled) => {
+                        self.doctor_action_note = Some(("Library scan cancelled.".into(), Tone::Muted));
+                    }
+                    Err(e) => {
+                        self.doctor_action_note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
+            if let Some(r) = sh.doctor_resize.take() {
+                self.doctor_running = false;
+                self.reporter = None;
+                self.doctor_resize_confirmed = false;
+                match r {
+                    Ok(outcome) => {
+                        let tone = if outcome.failed > 0 { Tone::Warn } else { Tone::Ok };
+                        let note = if outcome.resized > 0 {
+                            format!("{} Click Run Scan to refresh findings.", outcome.describe())
+                        } else {
+                            outcome.describe()
+                        };
+                        self.doctor_action_note = Some((note, tone));
+                        self.doctor_resize_plan = None;
+                        self.doctor_items_dirty = true;
+                    }
+                    Err(Error::Cancelled) => {
+                        self.doctor_action_note = Some(("Cover resize cancelled.".into(), Tone::Muted));
+                    }
+                    Err(e) => {
+                        self.doctor_action_note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
         }
         while self.log.len() > LOG_LINES {
             self.log.pop_front();
@@ -544,12 +615,12 @@ impl Flasher {
                 changed = true;
             }
         }
-        if (self.screen == Screen::Run || self.companion_running)
+        if (self.screen == Screen::Run || self.companion_running || self.doctor_running)
             && let Some((done, total)) = self.progress
         {
             self.last_eta = self.eta.update(done, total);
         }
-        changed || self.screen == Screen::Run || self.companion_running
+        changed || self.screen == Screen::Run || self.companion_running || self.doctor_running
     }
 
     fn go(&mut self, screen: Screen) {
@@ -634,6 +705,113 @@ impl Flasher {
         self.go(Screen::Hotreload);
     }
 
+    fn open_library_doctor(&mut self) {
+        self.doctor_action_note = None;
+        self.doctor_resize_confirmed = false;
+        self.doctor_items_dirty = true;
+        self.go(Screen::LibraryDoctor);
+    }
+
+    fn set_doctor_folder(&mut self, dir: PathBuf) {
+        if self.doctor_running {
+            return;
+        }
+        self.doctor_root = Some(dir);
+        self.doctor_report = None;
+        self.doctor_resize_plan = None;
+        self.doctor_resize_confirmed = false;
+        self.doctor_action_note = None;
+        self.doctor_items_dirty = true;
+    }
+
+    fn start_doctor_scan(&mut self) {
+        if self.doctor_running || self.companion_running {
+            return;
+        }
+        let Some(root) = self.doctor_root.clone() else {
+            return;
+        };
+        self.doctor_running = true;
+        self.doctor_report = None;
+        self.doctor_resize_plan = None;
+        self.doctor_resize_confirmed = false;
+        self.doctor_action_note = None;
+        self.doctor_items_dirty = true;
+        self.progress = None;
+        self.eta.reset();
+        self.last_eta = None;
+        self.started = Instant::now();
+        self.stage = "Starting library scan".into();
+
+        let shared = self.shared.clone();
+        *shared.lock().unwrap() = Shared::default();
+        let sink = shared.clone();
+        let rep = Reporter::new(move |e| sink.lock().unwrap().events.push_back(e));
+        self.reporter = Some(rep.clone());
+
+        std::thread::spawn(move || {
+            let res = library_doctor::scan_library(&root, &DoctorConfig::default(), &rep);
+            shared.lock().unwrap().doctor_scan = Some(res);
+        });
+    }
+
+    fn set_doctor_category(&mut self, cat: DoctorCategory) {
+        if self.doctor_category != cat {
+            self.doctor_category = cat;
+            self.doctor_items_dirty = true;
+        }
+    }
+
+    fn export_doctor_report(&mut self, dest: PathBuf, csv: bool) {
+        let Some(report) = &self.doctor_report else {
+            return;
+        };
+        let res = if csv {
+            library_doctor::export_report_csv(report, &dest)
+        } else {
+            library_doctor::export_report_json(report, &dest)
+        };
+        self.doctor_action_note = Some(match res {
+            Ok(()) => (format!("Exported report to {}", dest.display()), Tone::Ok),
+            Err(e) => (format!("Export failed: {e}"), Tone::Danger),
+        });
+    }
+
+    fn start_doctor_resize(&mut self) {
+        if self.doctor_running || self.companion_running || !self.doctor_resize_confirmed {
+            return;
+        }
+        let (Some(root), Some(plan)) = (self.doctor_root.clone(), self.doctor_resize_plan.clone()) else {
+            return;
+        };
+        if plan.items.is_empty() {
+            return;
+        }
+        self.doctor_running = true;
+        self.doctor_action_note = None;
+        self.progress = None;
+        self.eta.reset();
+        self.last_eta = None;
+        self.started = Instant::now();
+        self.stage = "Resizing oversized cover art".into();
+
+        let shared = self.shared.clone();
+        *shared.lock().unwrap() = Shared::default();
+        let sink = shared.clone();
+        let rep = Reporter::new(move |e| sink.lock().unwrap().events.push_back(e));
+        self.reporter = Some(rep.clone());
+
+        std::thread::spawn(move || {
+            let opts = CoverResizeApplyOptions {
+                confirm_apply: true,
+                create_backup: true,
+                max_dim: library_doctor::DEFAULT_MAX_COVER_DIM,
+            };
+            let res = library_doctor::apply_cover_resizes(&root, &plan, &opts, &rep);
+            shared.lock().unwrap().doctor_resize = Some(res);
+        });
+    }
+
     fn choose(&mut self, action: Action) {
         self.action = action;
         self.backup_before_update = false;
@@ -652,12 +830,12 @@ impl Flasher {
     }
 
     fn back(&mut self) {
-        if self.companion_running || (self.screen == Screen::Sync && self.busy) {
+        if self.companion_running || self.doctor_running || (self.screen == Screen::Sync && self.busy) {
             return;
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::LibraryDoctor => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -680,7 +858,7 @@ impl Flasher {
     }
 
     fn drop_sync_sources(&mut self, paths: Vec<PathBuf>) {
-        if self.busy || self.companion_running || self.fetching.is_some()
+        if self.busy || self.companion_running || self.doctor_running || self.fetching.is_some()
             || self.screen == Screen::Run
         {
             return;
@@ -1541,6 +1719,59 @@ impl Flasher {
         ui.set_settings_restore_confirmed(self.settings_restore_confirmed);
         ui.set_hotreload_info(hotreload_info(self.hotreload_binary.as_ref()));
         ui.set_hotreload_host_ready(self.hotreload_host_ready());
+        ui.set_doctor_root(
+            self.doctor_root
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default()
+                .into(),
+        );
+        ui.set_doctor_running(self.doctor_running);
+        ui.set_doctor_has_report(self.doctor_report.is_some());
+        ui.set_doctor_category(self.doctor_category);
+        ui.set_doctor_resize_confirmed(self.doctor_resize_confirmed);
+        let (d_note, d_tone) = self
+            .doctor_action_note
+            .clone()
+            .unwrap_or((String::new(), Tone::Text));
+        ui.set_doctor_action_note(d_note.into());
+        ui.set_doctor_action_tone(d_tone);
+        if let Some(report) = &self.doctor_report {
+            ui.set_doctor_summary_line(report.describe().into());
+            ui.set_doctor_tracks_count(report.summary.audio_files_scanned as i32);
+            ui.set_doctor_covers_count(report.summary.oversized_cover_count as i32);
+            ui.set_doctor_tags_count(report.summary.tag_path_issue_count as i32);
+            ui.set_doctor_dups_count(
+                (report.summary.exact_duplicate_groups + report.summary.candidate_duplicate_groups)
+                    as i32,
+            );
+            ui.set_doctor_lyrics_count(report.summary.tracks_missing_lrc as i32);
+            ui.set_doctor_truncation_note(doctor_truncation_note(report).into());
+        } else {
+            ui.set_doctor_summary_line(String::new().into());
+            ui.set_doctor_tracks_count(0);
+            ui.set_doctor_covers_count(0);
+            ui.set_doctor_tags_count(0);
+            ui.set_doctor_dups_count(0);
+            ui.set_doctor_lyrics_count(0);
+            ui.set_doctor_truncation_note(String::new().into());
+        }
+        if self.doctor_items_dirty {
+            self.doctor_items_dirty = false;
+            ui.set_doctor_items(doctor_items_model(
+                self.doctor_report.as_ref(),
+                self.doctor_category,
+            ));
+            if let Some(plan) = &self.doctor_resize_plan {
+                ui.set_doctor_resize_count(plan.items.len() as i32);
+                ui.set_doctor_resize_summary(plan.describe().into());
+                ui.set_doctor_resize_previews(doctor_resize_previews_model(plan));
+            } else {
+                ui.set_doctor_resize_count(0);
+                ui.set_doctor_resize_summary(String::new().into());
+                ui.set_doctor_resize_previews(Rc::new(VecModel::<SharedString>::default()).into());
+            }
+        }
         #[cfg(windows)]
         ui.set_driver_missing(self.driver == discfw_flasher_core::platform::winusb::DriverState::NoDriver);
         ui.set_stage(self.stage.as_str().into());
@@ -1660,6 +1891,139 @@ fn hotreload_info(bin: Option<&DiscuiBinaryInfo>) -> ImageInfo {
         },
         None => ImageInfo::default(),
     }
+}
+
+fn doctor_truncation_note(report: &DoctorReport) -> String {
+    if !report.has_truncations() {
+        return String::new();
+    }
+    let mut parts = Vec::new();
+    if report.summary.covers_truncated {
+        parts.push(format!("covers ({}/{})", report.cover_issues.len(), report.summary.oversized_cover_count));
+    }
+    if report.summary.tag_issues_truncated {
+        parts.push(format!("tags ({}/{})", report.tag_path_issues.len(), report.summary.tag_path_issue_count));
+    }
+    if report.summary.exact_duplicates_truncated {
+        parts.push(format!("exact dupes ({}/{})", report.exact_duplicates.len(), report.summary.exact_duplicate_groups));
+    }
+    if report.summary.candidate_duplicates_truncated {
+        parts.push(format!("candidate dupes ({}/{})", report.candidate_duplicates.len(), report.summary.candidate_duplicate_groups));
+    }
+    if report.summary.missing_lrc_truncated {
+        parts.push(format!("missing .lrc ({}/{})", report.missing_lrc.len(), report.summary.tracks_missing_lrc));
+    }
+    format!(
+        "Display capped for memory responsiveness: {}. Exact totals are preserved.",
+        parts.join(", ")
+    )
+}
+
+fn doctor_items_model(
+    report: Option<&DoctorReport>,
+    category: DoctorCategory,
+) -> slint::ModelRc<DoctorResultItem> {
+    const UI_ALL_CAP: usize = 300;
+    let Some(report) = report else {
+        return Rc::new(VecModel::default()).into();
+    };
+    let mut items = Vec::new();
+    if matches!(category, DoctorCategory::All | DoctorCategory::Covers) {
+        for c in &report.cover_issues {
+            items.push(DoctorResultItem {
+                category: if c.resize_eligible { "Cover (resizable)" } else { "Cover" }.into(),
+                tone: Tone::Warn,
+                path: c.rel_path.as_str().into(),
+                detail: c.reason.as_str().into(),
+            });
+        }
+    }
+    if matches!(category, DoctorCategory::All | DoctorCategory::Tags) {
+        for t in &report.tag_path_issues {
+            let tone = match t.severity {
+                IssueSeverity::Error => Tone::Danger,
+                IssueSeverity::Warn => Tone::Warn,
+                IssueSeverity::Info => Tone::Muted,
+            };
+            items.push(DoctorResultItem {
+                category: t.kind.label().into(),
+                tone,
+                path: t.rel_path.as_str().into(),
+                detail: t.detail.as_str().into(),
+            });
+        }
+    }
+    if matches!(category, DoctorCategory::All | DoctorCategory::Duplicates) {
+        for g in &report.exact_duplicates {
+            items.push(DoctorResultItem {
+                category: "Exact duplicate".into(),
+                tone: Tone::Warn,
+                path: g.rel_paths.join("  |  ").into(),
+                detail: format!(
+                    "{} identical files · {} each · sha256 {}",
+                    g.rel_paths.len(),
+                    format_bytes(g.size_bytes),
+                    &g.sha256[..12.min(g.sha256.len())]
+                )
+                .into(),
+            });
+        }
+        for g in &report.candidate_duplicates {
+            let paths: Vec<&str> = g.tracks.iter().map(|t| t.rel_path.as_str()).collect();
+            items.push(DoctorResultItem {
+                category: "Candidate dupe".into(),
+                tone: Tone::Muted,
+                path: paths.join("  |  ").into(),
+                detail: format!(
+                    "{} - {} ({} matching tracks; review manually)",
+                    g.artist,
+                    g.title,
+                    g.tracks.len()
+                )
+                .into(),
+            });
+        }
+    }
+    if matches!(category, DoctorCategory::All | DoctorCategory::Lyrics) {
+        for m in &report.missing_lrc {
+            items.push(DoctorResultItem {
+                category: "Missing .lrc".into(),
+                tone: Tone::Muted,
+                path: m.rel_path.as_str().into(),
+                detail: format!("Expected sidecar: {}", m.expected_lrc_rel_path).into(),
+            });
+        }
+    }
+    if category == DoctorCategory::All && items.len() > UI_ALL_CAP {
+        items.truncate(UI_ALL_CAP);
+    }
+    Rc::new(VecModel::from(items)).into()
+}
+
+fn doctor_resize_previews_model(plan: &CoverResizePlan) -> slint::ModelRc<SharedString> {
+    const MAX_PREVIEW: usize = 12;
+    let mut lines: Vec<SharedString> = plan
+        .items
+        .iter()
+        .take(MAX_PREVIEW)
+        .map(|it| {
+            format!(
+                "{}: {}x{} -> {}x{} ({}){}",
+                it.rel_path,
+                it.current_width,
+                it.current_height,
+                it.target_width,
+                it.target_height,
+                format_bytes(it.current_bytes),
+                if plan.create_backup { " -> .orig" } else { "" }
+            )
+            .into()
+        })
+        .collect();
+    if plan.items.len() > MAX_PREVIEW {
+        lines.push(format!("…and {} more standalone cover file(s).", plan.items.len() - MAX_PREVIEW).into());
+    }
+    Rc::new(VecModel::from(lines)).into()
 }
 
 fn format_short_ts(ts: &str) -> String {
@@ -2019,6 +2383,56 @@ fn pick_hotreload_binary(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
     }
 }
 
+fn pick_doctor_folder(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().doctor_running {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new().set_title("Choose music folder or mounted SD card");
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else { return };
+            let path = folder.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.set_doctor_folder(path);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
+fn pick_doctor_export(ui: &AppWindow, app: &App, csv: bool) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().doctor_running || app.borrow().doctor_report.is_none() {
+            return;
+        }
+        let dialog = if csv {
+            rfd::AsyncFileDialog::new()
+                .set_title("Export Library Doctor CSV report")
+                .set_file_name("library-doctor-report.csv")
+                .add_filter("CSV report", &["csv"])
+        } else {
+            rfd::AsyncFileDialog::new()
+                .set_title("Export Library Doctor JSON report")
+                .set_file_name("library-doctor-report.json")
+                .add_filter("JSON report", &["json"])
+        };
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(file) = dialog.save_file().await else { return };
+            let path = file.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.export_doctor_report(path, csv);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
 fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     let _ = slint::set_xdg_app_id("discfw-flasher");
@@ -2048,6 +2462,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         }
     });
     ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
+    ui.on_open_library_doctor(handler(&ui, &app, Flasher::open_library_doctor));
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
     ui.on_open_hotreload(handler(&ui, &app, Flasher::open_hotreload));
     ui.on_open_sky_presets(handler(&ui, &app, Flasher::open_sky_presets));
@@ -2179,6 +2594,29 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_pick_hotreload_binary(pick_hotreload_binary(&ui, &app));
     ui.on_start_hotreload(handler(&ui, &app, Flasher::start_hotreload));
     ui.on_start_hotreload_revert(handler(&ui, &app, Flasher::start_hotreload_revert));
+    ui.on_pick_doctor_folder(pick_doctor_folder(&ui, &app));
+    ui.on_run_doctor_scan(handler(&ui, &app, Flasher::start_doctor_scan));
+    ui.on_set_doctor_category({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |cat| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.set_doctor_category(cat);
+            fl.sync(&ui);
+        }
+    });
+    ui.on_export_doctor_json(pick_doctor_export(&ui, &app, false));
+    ui.on_export_doctor_csv(pick_doctor_export(&ui, &app, true));
+    ui.on_confirm_doctor_resize({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.doctor_resize_confirmed = checked;
+            fl.sync(&ui);
+        }
+    });
+    ui.on_apply_doctor_resize(handler(&ui, &app, Flasher::start_doctor_resize));
     ui.on_start(handler(&ui, &app, Flasher::start));
     ui.on_confirm_unverified({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -2452,6 +2890,66 @@ mod tests {
         assert!(ready);
         assert_eq!(tone, Tone::Ok);
         assert!(msg.contains("discui"));
+    }
+
+    #[test]
+    fn library_doctor_gui_state_and_filtering() {
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, Profile::default(), None);
+
+        fl.open_library_doctor();
+        assert_eq!(fl.screen, Screen::LibraryDoctor);
+        assert!(!fl.doctor_resize_confirmed);
+
+        let report = DoctorReport {
+            root: PathBuf::from("/tmp/music"),
+            scanned_at: "2026-12-31T12:00:00Z".into(),
+            config: DoctorConfig::default(),
+            summary: library_doctor::DoctorSummary {
+                audio_files_scanned: 10,
+                image_files_scanned: 2,
+                oversized_cover_count: 1,
+                resize_eligible_cover_count: 1,
+                tag_path_issue_count: 1,
+                tracks_missing_lrc: 1,
+                ..Default::default()
+            },
+            cover_issues: vec![library_doctor::CoverIssue {
+                rel_path: "Artist/Album/cover.jpg".into(),
+                kind: library_doctor::CoverKind::Standalone,
+                format: Some(library_doctor::ImageKind::Jpeg),
+                width: Some(1600),
+                height: Some(1600),
+                bytes: 1_500_000,
+                resize_eligible: true,
+                reason: "1600x1600 exceeds 800x800".into(),
+            }],
+            tag_path_issues: vec![library_doctor::TagPathIssue {
+                rel_path: "Artist/Album/01.mp3".into(),
+                kind: library_doctor::TagIssueKind::MissingMetadata,
+                severity: IssueSeverity::Warn,
+                detail: "Missing album".into(),
+            }],
+            exact_duplicates: vec![],
+            candidate_duplicates: vec![],
+            missing_lrc: vec![library_doctor::MissingLrcItem {
+                rel_path: "Artist/Album/01.mp3".into(),
+                expected_lrc_rel_path: "Artist/Album/01.lrc".into(),
+            }],
+        };
+
+        let plan = library_doctor::plan_cover_resizes(&report, 800, true);
+        assert_eq!(plan.items.len(), 1);
+        assert_eq!(doctor_items_model(Some(&report), DoctorCategory::All).row_count(), 3);
+        assert_eq!(doctor_items_model(Some(&report), DoctorCategory::Covers).row_count(), 1);
+        assert_eq!(doctor_items_model(Some(&report), DoctorCategory::Tags).row_count(), 1);
+        assert_eq!(doctor_items_model(Some(&report), DoctorCategory::Duplicates).row_count(), 0);
+        assert_eq!(doctor_items_model(Some(&report), DoctorCategory::Lyrics).row_count(), 1);
+
+        fl.doctor_report = Some(report);
+        fl.doctor_resize_plan = Some(plan);
+        fl.set_doctor_category(DoctorCategory::Covers);
+        assert_eq!(fl.doctor_category, DoctorCategory::Covers);
     }
 
     #[test]
@@ -2804,5 +3302,56 @@ mod tests {
         ui.set_companion_done(false);
         ui.set_log(Rc::new(VecModel::<SharedString>::default()).into());
         save("sky_presets", 680, 980);
+
+        // 13. Library Doctor screen
+        ui.set_screen(Screen::LibraryDoctor);
+        ui.set_doctor_root("E:/Music".into());
+        ui.set_doctor_running(false);
+        ui.set_doctor_has_report(true);
+        ui.set_doctor_category(DoctorCategory::All);
+        ui.set_doctor_tracks_count(1240);
+        ui.set_doctor_covers_count(4);
+        ui.set_doctor_tags_count(7);
+        ui.set_doctor_dups_count(2);
+        ui.set_doctor_lyrics_count(318);
+        ui.set_doctor_summary_line(
+            "1240 tracks, 86 images · 4 cover issues, 7 tag/path issues, 2 duplicate groups, 318 missing .lrc"
+                .into(),
+        );
+        ui.set_doctor_items(
+            Rc::new(VecModel::from(vec![
+                DoctorResultItem {
+                    category: "Cover (resizable)".into(),
+                    tone: Tone::Warn,
+                    path: "Joe Hisaishi/Totoro/cover.jpg".into(),
+                    detail: "2000x2000 exceeds 800x800; 2.4 MiB exceeds 1.0 MiB".into(),
+                },
+                DoctorResultItem {
+                    category: "Mojibake / encoding".into(),
+                    tone: Tone::Warn,
+                    path: "Various/03 Track.mp3".into(),
+                    detail: "UTF-8 bytes stored in ISO-8859-1 ID3v2 frame".into(),
+                },
+                DoctorResultItem {
+                    category: "Exact duplicate".into(),
+                    tone: Tone::Warn,
+                    path: "A/01.flac  |  B/01.flac".into(),
+                    detail: "2 identical files · 28.4 MiB each · sha256 9f86d081884c".into(),
+                },
+            ]))
+            .into(),
+        );
+        ui.set_doctor_resize_count(1);
+        ui.set_doctor_resize_summary(
+            "1 standalone cover file (2.4 MiB) planned for resize <= 800x800 (saving *.orig backups)".into(),
+        );
+        ui.set_doctor_resize_previews(
+            Rc::new(VecModel::from(vec![SharedString::from(
+                "Joe Hisaishi/Totoro/cover.jpg: 2000x2000 -> 800x800 (2.4 MiB) -> .orig",
+            )]))
+            .into(),
+        );
+        ui.set_doctor_resize_confirmed(false);
+        save("library_doctor_screen", 680, 1280);
     }
 }

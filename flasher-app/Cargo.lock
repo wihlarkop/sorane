@@ -1256,6 +1256,7 @@ dependencies = [
  "cbc",
  "ed25519-dalek 2.2.0",
  "hmac",
+ "image",
  "nusb",
  "pbkdf2",
  "russh",
