@@ -315,7 +315,7 @@ static void ui_sync(struct focus_ui *u)
 	lv_obj_align(u->play_lbl, LV_ALIGN_CENTER, running ? 0 : 2, 0);
 
 	lv_label_set_text(u->preset_lbl, presets[fstate.preset_idx].label);
-	snprintf(mbuf, sizeof(mbuf), "%s %s", LV_SYMBOL_AUDIO, fstate.auto_pause ? tr("Auto") : tr("Keep"));
+	snprintf(mbuf, sizeof(mbuf), "%s", fstate.auto_pause ? tr("Auto") : tr("Keep"));
 	lv_label_set_text(u->music_lbl, mbuf);
 	style_pill(u->music_btn, fstate.auto_pause);
 }
