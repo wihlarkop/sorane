@@ -140,5 +140,42 @@ int main(void)
 	CHECK(!weather_should_fetch(true, true, "Tokyo", 1000 + WEATHER_REFRESH_MS - 1, 1000, true));
 	CHECK(weather_should_fetch(true, true, "Tokyo", 1000 + WEATHER_REFRESH_MS, 1000, true));
 
+	/* Auto-city derivation from time.zone */
+	char city[WEATHER_CITY_MAX + 1];
+	CHECK(weather_city_from_tz("Asia/Jakarta", city, sizeof(city)));
+	CHECK(!strcmp(city, "Jakarta"));
+	CHECK(weather_city_from_tz("America/Argentina/Buenos_Aires", city, sizeof(city)));
+	CHECK(!strcmp(city, "Buenos Aires"));
+	CHECK(weather_city_from_tz("Pacific/Port_Moresby", city, sizeof(city)));
+	CHECK(!strcmp(city, "Port Moresby"));
+	CHECK(weather_city_from_tz("  Asia/Ho_Chi_Minh  ", city, sizeof(city)));
+	CHECK(!strcmp(city, "Ho Chi Minh"));
+
+	/* Non-geographic / empty / invalid zones */
+	CHECK(!weather_city_from_tz("", city, sizeof(city)));
+	CHECK(city[0] == 0);
+	CHECK(!weather_city_from_tz(NULL, city, sizeof(city)));
+	CHECK(!weather_city_from_tz("UTC", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("GMT", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Etc/UTC", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Etc/GMT", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Etc/GMT+5", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Etc/GMT-7", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Asia/", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("/Jakarta", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Asia/___", city, sizeof(city)));
+	CHECK(!weather_city_from_tz("Asia/Jakarta", city, 4));
+
+	/* Effective city resolution: explicit city wins over time.zone */
+	bool is_auto = false;
+	CHECK(weather_resolve_city("Kyoto", "Asia/Jakarta", city, sizeof(city), &is_auto));
+	CHECK(!is_auto && !strcmp(city, "Kyoto"));
+	CHECK(weather_resolve_city("  ", "Asia/Jakarta", city, sizeof(city), &is_auto));
+	CHECK(is_auto && !strcmp(city, "Jakarta"));
+	CHECK(weather_resolve_city("", "America/Argentina/Buenos_Aires", city, sizeof(city), &is_auto));
+	CHECK(is_auto && !strcmp(city, "Buenos Aires"));
+	CHECK(!weather_resolve_city("", "UTC", city, sizeof(city), &is_auto));
+	CHECK(!is_auto && city[0] == 0);
+
 	CHECK_DONE();
 }

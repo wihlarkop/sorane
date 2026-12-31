@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define MAX_TOKENS 32768
 #define DEFAULT_URL_FMT "https://wttr.in/%s?format=j1"
@@ -116,6 +117,87 @@ static size_t trim_city(const char *city, const char **start_out)
 		e--;
 	*start_out = s;
 	return (size_t)(e - s);
+}
+
+bool weather_city_from_tz(const char *tz, char *out, size_t cap)
+{
+	const char *s, *first_slash = NULL, *last_slash = NULL;
+	char buf[WEATHER_CITY_MAX + 1];
+	size_t len, seg_len, start = 0, end;
+
+	if (!out || !cap)
+		return false;
+	out[0] = 0;
+	len = trim_city(tz, &s);
+	if (!len)
+		return false;
+	for (size_t i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (c < 0x20 || c == 0x7f)
+			return false;
+		if (c == '/') {
+			if (!first_slash)
+				first_slash = s + i;
+			last_slash = s + i;
+		}
+	}
+	/* Require an Area/Location IANA zone and reject non-geographic prefixes like Etc/UTC. */
+	if (!first_slash || !last_slash || first_slash == s)
+		return false;
+	if ((size_t)(first_slash - s) == 3 && !strncasecmp(s, "Etc", 3))
+		return false;
+	seg_len = (size_t)((s + len) - (last_slash + 1));
+	if (!seg_len || seg_len > WEATHER_CITY_MAX)
+		return false;
+	for (size_t i = 0; i < seg_len; i++) {
+		char ch = last_slash[1 + i];
+		buf[i] = ch == '_' ? ' ' : ch;
+	}
+	buf[seg_len] = 0;
+	while (start < seg_len && buf[start] == ' ')
+		start++;
+	end = seg_len;
+	while (end > start && buf[end - 1] == ' ')
+		end--;
+	if (end <= start)
+		return false;
+	seg_len = end - start;
+	if (seg_len + 1 > cap)
+		return false;
+	memcpy(out, buf + start, seg_len);
+	out[seg_len] = 0;
+	return true;
+}
+
+bool weather_resolve_city(const char *city, const char *tz, char *out, size_t cap, bool *is_auto)
+{
+	const char *s;
+	size_t len;
+
+	if (is_auto)
+		*is_auto = false;
+	if (!out || !cap)
+		return false;
+	out[0] = 0;
+	len = trim_city(city, &s);
+	if (len > 0) {
+		if (len > WEATHER_CITY_MAX || len + 1 > cap)
+			return false;
+		for (size_t i = 0; i < len; i++) {
+			unsigned char c = (unsigned char)s[i];
+			if (c < 0x20 || c == 0x7f)
+				return false;
+		}
+		memcpy(out, s, len);
+		out[len] = 0;
+		return true;
+	}
+	if (weather_city_from_tz(tz, out, cap)) {
+		if (is_auto)
+			*is_auto = true;
+		return true;
+	}
+	return false;
 }
 
 static bool url_unreserved(unsigned char c)
