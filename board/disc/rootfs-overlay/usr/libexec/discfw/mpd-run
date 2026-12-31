@@ -24,6 +24,10 @@ pw=$(cfg net.mpd_password)
 rg=$(cfg play.replaygain)
 cs=$(cfg lib.cue_charset)
 net_mpd=$(cfg net.mpd)
+if [ "$net_mpd" = 1 ] && [ -z "$pw" ]; then
+	logger -t mpd-run "net.mpd=1 requires net.mpd_password; disabling network MPD (local /run/mpd.sock remains active)"
+	net_mpd=0
+fi
 pw_esc=
 if [ -n "$pw" ]; then
 	case "$pw" in

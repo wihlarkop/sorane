@@ -104,7 +104,7 @@ trusted_manifest() {
 manifest() {
 	MANIFEST=$R/ota.manifest.$$
 	wait_clock
-	LIMIT=4096
+	LIMIT=1024
 	get "$URL/$(channel_path "$1")/ota.txt" $MANIFEST
 	rc=$?
 	LIMIT=
@@ -176,6 +176,7 @@ cmd_fetch() {
 }
 
 cleanup_download() {
+	LIMIT=
 	[ -n "$CURL" ] && kill "$CURL" 2> /dev/null
 	grep -q " $MNT " /proc/mounts && umount $MNT
 	rm -f $B/ota.part $B/ota.new $B/ota.txt.new $MANIFEST
@@ -196,6 +197,7 @@ cmd_download() {
 	need=$((SIZE / 1024 + 2048))
 	[ "${avail:-0}" -ge $need ] || fail space "need=$((need / 1024 + 1))"
 	asset="$URL/$(channel_path "$CH")/$NAME"
+	LIMIT=$SIZE
 	tries=0
 	while :; do
 		get "$asset" $B/ota.part resume &
@@ -215,6 +217,7 @@ cmd_download() {
 		[ $tries -lt 3 ] && [ $rc != 22 ] || fail "$(kind $rc)"
 		sleep 2
 	done
+	LIMIT=
 	echo verify
 	[ "$(size_of $B/ota.part)" = "$SIZE" ] && [ "$(sha_of $B/ota.part)" = "$SHA" ] || fail sha
 	[ "$(dd if=$B/ota.part bs=4 count=1 2> /dev/null)" = hsqs ] || fail image

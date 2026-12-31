@@ -314,7 +314,7 @@ You can also update over Wi-Fi from a PC with `discfw-flasher update IMAGE --hos
 
 ## MPD
 
-- MPD listens on `/run/mpd.sock` locally, and optionally on TCP port 6600. `net.mpd` controls the TCP port and **defaults to off (`0`)** in Sorane Next (local Unix socket only until enabled). `net.mpd_password` sets an optional password.
+- MPD listens on `/run/mpd.sock` locally, and optionally on TCP port 6600. `net.mpd` controls the TCP port and **defaults to off (`0`)** in Sorane Next (local Unix socket only until enabled). `net.mpd_password` sets the password (required when `net.mpd=1`; if empty, network binding is refused and logged to syslog).
 - Any MPD client can control the player.
 - The volume is the MPD volume, and all clients control it. `audio.dac_range` (dB) and `audio.vol_max` map it to the DAC.
 - The player keeps a separate volume for each output, each set of Bluetooth headphones and each external USB DAC.

@@ -3,12 +3,43 @@
 # Disabled by default for safety; create /usr/data/discfw/ssh/allow-sd-import (or pass --force) to enable.
 A=/usr/data/discfw/ssh/root/authorized_keys
 OPTIN=/usr/data/discfw/ssh/allow-sd-import
-if [ "$1" != --force ] && [ ! -f "$OPTIN" ]; then
-	[ -d /media/sd/SSH ] && logger -t ssh "ignoring /media/sd/SSH (create $OPTIN to allow SD key import)"
-	exit 0
+
+is_safe_local() {
+	[ ! -L "$1" ] || return 1
+	perms=$(ls -ldn "$1" 2>/dev/null)
+	[ -n "$perms" ] || return 1
+	case "$perms" in
+	?????w* | ????????w*) return 1 ;;
+	esac
+	return 0
+}
+
+if [ "$1" != --force ]; then
+	if [ -L "$OPTIN" ] || [ ! -f "$OPTIN" ]; then
+		[ -d /media/sd/SSH ] && logger -t ssh "ignoring /media/sd/SSH (create $OPTIN to allow SD key import)"
+		exit 0
+	fi
+	if ! is_safe_local "$OPTIN"; then
+		logger -t ssh "ignoring /media/sd/SSH ($OPTIN is group/world-writable or a symlink)"
+		exit 0
+	fi
+fi
+if [ -L /usr/data/discfw/ssh ] || [ -L /usr/data/discfw/ssh/root ] || [ -L "$A" ]; then
+	logger -t ssh "refusing SD key import: authorized_keys path contains a symlink"
+	exit 1
+fi
+if [ -e "$A" ] && ! is_safe_local "$A"; then
+	logger -t ssh "refusing SD key import: $A is group/world-writable"
+	exit 1
 fi
 umask 077
+# /media/sd is mounted read-only (typically FAT32/exFAT where synthetic modes vary), so refuse symlinks and non-regular files.
 for f in /media/sd/SSH/*; do
+	[ -e "$f" ] || [ -L "$f" ] || continue
+	if [ -L "$f" ]; then
+		logger -t ssh "skipping symlink ${f#/media/sd/}"
+		continue
+	fi
 	[ -f "$f" ] || continue
 	tr -d '\r' < "$f" | while IFS= read -r k || [ -n "$k" ]; do
 		case "$k" in ssh-* | ecdsa-* | sk-*) ;; *) continue ;; esac
