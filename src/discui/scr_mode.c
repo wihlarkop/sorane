@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "lang.h"
+#include "usbdac_view.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -201,6 +202,10 @@ static void refresh(uint32_t evs, void *ctx)
 		lv_label_set_text_fmt(detail, tr("%sEject on the computer before unplugging."), app.sys.mode_always ? tr(ALWAYS "\n") : "");
 		return;
 	}
+	if (kind == K_USBDAC) {
+		usbdac_view_refresh();
+		return;
+	}
 	lv_obj_set_hidden(vol, spdif);
 	if (!lv_obj_has_state(vol, LV_STATE_PRESSED))
 		lv_slider_set_value(vol, app.sys.volume, LV_ANIM_OFF);
@@ -378,6 +383,12 @@ static lv_obj_t *create(void *arg)
 	       : !strcmp(m, "airplay") ? K_AIRPLAY
 	       : !strcmp(m, "rtp")     ? K_RTP
 				       : K_USBDAC;
+	if (kind == K_USBDAC) {
+		vol = usbdac_view_create(scr, on_leave, vol_changed);
+		app_listen(scr, EV_SYS | EV_VOLUME | EV_SETTINGS, refresh, NULL);
+		refresh(0, NULL);
+		return scr;
+	}
 	rx_layout = kind != K_STORAGE && kind != K_USBDAC;
 	sym = kind == K_STORAGE ? LV_SYMBOL_USB : kind == K_BTRX ? LV_SYMBOL_BLUETOOTH : kind == K_AIRPLAY || kind == K_RTP ? LV_SYMBOL_WIFI : LV_SYMBOL_AUDIO;
 	if (sky) {

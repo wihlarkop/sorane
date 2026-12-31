@@ -18,3 +18,31 @@ Theme	Tema
 Accent color	Warna aksen
 Cover	Sampul
 Start screen	Layar awal
+USB DAC	USB DAC
+USB Audio	Audio USB
+Standby	Siaga
+Waiting for host	Menunggu host
+Waiting	Menunggu
+No USB	Tanpa USB
+Plug in	Hubungkan
+Plug into a computer	Hubungkan ke komputer
+Always on	Selalu aktif
+S/PDIF	S/PDIF
+S/PDIF · Fixed level	S/PDIF · Level tetap
+Filter · %s	Filter · %s
+DAC filter: %s	Filter DAC: %s
+Fast LL	Fast LL
+Slow LL	Slow LL
+Slow PC	Slow PC
+Fast PC	Fast PC
+NOS	NOS
+Wideband	Wideband
+Bypassed	Dilewati
+Unknown	Tidak diketahui
+Fast, low latency	Cepat, latensi rendah
+Slow, low latency	Lambat, latensi rendah
+Slow, phase comp.	Lambat, komp. fase
+Fast, phase comp.	Cepat, komp. fase
+Non-oversampling	Non-oversampling
+Wideband flat	Pita lebar datar
+Back to player	Kembali ke pemutar
