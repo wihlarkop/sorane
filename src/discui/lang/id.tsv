@@ -18,3 +18,35 @@ Theme	Tema
 Accent color	Warna aksen
 Cover	Sampul
 Start screen	Layar awal
+Diagnostics	Diagnostik
+Battery & Thermal	Baterai & Suhu
+Charge	Pengisian
+Thermal	Suhu
+Unavailable	Tidak tersedia
+Memory	Memori
+%s avail / %s (usable %s, HA %s)	%s tersedia / %s (pakai %s, HA %s)
+%s free of %s	%s bebas dari %s
+RAM	RAM
+Process RSS	RSS Proses
+Storage	Penyimpanan
+Internal (/usr/data)	Internal (/usr/data)
+No card	Tidak ada kartu
+SD card	Kartu SD
+Services & Uptime	Layanan & Waktu aktif
+Uptime	Waktu aktif
+Firmware	Firmware
+Services	Layanan
+up	aktif
+down	mati
+connected	terhubung
+on	nyala
+off	mati
+Recent warnings	Peringatan terbaru
+%d recent	%d terbaru
+No recent warnings	Tidak ada peringatan terbaru
+Bug Report	Laporan Bug
+Export bug report	Ekspor laporan bug
+Secret-free snapshot to SD	Cuplikan bebas rahasia ke SD
+System service not running	Layanan sistem tidak berjalan
+Saved: %s	Tersimpan: %s
+Export failed	Ekspor gagal

@@ -223,3 +223,6 @@ void eq_apply(void);
 void eq_flush(void);
 void eq_bt_changed(void);
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err, size_t errlen);
+
+void diag_log_record(int prio, const char *msg);
+int diag_command(const char *verb, struct kvbuf *out, char *outcome, size_t outcome_len, char *err, size_t errlen);

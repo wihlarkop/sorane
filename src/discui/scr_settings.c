@@ -122,7 +122,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_DIAG
 };
 
 struct srow {
@@ -409,6 +409,7 @@ static void system_rows(struct spage *p)
 		add_action(p, A_AIRPLAY, "AirPlay receiver…", NULL);
 		add_action(p, A_RTP, "RTP receiver…", NULL);
 		add_header(p, "Power & reset");
+		add_action(p, A_DIAG, "Diagnostics", NULL);
 		add_action(p, A_REBOOT, "Reboot", NULL);
 		add_action(p, A_POWEROFF, "Power off", NULL);
 		add_action(p, A_RESET_UI, "Forget folder positions…", NULL);
@@ -422,6 +423,7 @@ static void system_rows(struct spage *p)
 	add_action(p, A_BTRX, "Bluetooth receiver…", NULL);
 	add_action(p, A_AIRPLAY, "AirPlay receiver…", NULL);
 	add_action(p, A_RTP, "RTP receiver…", NULL);
+	add_action(p, A_DIAG, "Diagnostics", NULL);
 	add_action(p, A_REBOOT, "Reboot", NULL);
 	add_action(p, A_POWEROFF, "Power off", NULL);
 	add_action(p, A_RESET_UI, "Forget folder positions…", NULL);
@@ -1593,6 +1595,9 @@ static void click(void *ctx, int idx)
 		ui_info(tr("Weather privacy"),
 			tr("Weather on sky fetches forecasts for your typed city over Wi-Fi. "
 			   "The weather service still sees the request's IP address, as any internet request does."));
+		break;
+	case A_DIAG:
+		nav_push(&scr_diag, NULL);
 		break;
 	}
 }

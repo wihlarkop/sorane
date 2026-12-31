@@ -19,11 +19,14 @@ gint64 now_ms(void)
 
 void logmsg(int prio, const char *fmt, ...)
 {
+	char buf[256];
 	va_list ap;
 
 	va_start(ap, fmt);
-	vsyslog(prio, fmt, ap);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
 	va_end(ap);
+	diag_log_record(prio, buf);
+	syslog(prio, "%s", buf);
 }
 
 static gboolean on_term(gpointer data)

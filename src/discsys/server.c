@@ -344,6 +344,22 @@ static void handle(struct client *cl, char *line)
 			ok(cl);
 		}
 		kv_free(&out);
+	} else if (!strcmp(cmd, "diag")) {
+		char e[96] = "", outcome[16] = "FAILED";
+		struct kvbuf out;
+		kv_init(&out);
+		if (diag_command(a1, &out, outcome, sizeof(outcome), e, sizeof(e))) {
+			kv_raw(&b, "err");
+			kv_str(&b, "msg", e[0] ? e : "diagnostics failed");
+			kv_str(&b, "outcome", outcome);
+			reply(cl, &b);
+		} else {
+			lc_puts(&cl->c, out.s ? out.s : "");
+			kv_raw(&b, "ok");
+			kv_str(&b, "outcome", outcome);
+			reply(cl, &b);
+		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
 		hw_fake_bat(rest_of_line(line, 2));
 		ok(cl);
