@@ -32,6 +32,7 @@ enum seek_mode { SEEK_NONE, SEEK_ARM, SEEK_RECORD };
 
 struct deck {
 	lv_obj_t *scr, *label_slot, *label, *arm, *arm_shadow, *head, *title, *artist, *time, *play, *favorite;
+	lv_obj_t *fav_on, *fav_off;
 	lv_timer_t *motion, *tap;
 	lv_image_dsc_t label_src;
 	uint32_t *label_pixels;
@@ -76,15 +77,59 @@ static void changed_text(lv_obj_t *label, const char *text)
 		lv_label_set_text(label, text);
 }
 
+static lv_obj_t *heart_icon(lv_obj_t *parent, bool filled)
+{
+	static const char *const solid[] = { ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..." };
+	static const lv_point_precise_t outline[] = { { 10, 18 }, { 2, 10 }, { 1, 7 }, { 1, 4 }, { 3, 2 }, { 6, 1 },
+		{ 8, 2 }, { 10, 4 }, { 12, 2 }, { 14, 1 }, { 17, 2 }, { 19, 4 }, { 19, 7 }, { 18, 10 }, { 10, 18 } };
+	lv_obj_t *icon = lv_obj_create(parent);
+
+	lv_obj_remove_style_all(icon);
+	lv_obj_set_size(icon, 24, 24);
+	lv_obj_center(icon);
+	lv_obj_set_clickable(icon, false);
+	if (filled) {
+		for (int y = 0; y < 6; y++) {
+			for (int x = 0; x < 7; x++) {
+				if (solid[y][x] != '#')
+					continue;
+				lv_obj_t *px = lv_obj_create(icon);
+				lv_obj_remove_style_all(px);
+				lv_obj_set_size(px, 3, 3);
+				lv_obj_align(px, LV_ALIGN_CENTER, (x - 3) * 3, (y - 3) * 3 + 1);
+				lv_obj_set_style_bg_color(px, ui_color_accent(), 0);
+				lv_obj_set_style_bg_opa(px, LV_OPA_COVER, 0);
+				lv_obj_set_clickable(px, false);
+			}
+		}
+	} else {
+		lv_obj_t *line = lv_line_create(icon);
+		lv_line_set_points(line, outline, sizeof(outline) / sizeof(outline[0]));
+		lv_obj_set_style_line_color(line, ui_color_text(), 0);
+		lv_obj_set_style_line_width(line, 2, 0);
+		lv_obj_set_style_line_rounded(line, true, 0);
+		lv_obj_center(line);
+		lv_obj_set_clickable(line, false);
+	}
+	return icon;
+}
+
 void vinyl_player_favorite_changed(lv_obj_t *scr)
 {
 	struct deck *d = lv_obj_get_user_data(scr);
-	lv_obj_t *glyph = lv_obj_get_child(d->favorite, 0);
 	bool on = app.mpd.cur.uri[0] && favs_has(app.mpd.cur.uri);
 
 	lv_obj_set_hidden(d->favorite, !app.mpd.cur.uri[0]);
-	changed_text(glyph, on ? "♥" : "♡");
-	lv_obj_set_style_text_color(glyph, on ? ui_color_accent() : ui_color_text(), 0);
+	lv_obj_set_hidden(d->fav_on, !on);
+	lv_obj_set_hidden(d->fav_off, on);
+	if (on) {
+		lv_color_t c = ui_color_accent();
+		uint32_t n = lv_obj_get_child_count(d->fav_on);
+		for (uint32_t i = 0; i < n; i++)
+			lv_obj_set_style_bg_color(lv_obj_get_child(d->fav_on, (int32_t)i), c, 0);
+	} else {
+		lv_obj_set_style_line_color(lv_obj_get_child(d->fav_off, 0), ui_color_text(), 0);
+	}
 }
 
 static void set_label_art(struct deck *d)
@@ -599,7 +644,7 @@ lv_obj_t *vinyl_np_create(void)
 	d->scr = ui_screen("", NULL);
 	lv_obj_set_user_data(d->scr, d);
 	lv_obj_set_clickable(d->scr, true);
-	lv_obj_add_flag(d->scr, LV_OBJ_FLAG_PRESS_LOCK);
+	lv_obj_set_press_lock(d->scr, true);
 	vinyl_record_create(d->scr);
 	d->label_slot = piece(d->scr, CX - LABEL_R, CY - LABEL_R, LABEL_PX, LABEL_PX, LV_RADIUS_CIRCLE, 0x6E4E35);
 	piece(d->scr, CX - 7, CY - 7, 14, 14, LV_RADIUS_CIRCLE, 0x211A15);
@@ -617,7 +662,10 @@ lv_obj_t *vinyl_np_create(void)
 	d->time = text_line(d->scr, app.font.s, 140, 92, ui_color_accent());
 	button(d->scr, 82, 174, 48, LV_SYMBOL_LIST, false, control, (void *)(intptr_t)3);
 	button(d->scr, 82, 229, 48, LV_SYMBOL_BARS, false, control, (void *)(intptr_t)4);
-	d->favorite = button(d->scr, 272, 252, 48, "♡", false, favorite_click, d);
+	d->favorite = button(d->scr, 272, 252, 48, "", false, favorite_click, d);
+	d->fav_on = heart_icon(d->favorite, true);
+	d->fav_off = heart_icon(d->favorite, false);
+	lv_obj_set_hidden(d->fav_on, true);
 	button(d->scr, 121, 302, 48, LV_SYMBOL_PREV, false, control, (void *)(intptr_t)0);
 	d->play = lv_obj_get_child(button(d->scr, 180, 308, 54, LV_SYMBOL_PLAY, true, control, (void *)(intptr_t)1), 0);
 	button(d->scr, 239, 302, 48, LV_SYMBOL_NEXT, false, control, (void *)(intptr_t)2);
