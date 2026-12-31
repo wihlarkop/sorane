@@ -247,3 +247,106 @@ pub fn verify(
     }
     Ok(m)
 }
+
+/// Sign a Sorane OTA manifest using an Ed25519 PKCS#8 PEM private key.
+///
+/// Emits the single-line, space-separated `ota.txt` format verified by both
+/// `manifest::verify()` and on-device `sorane-verify` (`src/sorane/ota_manifest.c`).
+#[allow(clippy::too_many_arguments)]
+pub fn sign(
+    key_pem: &str,
+    image_name: &str,
+    image_bytes: &[u8],
+    version: &str,
+    commit: &str,
+    seq: u64,
+    built: &str,
+) -> Result<(String, String), String> {
+    use ed25519_dalek::{Signer, SigningKey, pkcs8::DecodePrivateKey};
+
+    let commit = commit.trim().to_ascii_lowercase();
+    if commit.ends_with("-dirty") {
+        return Err("refusing to sign a dirty commit".into());
+    }
+    let sk = SigningKey::from_pkcs8_pem(key_pem.trim())
+        .map_err(|e| format!("invalid Ed25519 PKCS#8 PEM private key: {e}"))?;
+    let pk_bytes = sk.verifying_key().to_bytes();
+    let keyid = crate::image::hex(&Sha256::digest(pk_bytes)[..8]);
+    let sha256 = crate::image::hex(&Sha256::digest(image_bytes));
+    let size = image_bytes.len();
+    let built = built.trim();
+    let built_owned;
+    let built = if built.is_empty() {
+        built_owned = utc_now_rfc3339();
+        built_owned.as_str()
+    } else {
+        built
+    };
+
+    let payload = format!(
+        "sorane-ota-v1\nname={image_name}\nsha256={sha256}\nsize={size}\nbuilt={built}\ncommit={commit}\nversion={version}\nseq={seq}\nkeyid={keyid}\n"
+    );
+    let sig = crate::image::hex(&sk.sign(payload.as_bytes()).to_bytes());
+    let line = format!(
+        "name={image_name} sha256={sha256} size={size} built={built} commit={commit} version={version} seq={seq} keyid={keyid} sig={sig}\n"
+    );
+    // Self-check against the exact parser + strict Ed25519 verifier before returning.
+    verify(line.as_bytes(), seq, &[pk_bytes])
+        .map_err(|e| format!("generated manifest failed self-verification ({e})"))?;
+    Ok((line, keyid))
+}
+
+fn utc_now_rfc3339() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let tod = secs % 86_400;
+    let h = tod / 3_600;
+    let m = (tod % 3_600) / 60;
+    let s = tod % 60;
+    // Howard Hinnant's civil_from_days algorithm (UTC, proleptic Gregorian).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if mo <= 2 { y + 1 } else { y };
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{SigningKey, pkcs8::EncodePrivateKey};
+
+    #[test]
+    fn sign_roundtrips_through_single_line_verify() {
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let pk = sk.verifying_key().to_bytes();
+        let pem = sk
+            .to_pkcs8_pem(ed25519_dalek::pkcs8::spki::der::pem::LineEnding::LF)
+            .unwrap();
+        let (line, keyid) = sign(
+            pem.as_str(),
+            "discfw-1.0.0-abc1234.squashfs",
+            b"fake-squashfs-payload",
+            "1.0.0",
+            "abc1234",
+            1,
+            "2026-12-31T09:00:00Z",
+        )
+        .unwrap();
+        assert_eq!(line.lines().count(), 1);
+        let parsed = verify(line.as_bytes(), 1, &[pk]).unwrap();
+        assert_eq!(parsed.keyid.as_deref(), Some(keyid.as_str()));
+        assert_eq!(parsed.version, "1.0.0");
+        assert_eq!(parsed.seq, Some(1));
+        assert_eq!(verify(line.as_bytes(), 2, &[pk]), Err("downgrade"));
+    }
+}

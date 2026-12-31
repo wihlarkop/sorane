@@ -119,6 +119,12 @@ static bool fetch_url(const char *url, unsigned serial, struct weather_data *out
 		return false;
 	curl_easy_setopt(c, CURLOPT_URL, url);
 	curl_easy_setopt(c, CURLOPT_USERAGENT, "Sorane");
+#ifdef CURLOPT_PROTOCOLS_STR
+	if (!(app.host && getenv("DISCUI_WEATHER_URL"))) {
+		curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "https");
+		curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+	}
+#endif
 	curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(c, CURLOPT_MAXREDIRS, 3L);
 	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 5L);

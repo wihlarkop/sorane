@@ -50,7 +50,7 @@ impl ConnectError {
 enum HostKeyState {
     Pending,
     Matched,
-    Learned,
+    Learned(String),
     Mismatch(String),
     Error(String),
 }
@@ -86,13 +86,13 @@ impl client::Handler for ClientHandler {
             Ok(_) => match learn_known_hosts_path(&self.host, self.port, &pubkey, &self.known_hosts) {
                 Ok(()) => {
                     set_private_file_mode(&self.known_hosts);
-                    HostKeyState::Learned
+                    HostKeyState::Learned(pubkey.fingerprint(HashAlg::Sha256).to_string())
                 }
                 Err(e) => HostKeyState::Error(format!("cannot save SSH host key to {}: {e}", self.known_hosts.display())),
             },
             Err(e) => HostKeyState::Error(format!("cannot read {}: {e}", self.known_hosts.display())),
         };
-        let accept = matches!(outcome, HostKeyState::Matched | HostKeyState::Learned);
+        let accept = matches!(outcome, HostKeyState::Matched | HostKeyState::Learned(_));
         *self.state.lock().unwrap() = outcome;
         Ok(accept)
     }
@@ -288,8 +288,8 @@ impl SshSession {
         let label = host_label(host, port);
         let (rt, mut handle, hk_state) =
             Self::connect_raw(host, port, INITIAL_CONNECT_TIMEOUT, &dir).map_err(ConnectError::into_error)?;
-        if matches!(hk_state, HostKeyState::Learned) {
-            rep.log(format!("remembered SSH host key for {label}"));
+        if let HostKeyState::Learned(fp) = &hk_state {
+            rep.log(format!("remembered SSH host key for {label} ({fp}); ensure this is a trusted network"));
         }
 
         let key_with_alg = PrivateKeyWithHashAlg::new(Arc::new(key.clone()), None);
@@ -344,6 +344,11 @@ impl SshSession {
             tokio::time::timeout(IO_TIMEOUT, handle.authenticate_password("root", pw.as_str())).await
         });
         // Never keep the password in memory longer than the handshake needs.
+        unsafe {
+            for b in pw.as_bytes_mut() {
+                std::ptr::write_volatile(b, 0);
+            }
+        }
         pw.clear();
         drop(pw);
 
@@ -453,7 +458,9 @@ impl SshSession {
     /// Streams `data` over SSH exec into `remote.new`, checks its sha256, and renames it atomically.
     pub fn push(&mut self, data: &[u8], remote: &str, rep: &Reporter) -> Result<()> {
         let new = format!("{remote}.new");
-        let cmd = format!("cat > '{new}'");
+        let q_new = posix_shell_quote(&new)?;
+        let q_remote = posix_shell_quote(remote)?;
+        let cmd = format!("cat > {q_new}");
         let start = Instant::now();
         let rc = self.rt.block_on(async {
             let mut channel = tokio::time::timeout(IO_TIMEOUT, self.handle.channel_open_session())
@@ -514,11 +521,11 @@ impl SshSession {
             data.len() as f64 / secs / 1e6
         ));
         let want = crate::sha256_hex(data);
-        let out = self.ok(&format!("sha256sum '{new}'"), Duration::from_secs(120))?;
+        let out = self.ok(&format!("sha256sum {q_new}"), Duration::from_secs(120))?;
         if !out.lines().any(|l| l.starts_with(&format!("{want} "))) {
             return Err(Error::Net(format!("{new} on the player does not match (sha256 expected {want})")));
         }
-        let out = self.ok(&format!("mv '{new}' '{remote}' && sha256sum '{remote}'"), Duration::from_secs(120))?;
+        let out = self.ok(&format!("mv {q_new} {q_remote} && sha256sum {q_remote}"), Duration::from_secs(120))?;
         if !out.lines().any(|l| l.starts_with(&format!("{want} "))) {
             return Err(Error::Net(format!("{remote} on the player does not match (sha256 expected {want})")));
         }

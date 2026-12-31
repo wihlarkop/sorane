@@ -99,6 +99,30 @@ pub enum Cmd {
         #[command(flatten)]
         src: Source,
     },
+    /// Sign a Sorane OTA manifest (ota.txt) using an Ed25519 PKCS#8 PEM private key
+    SignOta {
+        /// Path to Ed25519 PKCS#8 PEM private key (keep outside git!)
+        #[arg(long)]
+        key: PathBuf,
+        /// Path to *.squashfs firmware image
+        #[arg(long)]
+        image: PathBuf,
+        /// Release version (e.g. 1.0.0)
+        #[arg(long)]
+        version: String,
+        /// Git commit hash (7-40 hex chars, clean)
+        #[arg(long)]
+        commit: String,
+        /// Monotonic anti-rollback sequence number
+        #[arg(long)]
+        seq: u64,
+        /// UTC ISO8601 timestamp YYYY-MM-DDTHH:MM:SSZ (defaults to now)
+        #[arg(long, default_value = "")]
+        built: String,
+        /// Output manifest path
+        #[arg(long, default_value = "ota.txt")]
+        out: PathBuf,
+    },
     /// Open the window with an image already chosen
     #[cfg(feature = "gui")]
     Gui { image: Option<PathBuf> },
@@ -335,6 +359,28 @@ pub fn run(cmd: Cmd) -> Result<(), Error> {
                 let text: String = s.iter().enumerate().map(|(i, w)| format!("{i} {w:#010x}\n")).collect();
                 std::fs::write(&p, text)?;
             }
+            Ok(())
+        }
+        Cmd::SignOta {
+            key,
+            image,
+            version,
+            commit,
+            seq,
+            built,
+            out,
+        } => {
+            let key_pem = std::fs::read_to_string(&key)?;
+            let data = std::fs::read(&image)?;
+            let name = image
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or_else(|| Error::Image(format!("invalid image filename: {}", image.display())))?;
+            let (manifest, keyid) =
+                discfw_flasher_core::manifest::sign(&key_pem, name, &data, &version, &commit, seq, &built)
+                    .map_err(Error::Image)?;
+            std::fs::write(&out, manifest.as_bytes())?;
+            println!("Signed {} (name={name}, version={version}, seq={seq}, keyid={keyid})", out.display());
             Ok(())
         }
         Cmd::Udev { install } => udev_cmd(install),

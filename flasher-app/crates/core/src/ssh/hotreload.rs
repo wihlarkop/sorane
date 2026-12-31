@@ -94,7 +94,7 @@ impl RevertSummary {
     }
 }
 
-/// Validates that `path` exists, is a non-empty regular file, and starts with `\x7fELF`.
+/// Validates that `path` exists, is a regular file, and is a 32-bit little-endian MIPS ELF binary.
 pub fn validate_discui_binary(path: &Path) -> Result<DiscuiBinaryInfo> {
     let meta = fs::metadata(path).map_err(|e| {
         Error::Image(format!("cannot read {}: {e}", path.display()))
@@ -112,32 +112,53 @@ pub fn validate_discui_binary(path: &Path) -> Result<DiscuiBinaryInfo> {
             path.display()
         )));
     }
-
-    let mut file = File::open(path)?;
-    let mut header = [0u8; 4];
     if size < 4 {
         return Err(Error::Image(format!(
             "{} is too small ({size} bytes) to be a valid ELF binary",
             path.display()
         )));
     }
-    file.read_exact(&mut header)?;
 
-    if &header[..2] == b"MZ" {
+    let mut file = File::open(path)?;
+    let mut magic = [0u8; 4];
+    file.read_exact(&mut magic)?;
+
+    if &magic[..2] == b"MZ" {
         return Err(Error::Image(format!(
             "{} appears to be a Windows executable (.exe), not a Linux ELF discui binary",
             path.display()
         )));
     }
-    if header != ELF_MAGIC {
+    if magic != ELF_MAGIC {
         return Err(Error::Image(format!(
             "{} is not a valid Linux ELF binary (missing \\x7fELF header)",
             path.display()
         )));
     }
+    if size < 20 {
+        return Err(Error::Image(format!(
+            "{} is too small ({size} bytes) to be a valid ELF32 MIPS binary",
+            path.display()
+        )));
+    }
+
+    let mut header_rest = [0u8; 16];
+    file.read_exact(&mut header_rest)?;
+    let ei_class = header_rest[0]; // e_ident[4]: 1 = ELFCLASS32
+    let ei_data = header_rest[1]; // e_ident[5]: 1 = ELFDATA2LSB (little-endian)
+    let e_type = u16::from_le_bytes([header_rest[12], header_rest[13]]); // ET_EXEC=2, ET_DYN=3
+    let e_machine = u16::from_le_bytes([header_rest[14], header_rest[15]]); // EM_MIPS=8
+
+    if ei_class != 1 || ei_data != 1 || e_machine != 8 || !matches!(e_type, 2 | 3) {
+        return Err(Error::Image(format!(
+            "{} is not a 32-bit little-endian MIPS ELF executable (class={ei_class}, data={ei_data}, type={e_type}, machine={e_machine})",
+            path.display()
+        )));
+    }
 
     let mut hasher = Sha256::new();
-    hasher.update(header);
+    hasher.update(magic);
+    hasher.update(header_rest);
     let mut buf = [0u8; 32 * 1024];
     loop {
         let n = file.read(&mut buf)?;
@@ -279,6 +300,22 @@ pub fn hotreload_with_shell(
         return Err(Error::Net(format!(
             "size mismatch on Disc for {REMOTE_STAGE_PATH}: expected {} bytes, got {remote_size} bytes",
             validated.size
+        )));
+    }
+
+    let sha_out = match shell.ok(&format!("sha256sum {q_tmp}"), CMD_TIMEOUT) {
+        Ok(s) => s,
+        Err(e) => {
+            let _ = shell.run(&format!("rm -f {q_tmp}"), CMD_TIMEOUT);
+            return Err(e);
+        }
+    };
+    let expected_prefix = format!("{} ", validated.sha256);
+    if !sha_out.lines().any(|l| l.trim().starts_with(&expected_prefix)) {
+        let _ = shell.run(&format!("rm -f {q_tmp}"), CMD_TIMEOUT);
+        return Err(Error::Net(format!(
+            "sha256 mismatch on Disc for {REMOTE_STAGE_PATH}: expected {}",
+            validated.sha256
         )));
     }
 
@@ -457,6 +494,12 @@ mod tests {
                 let reported = if self.corrupt_size { len.saturating_sub(1) } else { len };
                 return Ok((format!("{reported}"), 0));
             }
+            if let Some(rest) = cmd.strip_prefix("sha256sum ") {
+                let path = rest.trim().trim_matches('\'');
+                let bytes = self.files.get(path).map(Vec::as_slice).unwrap_or(&[]);
+                let sha = crate::sha256_hex(bytes);
+                return Ok((format!("{sha}  {path}"), 0));
+            }
             if cmd.starts_with("chmod 0755 ") && cmd.contains("&& mv -f ") {
                 self.modes.insert(REMOTE_STAGE_PATH.into(), "0755".into());
                 if let Some(bytes) = self.files.remove(REMOTE_STAGE_TMP_PATH) {
@@ -524,6 +567,17 @@ mod tests {
         dir
     }
 
+    fn fake_mips_elf(suffix: &[u8]) -> Vec<u8> {
+        // ELF32, little-endian, ET_EXEC (2), EM_MIPS (8)
+        let mut v = vec![
+            0x7f, b'E', b'L', b'F', 1, 1, 1, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            2, 0, 8, 0,
+        ];
+        v.extend_from_slice(suffix);
+        v
+    }
+
     #[test]
     fn validates_elf_magic_and_rejects_wrong_files() {
         let dir = temp_dir("elf");
@@ -556,14 +610,26 @@ mod tests {
         let sqfs_err = validate_discui_binary(&sqfs).unwrap_err().to_string();
         assert!(sqfs_err.contains("ELF"), "got {sqfs_err}");
 
-        // Valid ELF binary
+        // Wrong architecture ELF (x86_64 ELF64)
+        let x64 = dir.join("discui-x64");
+        let mut x64_hdr = vec![
+            0x7f, b'E', b'L', b'F', 2, 1, 1, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            3, 0, 62, 0,
+        ];
+        x64_hdr.extend_from_slice(b"wrong-arch");
+        fs::write(&x64, &x64_hdr).unwrap();
+        let x64_err = validate_discui_binary(&x64).unwrap_err().to_string();
+        assert!(x64_err.contains("MIPS"), "got {x64_err}");
+
+        // Valid ELF32 LE MIPS binary
         let elf = dir.join("discui");
-        let payload = b"\x7fELF\x01\x01\x01\x00fake-mips-discui-binary";
-        fs::write(&elf, payload).unwrap();
+        let payload = fake_mips_elf(b"fake-mips-discui-binary");
+        fs::write(&elf, &payload).unwrap();
         let info = validate_discui_binary(&elf).unwrap();
         assert_eq!(info.file_name, "discui");
         assert_eq!(info.size, payload.len() as u64);
-        assert_eq!(info.sha256, crate::sha256_hex(payload));
+        assert_eq!(info.sha256, crate::sha256_hex(&payload));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -583,8 +649,8 @@ mod tests {
     fn mock_hotreload_uploads_verifies_bind_mounts_restarts_only_discui_and_reverts() {
         let dir = temp_dir("mock");
         let elf = dir.join("discui");
-        let payload = b"\x7fELF\x01\x01\x01\x00compiled-discui-v2";
-        fs::write(&elf, payload).unwrap();
+        let payload = fake_mips_elf(b"compiled-discui-v2");
+        fs::write(&elf, &payload).unwrap();
         let info = validate_discui_binary(&elf).unwrap();
 
         let mut shell = MockHotReloadShell::new();
@@ -624,7 +690,7 @@ mod tests {
     fn mock_hotreload_aborts_on_size_mismatch_or_missing_discui_without_mounting() {
         let dir = temp_dir("abort");
         let elf = dir.join("discui");
-        fs::write(&elf, b"\x7fELF\x01\x01\x01\x00test").unwrap();
+        fs::write(&elf, fake_mips_elf(b"test")).unwrap();
         let info = validate_discui_binary(&elf).unwrap();
         let rep = Reporter::new(|_| {});
 

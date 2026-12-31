@@ -373,10 +373,14 @@ fn write_atomic_private(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = path.with_extension(format!("tmp.{}.{nanos}", std::process::id()));
     {
         let mut opts = OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
+        opts.write(true).create_new(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
@@ -502,6 +506,14 @@ pub fn inspect_settings_backup(dir: &Path) -> Result<SettingsBackupManifest> {
     for entry in &manifest.files {
         let rel = validate_settings_rel_path(&entry.path)?;
         let local = files_root.join(&rel);
+        let meta = fs::symlink_metadata(&local)
+            .map_err(|e| Error::Image(format!("missing backup file {}: {e}", local.display())))?;
+        if !meta.file_type().is_file() {
+            return Err(Error::Image(format!(
+                "refusing non-regular backup file (symlink or special file): {}",
+                local.display()
+            )));
+        }
         let data = fs::read(&local)
             .map_err(|e| Error::Image(format!("missing backup file {}: {e}", local.display())))?;
         if data.len() as u64 != entry.size {
@@ -551,11 +563,21 @@ pub fn restore_settings_with_shell(
         let payload = if rel == "settings" {
             let (clean, _) = sanitize_settings_contents(&String::from_utf8_lossy(&raw_bytes));
             let remote_settings = format!("{REMOTE_DATA_DIR}/settings");
-            let existing = shell
-                .download_bytes(&remote_settings, CMD_TIMEOUT)
-                .ok()
-                .map(|b| String::from_utf8_lossy(&b).into_owned())
-                .unwrap_or_default();
+            let q_settings = posix_shell_quote(&remote_settings)?;
+            let probe = shell.ok(
+                &format!("if [ -f {q_settings} ]; then echo __EXISTS__; else echo __MISSING__; fi"),
+                CMD_TIMEOUT,
+            )?;
+            let existing = if probe.contains("__EXISTS__") {
+                let bytes = shell.download_bytes(&remote_settings, CMD_TIMEOUT)?;
+                String::from_utf8_lossy(&bytes).into_owned()
+            } else if probe.contains("__MISSING__") {
+                String::new()
+            } else {
+                return Err(Error::Net(format!(
+                    "unexpected response checking existing {remote_settings}: {probe:?}"
+                )));
+            };
             merge_device_secrets(&clean, &existing).into_bytes()
         } else {
             raw_bytes
@@ -727,6 +749,11 @@ mod tests {
                     }
                 }
                 return Ok((found.join("\n"), 0));
+            }
+            if let Some(rest) = cmd.strip_prefix("if [ -f ") {
+                let path = parse_quoted_args(rest).into_iter().next().unwrap_or_default();
+                let tag = if self.map_remote(&path).is_file() { "__EXISTS__" } else { "__MISSING__" };
+                return Ok((tag.into(), 0));
             }
             if let Some(rest) = cmd.strip_prefix("mkdir -p ") {
                 for tok in parse_quoted_args(rest) {
