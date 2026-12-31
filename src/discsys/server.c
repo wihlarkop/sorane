@@ -152,6 +152,8 @@ static void handle(struct client *cl, char *line)
 	if (!strcmp(cmd, "hello")) {
 		cl->watch = true;
 		if (!strcmp(a1, "ui")) {
+			if (!cl->ui)
+				volume_fade(100);
 			for (int i = 0; i < MAX_CLIENTS; i++)
 				clients[i].ui = false;
 			cl->ui = true;
@@ -229,6 +231,15 @@ static void handle(struct client *cl, char *line)
 		else
 			volume_set(atoi(a1));
 		ok(cl);
+	} else if (!strcmp(cmd, "volfade")) {
+		char *end;
+		long gain = strtol(a1, &end, 10);
+		if (cl->ui && *a1 && !*end && gain >= 0 && gain <= 100) {
+			volume_fade((int)gain);
+			ok(cl);
+		} else {
+			err(cl, "volfade requires the UI and a gain from 0 to 100");
+		}
 	} else if (!strcmp(cmd, "sleep")) {
 		power_sleep_timer(atoi(a1));
 		ok(cl);
@@ -368,8 +379,10 @@ static void drop(struct client *cl)
 		g_source_remove(cl->src);
 	cl->src = 0;
 	lc_close(&cl->c);
-	if (cl->ui)
+	if (cl->ui) {
+		volume_fade(100);
 		screen_hold(false);
+	}
 	cl->used = cl->watch = cl->ui = false;
 }
 
@@ -384,10 +397,7 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 		lc_flush(&cl->c);
 	if (cl->c.dead || (cl->c.eof && !lc_pending(&cl->c))) {
 		cl->src = 0;
-		lc_close(&cl->c);
-		if (cl->ui)
-			screen_hold(false);
-		cl->used = cl->watch = cl->ui = false;
+		drop(cl);
 		return G_SOURCE_REMOVE;
 	}
 	return G_SOURCE_CONTINUE;

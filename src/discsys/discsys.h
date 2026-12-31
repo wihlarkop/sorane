@@ -174,6 +174,7 @@ void volume_reapply(void);
 void volume_on_mixer(int pct);
 void volume_step(int delta);
 void volume_set(int pct);
+void volume_fade(int gain);
 void volume_output_changed(void);
 void volume_spdif_changed(void);
 void volume_device_changed(enum output o);

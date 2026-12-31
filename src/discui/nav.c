@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "scr_sanctuary.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -145,6 +146,10 @@ const char *nav_view(int *level)
 
 bool nav_goto_name(const char *name)
 {
+	if (!strcmp(name, scr_sanctuary.name)) {
+		nav_open(&scr_sanctuary, NULL);
+		return true;
+	}
 	for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
 		if (!strcmp(all[i]->name, name)) {
 			nav_open(all[i], NULL);

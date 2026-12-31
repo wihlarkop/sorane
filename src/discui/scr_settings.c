@@ -1,4 +1,5 @@
 #include "mpdc.h"
+#include "scr_sanctuary.h"
 #include "ui.h"
 #include "lang.h"
 #include "weather.h"
@@ -38,7 +39,7 @@ static const struct page_def pages[] = {
 	{ "battery", "Battery", LV_SYMBOL_BATTERY_3 },  { "library", "Library", LV_SYMBOL_DIRECTORY },
 	{ "wifi", "Wi-Fi", LV_SYMBOL_WIFI },            { "bluetooth", "Bluetooth", LV_SYMBOL_BLUETOOTH },
 	{ "time", "Time", LV_SYMBOL_BELL },             { "system", "System", LV_SYMBOL_SETTINGS },
-	{ "about", "About", LV_SYMBOL_FILE },
+	{ "tools", "Tools", LV_SYMBOL_SETTINGS },      { "about", "About", LV_SYMBOL_FILE },
 };
 #define N_PAGES (int)(sizeof(pages) / sizeof(pages[0]))
 
@@ -47,7 +48,8 @@ static const struct page_def opensky_pages[] = {
 	{ "audio", "Audio", LV_SYMBOL_VOLUME_MAX },     { "playback", "Playback", LV_SYMBOL_PLAY },
 	{ "library", "Library", LV_SYMBOL_DIRECTORY },  { "display", "Display", LV_SYMBOL_IMAGE },
 	{ "power", "Power & Battery", LV_SYMBOL_BATTERY_3 },
-	{ "system", "System", LV_SYMBOL_SETTINGS },     { "about", "About", LV_SYMBOL_FILE },
+	{ "system", "System", LV_SYMBOL_SETTINGS },     { "tools", "Tools", LV_SYMBOL_SETTINGS },
+	{ "about", "About", LV_SYMBOL_FILE },
 };
 #define N_OPENSKY_PAGES (int)(sizeof(opensky_pages) / sizeof(opensky_pages[0]))
 
@@ -122,7 +124,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_SANCTUARY
 };
 
 struct srow {
@@ -746,6 +748,8 @@ static void build(struct spage *p)
 		add_action(p, A_SETTIME, "Set date and time…", NULL);
 	if (!strcmp(p->id, "playback"))
 		add_action(p, A_SLEEP, app.sys.sleep_left ? "Sleep timer (running)" : "Sleep timer", NULL);
+	if (!strcmp(p->id, "tools"))
+		add_action(p, A_SANCTUARY, "Sleep Sanctuary", NULL);
 	if (!strcmp(p->id, "audio")) {
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
@@ -1552,6 +1556,9 @@ static void click(void *ctx, int idx)
 	case A_SLEEP:
 		for (int i = 0; i < 7; i++) translated[i] = tr(sleep_labels[i]);
 		ui_pick(tr("Sleep timer"), translated, 7, -1, sleep_picked, NULL);
+		break;
+	case A_SANCTUARY:
+		nav_push(&scr_sanctuary, NULL);
 		break;
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);

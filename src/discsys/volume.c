@@ -82,12 +82,19 @@ static bool pinned(void)
 	return sys.output == OUT_USB ? sys.usbdac.hw : av.active && av.verified;
 }
 
+static int fade_gain = 100;
+
+static int output_level(void)
+{
+	return (sys.volume * fade_gain + 50) / 100;
+}
+
 static void apply_hw(void)
 {
 	if (sys.output == OUT_DAC && !spdif_out())
-		hw_volpct(sys.volume);
+		hw_volpct(output_level());
 	else if (sys.output == OUT_USB && sys.usbdac.hw)
-		hw_usbvol(sys.volume);
+		hw_usbvol(output_level());
 }
 
 static void park_dac(void)
@@ -113,7 +120,7 @@ static void push_to_mpd(void)
 {
 	struct mpd_connection *c = mpdc();
 
-	if (c && !mpd_run_set_volume(c, pinned() ? 100 : sys.volume))
+	if (c && !mpd_run_set_volume(c, pinned() ? 100 : output_level()))
 		mpdc_report("setvol");
 }
 
@@ -149,7 +156,7 @@ static void abs_send(int level)
 
 static void abs_enter(void)
 {
-	int level = to_avrcp(sys.volume);
+	int level = to_avrcp(output_level());
 
 	if (av.restore_src) {
 		g_source_remove(av.restore_src);
@@ -217,7 +224,7 @@ static gboolean echo_due(gpointer data)
 	(void)data;
 	av.echo_src = 0;
 	if (av.active && !av.verified)
-		abs_send(to_avrcp(sys.volume));
+		abs_send(to_avrcp(output_level()));
 	return G_SOURCE_REMOVE;
 }
 
@@ -249,9 +256,9 @@ void volume_abs_done(int err)
 		return;
 	}
 	if (av.active && !av.verified) {
-		if (av.sent != to_avrcp(sys.volume)) {
+		if (av.sent != to_avrcp(output_level())) {
 			if (bt_abs_level() == av.sent)
-				abs_send(to_avrcp(sys.volume));
+				abs_send(to_avrcp(output_level()));
 			else
 				av.echo_src = g_timeout_add(ECHO_MS, echo_due, NULL);
 			return;
@@ -272,10 +279,10 @@ void volume_on_headset(int level)
 		return;
 	}
 	if (av.echo_src && level == av.sent) {
-		abs_send(to_avrcp(sys.volume));
+		abs_send(to_avrcp(output_level()));
 		return;
 	}
-	if (!pinned() || av.inflight || now_ms() - av.sent_at < ECHO_MS || level == to_avrcp(sys.volume))
+	if (fade_gain != 100 || !pinned() || av.inflight || now_ms() - av.sent_at < ECHO_MS || level == to_avrcp(sys.volume))
 		return;
 	sys.volume = from_avrcp(level);
 	remember("headset");
@@ -313,6 +320,8 @@ void volume_on_mpd_connect(void)
 
 void volume_on_mixer(int pct)
 {
+	if (fade_gain != 100)
+		return;
 	if (pinned()) {
 		if (pct != 100)
 			volume_set(pct);
@@ -332,11 +341,24 @@ void volume_set(int pct)
 	}
 	sys.volume = clamp_pct(pct);
 	if (av.active)
-		abs_send(to_avrcp(sys.volume));
+		abs_send(to_avrcp(output_level()));
 	else
 		volume_abs_sync();
 	push_to_mpd();
 	remember(NULL);
+}
+
+void volume_fade(int gain)
+{
+	int old_level = output_level();
+
+	fade_gain = gain;
+	if (output_level() == old_level)
+		return;
+	if (av.active)
+		abs_send(to_avrcp(output_level()));
+	push_to_mpd();
+	apply_hw();
 }
 
 void volume_step(int delta)
