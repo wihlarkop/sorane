@@ -169,7 +169,7 @@ static const char *page_title(const char *id)
 	if (!strcmp(id, "update"))
 		return tr("Update");
 	if (!strcmp(id, "backup"))
-		return tr("Backup & restore");
+		return tr("Backup");
 	if (!strcmp(id, "crossfade"))
 		return tr("Crossfade");
 	if (!strncmp(id, "power.", 6)) {
@@ -731,8 +731,8 @@ static void backup_rows(struct spage *p)
 	unsigned long long total_bytes = 0;
 	struct srow *r;
 
-	r = add_action(p, A_BACKUP_CREATE, "Create backup on SD card", NULL);
-	add_action(p, A_BACKUP_EXPORT, "Export playlists (.m3u8)", NULL);
+	r = add_action(p, A_BACKUP_CREATE, "Create backup", NULL);
+	add_action(p, A_BACKUP_EXPORT, "Export .m3u8", NULL);
 
 	if (disc_request(DISCSYS_SOCK, "backup list\n", reply, sizeof(reply), 2000) < 0) {
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("System service not running"));
@@ -776,7 +776,7 @@ static void backup_rows(struct spage *p)
 			 count >= 10 ? tr("%d of 10 kept (%s · oldest pruned)") : tr("%d of 10 kept (%s)"),
 			 count, sz);
 	} else {
-		snprintf(r->sub, sizeof(r->sub), "%s", tr("Secret-free · up to 10 kept"));
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("SD card · max 10"));
 	}
 }
 
