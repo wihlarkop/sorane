@@ -80,6 +80,7 @@ Select **Back up settings before updating** on the Wi-Fi connection screen to sa
 
 - **Sync Music & Lyrics.** Drop music files or a folder into the window while the flasher is idle. The Sync screen previews the selected tracks and lyrics before you start the transfer. Choose **Sync to Disc** to copy to the SD card and request an MPD library rescan. If the window system does not deliver native file drops, use **Choose folder** or **Choose files** on the Sync screen.
 - **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
+- **Theme Studio.** Edit Sorane colors with a live circular preview and WCAG contrast checks. Import or export an SD `.theme` file, or send and optionally activate it over Wi-Fi using the Flasher’s enrolled SSH key. [Theme Studio guide](../sorane/docs/THEME-STUDIO.md)
 
 ## USB access
 

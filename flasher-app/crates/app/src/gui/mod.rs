@@ -26,6 +26,7 @@ use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 
 slint::include_modules!();
+mod theme_studio;
 
 const LOG_LINES: usize = 2000;
 const SCAN_EVERY: Duration = Duration::from_millis(700);
@@ -68,6 +69,7 @@ struct Shared {
     finished: Option<Result<JobOutput, (String, bool)>>,
     companion_finished: Option<Result<CompanionOutput, String>>,
     sky_active: Option<SkyPreset>,
+    theme_uploaded: Option<(String, discfw_flasher_core::ssh::theme_studio::UploadedTheme)>,
     dropped_sync_plan: Option<Result<SyncPlan, Error>>,
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
@@ -164,6 +166,7 @@ struct Flasher {
     sync_remote_dir: String,
     sky_selected: usize,
     sky_active: Option<SkyPreset>,
+    theme_studio: theme_studio::ThemeEditor,
     settings_mode: SettingsMode,
     settings_dir: Option<PathBuf>,
     settings_manifest: Option<SettingsBackupManifest>,
@@ -246,6 +249,7 @@ impl Flasher {
             sync_remote_dir: sync::DEFAULT_REMOTE_MUSIC_DIR.into(),
             sky_selected: 0,
             sky_active: None,
+            theme_studio: theme_studio::ThemeEditor::new(),
             settings_mode: SettingsMode::Backup,
             settings_dir: None,
             settings_manifest: None,
@@ -355,6 +359,9 @@ impl Flasher {
             }
             if let Some(active) = sh.sky_active.take() {
                 self.sky_active = Some(active);
+            }
+            if let Some(uploaded) = sh.theme_uploaded.take() {
+                self.theme_studio.uploaded = Some(uploaded);
             }
             if let Some(r) = sh.companion_finished.take() {
                 self.companion_running = false;
@@ -617,7 +624,7 @@ impl Flasher {
     fn set_wifi_host(&mut self, host: String) {
         if self.wifi_host.trim() != host.trim() {
             self.sky_active = None;
-            if self.screen == Screen::SkyPresets {
+            if matches!(self.screen, Screen::SkyPresets | Screen::ThemeStudio) && !self.companion_running {
                 self.reset_companion_progress();
             }
         }
@@ -652,7 +659,9 @@ impl Flasher {
     }
 
     fn back(&mut self) {
-        if self.companion_running || (self.screen == Screen::Sync && self.busy) {
+        if self.companion_running || (self.screen == Screen::Sync && self.busy)
+            || (self.screen == Screen::ThemeStudio && self.theme_studio_locked())
+        {
             return;
         }
         match self.screen {
@@ -682,6 +691,7 @@ impl Flasher {
     fn drop_sync_sources(&mut self, paths: Vec<PathBuf>) {
         if self.busy || self.companion_running || self.fetching.is_some()
             || self.screen == Screen::Run
+            || (self.screen == Screen::ThemeStudio && self.theme_studio_locked())
         {
             return;
         }
@@ -1055,6 +1065,9 @@ impl Flasher {
     }
 
     fn connect_status(&self) -> (String, Tone, bool) {
+        if self.screen == Screen::ThemeStudio {
+            return self.theme_studio.status(&self.wifi_host);
+        }
         if self.screen == Screen::Sync {
             return self.sync_status();
         }
@@ -1510,6 +1523,9 @@ impl Flasher {
         ui.set_companion_done(self.companion_done);
         ui.set_sky_selected(self.sky_selected as i32);
         ui.set_sky_active(self.sky_active.map(|p| p.name).unwrap_or("").into());
+        if self.screen == Screen::ThemeStudio {
+            self.theme_studio.sync(ui, &self.wifi_host);
+        }
         ui.set_settings_mode(self.settings_mode);
         let (sync_summary, sync_detail) = match (&self.sync_plan, self.sync_sources.first()) {
             (Some(plan), Some(first)) => {
@@ -2029,6 +2045,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.set_log(log_model.clone().into());
     let app: App = Rc::new(RefCell::new(Flasher::new(log_model)));
     ui.set_sky_presets(sky_presets_model());
+    theme_studio::bind(&ui, &app);
     install_drop_handler(&ui, &app);
     if let Some(p) = &initial {
         let mut fl = app.borrow_mut();
@@ -2804,5 +2821,10 @@ mod tests {
         ui.set_companion_done(false);
         ui.set_log(Rc::new(VecModel::<SharedString>::default()).into());
         save("sky_presets", 680, 980);
+
+        ui.set_screen(Screen::ThemeStudio);
+        ui.set_studio_starters(theme_studio::starter_model());
+        theme_studio::ThemeEditor::new().sync(&ui, "");
+        save("theme_studio", 960, 1460);
     }
 }
