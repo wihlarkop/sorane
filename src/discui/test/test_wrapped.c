@@ -255,7 +255,10 @@ static void test_escaping_and_export(void)
 	CHECK(strstr(svg, "viewBox=\"0 0 600 600\"") != NULL);
 	CHECK(strstr(svg, "<svg onload=") == NULL);
 	CHECK(strstr(svg, "&lt;svg onload=&quot;alert(1)&quot;&gt;&amp;&quot;&apos;") != NULL);
-	CHECK(strstr(svg, "http://") == NULL && strstr(svg, "https://") == NULL);
+	const char *after_xmlns = strstr(svg, "xmlns=\"http://www.w3.org/2000/svg\"");
+	CHECK(after_xmlns != NULL);
+	after_xmlns += strlen("xmlns=\"http://www.w3.org/2000/svg\"");
+	CHECK(strstr(after_xmlns, "http://") == NULL && strstr(svg, "https://") == NULL);
 	CHECK(strstr(svg, "/media/sd/private/secret.flac") == NULL);
 
 	/* Headroom rejection check */
