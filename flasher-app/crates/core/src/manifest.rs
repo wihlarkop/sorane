@@ -4,8 +4,13 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-/// Release keys compiled into the application; currently no keys are trusted.
-pub const TRUSTED_KEYS: &[[u8; 32]] = &[];
+/// Release keys compiled into the application.
+/// Key ID: 63e583268ac1fd2b (Sorane v1.0.0 Ed25519 release key)
+pub const TRUSTED_KEYS: &[[u8; 32]] = &[[
+    0xfd, 0xc7, 0x94, 0x6a, 0x4f, 0xf0, 0x56, 0x4f, 0xaf, 0x7d, 0x78, 0xe7, 0x22, 0x7f, 0x97,
+    0x73, 0xee, 0x78, 0xaf, 0x01, 0x01, 0x4d, 0x82, 0x00, 0xab, 0x18, 0xc2, 0xa9, 0xe1, 0x03,
+    0x32, 0x02,
+]];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
     pub name: String,
