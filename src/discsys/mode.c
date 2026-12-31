@@ -192,7 +192,6 @@ void mode_init(void)
 		fclose(f);
 	}
 	logmsg(LOG_INFO, "%s mode%s", m, sys.mode_always ? " (always)" : "");
-	volume_init();
 	if (sys.mode != MODE_STORAGE)
 		return;
 	if ((f = fopen(disc_data_path("usb-storage.used"), "w")))
