@@ -4,6 +4,7 @@ pub mod backup;
 pub mod cache;
 pub mod discovery;
 pub mod eta;
+pub mod gif_studio;
 pub mod image;
 pub mod library_doctor;
 pub mod lzo;

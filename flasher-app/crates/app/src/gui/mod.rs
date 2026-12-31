@@ -31,6 +31,7 @@ use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 
 slint::include_modules!();
+mod gif_studio;
 mod theme_studio;
 
 mod fixer;
@@ -194,6 +195,7 @@ struct Flasher {
     pack_apply_confirmed: bool,
     last_pack_backup: Option<(PathBuf, Option<String>)>,
     theme_studio: theme_studio::ThemeEditor,
+    gif_studio: gif_studio::GifStudio,
     settings_mode: SettingsMode,
     settings_dir: Option<PathBuf>,
     settings_manifest: Option<SettingsBackupManifest>,
@@ -297,6 +299,7 @@ impl Flasher {
             pack_apply_confirmed: false,
             last_pack_backup: None,
             theme_studio: theme_studio::ThemeEditor::new(),
+            gif_studio: gif_studio::GifStudio::new(),
             settings_mode: SettingsMode::Backup,
             settings_dir: None,
             settings_manifest: None,
@@ -340,7 +343,9 @@ impl Flasher {
     }
 
     fn tick(&mut self) -> bool {
-        let mut changed = self.fixer.tick();
+        let fixer_changed = self.fixer.tick();
+        let gif_changed = self.gif_studio.tick(&mut self.note);
+        let mut changed = fixer_changed || gif_changed;
         {
             let shared = self.shared.clone();
             let mut sh = shared.lock().unwrap();
@@ -724,13 +729,16 @@ impl Flasher {
     }
 
     fn go(&mut self, screen: Screen) {
+        if screen != Screen::GifStudio {
+            self.gif_studio.stop_timer();
+        }
         self.screen = screen;
         self.note = None;
         self.log_copied = false;
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::Device) {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::GifStudio | Screen::Device) {
             self.wifi_password.clear();
         }
     }
@@ -800,7 +808,7 @@ impl Flasher {
     fn set_wifi_host(&mut self, host: String) {
         if self.wifi_host.trim() != host.trim() {
             self.sky_active = None;
-            if matches!(self.screen, Screen::SkyPresets | Screen::ThemeStudio) && !self.companion_running {
+            if matches!(self.screen, Screen::SkyPresets | Screen::ThemeStudio | Screen::GifStudio) && !self.companion_running {
                 self.reset_companion_progress();
             }
             if self.screen == Screen::PresetPacks {
@@ -960,13 +968,14 @@ impl Flasher {
         if self.companion_running || self.doctor_running || self.fixer.busy()
             || (self.screen == Screen::Sync && self.busy)
             || (self.screen == Screen::ThemeStudio && self.theme_studio_locked())
+            || (self.screen == Screen::GifStudio && self.gif_studio_locked())
         {
             return;
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
             Screen::TagCoverFixer if self.fixer.from_doctor => self.go(Screen::LibraryDoctor),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::LibraryDoctor | Screen::Device => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::ThemeStudio | Screen::GifStudio | Screen::LibraryDoctor | Screen::Device => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -992,7 +1001,22 @@ impl Flasher {
         if self.busy || self.companion_running || self.doctor_running || self.fetching.is_some()
             || matches!(self.screen, Screen::Run | Screen::TagCoverFixer)
             || (self.screen == Screen::ThemeStudio && self.theme_studio_locked())
+            || (self.screen == Screen::GifStudio && self.gif_studio_locked())
         {
+            return;
+        }
+        if self.screen == Screen::GifStudio
+            && paths.len() == 1
+            && let Some(ext) = paths[0].extension().and_then(|e| e.to_str())
+            && matches!(ext.to_ascii_lowercase().as_str(), "gif" | "png" | "jpg" | "jpeg")
+        {
+            let Ok(mut normalized) = sync::normalize_dropped_sources(paths) else {
+                self.note = Some(("Refusing unsafe dropped image path.".into(), Tone::Danger));
+                return;
+            };
+            if let Some(path) = normalized.pop() {
+                self.gif_studio.load_file(path);
+            }
             return;
         }
         self.open_sync();
@@ -1367,6 +1391,9 @@ impl Flasher {
     fn connect_status(&self) -> (String, Tone, bool) {
         if self.screen == Screen::ThemeStudio {
             return self.theme_studio.status(&self.wifi_host);
+        }
+        if self.screen == Screen::GifStudio {
+            return self.gif_studio.status(&self.wifi_host);
         }
         if self.screen == Screen::Sync {
             return self.sync_status();
@@ -2086,6 +2113,9 @@ impl Flasher {
         ui.set_sky_active(self.sky_active.map(|p| p.name).unwrap_or("").into());
         if self.screen == Screen::ThemeStudio {
             self.theme_studio.sync(ui, &self.wifi_host);
+        } else if self.screen == Screen::GifStudio {
+            self.theme_studio.sync_preview(ui);
+            self.gif_studio.sync(ui, &self.wifi_host);
         }
         ui.set_settings_mode(self.settings_mode);
         let (sync_summary, sync_detail) = match (&self.sync_plan, self.sync_sources.first()) {
@@ -2982,6 +3012,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.set_sky_presets(sky_presets_model());
     ui.set_builtin_pack_names(builtin_pack_names_model());
     theme_studio::bind(&ui, &app);
+    gif_studio::bind(&ui, &app);
     install_drop_handler(&ui, &app);
     if let Some(p) = &initial {
         let mut fl = app.borrow_mut();
@@ -3006,6 +3037,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             && !fl.fixer.busy()
             && fl.fetching.is_none()
             && !(fl.screen == Screen::ThemeStudio && fl.theme_studio_locked())
+            && !(fl.screen == Screen::GifStudio && fl.gif_studio_locked())
         {
             fl.go(Screen::Home);
         }
@@ -3291,6 +3323,8 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             let mut fl = app.borrow_mut();
             if fl.tick() {
                 fl.sync(&ui);
+                fl.gif_studio
+                    .update_timer(&ui, &app, fl.screen, fl.companion_running);
             }
         }
     });
@@ -4039,6 +4073,33 @@ mod tests {
         ui.set_wifi_scan_status("Found 1 Disc player — click to fill:".into());
         ui.set_log_expanded(false);
         save("device_screen", 980, 680);
+
+        // 18. GIF & Asset Studio screen
+        ui.set_screen(Screen::GifStudio);
+        theme_studio::ThemeEditor::new().sync_preview(&ui);
+        gif_studio::GifStudio::new().sync(&ui, "snowsky-disk-a4c2.local");
+        save("gif_studio", 960, 1120);
+    }
+
+    #[test]
+    fn gif_studio_gui_state_and_timer_guard() {
+        let mut p = Profile::default();
+        p.set_wifi_host("snowsky-disk-a4c2.local", Some("Snowsky Disc A4C2"));
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, p, None);
+
+        fl.open_gif_studio();
+        assert_eq!(fl.screen, Screen::GifStudio);
+        assert_eq!(fl.wifi_host, "snowsky-disk-a4c2.local");
+        assert!(!fl.gif_studio.should_animate(fl.screen, fl.companion_running));
+
+        let (_, tone, ready) = fl.connect_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Muted);
+
+        fl.go(Screen::Home);
+        assert_eq!(fl.screen, Screen::Home);
+        assert!(!fl.gif_studio.should_animate(fl.screen, fl.companion_running));
     }
 
     #[test]

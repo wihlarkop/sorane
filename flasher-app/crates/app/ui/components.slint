@@ -1331,3 +1331,184 @@ export component ThemeDisc inherits Rectangle {
         }
     }
 }
+
+export component GifFitSwitch inherits Rectangle {
+    in property <bool> cover: true;
+    in property <bool> enabled: true;
+    callback changed(bool);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Center Crop";
+            selected: root.cover;
+            enabled: root.enabled;
+            clicked => { root.changed(true); }
+        }
+        Segment {
+            text: "Contain Fit";
+            selected: !root.cover;
+            enabled: root.enabled;
+            clicked => { root.changed(false); }
+        }
+    }
+}
+
+export component GifSizeSwitch inherits Rectangle {
+    in property <int> size: 240;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for preset in [180, 240, 320, 360]: Segment {
+            text: "\{preset}";
+            selected: root.size == preset;
+            enabled: root.enabled;
+            clicked => { root.changed(preset); }
+        }
+    }
+}
+
+export component GifMaxFramesSwitch inherits Rectangle {
+    in property <int> max-frames: 36;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for cap in [12, 24, 36, 60, 120]: Segment {
+            text: "\{cap}";
+            selected: root.max-frames == cap;
+            enabled: root.enabled;
+            clicked => { root.changed(cap); }
+        }
+    }
+}
+
+export component GifColorsSwitch inherits Rectangle {
+    in property <int> colors: 96;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for count in [48, 96, 128, 256]: Segment {
+            text: "\{count}";
+            selected: root.colors == count;
+            enabled: root.enabled;
+            clicked => { root.changed(count); }
+        }
+    }
+}
+
+export component GifDiscPreview inherits Rectangle {
+    in property <image> frame-image;
+    in property <bool> has-image;
+    in property <bool> show-clock;
+    in property <StudioPreview> palette;
+    in property <length> diameter: 360px;
+    property <float> scale: root.diameter / 360px;
+
+    width: root.diameter;
+    height: root.diameter;
+    border-radius: root.diameter / 2;
+    border-width: 2px;
+    border-color: root.palette.accent;
+    background: #000000;
+    clip: true;
+
+    if root.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.frame-image;
+        image-fit: ImageFit.contain;
+    }
+
+    if !root.has-image: VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        alignment: LayoutAlignment.center;
+        padding: 36px * root.scale;
+        spacing: 6px;
+        Text {
+            text: "360 × 360 Disc";
+            font-size: 16px * root.scale;
+            font-weight: 600;
+            horizontal-alignment: center;
+            color: Theme.text;
+        }
+        Text {
+            text: "Choose a GIF, PNG, or JPEG to preview inside the circular bezel.";
+            font-size: 12px * root.scale;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            color: Theme.muted;
+        }
+    }
+
+    // Subtle idle ring overlay matching active Theme Studio palette
+    if root.show-clock: Rectangle {
+        x: 8px * root.scale;
+        y: 8px * root.scale;
+        width: 344px * root.scale;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 3px * root.scale;
+        border-color: root.palette.accent;
+    }
+
+    // Mini idle clock pill at bottom-center matching src/discui/gif_saver.c
+    if root.show-clock: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 288px * root.scale;
+        width: 112px * root.scale;
+        height: 32px * root.scale;
+        border-radius: 16px * root.scale;
+        border-width: 1px;
+        border-color: root.palette.border;
+        background: root.palette.surface;
+        HorizontalLayout {
+            padding-left: 12px * root.scale;
+            padding-right: 12px * root.scale;
+            spacing: 7px * root.scale;
+            alignment: LayoutAlignment.center;
+            VerticalLayout {
+                alignment: LayoutAlignment.center;
+                Rectangle {
+                    width: 7px * root.scale;
+                    height: 7px * root.scale;
+                    border-radius: 4px * root.scale;
+                    background: root.palette.accent;
+                }
+            }
+            Text {
+                text: "12:34";
+                font-size: 15px * root.scale;
+                font-weight: 600;
+                vertical-alignment: center;
+                color: root.palette.text-primary;
+            }
+        }
+    }
+}

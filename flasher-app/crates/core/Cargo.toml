@@ -7,11 +7,13 @@ license.workspace = true
 
 [dependencies]
 bytes = "1"
+color_quant = "1.1"
 ed25519-dalek = { version = "=2.2.0", features = ["pem"] }
 aes = "0.9"
 cbc = { version = "0.2", features = ["block-padding"] }
+gif = "0.14"
 hmac = "0.13"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
 nusb = "0.2"
 pbkdf2 = { version = "0.13", features = ["sha2"] }
 russh = { version = "0.67", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa"] }

@@ -1,4 +1,4 @@
-import { ScrollView, CheckBox, LineEdit, ComboBox } from "std-widgets.slint";
+import { ScrollView, CheckBox, LineEdit, ComboBox, Slider } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
@@ -56,6 +56,11 @@ import {
     RecentHistoryCard,
     StudioFieldRow,
     ThemeDisc,
+    GifDiscPreview,
+    GifFitSwitch,
+    GifSizeSwitch,
+    GifMaxFramesSwitch,
+    GifColorsSwitch,
 } from "./components.slint";
 
 import { NavRail, HeaderBar } from "./nav.slint";
@@ -151,6 +156,29 @@ export component AppWindow inherits Window {
     in property <bool> studio-can-fix;
     in property <bool> studio-can-activate;
     in property <string> studio-problem;
+    in property <image> gif-preview-frame;
+    in property <bool> gif-has-image;
+    in property <bool> gif-playing;
+    in property <int> gif-frame-index;
+    in property <int> gif-frame-count;
+    in property <string> gif-frame-info;
+    in property <string> gif-source-summary;
+    in property <bool> gif-fit-cover: true;
+    in property <int> gif-target-side: 240;
+    in property <int> gif-max-frames: 36;
+    in property <int> gif-palette-colors: 96;
+    in property <bool> gif-auto-budget: true;
+    in property <bool> gif-show-clock: false;
+    in-out property <string> gif-filename;
+    in property <string> gif-budget-badge;
+    in property <string> gif-budget-detail;
+    in property <Tone> gif-budget-tone: Tone.muted;
+    in property <string> gif-auto-note;
+    in property <bool> gif-busy;
+    in property <bool> gif-dialog;
+    in property <string> gif-problem;
+    in property <bool> gif-can-export;
+    in property <bool> gif-can-send;
     in property <bool> companion-running;
     in property <bool> companion-done;
     in property <bool> companion-ready;
@@ -188,14 +216,15 @@ export component AppWindow inherits Window {
 
     property <bool> studio-editable: !root.companion-running && !root.studio-dialog;
     property <bool> studio-show-geometry;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio;
+    property <bool> gif-editable: !root.companion-running && !root.gif-busy && !root.gif-dialog;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio || root.screen == Screen.gif-studio;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
-    property <bool> nav-locked: root.screen == Screen.run || root.companion-running || root.doctor-running || root.fixer-busy || root.fetching || root.studio-dialog;
+    property <bool> nav-locked: root.screen == Screen.run || root.companion-running || root.doctor-running || root.fixer-busy || root.fetching || root.studio-dialog || root.gif-dialog;
     property <bool> rail-compact: root.nav-collapsed || root.width < 860px;
 
     property <NavSection> active-section:
         (root.screen == Screen.sync || (root.action == Action.update && (root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.run || root.screen == Screen.done))) ? NavSection.sync-update
-        : (root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio) ? NavSection.personalize
+        : (root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio || root.screen == Screen.gif-studio) ? NavSection.personalize
         : (root.screen == Screen.library-doctor || root.screen == Screen.tag-cover-fixer) ? NavSection.library
         : (root.screen == Screen.device || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) ? NavSection.device
         : NavSection.flash;
@@ -252,6 +281,20 @@ export component AppWindow inherits Window {
     callback studio-export();
     callback studio-send();
     callback studio-activate();
+    callback open-gif-studio();
+    callback gif-pick-source();
+    callback gif-toggle-play();
+    callback gif-scrub-frame(float);
+    callback gif-step-frame(int);
+    callback gif-set-fit-cover(bool);
+    callback gif-set-target-side(int);
+    callback gif-set-max-frames(int);
+    callback gif-set-palette-colors(int);
+    callback gif-set-auto-budget(bool);
+    callback gif-set-show-clock(bool);
+    callback gif-filename-changed(string);
+    callback gif-export();
+    callback gif-send();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
@@ -387,6 +430,12 @@ export component AppWindow inherits Window {
                     enabled: !root.nav-locked;
                     clicked => { root.open-theme-studio(); }
                 }
+                SubTab {
+                    text: "GIF Studio";
+                    selected: root.screen == Screen.gif-studio;
+                    enabled: !root.nav-locked;
+                    clicked => { root.open-gif-studio(); }
+                }
             }
 
             if root.active-section == NavSection.library: SubTabBar {
@@ -432,7 +481,7 @@ export component AppWindow inherits Window {
                     width: sv.visible-width;
                     Rectangle { horizontal-stretch: 1; }
                     VerticalLayout {
-                        width: clamp(sv.visible-width - 48px, 280px, root.screen == Screen.theme-studio ? 920px : 660px);
+                        width: clamp(sv.visible-width - 48px, 280px, (root.screen == Screen.theme-studio || root.screen == Screen.gif-studio) ? 920px : 660px);
                         padding-top: 22px;
                         padding-bottom: 26px;
                         spacing: 16px;
@@ -1832,14 +1881,280 @@ export component AppWindow inherits Window {
                             }
                         }
 
+                        // === GIF & ASSET STUDIO SCREEN ===
+                        if root.screen == Screen.gif-studio: VerticalLayout {
+                            spacing: 12px;
+                            PageTitle {
+                                title: "GIF & Asset Studio";
+                                subtitle: "Crop, optimize, preview on the 360 × 360 circular screen, and push to /media/sd/CustomCover/.";
+                            }
+
+                            if root.note != "": AlertBox {
+                                tone: root.note-tone;
+                                Label { text: root.note; tone: root.note-tone; }
+                            }
+
+                            if root.gif-problem != "": AlertBox {
+                                tone: Tone.warn;
+                                Label { text: root.gif-problem; tone: Tone.warn; }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    width: min(360px, (parent.width - 16px) * 0.48);
+                                    alignment: LayoutAlignment.start;
+                                    spacing: 10px;
+                                    SectionHeading { text: "360 × 360 CIRCULAR DISC PREVIEW"; }
+                                    GifDiscPreview {
+                                        diameter: parent.width;
+                                        frame-image: root.gif-preview-frame;
+                                        has-image: root.gif-has-image;
+                                        show-clock: root.gif-show-clock;
+                                        palette: root.studio-preview;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: LayoutAlignment.start;
+                                        Btn {
+                                            text: root.gif-playing ? "Pause" : "Play";
+                                            enabled: root.gif-has-image && root.gif-frame-count > 1 && !root.companion-running;
+                                            clicked => { root.gif-toggle-play(); }
+                                        }
+                                        Btn {
+                                            text: "‹";
+                                            ghost: true;
+                                            enabled: root.gif-has-image && root.gif-frame-count > 1 && !root.companion-running;
+                                            clicked => { root.gif-step-frame(-1); }
+                                        }
+                                        Btn {
+                                            text: "›";
+                                            ghost: true;
+                                            enabled: root.gif-has-image && root.gif-frame-count > 1 && !root.companion-running;
+                                            clicked => { root.gif-step-frame(1); }
+                                        }
+                                        Text {
+                                            text: root.gif-frame-info;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                            horizontal-stretch: 1;
+                                            overflow: elide;
+                                            color: Theme.muted;
+                                        }
+                                    }
+                                    if root.gif-frame-count > 1: Slider {
+                                        minimum: 0;
+                                        maximum: root.gif-frame-count - 1;
+                                        step: 1;
+                                        value: root.gif-frame-index;
+                                        enabled: root.gif-editable;
+                                        changed(val) => { root.gif-scrub-frame(val); }
+                                    }
+                                    CheckBox {
+                                        text: "Show mini idle clock & ring overlay (active Theme Studio palette)";
+                                        checked: root.gif-show-clock;
+                                        enabled: !root.companion-running;
+                                        toggled => { root.gif-set-show-clock(self.checked); }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 12px;
+
+                                    Rectangle {
+                                        border-radius: Theme.radius-lg;
+                                        border-width: 1px;
+                                        border-color: Theme.border-subtle;
+                                        background: Theme.panel;
+                                        VerticalLayout {
+                                            padding: 14px;
+                                            spacing: 10px;
+                                            SectionHeading { text: "SOURCE & FILENAME"; }
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                alignment: LayoutAlignment.start;
+                                                Btn {
+                                                    text: root.gif-busy ? "Optimizing…" : "Choose GIF, PNG, or JPEG…";
+                                                    primary: !root.gif-has-image;
+                                                    enabled: root.gif-editable;
+                                                    clicked => { root.gif-pick-source(); }
+                                                }
+                                            }
+                                            if root.gif-source-summary != "": Label {
+                                                text: root.gif-source-summary;
+                                                tone: Tone.muted;
+                                                font-size: 12px;
+                                            }
+                                            if root.gif-source-summary == "": Label {
+                                                text: "Pick or drop any local GIF, PNG, or JPEG (up to 32 MiB).";
+                                                tone: Tone.muted;
+                                                font-size: 12px;
+                                            }
+                                            VerticalLayout {
+                                                spacing: 4px;
+                                                Text {
+                                                    text: "Output filename on Disc (/media/sd/CustomCover/)";
+                                                    font-size: 12.5px;
+                                                    font-weight: 600;
+                                                    color: Theme.text;
+                                                }
+                                                LineEdit {
+                                                    accessible-label: "CustomCover output filename";
+                                                    text <=> root.gif-filename;
+                                                    placeholder-text: "my-cover.gif";
+                                                    enabled: root.gif-editable;
+                                                    edited(value) => { root.gif-filename-changed(value); }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        border-radius: Theme.radius-lg;
+                                        border-width: 1px;
+                                        border-color: Theme.border-subtle;
+                                        background: Theme.panel;
+                                        VerticalLayout {
+                                            padding: 14px;
+                                            spacing: 10px;
+                                            SectionHeading { text: "OPTIMIZATION & BUDGET"; }
+                                            VerticalLayout {
+                                                spacing: 5px;
+                                                Text { text: "Circular framing"; font-size: 12px; font-weight: 600; color: Theme.text; }
+                                                GifFitSwitch {
+                                                    cover: root.gif-fit-cover;
+                                                    enabled: root.gif-editable && root.gif-has-image;
+                                                    changed(cover) => { root.gif-set-fit-cover(cover); }
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                spacing: 5px;
+                                                Text { text: "Target resolution (px)"; font-size: 12px; font-weight: 600; color: Theme.text; }
+                                                GifSizeSwitch {
+                                                    size: root.gif-target-side;
+                                                    enabled: root.gif-editable && root.gif-has-image;
+                                                    changed(side) => { root.gif-set-target-side(side); }
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                spacing: 5px;
+                                                Text { text: "Max frames"; font-size: 12px; font-weight: 600; color: Theme.text; }
+                                                GifMaxFramesSwitch {
+                                                    max-frames: root.gif-max-frames;
+                                                    enabled: root.gif-editable && root.gif-has-image;
+                                                    changed(cap) => { root.gif-set-max-frames(cap); }
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                spacing: 5px;
+                                                Text { text: "Palette colors"; font-size: 12px; font-weight: 600; color: Theme.text; }
+                                                GifColorsSwitch {
+                                                    colors: root.gif-palette-colors;
+                                                    enabled: root.gif-editable && root.gif-has-image;
+                                                    changed(c) => { root.gif-set-palette-colors(c); }
+                                                }
+                                            }
+                                            CheckBox {
+                                                text: "Auto-fit within ~800 KiB Disc budget";
+                                                checked: root.gif-auto-budget;
+                                                enabled: root.gif-editable && root.gif-has-image;
+                                                toggled => { root.gif-set-auto-budget(self.checked); }
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        border-radius: Theme.radius-lg;
+                                        border-width: 1px;
+                                        border-color: root.gif-budget-tone == Tone.ok ? Theme.border-ok
+                                            : root.gif-budget-tone == Tone.warn ? Theme.border-warn
+                                            : root.gif-budget-tone == Tone.danger ? Theme.border-danger
+                                            : Theme.border-subtle;
+                                        background: Theme.panel;
+                                        VerticalLayout {
+                                            padding: 14px;
+                                            spacing: 6px;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Text {
+                                                    text: "Disc RAM & File Budget";
+                                                    font-size: 13px;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                    horizontal-stretch: 1;
+                                                    color: Theme.text;
+                                                }
+                                                Badge {
+                                                    text: root.gif-budget-badge != "" ? root.gif-budget-badge : "No asset";
+                                                    tone: root.gif-budget-tone;
+                                                }
+                                            }
+                                            if root.gif-budget-detail != "": Label {
+                                                text: root.gif-budget-detail;
+                                                tone: Tone.muted;
+                                                font-size: 12px;
+                                            }
+                                            if root.gif-auto-note != "": Label {
+                                                text: root.gif-auto-note;
+                                                tone: Tone.warn;
+                                                font-size: 12px;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            WifiTargetBox {
+                                wifi-host <=> root.wifi-host;
+                                wifi-password <=> root.wifi-password;
+                                wifi-scanning: root.wifi-scanning;
+                                wifi-scan-status: root.wifi-scan-status;
+                                discovered-devices: root.discovered-devices;
+                                enabled: root.gif-editable;
+                                host-changed(value) => { root.wifi-host-changed(value); }
+                                password-changed(value) => { root.wifi-password-changed(value); }
+                                scan-clicked => { root.scan-wifi(); }
+                                device-selected(index) => { root.select-discovered-wifi(index); }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if root.companion-running && root.can-cancel: Btn {
+                                    text: "Cancel";
+                                    ghost: true;
+                                    clicked => { root.cancel(); }
+                                }
+                                if !root.companion-running: Btn {
+                                    text: "Back";
+                                    ghost: true;
+                                    enabled: !root.gif-busy && !root.gif-dialog;
+                                    clicked => { root.back(); }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                Btn {
+                                    text: "Export GIF…";
+                                    enabled: root.gif-editable && root.gif-can-export;
+                                    clicked => { root.gif-export(); }
+                                }
+                                Btn {
+                                    text: "Send to Disc (CustomCover)";
+                                    primary: true;
+                                    enabled: root.gif-editable && root.gif-can-send;
+                                    clicked => { root.gif-send(); }
+                                }
+                            }
+                        }
+
                         // === SHARED COMPANION STATUS, PROGRESS & LOG ===
-                        if root.is-companion && root.screen != Screen.theme-studio && root.note != "": AlertBox {
+                        if root.is-companion && root.screen != Screen.theme-studio && root.screen != Screen.gif-studio && root.note != "": AlertBox {
                             tone: root.note-tone;
                             Label { text: root.note; tone: root.note-tone; }
                         }
 
                         if root.is-companion && root.status != "" && !root.companion-running && !root.companion-done
-                            && (root.screen != Screen.theme-studio || root.studio-problem == ""): AlertBox {
+                            && (root.screen != Screen.theme-studio || root.studio-problem == "")
+                            && (root.screen != Screen.gif-studio || root.gif-problem == ""): AlertBox {
                             tone: root.status-tone;
                             HorizontalLayout {
                                 spacing: 10px;

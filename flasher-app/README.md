@@ -86,6 +86,7 @@ The desktop window organizes firmware flashing and companion workflows into five
 - **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
 - **Community Preset Packs.** Export, import, preview diff, and safely apply shareable `.sorane-pack` JSON files (Sky preset plus allowlisted display, lock, playback, audio filter, and power-profile settings). Secrets and device-identifying keys are never exported or imported, and pre-apply backup + one-click rollback are supported. See [sorane/docs/PRESET-PACKS.md](../sorane/docs/PRESET-PACKS.md).
 - **Theme Studio.** Edit Sorane colors with a live circular preview and WCAG contrast checks. Import or export an SD `.theme` file, or send and optionally activate it over Wi-Fi using the Flasher’s enrolled SSH key. [Theme Studio guide](../sorane/docs/THEME-STUDIO.md)
+- **GIF & Asset Studio.** Crop or letterbox local GIF, PNG, or JPEG files for the Disc's 360×360 circular screen with a live round preview, frame/palette optimizer tuned to Sorane's ~820 KiB idle-GIF RAM budget, local `.gif` export, and one-click SHA-256-verified SSH upload to `/media/sd/CustomCover/`. [GIF Studio guide](../sorane/docs/GIF-ASSET-STUDIO.md)
 
 ## USB access
 

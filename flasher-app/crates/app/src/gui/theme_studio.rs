@@ -132,6 +132,19 @@ impl ThemeEditor {
         (target == host.trim() && uploaded.matches(&self.id, &self.tokens)).then_some(uploaded)
     }
 
+    pub(super) fn sync_preview(&self, ui: &AppWindow) {
+        let t = &self.tokens;
+        ui.set_studio_preview(StudioPreview {
+            bg: slint_color(t.bg), bg_grad_top: slint_color(t.bg_grad_top),
+            surface: slint_color(t.surface), surface_alt: slint_color(t.surface_alt),
+            border: slint_color(t.border), text_primary: slint_color(t.text_primary),
+            text_muted: slint_color(t.text_muted), text_faint: slint_color(t.text_faint),
+            accent: slint_color(t.accent), accent_soft: slint_color(t.accent_soft),
+            on_accent: slint_color(t.on_accent), danger: slint_color(t.danger),
+            warning: slint_color(t.warning), ok: slint_color(t.ok),
+        });
+    }
+
     pub(super) fn sync(&self, ui: &AppWindow, host: &str) {
         if ui.get_studio_id().as_str() != self.id {
             ui.set_studio_id(self.id.as_str().into());
@@ -146,16 +159,7 @@ impl ThemeEditor {
         ui.set_studio_problem(self.validation_message().unwrap_or_default().into());
         ui.set_studio_can_fix(Self::fields_valid(&self.colors) && !self.contrast_valid());
         ui.set_studio_can_activate(self.validation_message().is_none() && self.activation(host).is_some());
-        let t = &self.tokens;
-        ui.set_studio_preview(StudioPreview {
-            bg: slint_color(t.bg), bg_grad_top: slint_color(t.bg_grad_top),
-            surface: slint_color(t.surface), surface_alt: slint_color(t.surface_alt),
-            border: slint_color(t.border), text_primary: slint_color(t.text_primary),
-            text_muted: slint_color(t.text_muted), text_faint: slint_color(t.text_faint),
-            accent: slint_color(t.accent), accent_soft: slint_color(t.accent_soft),
-            on_accent: slint_color(t.on_accent), danger: slint_color(t.danger),
-            warning: slint_color(t.warning), ok: slint_color(t.ok),
-        });
+        self.sync_preview(ui);
     }
 }
 
