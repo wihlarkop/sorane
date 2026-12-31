@@ -5,6 +5,7 @@
  * pixel shift to protect OLED/LCD panels from image retention.
  */
 #include "ui.h"
+#include "scr_desk.h"
 
 #include <disc/settings.h>
 #include <stdio.h>
@@ -442,7 +443,7 @@ void opensky_saver_tick(void)
 		last_activity_ms = now;
 		return;
 	}
-	if (!ui_theme_is_opensky() || cur_saver || !app.sys.screen_on ||
+	if (!ui_theme_is_opensky() || cur_saver || desk_clock_active() || !app.sys.screen_on ||
 	    app.sys.shutting_down || opensky_splash_active() || opensky_firstrun_active() || input_busy()) {
 		last_activity_ms = now;
 		return;
