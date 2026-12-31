@@ -1,12 +1,20 @@
 #include <disc/eq.h>
+#include <disc/meter.h>
 #include <disc/paths.h>
 
 #include <alsa/asoundlib.h>
 #include <alsa/pcm_external.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 
 #define CHECKS_PER_S 20
 
@@ -20,7 +28,249 @@ struct eqp {
 	off_t size;
 	struct timespec mtime;
 	snd_pcm_uframes_t since_check;
+	struct disc_meter *meter;
+	int meter_decim;
+	int32_t meter_lp[EQ_MAX_CH][3];
 };
+
+static uint64_t meter_mono_ms(void)
+{
+	struct timespec ts;
+
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+		return 0;
+	return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000);
+}
+
+static void meter_open(struct eqp *e)
+{
+	const char *path = disc_run_path(DISC_METER_SHM_NAME);
+	struct stat st;
+	struct disc_meter *m;
+	void *p;
+	int fd;
+
+	fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+	if (fd < 0)
+		return;
+	if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		return;
+	}
+	if (st.st_size < (off_t)sizeof(*m) && ftruncate(fd, (off_t)sizeof(*m)) < 0) {
+		close(fd);
+		return;
+	}
+	p = mmap(NULL, sizeof(*m), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	close(fd);
+	if (p == MAP_FAILED)
+		return;
+	m = (struct disc_meter *)p;
+	if (__atomic_load_n(&m->magic, __ATOMIC_ACQUIRE) != DISC_METER_MAGIC ||
+	    __atomic_load_n(&m->version, __ATOMIC_ACQUIRE) != DISC_METER_VERSION) {
+		__atomic_store_n(&m->magic, 0u, __ATOMIC_RELEASE);
+		memset((char *)m + offsetof(struct disc_meter, seq), 0,
+		       sizeof(*m) - offsetof(struct disc_meter, seq));
+		__atomic_store_n(&m->version, DISC_METER_VERSION, __ATOMIC_RELEASE);
+		__atomic_store_n(&m->magic, DISC_METER_MAGIC, __ATOMIC_RELEASE);
+	}
+	e->meter = m;
+}
+
+static void meter_close(struct eqp *e)
+{
+	if (e->meter) {
+		munmap(e->meter, sizeof(*e->meter));
+		e->meter = NULL;
+	}
+}
+
+static inline int32_t meter_s32_to_q15(int32_t s)
+{
+	if (s == INT32_MIN)
+		return -32767;
+	if (s >= 0)
+		return (int32_t)((uint32_t)s >> 16);
+	return -(int32_t)((uint32_t)(-s) >> 16);
+}
+
+static inline int meter_fmt_width(enum eq_fmt fmt)
+{
+	switch (fmt) {
+	case EQ_S16:
+		return 2;
+	case EQ_S24:
+	case EQ_S32:
+		return 4;
+	case EQ_S24_3:
+		return 3;
+	default:
+		return 0;
+	}
+}
+
+static inline int32_t meter_sample_q15(enum eq_fmt fmt, const char *p)
+{
+	switch (fmt) {
+	case EQ_S16: {
+		int16_t v;
+		memcpy(&v, p, 2);
+		return v == INT16_MIN ? -32767 : (int32_t)v;
+	}
+	case EQ_S24: {
+		int32_t v;
+		memcpy(&v, p, 4);
+		return meter_s32_to_q15((int32_t)((uint32_t)v << 8));
+	}
+	case EQ_S24_3: {
+		const unsigned char *u = (const unsigned char *)p;
+		uint32_t uv = (uint32_t)u[0] << 8 | (uint32_t)u[1] << 16 | (uint32_t)u[2] << 24;
+		return meter_s32_to_q15((int32_t)uv);
+	}
+	case EQ_S32: {
+		int32_t v;
+		memcpy(&v, p, 4);
+		return meter_s32_to_q15(v);
+	}
+	default:
+		return 0;
+	}
+}
+
+/* Signed shift rounding toward zero; v is bounded well inside INT32_MIN..INT32_MAX. */
+static inline int32_t meter_sar(int32_t v, int shift)
+{
+	return v >= 0 ? (v >> shift) : -((-v) >> shift);
+}
+
+static uint32_t meter_isqrt64(uint64_t n)
+{
+	uint64_t op = n;
+	uint64_t res = 0;
+	uint64_t one = (uint64_t)1 << 62;
+
+	while (one > op)
+		one >>= 2;
+	while (one != 0) {
+		if (op >= res + one) {
+			op -= res + one;
+			res = (res >> 1) + one;
+		} else {
+			res >>= 1;
+		}
+		one >>= 2;
+	}
+	return (uint32_t)res;
+}
+
+static inline uint16_t meter_to_u16(uint32_t q15)
+{
+	uint32_t v = q15 >= 32767u ? 65535u : (q15 << 1);
+	return (uint16_t)v;
+}
+
+/*
+ * Lock-free, allocation-free, log-free level tap on post-EQ PCM output.
+ * Fast-exits with zero clock calls when consumer_hb_ms == 0, and skips all
+ * DSP math when the consumer heartbeat is stale (> DISC_METER_STALE_MS).
+ */
+static void meter_tap(struct eqp *e, char *const *dst, const int *dstep, snd_pcm_uframes_t size, unsigned int rate)
+{
+	struct disc_meter *m = e->meter;
+	uint64_t now_ms, sum_sq[EQ_MAX_CH] = { 0 }, band_sq[EQ_MAX_CH][DISC_METER_BANDS] = { { 0 } };
+	uint32_t hb, peak[EQ_MAX_CH] = { 0 }, rms[EQ_MAX_CH] = { 0 }, band[EQ_MAX_CH][DISC_METER_BANDS] = { { 0 } };
+	uint32_t count = 0, seq;
+	int nch = e->dsp.nch;
+	int width = meter_fmt_width(e->fmt);
+	snd_pcm_uframes_t decim;
+
+	if (!m || !size || !width || nch < 1 || nch > EQ_MAX_CH)
+		return;
+	if (__atomic_load_n(&m->magic, __ATOMIC_RELAXED) != DISC_METER_MAGIC ||
+	    __atomic_load_n(&m->version, __ATOMIC_RELAXED) != DISC_METER_VERSION)
+		return;
+	hb = __atomic_load_n(&m->consumer_hb_ms, __ATOMIC_ACQUIRE);
+	if (!hb)
+		return;
+	now_ms = meter_mono_ms();
+	if (!now_ms || (uint32_t)((uint32_t)now_ms - hb) > DISC_METER_STALE_MS)
+		return;
+	for (int c = 0; c < nch; c++) {
+		if (!dst[c] || dstep[c] < width)
+			return;
+	}
+
+	decim = e->meter_decim > 0 ? (snd_pcm_uframes_t)e->meter_decim : 1u;
+	for (snd_pcm_uframes_t i = 0; i < size;) {
+		for (int c = 0; c < nch; c++) {
+			const char *p = dst[c] + (size_t)i * (size_t)dstep[c];
+			int32_t x = meter_sample_q15(e->fmt, p);
+			uint32_t ax = (uint32_t)(x < 0 ? -x : x);
+			int32_t lp0 = e->meter_lp[c][0];
+			int32_t lp1 = e->meter_lp[c][1];
+			int32_t lp2 = e->meter_lp[c][2];
+			int32_t b[DISC_METER_BANDS];
+
+			if (ax > peak[c])
+				peak[c] = ax;
+			sum_sq[c] += (uint64_t)ax * (uint64_t)ax;
+
+			lp0 += meter_sar(x - lp0, 5);
+			lp1 += meter_sar(x - lp1, 3);
+			lp2 += meter_sar(x - lp2, 1);
+			e->meter_lp[c][0] = lp0;
+			e->meter_lp[c][1] = lp1;
+			e->meter_lp[c][2] = lp2;
+
+			b[0] = lp0;
+			b[1] = lp1 - lp0;
+			b[2] = lp2 - lp1;
+			b[3] = x - lp2;
+			for (int k = 0; k < DISC_METER_BANDS; k++) {
+				int32_t bv = b[k] < 0 ? -b[k] : b[k];
+				if (bv > 32767)
+					bv = 32767;
+				band_sq[c][k] += (uint64_t)(uint32_t)bv * (uint64_t)(uint32_t)bv;
+			}
+		}
+		count++;
+		if (size - i <= decim)
+			break;
+		i += decim;
+	}
+	if (!count)
+		return;
+
+	for (int c = 0; c < nch; c++) {
+		rms[c] = meter_isqrt64(sum_sq[c] / count);
+		for (int k = 0; k < DISC_METER_BANDS; k++)
+			band[c][k] = meter_isqrt64(band_sq[c][k] / count);
+	}
+	if (nch == 1) {
+		peak[1] = peak[0];
+		rms[1] = rms[0];
+		for (int k = 0; k < DISC_METER_BANDS; k++)
+			band[1][k] = band[0][k];
+	}
+
+	seq = __atomic_load_n(&m->seq, __ATOMIC_RELAXED);
+	if (seq & 1u)
+		return;
+	if (!__atomic_compare_exchange_n(&m->seq, &seq, seq + 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+		return;
+	__atomic_store_n(&m->last_audio_lo, (uint32_t)now_ms, __ATOMIC_RELAXED);
+	__atomic_store_n(&m->last_audio_hi, (uint32_t)(now_ms >> 32), __ATOMIC_RELAXED);
+	__atomic_store_n(&m->peak_l, meter_to_u16(peak[0]), __ATOMIC_RELAXED);
+	__atomic_store_n(&m->peak_r, meter_to_u16(peak[1]), __ATOMIC_RELAXED);
+	__atomic_store_n(&m->rms_l, meter_to_u16(rms[0]), __ATOMIC_RELAXED);
+	__atomic_store_n(&m->rms_r, meter_to_u16(rms[1]), __ATOMIC_RELAXED);
+	for (int k = 0; k < DISC_METER_BANDS; k++) {
+		__atomic_store_n(&m->band_l[k], meter_to_u16(band[0][k]), __ATOMIC_RELAXED);
+		__atomic_store_n(&m->band_r[k], meter_to_u16(band[1][k]), __ATOMIC_RELAXED);
+	}
+	__atomic_store_n(&m->rate, rate, __ATOMIC_RELAXED);
+	__atomic_store_n(&m->seq, seq + 2u, __ATOMIC_RELEASE);
+}
 
 static void reload(struct eqp *e, bool force)
 {
@@ -68,6 +318,7 @@ static snd_pcm_sframes_t eq_transfer(snd_pcm_extplug_t *ext, const snd_pcm_chann
 		dstep[c] = dst_areas[c].step / 8;
 	}
 	eq_dsp_run(&e->dsp, e->fmt, src, sstep, dst, dstep, size);
+	meter_tap(e, dst, dstep, size, ext->rate);
 	return size;
 }
 
@@ -93,6 +344,8 @@ static int eq_hw_params(snd_pcm_extplug_t *ext, snd_pcm_hw_params_t *params)
 		return -EINVAL;
 	}
 	eq_dsp_init(&e->dsp, ext->channels, ext->rate);
+	e->meter_decim = ext->rate > 64000 ? (int)((ext->rate + 24000) / 48000) : 1;
+	memset(e->meter_lp, 0, sizeof(e->meter_lp));
 	reload(e, true);
 	return 0;
 }
@@ -103,13 +356,17 @@ static int eq_init(snd_pcm_extplug_t *ext)
 
 	reload(e, false);
 	eq_dsp_reset(&e->dsp);
+	memset(e->meter_lp, 0, sizeof(e->meter_lp));
 	e->since_check = 0;
 	return 0;
 }
 
 static int eq_close(snd_pcm_extplug_t *ext)
 {
-	free(ext->private_data);
+	struct eqp *e = ext->private_data;
+
+	meter_close(e);
+	free(e);
 	return 0;
 }
 
@@ -180,6 +437,7 @@ SND_PCM_PLUGIN_DEFINE_FUNC(disc_eq)
 		free(e);
 		return err;
 	}
+	meter_open(e);
 	snd_pcm_extplug_set_param_list(&e->ext, SND_PCM_EXTPLUG_HW_FORMAT, sizeof(formats) / sizeof(formats[0]), formats);
 	snd_pcm_extplug_set_param_minmax(&e->ext, SND_PCM_EXTPLUG_HW_CHANNELS, 1, EQ_MAX_CH);
 	snd_pcm_extplug_set_param_link(&e->ext, SND_PCM_EXTPLUG_HW_FORMAT, 1);

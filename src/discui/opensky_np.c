@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
+#include "opensky_meter.h"
 
 #include <disc/settings.h>
 #include <math.h>
@@ -14,6 +15,7 @@ void opensky_np_info(void);
 
 struct sky_np {
 	struct sky *sky;
+	struct opensky_meter *meter;
 	lv_obj_t *scr, *halo, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
 	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
 	lv_obj_t *fav_on, *fav_off, *order_icons[5];
@@ -672,8 +674,10 @@ void opensky_np_refresh_fav(lv_obj_t *scr)
 void opensky_np_shown(lv_obj_t *scr)
 {
 	struct sky_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
-	if (n)
+	if (n) {
 		update(0, n);
+		opensky_meter_sync(n->meter);
+	}
 }
 
 lv_obj_t *opensky_np_create(void)
@@ -690,6 +694,7 @@ lv_obj_t *opensky_np_create(void)
 	lv_obj_set_user_data(n->scr, n);
 	n->sky = opensky_sky_player_create(n->scr);
 	wings_create(n);
+	n->meter = opensky_meter_create(n->scr, true);
 	n->halo = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->halo);
 	lv_obj_set_size(n->halo, 196, 196);

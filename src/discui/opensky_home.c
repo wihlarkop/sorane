@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
+#include "opensky_meter.h"
 #include "weather.h"
 
 #include <disc/settings.h>
@@ -14,6 +15,7 @@ struct home {
 	lv_obj_t *sleep_chip, *sleep_icon, *sleep_lbl;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
 	lv_obj_t *cover, *note, *title, *artist, *format, *progress, *play;
+	struct opensky_meter *meter;
 	int selected, press_x, press_y;
 	bool moved, held;
 };
@@ -270,6 +272,7 @@ void opensky_home_shown(lv_obj_t *scr)
 	player_update(0, h);
 	update_clock(0, h);
 	update_weather_sleep(0, h);
+	opensky_meter_sync(h->meter);
 }
 
 lv_obj_t *opensky_home_create(void)
@@ -282,6 +285,7 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_set_user_data(scr, h);
 
 	opensky_sky_create(scr);
+	h->meter = opensky_meter_create(scr, false);
 	h->clock = ui_label(scr, app.font.big, "");
 	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 	h->date = ui_label(scr, app.font.s, "");

@@ -343,6 +343,8 @@ static void add_settings(struct spage *p, const char *page)
 {
 	for (int i = 0; i < set_ndefs; i++)
 		if (!strcmp(set_defs[i].page, page) && set_available(&set_defs[i])) {
+			if (!strcmp(set_defs[i].key, "ui.meter") && !ui_theme_is_opensky())
+				continue;
 			struct srow *r = add(p, R_SET);
 			r->def = i;
 			if (!strcmp(set_defs[i].key, "play.replaygain"))
