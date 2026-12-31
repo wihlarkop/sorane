@@ -35,7 +35,6 @@ struct weather_card {
 	int last_glyph;
 	int last_dark;
 	bool last_pill_active;
-	bool pill_style_init;
 };
 
 static struct weather_card *open_card;
@@ -245,12 +244,11 @@ const lv_image_dsc_t *opensky_weather_pill_icon(int mood, bool night)
 	return &dscs[g];
 }
 
-static const lv_image_dsc_t *card_weather_icon(int mood, bool night, bool dark)
+static const lv_image_dsc_t *card_weather_icon(enum wx_glyph g, bool dark)
 {
 	static uint8_t bufs[2][WX_G_COUNT][CARD_ICON_SZ * CARD_ICON_SZ * 4];
 	static lv_image_dsc_t dscs[2][WX_G_COUNT];
 	static bool ready[2][WX_G_COUNT];
-	enum wx_glyph g = glyph_for(mood, night);
 	int d_idx = dark ? 1 : 0;
 	uint32_t col_sun = 0xF5A623U;
 	uint32_t col_moon = dark ? 0xFFE199U : 0xD49B2AU;
@@ -369,13 +367,27 @@ static void set_label_if_changed(lv_obj_t *lbl, const char *text)
 		lv_label_set_text(lbl, text);
 }
 
+static void style_card(struct weather_card *c, bool dark)
+{
+	lv_color_t text = dark ? ui_color_sky_frame() : ui_color_text();
+	lv_color_t muted = dark ? lv_color_hex(0xBFD1E4) : ui_color_muted();
+
+	lv_obj_set_style_bg_opa(c->root, dark ? LV_OPA_60 : LV_OPA_40, 0);
+	lv_obj_set_style_bg_color(c->card, lv_color_hex(dark ? 0x23354F : 0xF9FDFF), 0);
+	lv_obj_set_style_bg_grad_color(c->card, lv_color_hex(dark ? 0x142238 : 0xE6F3FB), 0);
+	lv_obj_set_style_border_color(c->card, dark ? lv_color_hex(0x526A85) : ui_color_border(), 0);
+	lv_obj_set_style_text_color(c->city_lbl, muted, 0);
+	lv_obj_set_style_text_color(c->temp_lbl, text, 0);
+	lv_obj_set_style_text_color(c->cond_lbl, text, 0);
+	lv_obj_set_style_text_color(c->meta_lbl, muted, 0);
+}
+
 static void refresh_card(struct weather_card *c)
 {
 	struct weather_meta m;
 	char city_buf[96], temp_buf[16], meta_buf[96], age_buf[32];
-	bool dark = ui_theme_is_dark();
-	bool night = ui_sky_is_dark();
-	bool pill_active;
+	bool dark = ui_sky_is_dark();
+	bool palette_changed, pill_active;
 	enum wx_glyph g;
 
 	if (!c || c->closed)
@@ -425,19 +437,27 @@ static void refresh_card(struct weather_card *c)
 	}
 	set_label_if_changed(c->meta_lbl, meta_buf);
 
-	g = glyph_for(m.mood, night);
-	if (c->last_glyph != (int)g || c->last_dark != (int)dark) {
+	palette_changed = c->last_dark != (int)dark;
+	if (palette_changed) {
+		style_card(c, dark);
+		c->last_dark = dark;
+	}
+	g = glyph_for(m.mood, dark);
+	if (c->last_glyph != (int)g || palette_changed) {
 		c->last_glyph = (int)g;
-		c->last_dark = (int)dark;
-		lv_image_set_src(c->icon, card_weather_icon(m.mood, night, dark));
+		lv_image_set_src(c->icon, card_weather_icon(g, dark));
 	}
 
 	set_label_if_changed(c->refresh_lbl, m.fetching ? tr("Updating…") : tr("Refresh"));
 	pill_active = m.wifi_connected && m.city[0] && !m.fetching;
-	if (!c->pill_style_init || c->last_pill_active != pill_active) {
-		c->pill_style_init = true;
+	if (palette_changed || c->last_pill_active != pill_active) {
 		c->last_pill_active = pill_active;
 		discui_opensky_style_pill(c->refresh_btn, pill_active);
+		if (dark) {
+			lv_obj_set_style_bg_color(c->refresh_btn, lv_color_hex(pill_active ? 0x315B78 : 0x2A405C), 0);
+			lv_obj_set_style_border_color(c->refresh_btn, lv_color_hex(0x7399BD), 0);
+			lv_obj_set_style_text_color(c->refresh_btn, ui_color_sky_frame(), 0);
+		}
 		lv_obj_set_style_pad_hor(c->refresh_btn, 18, 0);
 		lv_obj_set_style_pad_ver(c->refresh_btn, 6, 0);
 	}
@@ -511,7 +531,6 @@ void opensky_weather_card_open(void)
 {
 	struct weather_card *c;
 	lv_obj_t *hero;
-	bool dark;
 
 	if (open_card || !ui_theme_is_opensky() || !set_get_bool("weather.enabled"))
 		return;
@@ -520,13 +539,11 @@ void opensky_weather_card_open(void)
 		return;
 	c->last_glyph = -1;
 	c->last_dark = -1;
-	dark = ui_theme_is_dark();
 
 	c->root = ui_modal(on_closed, c);
 	lv_obj_add_event_cb(c->root, on_delete, LV_EVENT_DELETE, c);
 	lv_obj_set_style_bg_image_src(c->root, NULL, 0);
 	lv_obj_set_style_bg_color(c->root, ui_color_sky_dim(), 0);
-	lv_obj_set_style_bg_opa(c->root, ui_sky_is_dark() ? 115 : 88, 0);
 	lv_obj_set_clickable(c->root, true);
 	lv_obj_add_event_cb(c->root, backdrop_clicked, LV_EVENT_CLICKED, c);
 	lv_obj_move_foreground(c->root);
@@ -537,11 +554,11 @@ void opensky_weather_card_open(void)
 	lv_obj_center(c->card);
 	lv_obj_set_clickable(c->card, true);
 	lv_obj_set_scrollable(c->card, false);
-	discui_opensky_style_glass_card(c->card, CARD_R);
-	if (dark) {
-		lv_obj_set_style_bg_opa(c->card, 48, 0);
-		lv_obj_set_style_border_opa(c->card, LV_OPA_30, 0);
-	}
+	/* Keep the sky visible around the card and fully mask it within the card. */
+	lv_obj_set_style_bg_opa(c->card, LV_OPA_COVER, 0);
+	lv_obj_set_style_bg_grad_dir(c->card, LV_GRAD_DIR_VER, 0);
+	lv_obj_set_style_radius(c->card, CARD_R, 0);
+	lv_obj_set_style_border_width(c->card, 1, 0);
 	lv_obj_set_flex_flow(c->card, LV_FLEX_FLOW_COLUMN);
 	lv_obj_set_flex_align(c->card, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 	lv_obj_set_style_pad_hor(c->card, 16, 0);
@@ -552,8 +569,6 @@ void opensky_weather_card_open(void)
 	lv_obj_set_width(c->city_lbl, CARD_W - 32);
 	lv_label_set_long_mode(c->city_lbl, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(c->city_lbl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_set_style_text_color(c->city_lbl, dark ? ui_color_sky_frame() : ui_color_text(), 0);
-	lv_obj_set_style_text_opa(c->city_lbl, LV_OPA_80, 0);
 	lv_obj_set_clickable(c->city_lbl, false);
 
 	hero = lv_obj_create(c->card);
@@ -569,22 +584,18 @@ void opensky_weather_card_open(void)
 	lv_obj_set_clickable(c->icon, false);
 
 	c->temp_lbl = ui_label(hero, app.font.big, "");
-	lv_obj_set_style_text_color(c->temp_lbl, dark ? ui_color_sky_frame() : ui_color_text(), 0);
 	lv_obj_set_clickable(c->temp_lbl, false);
 
 	c->cond_lbl = ui_label(c->card, app.font.m, "");
 	lv_obj_set_width(c->cond_lbl, CARD_W - 32);
 	lv_label_set_long_mode(c->cond_lbl, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(c->cond_lbl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_set_style_text_color(c->cond_lbl, dark ? ui_color_sky_frame() : ui_color_text(), 0);
 	lv_obj_set_clickable(c->cond_lbl, false);
 
 	c->meta_lbl = ui_label(c->card, app.font.s, "");
 	lv_obj_set_width(c->meta_lbl, CARD_W - 32);
 	lv_label_set_long_mode(c->meta_lbl, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(c->meta_lbl, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_set_style_text_color(c->meta_lbl, dark ? ui_color_sky_frame() : ui_color_text(), 0);
-	lv_obj_set_style_text_opa(c->meta_lbl, LV_OPA_70, 0);
 	lv_obj_set_clickable(c->meta_lbl, false);
 
 	c->refresh_btn = lv_button_create(c->card);
