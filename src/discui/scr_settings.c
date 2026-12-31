@@ -192,7 +192,7 @@ static void root_row(void *ctx, int idx, struct vrow *r)
 
 	(void)ctx;
 	r->icon = p[idx].icon;
-	if (ui_theme_is_opensky()) {
+	if (ui_theme_is_opensky() || ui_theme_has(UI_THEME_SMOKED_CARDS)) {
 		r->icon_tint = true;
 		r->icon_color = app.accent;
 	}
@@ -828,7 +828,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		r->icon = LV_SYMBOL_RIGHT;
-		if (ui_theme_is_opensky()) {
+		if (ui_theme_is_opensky() || ui_theme_has(UI_THEME_SMOKED_CARDS)) {
 			r->icon_tint = true;
 			r->icon_color = app.accent;
 		}

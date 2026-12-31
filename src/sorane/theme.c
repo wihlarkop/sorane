@@ -92,6 +92,18 @@ static const struct sor_theme_tokens PRESETS[] = {
 		.danger = 0xFFADA1, .warning = 0xEAB86F, .ok = 0xC1DAAD,
 		SOR_GEOM_FLAT,
 	},
+	{
+		.id = "cassette-deck",
+		.label = "Cassette Deck",
+		.is_dark = true,
+		.allow_accent_override = false,
+		.bg = 0x121417, .bg_grad_top = 0x121417,
+		.surface = 0x1E2126, .surface_alt = 0x2A2E35, .border = 0x5B606B,
+		.text_primary = 0xF4EFE6, .text_muted = 0xC8C2B8, .text_faint = 0xA09A90,
+		.accent = 0xF2A649, .accent_soft = 0x3A2B18, .on_accent = 0x17130E,
+		.danger = 0xFF8A80, .warning = 0xF2A649, .ok = 0x8CD99B,
+		SOR_GEOM_FLAT,
+	},
 };
 
 static uint32_t blend_rgb24(uint32_t a, uint32_t b, unsigned pct_a)

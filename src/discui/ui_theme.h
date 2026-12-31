@@ -9,6 +9,7 @@ enum ui_theme_capability {
 	UI_THEME_WEATHER_SETTINGS = 1 << 1,
 	UI_THEME_FIXED_ARTWORK = 1 << 2,
 	UI_THEME_SOLID_CHROME = 1 << 3,
+	UI_THEME_SMOKED_CARDS = 1 << 4,
 };
 
 struct ui_theme_screen {
@@ -28,9 +29,10 @@ struct ui_theme {
 	void (*lock_background)(lv_obj_t *root);
 	void (*saver_content)(lv_obj_t *root);
 	void (*boot_splash)(bool reopen);
+	void (*np_fav_changed)(lv_obj_t *screen);
 };
 
-#define UI_THEME_BUILTIN_COUNT 5
+#define UI_THEME_BUILTIN_COUNT 6
 
 extern const struct ui_theme ui_theme_builtins[UI_THEME_BUILTIN_COUNT];
 const struct ui_theme *ui_theme_find(const char *id);

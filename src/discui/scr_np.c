@@ -459,8 +459,8 @@ static void menu_picked(int idx, void *ctx)
 		if (nav_top() == &scr_np) {
 			if (ui_theme_is_opensky())
 				opensky_np_refresh_fav(lv_screen_active());
-			else if (ui_theme_has(UI_THEME_FIXED_ARTWORK))
-				vinyl_player_favorite_changed(lv_screen_active());
+			else if (ui_theme_current()->np_fav_changed)
+				ui_theme_current()->np_fav_changed(lv_screen_active());
 			else
 				update_heart(lv_obj_get_user_data(lv_screen_active()));
 		}
@@ -504,12 +504,12 @@ void opensky_np_menu(lv_event_t *e)
 void opensky_np_queue(lv_event_t *e) { open_queue(e); }
 void opensky_np_info(void) { coverview_open(0); }
 
-static void vinyl_menu_picked(int idx, void *ctx)
+static void fixed_menu_picked(int idx, void *ctx)
 {
 	menu_picked(idx >= 6 ? idx + 1 : idx, ctx);
 }
 
-void vinyl_player_menu(lv_event_t *e)
+void np_fixed_menu(lv_event_t *e)
 {
 	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder",
 		"Lyrics", "Song info", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
@@ -517,7 +517,12 @@ void vinyl_player_menu(lv_event_t *e)
 	(void)e;
 	for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); ++i)
 		items[i] = tr(items[i]);
-	ui_menu(tr("Now playing"), items, sizeof(items) / sizeof(items[0]), vinyl_menu_picked, NULL);
+	ui_menu(tr("Now playing"), items, sizeof(items) / sizeof(items[0]), fixed_menu_picked, NULL);
+}
+
+void vinyl_player_menu(lv_event_t *e)
+{
+	np_fixed_menu(e);
 }
 
 static void on_delete(lv_event_t *e)

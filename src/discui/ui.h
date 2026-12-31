@@ -200,4 +200,5 @@ const char *profile_label(const char *profile);
 int about_entries(const char *which);
 void about_qr(void);
 _Noreturn void ui_restart(void);
+void np_fixed_menu(lv_event_t *e);
 const char *fmt_time(char *buf, size_t len, unsigned ms);

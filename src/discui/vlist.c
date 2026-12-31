@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "cassette_deck.h"
 #include "lang.h"
 
 #include <disc/settings.h>
@@ -284,6 +285,8 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 			lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
 			lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
 		}
+	} else if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+		cassette_style_vlist_row(r->obj, &d, empty);
 	} else {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
 		lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
