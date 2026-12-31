@@ -4,7 +4,9 @@
 #include <disc/evdev.h>
 #include <disc/settings.h>
 #include <fcntl.h>
+#ifndef SORANE_WEBDEMO
 #include <linux/input.h>
+#endif
 #include <math.h>
 #include <poll.h>
 #include <stdio.h>
@@ -26,10 +28,12 @@ enum gstate { G_IDLE, G_PASS, G_PEND_BACK, G_PEND_SHADE, G_PEND_UP, G_PEND_ORB, 
 
 static struct sample q[QLEN], last;
 static int qhead, qtail;
+#ifndef SORANE_WEBDEMO
 static struct {
 	int x, y;
 	bool pressed;
 } raw;
+#endif
 static enum gstate gs;
 static int gx, gy;
 static uint32_t gt;
@@ -253,6 +257,7 @@ void input_set_back_handler(bool (*cb)(void))
 	back_cb = cb;
 }
 
+#ifndef SORANE_WEBDEMO
 static void on_touch(int fd, short revents, void *ctx)
 {
 	struct input_event ev;
@@ -277,19 +282,23 @@ static void on_touch(int fd, short revents, void *ctx)
 		}
 	}
 }
+#endif
 
 void input_init(void)
 {
-	char path[64];
 	lv_indev_t *indev = lv_indev_create();
-	int fd;
 
 	lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
 	lv_indev_set_read_cb(indev, read_cb);
+#ifndef SORANE_WEBDEMO
+	char path[64];
+	int fd;
+
 	if (app.host)
 		return;
 	if (evdev_find(EVDEV_TOUCH, path, sizeof(path)) >= 0 && (fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) >= 0)
 		loop_watch(fd, POLLIN, on_touch, NULL);
 	else
 		fprintf(stderr, "touch device not found\n");
+#endif
 }

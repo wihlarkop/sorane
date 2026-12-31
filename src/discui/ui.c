@@ -562,8 +562,13 @@ void ui_restart(void)
 	state_set("reopen", settings_page_id());
 	state_save();
 	favs_save();
+#ifdef SORANE_WEBDEMO
+	extern _Noreturn void webdemo_reload(void);
+	webdemo_reload();
+#else
 	unlink(disc_run_path("discui.starts"));
 	exit(0);
+#endif
 }
 
 static void wrap_at_spaces(char *s, const lv_font_t *f, int width)

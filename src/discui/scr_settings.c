@@ -17,16 +17,20 @@
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <dirent.h>
+#ifndef SORANE_WEBDEMO
 #include <ifaddrs.h>
 #include <netinet/in.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#ifndef SORANE_WEBDEMO
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
+#endif
 #include <time.h>
 #include <unistd.h>
 
@@ -538,6 +542,7 @@ static void size_text(char *out, size_t len, unsigned long long b)
 		snprintf(out, len, "%llu GB", b >> 30);
 }
 
+#ifndef SORANE_WEBDEMO
 static bool space_text(const char *path, char *out, size_t len)
 {
 	struct statvfs vs;
@@ -590,6 +595,7 @@ static void wlan_ip(char *out, size_t len)
 		}
 	freeifaddrs(ifs);
 }
+#endif
 
 static void wlan_mac(char *out, size_t len)
 {
@@ -623,9 +629,10 @@ static void fetch_bt_addr(struct spage *p)
 static void about_rows(struct spage *p)
 {
 	char line[160];
+	struct srow *r;
+#ifndef SORANE_WEBDEMO
 	struct sysinfo si = { 0 };
 	struct utsname u;
-	struct srow *r;
 	unsigned long long unit;
 	long d, h, m;
 
@@ -634,6 +641,7 @@ static void about_rows(struct spage *p)
 	d = si.uptime / 86400;
 	h = si.uptime / 3600 % 24;
 	m = si.uptime / 60 % 60;
+#endif
 
 	add_header(p, "Sorane");
 	version_text(line, sizeof(line));
@@ -651,6 +659,9 @@ static void about_rows(struct spage *p)
 	snprintf(r->sub, sizeof(r->sub), "%s", tr("GNU GPL v3 or later"));
 
 	add_header(p, "Device");
+#ifdef SORANE_WEBDEMO
+	add_kv(p, "Model", tr("Browser demo"));
+#else
 	add_kv(p, "Model", "FiiO Snowsky Disc");
 	snprintf(line, sizeof(line), tr("Ingenic X2000 · %llu MB RAM"), si.totalram * unit >> 20);
 	add_kv(p, "Processor", line);
@@ -684,14 +695,19 @@ static void about_rows(struct spage *p)
 	if (!is_mount(disc_music_root()) || !space_text(disc_music_root(), line, sizeof(line)))
 		snprintf(line, sizeof(line), "%s", tr("No card"));
 	add_kv(p, "SD card", line);
+#endif
 
 	add_header(p, "Legal");
+#ifndef SORANE_WEBDEMO
 	r = add_action(p, A_BLOBS, "Stock firmware parts", NULL);
 	snprintf(r->sub, sizeof(r->sub), "FiiO · Ingenic · Broadcom");
+#endif
 	r = add_action(p, A_OSS, "Open-source software", NULL);
 	if (p->packages > 0)
 		snprintf(r->sub, sizeof(r->sub), "%d packages", p->packages);
+#ifndef SORANE_WEBDEMO
 	add_info(p, "Not affiliated with FiiO");
+#endif
 }
 
 static void update_rows(struct spage *p)

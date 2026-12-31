@@ -1,0 +1,5 @@
+Sorane / discfw	GPL-3.0-or-later	Firmware UI (src/discui), libdisc, libsorane, and web platform layer (sorane/webdemo).\n\nLicensed under the GNU General Public License v3.0 or later.\nSource: https://github.com/wihlarkop/sorane
+LVGL	9.6.0 · MIT	Light and Versatile Graphics Library.\n\nLicensed under the MIT License (LICENCE.txt).
+IBM Plex Sans	OFL-1.1	UI typeface (IBMPlexSans-Regular.ttf).\n\nLicensed under the SIL Open Font License 1.1.
+jsmn	MIT	Minimalist C JSON parser used for weather metadata parsing.\n\nLicensed under the MIT License.
+Emscripten / musl / dlmalloc	MIT / NCSA	WebAssembly C runtime, standard library, and allocator compiled into the demo module.\n\nLicensed under MIT and University of Illinois/NCSA Open Source licenses.

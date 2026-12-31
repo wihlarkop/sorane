@@ -1,0 +1,44 @@
+# Manual-only GitHub Pages deployment for the Sorane Web Demo.
+# Publishing is strictly the owner's decision; no automatic push/PR/schedule triggers are enabled.
+
+name: webdemo-pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Default WEBDEMO_THEME baked into the demo"
+        type: string
+        default: "opensky-light"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build web demo in pinned emsdk container
+        run: sh sorane/webdemo/build.sh --theme "${{ inputs.theme }}" --out output/webdemo
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: output/webdemo
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

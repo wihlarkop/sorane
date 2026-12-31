@@ -20,6 +20,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef SORANE_WEBDEMO
+#include "webdemo.h"
+#endif
+
 #define FONT_PATH "/usr/share/fonts/dejavu/DejaVuSans.ttf"
 #define CJK_FONT_PATH "/usr/share/fonts/droid/DroidSansFallbackFull.ttf"
 #define MAX_WATCH 32
@@ -103,6 +107,7 @@ void loop_wake(void)
 		perror("wake");
 }
 
+#ifndef SORANE_WEBDEMO
 static void on_wake(int fd, short revents, void *ctx)
 {
 	char buf[64];
@@ -117,6 +122,7 @@ static void on_wake(int fd, short revents, void *ctx)
 	plimport_poll();
 	dtsguard_poll();
 }
+#endif
 
 static void owner_deleted(lv_event_t *e)
 {
@@ -245,6 +251,7 @@ void theme_apply(lv_display_t *d)
 	lv_obj_set_style_text_font(lv_layer_top(), app.font.m, 0);
 }
 
+#ifndef SORANE_WEBDEMO
 static volatile sig_atomic_t terminate;
 
 static void on_term(int sig)
@@ -275,21 +282,31 @@ static bool safe_mode_check(void)
 	(void)t2;
 	return safe;
 }
+#endif
 
 int main(int argc, char **argv)
 {
 	lv_display_t *d;
+#ifdef SORANE_WEBDEMO
+	(void)argc;
+	(void)argv;
+	app.host = true;
+	webdemo_prepare();
+#else
 	struct pollfd pfd[MAX_WATCH];
 
 	app.host = (argc > 1 && !strcmp(argv[1], "--host")) || getenv("DISCUI_HOST");
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGTERM, on_term);
 	signal(SIGINT, on_term);
+#endif
 	settings_load(SETTINGS_PATH);
 	lang_load(set_get("ui.language"));
+#ifndef SORANE_WEBDEMO
 	app.safe_mode = safe_mode_check();
 	if (app.safe_mode)
 		fprintf(stderr, "discui: crashed twice in 10 s, safe mode\n");
+#endif
 	lv_init();
 	lv_tick_set_cb(tick_cb);
 	d = disp_create();
@@ -297,8 +314,10 @@ int main(int argc, char **argv)
 		return 1;
 	fonts_init();
 	theme_apply(d);
+#ifndef SORANE_WEBDEMO
 	if (pipe2(wake_pipe, O_NONBLOCK | O_CLOEXEC) == 0)
 		loop_watch(wake_pipe[0], POLLIN, on_wake, NULL);
+#endif
 	input_init();
 	input_set_back_handler(nav_back);
 	hid_init();
@@ -314,6 +333,10 @@ int main(int argc, char **argv)
 	dbg_init();
 	nav_start();
 	lv_timer_create(second_timer, 1000, NULL);
+#ifdef SORANE_WEBDEMO
+	webdemo_start();
+	return 0;
+#else
 	for (;;) {
 		uint32_t t = lv_timer_handler();
 		int timeout = disp_active() ? (t > 1000 ? 1000 : (int)t) : DARK_TICK_MS;
@@ -340,4 +363,5 @@ int main(int argc, char **argv)
 				}
 		}
 	}
+#endif
 }

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sorane — Interactive Open Sky Web Demo</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="hero-badge">WebAssembly Live Firmware UI</div>
+      <h1>Sorane &mdash; Open Sky Demo</h1>
+      <p class="lead">
+        Click through the real <code>src/discui</code> and LVGL&nbsp;9.6 firmware interface for the
+        FiiO Snowsky Disc directly in your browser before flashing. Runs locally in WebAssembly
+        with an invented music library, generated cover art and lyrics, and simulated weather.
+      </p>
+      <div class="hero-links">
+        <a class="link-pill primary" href="https://github.com/wihlarkop/sorane" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a class="link-pill" href="https://github.com/wihlarkop/sorane/blob/main/README.md#quick-start" target="_blank" rel="noopener noreferrer">Install Guide</a>
+        <a class="link-pill" href="https://github.com/wihlarkop/sorane/tree/main/sorane/webdemo" target="_blank" rel="noopener noreferrer">Demo Source</a>
+      </div>
+    </header>
+
+    <section class="workspace" aria-label="Interactive player">
+      <div class="stage">
+        <div class="device-wrap">
+          <div class="device-body" id="device-body">
+            <div class="chassis-screw tl" aria-hidden="true"></div>
+            <div class="chassis-screw tr" aria-hidden="true"></div>
+            <div class="chassis-screw bl" aria-hidden="true"></div>
+            <div class="chassis-screw br" aria-hidden="true"></div>
+
+            <div class="bezel-ring">
+              <div class="screen-mask" id="screen-mask">
+                <canvas id="screen" width="360" height="360" tabindex="0" aria-label="Sorane 360 by 360 round display"></canvas>
+                <div class="screen-off-label" aria-hidden="true">Screen off</div>
+                <div class="loading-overlay" id="loading-overlay">Loading Sorane UI&hellip;</div>
+              </div>
+            </div>
+
+            <div class="device-mark" aria-hidden="true">SORANE &middot; DISC</div>
+
+            <div class="ports-bottom" aria-hidden="true">
+              <span class="port-tag">3.5</span>
+              <span class="port-tag">USB-C</span>
+              <span class="port-tag">4.4</span>
+            </div>
+
+            <div class="hw-buttons" aria-label="Physical device buttons">
+              <button type="button" class="hw-btn hw-power" data-action="0" title="Power: screen on / off (P)">
+                <span class="hw-cap"></span>
+                <span class="hw-label">PWR</span>
+              </button>
+              <button type="button" class="hw-btn hw-volup" data-action="2" title="Volume Up (Up Arrow / +)">
+                <span class="hw-cap"></span>
+                <span class="hw-label">VOL +</span>
+              </button>
+              <button type="button" class="hw-btn hw-play" data-action="1" title="Play / Pause (Space)">
+                <span class="hw-cap"></span>
+                <span class="hw-label">PLAY</span>
+              </button>
+              <button type="button" class="hw-btn hw-voldown" data-action="3" title="Volume Down (Down Arrow / -)">
+                <span class="hw-cap"></span>
+                <span class="hw-label">VOL &minus;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="transport-bar" aria-label="Quick navigation and playback controls">
+            <button type="button" class="ctrl-btn" data-action="6" title="Back (Esc)">&#8592; Back</button>
+            <button type="button" class="ctrl-btn" data-action="4" title="Previous track (Left Arrow)">&#9198; Prev</button>
+            <button type="button" class="ctrl-btn" data-action="1" title="Play / Pause (Space)">&#9199; Play</button>
+            <button type="button" class="ctrl-btn" data-action="5" title="Next track (Right Arrow)">Next &#9197;</button>
+          </div>
+          <p class="status-line" id="status-line">Initializing WebAssembly&hellip;</p>
+        </div>
+      </div>
+
+      <aside class="panel" aria-label="Demo shortcuts and guide">
+        <div class="card">
+          <h2>Shortcuts</h2>
+          <div class="shortcut-group">
+            <span class="group-label">Sky &amp; Theme</span>
+            <div class="btn-row">
+              <button type="button" class="chip-btn" data-action="7" title="Switch to Open Sky Light (1)">Daylight</button>
+              <button type="button" class="chip-btn" data-action="8" title="Switch to Open Sky Dark (2)">Night</button>
+            </div>
+          </div>
+          <div class="shortcut-group">
+            <span class="group-label">Simulated Weather</span>
+            <div class="btn-row">
+              <button type="button" class="chip-btn" data-action="9">Clear</button>
+              <button type="button" class="chip-btn" data-action="10">Rain</button>
+              <button type="button" class="chip-btn" data-action="11">Snow</button>
+            </div>
+          </div>
+          <div class="shortcut-group">
+            <span class="group-label">Screen States</span>
+            <div class="btn-row">
+              <button type="button" class="chip-btn" data-action="12" title="Show lock screen (L)">Lock screen</button>
+              <button type="button" class="chip-btn" data-action="13" title="Toggle clock screensaver (S)">Screensaver</button>
+              <button type="button" class="chip-btn danger" id="reset-demo-btn" title="Clear browser demo storage and reload">Reset demo</button>
+            </div>
+          </div>
+          <p class="note">
+            Weather is simulated locally (no network requests). Settings, EQ presets, and favorites are stored in your browser's <code>localStorage</code>.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Touch &amp; Keyboard</h2>
+          <ul class="tips">
+            <li><strong>Back:</strong> drag right from the left edge, or press <kbd>Esc</kbd></li>
+            <li><strong>Quick shade:</strong> drag down from the top edge</li>
+            <li><strong>Context menu:</strong> press and hold any song, folder, or playlist row</li>
+            <li><strong>Unlock:</strong> swipe up on the lock screen</li>
+            <li><strong>Seek / Lyrics:</strong> in Now Playing, drag around the cover/orb to scrub, or tap the cover for full-screen cover &amp; synced lyrics</li>
+            <li><strong>Keys:</strong> <kbd>Space</kbd> play/pause, <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver</li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="card footer">
+      <div class="license-main">
+        <h2>Licensing &amp; Privacy</h2>
+        <p>
+          This demo and the Sorane / discfw firmware are free software licensed under
+          <a href="https://github.com/wihlarkop/sorane/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GNU GPL-3.0-or-later</a>.
+          Corresponding source code is available in the
+          <a href="https://github.com/wihlarkop/sorane" target="_blank" rel="noopener noreferrer">Sorane GitHub repository</a>.
+          All fonts and assets are served locally with zero tracking and no external requests.
+        </p>
+      </div>
+      <dl class="license-list">
+        <div>
+          <dt>Sorane / discfw UI</dt>
+          <dd>GPL-3.0-or-later</dd>
+        </div>
+        <div>
+          <dt>LVGL 9.6.0</dt>
+          <dd>MIT License</dd>
+        </div>
+        <div>
+          <dt>IBM Plex Sans</dt>
+          <dd>SIL Open Font License 1.1</dd>
+        </div>
+        <div>
+          <dt>jsmn</dt>
+          <dd>MIT License</dd>
+        </div>
+        <div>
+          <dt>Emscripten / musl / dlmalloc</dt>
+          <dd>MIT / NCSA</dd>
+        </div>
+      </dl>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+  <script async src="./discui.js"></script>
+</body>
+</html>

@@ -57,6 +57,16 @@ static bool append_album(struct flow *f, const char *name, const char *artist)
 
 static int read_albums(struct flow *f)
 {
+#ifdef SORANE_WEBDEMO
+	struct albums all = { 0 };
+	int n = mpdc_albums((const char *const[]){ NULL }, 1, &all);
+	bool ok = n >= 0;
+
+	for (int i = 0; ok && i < n; i++)
+		ok = append_album(f, all.v[i].name, all.v[i].artist);
+	albums_free(&all);
+	return ok ? 0 : -1;
+#else
 	struct mpd_connection *c = mpdc();
 	struct mpd_pair *p;
 	char artist[512] = "";
@@ -81,6 +91,7 @@ static int read_albums(struct flow *f)
 		return -1;
 	}
 	return 0;
+#endif
 }
 
 static int page(struct flow *f, int offset)
