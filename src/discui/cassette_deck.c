@@ -322,7 +322,7 @@ static const struct home_pill {
 	int16_t x, y, w;
 } pills[] = {
 	{ "Library",   LV_SYMBOL_AUDIO,     &scr_library,   false,  50, 158, 124 },
-	{ "Favorites", "♥",                 NULL,           true,  186, 158, 124 },
+	{ "Favorites", LV_SYMBOL_OK,        NULL,           true,  186, 158, 124 },
 	{ "Folders",   LV_SYMBOL_DIRECTORY, &scr_folders,   false,  54, 210, 120 },
 	{ "Playlists", LV_SYMBOL_FILE,      &scr_playlists, false, 186, 210, 120 },
 	{ "Queue",     LV_SYMBOL_LIST,      &scr_queue,     false,  70, 262, 104 },

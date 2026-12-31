@@ -59,7 +59,8 @@ struct cassette_np {
 	lv_obj_t *time_lbl;
 	lv_obj_t *play_lbl;
 	lv_obj_t *fav_btn;
-	lv_obj_t *fav_lbl;
+	lv_obj_t *fav_on;
+	lv_obj_t *fav_off;
 	lv_timer_t *motion;
 	uint32_t frame_tick;
 	float angle_l;
@@ -387,6 +388,43 @@ static void refresh_motion(struct cassette_np *c)
 	}
 }
 
+static lv_obj_t *cassette_heart_icon(lv_obj_t *parent, bool filled)
+{
+	static const char *const solid[] = { ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..." };
+	static const lv_point_precise_t outline[] = { { 10, 18 }, { 2, 10 }, { 1, 7 }, { 1, 4 }, { 3, 2 }, { 6, 1 },
+		{ 8, 2 }, { 10, 4 }, { 12, 2 }, { 14, 1 }, { 17, 2 }, { 19, 4 }, { 19, 7 }, { 18, 10 }, { 10, 18 } };
+	lv_obj_t *icon = lv_obj_create(parent);
+
+	lv_obj_remove_style_all(icon);
+	lv_obj_set_size(icon, 24, 24);
+	lv_obj_center(icon);
+	lv_obj_set_clickable(icon, false);
+	if (filled) {
+		for (int y = 0; y < 6; y++) {
+			for (int x = 0; x < 7; x++) {
+				if (solid[y][x] != '#')
+					continue;
+				lv_obj_t *px = lv_obj_create(icon);
+				lv_obj_remove_style_all(px);
+				lv_obj_set_size(px, 3, 3);
+				lv_obj_align(px, LV_ALIGN_CENTER, (x - 3) * 3, (y - 3) * 3 + 1);
+				lv_obj_set_style_bg_color(px, ui_color_accent(), 0);
+				lv_obj_set_style_bg_opa(px, LV_OPA_COVER, 0);
+				lv_obj_set_clickable(px, false);
+			}
+		}
+	} else {
+		lv_obj_t *line = lv_line_create(icon);
+		lv_line_set_points(line, outline, sizeof(outline) / sizeof(outline[0]));
+		lv_obj_set_style_line_color(line, ui_color_text(), 0);
+		lv_obj_set_style_line_width(line, 2, 0);
+		lv_obj_set_style_line_rounded(line, true, 0);
+		lv_obj_center(line);
+		lv_obj_set_clickable(line, false);
+	}
+	return icon;
+}
+
 void cassette_np_favorite_changed(lv_obj_t *scr)
 {
 	struct cassette_np *c = lv_obj_get_user_data(scr);
@@ -395,8 +433,16 @@ void cassette_np_favorite_changed(lv_obj_t *scr)
 	if (!c)
 		return;
 	lv_obj_set_hidden(c->fav_btn, !app.mpd.cur.uri[0]);
-	set_label_if_changed(c->fav_lbl, on ? "♥" : "♡");
-	lv_obj_set_style_text_color(c->fav_lbl, on ? ui_color_accent() : ui_color_text(), 0);
+	lv_obj_set_hidden(c->fav_on, !on);
+	lv_obj_set_hidden(c->fav_off, on);
+	if (on) {
+		lv_color_t col = ui_color_accent();
+		uint32_t cnt = lv_obj_get_child_count(c->fav_on);
+		for (uint32_t i = 0; i < cnt; i++)
+			lv_obj_set_style_bg_color(lv_obj_get_child(c->fav_on, (int32_t)i), col, 0);
+	} else {
+		lv_obj_set_style_line_color(lv_obj_get_child(c->fav_off, 0), ui_color_text(), 0);
+	}
 }
 
 static void update_song(struct cassette_np *c)
@@ -682,7 +728,7 @@ lv_obj_t *cassette_np_create(void)
 	c->scr = ui_screen("", NULL);
 	lv_obj_set_user_data(c->scr, c);
 	lv_obj_set_clickable(c->scr, true);
-	lv_obj_add_flag(c->scr, LV_OBJ_FLAG_PRESS_LOCK);
+	lv_obj_set_press_lock(c->scr, true);
 
 	c->fmt_lbl = ui_label(c->scr, &lv_font_montserrat_14, "");
 	lv_obj_set_clickable(c->fmt_lbl, false);
@@ -750,7 +796,7 @@ lv_obj_t *cassette_np_create(void)
 
 	bar_hit = make_rect(c->scr, BAR_X - 8, BAR_Y - 9, BAR_W + 16, 24, 0, 0x000000, LV_OPA_TRANSP);
 	lv_obj_set_clickable(bar_hit, true);
-	lv_obj_add_flag(bar_hit, LV_OBJ_FLAG_PRESS_LOCK);
+	lv_obj_set_press_lock(bar_hit, true);
 	lv_obj_add_event_cb(bar_hit, bar_seek_event, LV_EVENT_PRESSED, c);
 	lv_obj_add_event_cb(bar_hit, bar_seek_event, LV_EVENT_PRESSING, c);
 	lv_obj_add_event_cb(bar_hit, bar_seek_event, LV_EVENT_RELEASED, c);
@@ -779,8 +825,10 @@ lv_obj_t *cassette_np_create(void)
 	deck_key(c->scr, 211, 252, 44, 44, LV_SYMBOL_NEXT, false, on_ctl, (void *)(intptr_t)2);
 	deck_key(c->scr, 259, 252, 44, 44, LV_SYMBOL_BARS, false, on_ctl, (void *)(intptr_t)4);
 
-	c->fav_btn = deck_key(c->scr, 158, 302, 44, 44, "♡", false, on_fav, c);
-	c->fav_lbl = lv_obj_get_child(c->fav_btn, 0);
+	c->fav_btn = deck_key(c->scr, 158, 302, 44, 44, "", false, on_fav, c);
+	c->fav_on = cassette_heart_icon(c->fav_btn, true);
+	c->fav_off = cassette_heart_icon(c->fav_btn, false);
+	lv_obj_set_hidden(c->fav_on, true);
 
 	lv_obj_add_event_cb(c->scr, shell_touch, LV_EVENT_PRESSED, c);
 	lv_obj_add_event_cb(c->scr, shell_touch, LV_EVENT_LONG_PRESSED, c);
