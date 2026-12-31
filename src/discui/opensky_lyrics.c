@@ -15,7 +15,8 @@
 #define TAP_GUARD_MS 200
 #define SEEK_GUARD_MS 300
 #define LIST_W 252
-#define LINE_W 244
+#define ROW_W 240
+#define LINE_W 220
 #define LIST_Y 60
 #define LIST_H 240
 #define INFO_W 262
@@ -96,6 +97,33 @@ static const lv_font_t *pick_font(const char *text, bool active, int w)
 	return app.font.s;
 }
 
+static void style_pill(lv_obj_t *row, bool active, lv_opa_t scale)
+{
+	bool dark = ui_theme_is_dark();
+
+	if (active) {
+		lv_opa_t bg = (lv_opa_t)(((dark ? 32 : 28) * (int)scale + 127) / 255);
+		lv_opa_t bd = (lv_opa_t)(((dark ? 48 : 38) * (int)scale + 127) / 255);
+		lv_opa_t sh = (lv_opa_t)(((dark ? 30 : 22) * (int)scale + 127) / 255);
+
+		lv_obj_set_style_radius(row, 18, 0);
+		lv_obj_set_style_bg_color(row, ui_color_sky_frame(), 0);
+		lv_obj_set_style_bg_opa(row, bg, 0);
+		lv_obj_set_style_border_width(row, bd ? 1 : 0, 0);
+		lv_obj_set_style_border_color(row, ui_color_sky_frame(), 0);
+		lv_obj_set_style_border_opa(row, bd, 0);
+		lv_obj_set_style_shadow_width(row, sh ? 10 : 0, 0);
+		lv_obj_set_style_shadow_spread(row, 0, 0);
+		lv_obj_set_style_shadow_color(row, ui_color_sky_frame(), 0);
+		lv_obj_set_style_shadow_opa(row, sh, 0);
+	} else {
+		lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+		lv_obj_set_style_border_width(row, 0, 0);
+		lv_obj_set_style_shadow_width(row, 0, 0);
+		lv_obj_set_style_shadow_opa(row, LV_OPA_TRANSP, 0);
+	}
+}
+
 static void style_line(struct sky_lyr *v, int i, bool active)
 {
 	lv_obj_t *row, *lbl;
@@ -108,6 +136,7 @@ static void style_line(struct sky_lyr *v, int i, bool active)
 	t = lv_label_get_text(lbl);
 	lv_obj_set_style_text_font(lbl, pick_font(t, active, LINE_W), 0);
 	lv_obj_set_style_text_color(lbl, ui_color_sky_frame(), 0);
+	style_pill(row, active && v->synced, LV_OPA_COVER);
 }
 
 static void fade_lines(struct sky_lyr *v)
@@ -122,22 +151,27 @@ static void fade_lines(struct sky_lyr *v)
 		lv_area_t la;
 		int cy, d;
 		lv_opa_t opa;
+		bool is_cur = v->synced && (int)i == v->cur;
 
 		lv_obj_get_coords(lbl, &la);
 		if (la.y2 - la.y1 <= pa.y2 - pa.y1 && (la.y1 < pa.y1 + 1 || la.y2 > pa.y2 - 1)) {
 			lv_obj_set_style_text_opa(lbl, LV_OPA_TRANSP, 0);
+			if (is_cur)
+				style_pill(row, true, LV_OPA_TRANSP);
 			continue;
 		}
 		cy = (la.y1 + la.y2) / 2;
 		d = abs(cy - SCR_R);
 		if (!v->synced) {
 			opa = d <= 70 ? LV_OPA_COVER : (lv_opa_t)LV_MAX(150, 255 - (d - 70) * 105 / 45);
-		} else if ((int)i == v->cur) {
+		} else if (is_cur) {
 			opa = d <= 72 ? LV_OPA_COVER : (lv_opa_t)LV_MAX(180, 255 - (d - 72) * 75 / 40);
 		} else {
-			opa = d <= 30 ? 210 : (lv_opa_t)LV_MAX(145, 210 - (d - 30) * 65 / 75);
+			opa = d <= 30 ? 185 : (lv_opa_t)LV_MAX(125, 185 - (d - 30) * 60 / 75);
 		}
 		lv_obj_set_style_text_opa(lbl, opa, 0);
+		if (is_cur)
+			style_pill(row, true, opa);
 	}
 }
 
@@ -324,6 +358,8 @@ static void line_clicked(lv_event_t *e)
 		lv_indev_get_point(lv_indev_active(), &p);
 	if (v->closed || !v->lyr || !v->synced || idx < 0 || idx >= v->lyr->l.n)
 		return;
+	if (app.mpd.state != PS_PLAY && app.mpd.state != PS_PAUSE)
+		return;
 	if (lv_obj_is_scrolling(v->list) || lv_obj_is_scrolling(v->tv) || now() - v->scroll_at <= TAP_GUARD_MS)
 		return;
 	if (abs(p.x - v->press_x) >= 16 || abs(p.y - v->press_y) >= 16)
@@ -407,21 +443,26 @@ static void rebuild_lyrics(struct sky_lyr *v)
 		lv_obj_t *lbl = lv_label_create(row);
 
 		lv_obj_remove_style_all(row);
-		lv_obj_set_width(row, LIST_W);
+		lv_obj_set_width(row, ROW_W);
 		lv_obj_set_height(row, !v->synced && !t[0] ? 10 : LV_SIZE_CONTENT);
 		if (v->synced) {
 			lv_obj_set_style_min_height(row, 44, 0);
-			lv_obj_set_style_pad_ver(row, 6, 0);
-			lv_obj_set_style_pad_hor(row, 4, 0);
+			lv_obj_set_style_pad_ver(row, 7, 0);
+			lv_obj_set_style_pad_hor(row, 10, 0);
+			lv_obj_set_style_radius(row, 18, 0);
+			lv_obj_set_style_bg_color(row, ui_color_sky_frame(), LV_STATE_PRESSED);
+			lv_obj_set_style_bg_opa(row, 48, LV_STATE_PRESSED);
+			lv_obj_set_clickable(row, true);
+			lv_obj_set_user_data(row, (void *)(intptr_t)i);
+			lv_obj_add_event_cb(row, line_pressed, LV_EVENT_PRESSED, v);
+			lv_obj_add_event_cb(row, line_clicked, LV_EVENT_SHORT_CLICKED, v);
+			lv_obj_add_event_cb(row, swipe_released, LV_EVENT_RELEASED, v);
 		} else {
 			lv_obj_set_style_pad_ver(row, t[0] ? 2 : 0, 0);
-			lv_obj_set_style_pad_hor(row, 4, 0);
+			lv_obj_set_style_pad_hor(row, 10, 0);
+			lv_obj_set_clickable(row, false);
+			bind_swipe(row, v);
 		}
-		lv_obj_set_clickable(row, v->synced);
-		lv_obj_set_user_data(row, (void *)(intptr_t)i);
-		lv_obj_add_event_cb(row, line_pressed, LV_EVENT_PRESSED, v);
-		lv_obj_add_event_cb(row, line_clicked, LV_EVENT_SHORT_CLICKED, v);
-		lv_obj_add_event_cb(row, swipe_released, LV_EVENT_RELEASED, v);
 		lv_obj_set_width(lbl, LINE_W);
 		lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_WRAP);
 		lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
@@ -570,6 +611,8 @@ static void update_header(struct sky_lyr *v)
 	if (strcmp(lv_label_get_text(v->title), title))
 		lv_label_set_text(v->title, title);
 	lv_obj_set_style_bg_opa(v->scrim, ui_theme_is_dark() ? 115 : 166, 0);
+	if (v->synced && v->cur >= 0)
+		fade_lines(v);
 }
 
 static void update_lyrics(struct sky_lyr *v, bool animate_switch)
@@ -661,6 +704,8 @@ void opensky_lyrics_open(int page)
 	lv_obj_set_size(v->scrim, SCR_W, SCR_H);
 	lv_obj_set_style_bg_color(v->scrim, ui_color_sky_dim(), 0);
 	lv_obj_set_style_bg_opa(v->scrim, ui_theme_is_dark() ? 115 : 166, 0);
+	if (v->synced && v->cur >= 0)
+		fade_lines(v);
 	lv_obj_set_clickable(v->scrim, false);
 
 	pill = lv_obj_create(v->root);
