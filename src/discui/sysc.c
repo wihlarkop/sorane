@@ -337,7 +337,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			disp_set_rotation(set_get_int(key));
 		else if (!strcmp(key, "lyrics.charset") || !strcmp(key, "lyrics.online"))
 			lyrics_invalidate();
-		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city"))
+		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city") || !strcmp(key, "time.zone"))
 			weather_settings_changed();
 		else if (!strcmp(key, "saver.idle"))
 			opensky_saver_touch();

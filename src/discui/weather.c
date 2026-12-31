@@ -50,6 +50,7 @@ static bool has_injected;
 static int64_t last_fetch_ms;
 static bool has_attempted;
 static char last_city[128];
+static char last_raw_city[128];
 static lv_timer_t *poll_timer;
 
 static void copy_trimmed_city(const char *src, char *out, size_t cap)
@@ -174,13 +175,14 @@ static void *weather_worker(void *arg)
 
 static void weather_maybe_start(void)
 {
-	const char *city = set_get("weather.city");
+	char city[WEATHER_CITY_MAX + 1];
 	const char *base_fmt = app.host ? getenv("DISCUI_WEATHER_URL") : NULL;
 	int64_t now;
 	struct wx_job *j;
 
 	if (!curl_ready || !thread_started || app.safe_mode || !ui_theme_is_opensky())
 		return;
+	weather_resolve_city(set_get("weather.city"), set_get("time.zone"), city, sizeof(city), NULL);
 	now = mono_ms();
 	if (!weather_should_fetch(set_get_bool("weather.enabled"), app.sys.wifi_connected, city,
 				  now, last_fetch_ms, has_attempted))
@@ -259,12 +261,14 @@ void weather_wifi_changed(bool connected)
 
 void weather_settings_changed(void)
 {
-	char city[128];
+	char raw[128], city[WEATHER_CITY_MAX + 1];
 	bool enabled = set_get_bool("weather.enabled");
 
-	copy_trimmed_city(set_get("weather.city"), city, sizeof(city));
-	if (strcmp(city, last_city)) {
+	copy_trimmed_city(set_get("weather.city"), raw, sizeof(raw));
+	weather_resolve_city(raw, set_get("time.zone"), city, sizeof(city), NULL);
+	if (strcmp(city, last_city) || strcmp(raw, last_raw_city)) {
 		snprintf(last_city, sizeof(last_city), "%s", city);
+		snprintf(last_raw_city, sizeof(last_raw_city), "%s", raw);
 		cur_serial++;
 		if (!cur_serial)
 			cur_serial = 1;
@@ -282,10 +286,19 @@ void weather_settings_changed(void)
 		pending_job = NULL;
 		pthread_mutex_unlock(&mu);
 		memset(&cur_weather, 0, sizeof(cur_weather));
+		has_attempted = false;
 	}
 	app_notify(EV_WEATHER);
 	if (enabled)
 		weather_maybe_start();
+}
+
+void weather_refresh(void)
+{
+	if (!set_get_bool("weather.enabled") || !app.sys.wifi_connected)
+		return;
+	has_attempted = false;
+	weather_maybe_start();
 }
 
 bool weather_current(struct weather_data *out)
@@ -373,7 +386,8 @@ void weather_init(void)
 {
 	pthread_condattr_t ca;
 
-	copy_trimmed_city(set_get("weather.city"), last_city, sizeof(last_city));
+	copy_trimmed_city(set_get("weather.city"), last_raw_city, sizeof(last_raw_city));
+	weather_resolve_city(last_raw_city, set_get("time.zone"), last_city, sizeof(last_city), NULL);
 	curl_ready = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
 	if (!pthread_condattr_init(&ca)) {
 		pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);

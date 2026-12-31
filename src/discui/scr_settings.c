@@ -1,6 +1,7 @@
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
+#include "weather.h"
 
 #include <disc/conn.h>
 #include <disc/kv.h>
@@ -15,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
@@ -786,7 +788,15 @@ static void row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->text, sizeof(r->text), "%s", tr(set_defs[s->def].label));
 		if (!strcmp(set_defs[s->def].key, "time.zone"))
 			snprintf(r->sub, sizeof(r->sub), "%s", set_get("time.zone"));
-		else
+		else if (ui_theme_is_opensky() && !strcmp(set_defs[s->def].key, "weather.city")) {
+			char city[WEATHER_CITY_MAX + 1];
+			bool is_auto = false;
+
+			if (weather_resolve_city(set_get("weather.city"), set_get("time.zone"), city, sizeof(city), &is_auto))
+				snprintf(r->sub, sizeof(r->sub), is_auto ? tr("Auto · %s") : "%s", city);
+			else
+				snprintf(r->sub, sizeof(r->sub), "%s", tr("Auto · —"));
+		} else
 			value_text(&set_defs[s->def], r->sub, sizeof(r->sub));
 		if (!strcmp(set_defs[s->def].key, "ui.accent")) {
 			r->swatch = true;
@@ -872,6 +882,355 @@ static void zone_picked(int idx, void *ctx)
 	sysc_set("time.zone", zones[idx]);
 }
 
+static const struct screen_ops scr_weather_picker, scr_weather_cities;
+
+static void apply_weather_city(const char *city)
+{
+	if (!strcmp(set_get("weather.city"), city))
+		weather_refresh();
+	else
+		sysc_set("weather.city", city);
+}
+
+static int cmp_str_ptr(const void *a, const void *b)
+{
+	return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+static bool zone_region_name(const char *tz, char *reg, size_t cap)
+{
+	const char *slash = strchr(tz, '/');
+	char city[WEATHER_CITY_MAX + 1];
+	size_t len;
+
+	if (!slash || slash == tz)
+		return false;
+	len = (size_t)(slash - tz);
+	if (len >= cap || (len == 3 && !strncasecmp(tz, "Etc", 3)))
+		return false;
+	if (!weather_city_from_tz(tz, city, sizeof(city)))
+		return false;
+	memcpy(reg, tz, len);
+	reg[len] = 0;
+	return true;
+}
+
+static void free_str_list(char **items, int n)
+{
+	for (int i = 0; i < n; i++)
+		free(items[i]);
+	free(items);
+}
+
+static int dedup_sorted(char **items, int n)
+{
+	int w = 0;
+
+	for (int i = 0; i < n; i++) {
+		if (w > 0 && !strcmp(items[w - 1], items[i])) {
+			free(items[i]);
+			continue;
+		}
+		items[w++] = items[i];
+	}
+	return w;
+}
+
+struct wx_regions {
+	lv_obj_t *scr, *list;
+	char **regions;
+	int n_regions;
+	char cur_city[WEATHER_CITY_MAX + 1];
+	char active_region[32];
+	bool is_custom;
+};
+
+struct wx_cities {
+	lv_obj_t *scr, *list;
+	char region[32];
+	char **cities;
+	int n_cities;
+	char cur_city[WEATHER_CITY_MAX + 1];
+};
+
+static void pop_weather_picker_cb(void *arg)
+{
+	(void)arg;
+	if (nav_top() == &scr_weather_cities)
+		nav_back();
+	if (nav_top() == &scr_weather_picker)
+		nav_back();
+}
+
+static void wx_regions_sync(struct wx_regions *w)
+{
+	char city[WEATHER_CITY_MAX + 1];
+
+	w->cur_city[0] = 0;
+	w->active_region[0] = 0;
+	w->is_custom = false;
+	if (!weather_resolve_city(set_get("weather.city"), NULL, w->cur_city, sizeof(w->cur_city), NULL)) {
+		w->cur_city[0] = 0;
+		return;
+	}
+	for (int i = 0; i < n_zones; i++) {
+		char reg[32];
+		if (!zone_region_name(zones[i], reg, sizeof(reg)))
+			continue;
+		if (weather_city_from_tz(zones[i], city, sizeof(city)) && !strcmp(city, w->cur_city)) {
+			snprintf(w->active_region, sizeof(w->active_region), "%s", reg);
+			return;
+		}
+	}
+	w->is_custom = true;
+}
+
+static int wx_regions_count(void *ctx)
+{
+	return 2 + ((struct wx_regions *)ctx)->n_regions;
+}
+
+static void wx_regions_row(void *ctx, int idx, struct vrow *r)
+{
+	struct wx_regions *w = ctx;
+
+	if (idx == 0) {
+		char auto_city[WEATHER_CITY_MAX + 1];
+		snprintf(r->text, sizeof(r->text), "%s", tr("Auto (from timezone)"));
+		if (weather_city_from_tz(set_get("time.zone"), auto_city, sizeof(auto_city)))
+			snprintf(r->sub, sizeof(r->sub), "%s", auto_city);
+		else
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("No city for timezone"));
+		r->active = !w->cur_city[0];
+		return;
+	}
+	if (idx == 1) {
+		snprintf(r->text, sizeof(r->text), "%s", tr("Custom city…"));
+		snprintf(r->sub, sizeof(r->sub), "%s", w->is_custom ? w->cur_city : tr("Type any city name"));
+		r->active = w->is_custom;
+		r->icon = LV_SYMBOL_RIGHT;
+		r->icon_tint = true;
+		r->icon_color = app.accent;
+		return;
+	}
+	const char *reg = w->regions[idx - 2];
+	snprintf(r->text, sizeof(r->text), "%s", tr(reg));
+	r->active = w->active_region[0] && !strcmp(reg, w->active_region);
+	if (r->active)
+		snprintf(r->sub, sizeof(r->sub), "%s", w->cur_city);
+	r->icon = LV_SYMBOL_RIGHT;
+	r->icon_tint = true;
+	r->icon_color = app.accent;
+}
+
+static void custom_city_set(const char *text, void *ctx)
+{
+	char trimmed[WEATHER_CITY_MAX + 1];
+
+	(void)ctx;
+	if (!weather_resolve_city(text, NULL, trimmed, sizeof(trimmed), NULL))
+		trimmed[0] = 0;
+	apply_weather_city(trimmed);
+	if (nav_top() == &scr_weather_picker)
+		nav_back();
+}
+
+static void wx_regions_click(void *ctx, int idx)
+{
+	struct wx_regions *w = ctx;
+
+	if (idx == 0) {
+		apply_weather_city("");
+		lv_async_call(pop_weather_picker_cb, NULL);
+	} else if (idx == 1) {
+		ui_text_input(tr("Weather city"), set_get("weather.city"), false, custom_city_set, NULL);
+	} else {
+		nav_push(&scr_weather_cities, w->regions[idx - 2]);
+	}
+}
+
+static const struct vlist_ops wx_regions_ops = {
+	.count = wx_regions_count,
+	.row = wx_regions_row,
+	.click = wx_regions_click,
+};
+
+static void wx_regions_refresh(uint32_t evs, void *ctx)
+{
+	struct wx_regions *w = ctx;
+
+	(void)evs;
+	wx_regions_sync(w);
+	vlist_reload(w->list);
+	settings_style_rows(w->list);
+}
+
+static void wx_regions_delete(lv_event_t *e)
+{
+	struct wx_regions *w = lv_event_get_user_data(e);
+
+	free_str_list(w->regions, w->n_regions);
+	free(w);
+}
+
+static lv_obj_t *wx_regions_create(void *arg)
+{
+	struct wx_regions *w = calloc(1, sizeof(*w));
+
+	(void)arg;
+	load_zones();
+	for (int i = 0; i < n_zones; i++) {
+		char reg[32];
+		if (!zone_region_name(zones[i], reg, sizeof(reg)))
+			continue;
+		w->regions = realloc(w->regions, (size_t)(w->n_regions + 1) * sizeof(char *));
+		w->regions[w->n_regions++] = strdup(reg);
+	}
+	if (w->n_regions > 1) {
+		qsort(w->regions, (size_t)w->n_regions, sizeof(char *), cmp_str_ptr);
+		w->n_regions = dedup_sorted(w->regions, w->n_regions);
+	}
+	wx_regions_sync(w);
+	w->scr = ui_screen(tr("Weather city"), NULL);
+	lv_obj_set_user_data(w->scr, w);
+	w->list = vlist_create(w->scr, &wx_regions_ops, w);
+	lv_obj_set_size(w->list, SCR_W, SCR_H - CONTENT_Y);
+	lv_obj_set_pos(w->list, 0, CONTENT_Y);
+	settings_attach_opensky(w->list);
+	vlist_reload(w->list);
+	settings_style_rows(w->list);
+	app_listen(w->scr, EV_SETTINGS, wx_regions_refresh, w);
+	lv_obj_add_event_cb(w->scr, wx_regions_delete, LV_EVENT_DELETE, w);
+	return w->scr;
+}
+
+static void wx_regions_shown(lv_obj_t *scr)
+{
+	wx_regions_refresh(0, lv_obj_get_user_data(scr));
+}
+
+static const struct screen_ops scr_weather_picker = {
+	.name = "weather_picker",
+	.create = wx_regions_create,
+	.shown = wx_regions_shown,
+};
+
+static int wx_cities_count(void *ctx)
+{
+	return ((struct wx_cities *)ctx)->n_cities;
+}
+
+static void wx_cities_row(void *ctx, int idx, struct vrow *r)
+{
+	struct wx_cities *c = ctx;
+
+	snprintf(r->text, sizeof(r->text), "%s", c->cities[idx]);
+	r->active = c->cur_city[0] && !strcmp(c->cities[idx], c->cur_city);
+	if (r->active) {
+		r->icon = LV_SYMBOL_OK;
+		r->icon_tint = true;
+		r->icon_color = app.accent;
+	}
+}
+
+static void wx_cities_click(void *ctx, int idx)
+{
+	struct wx_cities *c = ctx;
+
+	apply_weather_city(c->cities[idx]);
+	lv_async_call(pop_weather_picker_cb, NULL);
+}
+
+static uint32_t wx_cities_letter(void *ctx, int idx)
+{
+	struct wx_cities *c = ctx;
+	unsigned char ch = (unsigned char)c->cities[idx][0];
+
+	return ch ? (uint32_t)toupper(ch) : 0;
+}
+
+static const struct vlist_ops wx_cities_ops = {
+	.count = wx_cities_count,
+	.row = wx_cities_row,
+	.click = wx_cities_click,
+	.letter = wx_cities_letter,
+};
+
+static void wx_cities_refresh(uint32_t evs, void *ctx)
+{
+	struct wx_cities *c = ctx;
+
+	(void)evs;
+	if (!weather_resolve_city(set_get("weather.city"), NULL, c->cur_city, sizeof(c->cur_city), NULL))
+		c->cur_city[0] = 0;
+	vlist_reload(c->list);
+	settings_style_rows(c->list);
+}
+
+static void wx_cities_delete(lv_event_t *e)
+{
+	struct wx_cities *c = lv_event_get_user_data(e);
+
+	free_str_list(c->cities, c->n_cities);
+	free(c);
+}
+
+static lv_obj_t *wx_cities_create(void *arg)
+{
+	struct wx_cities *c = calloc(1, sizeof(*c));
+	const char *region = arg;
+	size_t rlen = strlen(region);
+	int active_idx = -1;
+
+	snprintf(c->region, sizeof(c->region), "%s", region);
+	load_zones();
+	for (int i = 0; i < n_zones; i++) {
+		char city[WEATHER_CITY_MAX + 1];
+		if (!strncmp(zones[i], region, rlen) && zones[i][rlen] == '/' &&
+		    weather_city_from_tz(zones[i], city, sizeof(city))) {
+			c->cities = realloc(c->cities, (size_t)(c->n_cities + 1) * sizeof(char *));
+			c->cities[c->n_cities++] = strdup(city);
+		}
+	}
+	if (c->n_cities > 1) {
+		qsort(c->cities, (size_t)c->n_cities, sizeof(char *), cmp_str_ptr);
+		c->n_cities = dedup_sorted(c->cities, c->n_cities);
+	}
+	if (!weather_resolve_city(set_get("weather.city"), NULL, c->cur_city, sizeof(c->cur_city), NULL))
+		c->cur_city[0] = 0;
+	for (int i = 0; i < c->n_cities; i++) {
+		if (c->cur_city[0] && !strcmp(c->cities[i], c->cur_city)) {
+			active_idx = i;
+			break;
+		}
+	}
+	c->scr = ui_screen(tr(region), NULL);
+	lv_obj_set_user_data(c->scr, c);
+	c->list = vlist_create(c->scr, &wx_cities_ops, c);
+	lv_obj_set_size(c->list, SCR_W, SCR_H - CONTENT_Y);
+	lv_obj_set_pos(c->list, 0, CONTENT_Y);
+	settings_attach_opensky(c->list);
+	vlist_reload(c->list);
+	if (active_idx > 3)
+		vlist_scroll_to(c->list, active_idx, true);
+	settings_style_rows(c->list);
+	app_listen(c->scr, EV_SETTINGS, wx_cities_refresh, c);
+	lv_obj_add_event_cb(c->scr, wx_cities_delete, LV_EVENT_DELETE, c);
+	return c->scr;
+}
+
+static const char *wx_cities_describe(lv_obj_t *scr, int *level)
+{
+	(void)level;
+	return ((struct wx_cities *)lv_obj_get_user_data(scr))->region;
+}
+
+static const struct screen_ops scr_weather_cities = {
+	.name = "weather_cities",
+	.create = wx_cities_create,
+	.describe = wx_cities_describe,
+};
+
 #define MAX_SD_THEMES 64
 #define BUILTIN_THEMES 4
 static char theme_ids[MAX_SD_THEMES + BUILTIN_THEMES][36];
@@ -948,6 +1307,10 @@ static void edit_setting(const struct set_def *d)
 			if (!strcmp(zones[i], set_get("time.zone")))
 				cur = i;
 		ui_pick(tr("Timezone"), (const char *const *)zones, n_zones, cur, zone_picked, NULL);
+		return;
+	}
+	if (ui_theme_is_opensky() && !strcmp(d->key, "weather.city")) {
+		nav_push(&scr_weather_picker, NULL);
 		return;
 	}
 	switch (d->type) {
