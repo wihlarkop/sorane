@@ -1,7 +1,7 @@
 # Sorane Next host test workflow (adapted for private repo wihlarkop/sorane).
 #
 # Actions-minute discipline:
-# - Push and PR triggers run on `next` only, restricted to source/test paths
+# - Push and PR triggers run on `main` only, restricted to source/test paths
 #   (docs, markdown, and `sorane/` notes do not trigger runs).
 # - Daily scheduled `--full` crawl/monkey runs are disabled to conserve private
 #   repo Actions minutes; trigger manually via workflow_dispatch (full: true).
@@ -10,7 +10,7 @@ name: test
 
 on:
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - "src/**"
       - "scripts/host-*"
@@ -24,7 +24,7 @@ on:
       - "!flasher-app/**.md"
       - ".github/workflows/test.yml"
   pull_request:
-    branches: [next]
+    branches: [main]
     paths:
       - "src/**"
       - "scripts/host-*"
