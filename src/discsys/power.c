@@ -307,6 +307,7 @@ void power_off(bool reboot)
 		return;
 	}
 	sys.shutting_down = true;
+	eq_quiz_cancel();
 	pending_reboot = reboot;
 	logmsg(LOG_INFO, "%s requested", reboot ? "reboot" : "power-off");
 	kv_init(&b);

@@ -54,6 +54,7 @@ struct sys {
 	enum screen_state screen;
 	bool locked;
 	enum play_state play;
+	int song_id;
 	int volume;
 	enum output output;
 	int jack;
@@ -222,4 +223,7 @@ void eq_init(void);
 void eq_apply(void);
 void eq_flush(void);
 void eq_bt_changed(void);
+const char *eq_quiz_command(const char *verb, const char *line);
+void eq_quiz_tick(void);
+void eq_quiz_cancel(void);
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err, size_t errlen);

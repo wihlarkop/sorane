@@ -29,6 +29,7 @@ void logmsg(int prio, const char *fmt, ...)
 static gboolean on_term(gpointer data)
 {
 	(void)data;
+	eq_quiz_cancel();
 	listen_update(NULL, NULL, NULL, NULL, 0, false, false);
 	cfg_flush();
 	g_main_loop_quit(sys.loop);

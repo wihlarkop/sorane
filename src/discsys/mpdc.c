@@ -138,6 +138,8 @@ void mpdc_refresh(bool player)
 		sys.play = PS_UNKNOWN;
 	}
 	song = mpd_status_get_song_id(s);
+	sys.song_id = song;
+	eq_quiz_tick();
 	int vol = mpd_status_get_volume(s);
 	int elapsed = mpd_status_get_elapsed_ms(s);
 	unsigned total = mpd_status_get_total_time(s);
@@ -281,6 +283,7 @@ lost:
 	logmsg(LOG_WARNING, "mpd idle connection lost");
 	idle_src = 0;
 	idle_close();
+	eq_quiz_cancel();
 	if (cmd)
 		mpd_connection_free(cmd);
 	cmd = NULL;
