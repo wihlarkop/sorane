@@ -216,6 +216,12 @@ bool ota_installing(void);
 void ota_ui_hello(void);
 void ota_channel_changed(void);
 
+void scrobble_init(void);
+void scrobble_shutdown(void);
+void scrobble_on_wifi(bool connected);
+void scrobble_settings_changed(void);
+int scrobble_command(const char *verb, struct kvbuf *out, char *err, size_t errlen);
+
 void hw_fake_bat(const char *fields);
 
 void eq_init(void);

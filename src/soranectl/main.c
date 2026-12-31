@@ -56,6 +56,7 @@
 #define EXIT_UNKNOWN 2
 #define EXIT_PARTIAL 3
 int listen_command(int argc, char **argv);
+int scrobble_command(int argc, char **argv, const char *default_sock, int default_timeout_ms);
 
 #define DEFAULT_TIMEOUT_MS     3000
 #define LINE_BUF_CAP           8192
@@ -1138,6 +1139,7 @@ static void usage(void)
 	      "  watch             Stream '!' events from discsys with monotonic timestamps\n"
 	      "  caps [--json]     Print mode/feature capabilities and settings schema summary\n"
 	      "  listen month YYYY-MM | day YYYY-MM-DD | clear YYYY-MM|all\n"
+	      "  scrobble <status|flush|clear|reload> [--json]\n"
 	      "\n"
 	      "Options:\n"
 	      "  --sock PATH       Override discsys socket path (default: $DISC_RUN_DIR/discsys.sock)\n"
@@ -1162,6 +1164,8 @@ int main(int argc, char **argv)
 	cmd = argv[1];
 	if (!strcmp(cmd, "listen"))
 		return listen_command(argc - 2, argv + 2);
+	if (!strcmp(cmd, "scrobble"))
+		return scrobble_command(argc - 2, argv + 2, sock, timeout_ms);
 	if (!strcmp(cmd, "-h") || !strcmp(cmd, "--help") || !strcmp(cmd, "help")) {
 		usage();
 		return EXIT_DONE;

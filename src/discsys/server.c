@@ -344,6 +344,17 @@ static void handle(struct client *cl, char *line)
 			ok(cl);
 		}
 		kv_free(&out);
+	} else if (!strcmp(cmd, "scrobble")) {
+		char e[128] = "";
+		struct kvbuf out;
+		kv_init(&out);
+		if (scrobble_command(a1, &out, e, sizeof(e))) {
+			err(cl, e);
+		} else {
+			lc_puts(&cl->c, out.s ? out.s : "");
+			ok(cl);
+		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
 		hw_fake_bat(rest_of_line(line, 2));
 		ok(cl);
@@ -467,6 +478,7 @@ static gboolean wifi_status_poll(gpointer data)
 	connected = ip[0] != 0;
 	if (connected != previous) {
 		previous = connected;
+		scrobble_on_wifi(connected);
 		kv_init(&b);
 		kv_raw(&b, "!wifi");
 		kv_int(&b, "connected", connected);

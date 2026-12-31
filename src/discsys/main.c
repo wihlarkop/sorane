@@ -66,6 +66,7 @@ int main(int argc, char **argv)
 	rtp_init();
 	eq_init();
 	ota_init();
+	scrobble_init();
 	mpdc_init();
 	g_unix_signal_add(SIGTERM, on_term, NULL);
 	g_unix_signal_add(SIGINT, on_term, NULL);
@@ -73,5 +74,6 @@ int main(int argc, char **argv)
 	logmsg(LOG_INFO, "ready%s", sys.fake_hw ? " (fake hardware)" : "");
 	g_main_loop_run(sys.loop);
 	cfg_flush();
+	scrobble_shutdown();
 	return 0;
 }

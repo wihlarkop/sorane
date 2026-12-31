@@ -2,7 +2,7 @@ PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2
 override CFLAGS += -Wall -Wextra -std=gnu11 -D_GNU_SOURCE $(EXTRA_CFLAGS)
 override LDFLAGS += $(EXTRA_LDFLAGS)
-PKGS := glib-2.0 gio-2.0 gio-unix-2.0 libmpdclient
+PKGS := glib-2.0 gio-2.0 gio-unix-2.0 libmpdclient libcurl
 DESTDIR ?=
 SRCS := $(wildcard *.c)
 
