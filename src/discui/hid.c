@@ -1,4 +1,5 @@
 #include "app.h"
+#include "scr_roulette.h"
 #include "ui.h"
 
 #include <dirent.h>
@@ -276,6 +277,10 @@ static void key(struct hid *d, int code, int value)
 		return;
 	if (c && ui_text_key(c))
 		return;
+	if (value == 1 && c && roulette_handle_key(c))
+		return;
+	if (value == 1 && (code == KEY_UP || code == KEY_DOWN) && roulette_handle_wheel(code == KEY_UP ? 1 : -1))
+		return;
 	scroll_key(code);
 }
 
@@ -328,6 +333,8 @@ static void mouse_report(struct hid *d)
 	if (back && !held)
 		nav_back();
 	if (wheel && !held && !app.sys.locked) {
+		if (roulette_handle_wheel(wheel))
+			return;
 		lv_obj_t *o = scroller_at(px, py);
 		if (o)
 			lv_obj_scroll_by_bounded(o, 0, wheel * ROW_PITCH, LV_ANIM_OFF);

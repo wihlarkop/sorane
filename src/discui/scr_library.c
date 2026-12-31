@@ -1083,7 +1083,14 @@ static void hold(void *ctx, int idx)
 	char label[256];
 
 	switch (w->k) {
+	case K_SURPRISE:
+		nav_push(&scr_roulette, NULL);
+		break;
 	case K_ROOT:
+		if (roots[w->i].v == V_ALBUMS) {
+			nav_push(&scr_roulette, NULL);
+			break;
+		}
 		if (!whole_view_menu(roots[w->i].v))
 			break;
 		menu_reset(roots[w->i].label);
@@ -1137,6 +1144,10 @@ static void title_click(lv_event_t *e)
 		menu.src = f->v;
 		menu.current = f->v == V_SONGS || stored_view(f->v);
 		open_menu(l, f->title, false, false, false);
+		return;
+	}
+	if (f->v == V_ALBUMS && !f->expr[0] && !f->year) {
+		nav_push(&scr_roulette, NULL);
 		return;
 	}
 	if (f->v != V_ALBUMS || (!f->expr[0] && !f->year))
