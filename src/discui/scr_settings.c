@@ -122,7 +122,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WRAPPED, A_WEATHER_NOTE
 };
 
 struct srow {
@@ -717,6 +717,10 @@ static void library_rows(struct spage *p)
 	add_action(p, A_RESCAN, "Rescan all files", NULL);
 	add_action(p, A_LIB_RESET, "Reset library database…", NULL);
 	add_action(p, A_CLEAR_HISTORY, "Clear play history…", NULL);
+	{
+		struct srow *r = add_action(p, A_WRAPPED, "Sorane Wrapped", NULL);
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Offline listening recap"));
+	}
 }
 
 static void build(struct spage *p)
@@ -1512,6 +1516,9 @@ static void click(void *ctx, int idx)
 		break;
 	case A_CLEAR_HISTORY:
 		ui_confirm("Clear recently played and most played?", "Clear", clear_history, NULL);
+		break;
+	case A_WRAPPED:
+		nav_push(&scr_wrapped, NULL);
 		break;
 	case A_LIB_RESET:
 		ui_confirm("Delete the library database and scan again?", "Reset", lib_reset, NULL);
