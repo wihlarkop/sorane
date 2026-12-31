@@ -29,7 +29,7 @@ discflash: discflash.c
 libdisc_hook.so: disc_hook.c
 	$(CC) $(CFLAGS) -fPIC -DPIC -shared -o $@ $< $(LDFLAGS) -ldisc -lasound
 
-libasound_module_pcm_disc_eq.so: disc_eq.c
+libasound_module_pcm_disc_eq.so: disc_eq.c disc_fx.h
 	$(CC) $(CFLAGS) -fPIC -DPIC -shared -o $@ $< $(LDFLAGS) -ldisc -lasound -lm
 
 install: all
