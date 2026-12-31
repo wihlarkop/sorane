@@ -18,3 +18,24 @@ Theme	Tema
 Accent color	Warna aksen
 Cover	Sampul
 Start screen	Layar awal
+Backup & restore	Cadangan & pulihkan
+Backup & restore…	Cadangan & pulihkan…
+Create backup on SD card	Buat cadangan di kartu SD
+Export playlists (.m3u8)	Ekspor daftar putar (.m3u8)
+Available backups	Cadangan tersedia
+Secret-free · up to 10 kept	Tanpa rahasia · simpan hingga 10
+%d of 10 kept (%s)	%d dari 10 tersimpan (%s)
+%d of 10 kept (%s · oldest pruned)	%d dari 10 tersimpan (%s · tertua dihapus)
+%d files · %s	%d berkas · %s
+Invalid manifest	Manifes tidak valid
+Creating backup…	Membuat cadangan…
+Backup saved to SD card	Cadangan disimpan ke kartu SD
+Restoring backup…	Memulihkan cadangan…
+Backup restored, restarting…	Cadangan dipulihkan, memulai ulang…
+Verifying backup…	Memeriksa cadangan…
+Backup verified (SHA-256 OK)	Cadangan terverifikasi (SHA-256 OK)
+Backup %s	Cadangan %s
+Restore settings, favorites, and playlists from "%s"?	Pulihkan pengaturan, favorit, dan daftar putar dari "%s"?
+Restore	Pulihkan
+Restore…	Pulihkan…
+Verify	Periksa

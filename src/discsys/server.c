@@ -344,6 +344,25 @@ static void handle(struct client *cl, char *line)
 			ok(cl);
 		}
 		kv_free(&out);
+	} else if (!strcmp(cmd, "backup")) {
+		char e[160] = "", st[24] = "FAILED";
+		struct kvbuf out;
+		kv_init(&out);
+		if (backup_command(a1, a2, &out, st, sizeof(st), e, sizeof(e))) {
+			if (out.s)
+				lc_puts(&cl->c, out.s);
+			kv_raw(&b, "err");
+			kv_str(&b, "status", st);
+			kv_str(&b, "msg", e);
+			reply(cl, &b);
+		} else {
+			if (out.s)
+				lc_puts(&cl->c, out.s);
+			kv_raw(&b, "ok");
+			kv_str(&b, "status", st);
+			reply(cl, &b);
+		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
 		hw_fake_bat(rest_of_line(line, 2));
 		ok(cl);
