@@ -33,7 +33,7 @@ static bool valid_lrc_name(const char *name)
 	return true;
 }
 
-static bool valid_utf8(const unsigned char *s, size_t n)
+bool valid_utf8(const unsigned char *s, size_t n)
 {
 	size_t i = 0;
 
@@ -195,7 +195,7 @@ static void confirm_conflict(struct replacement *rep, unsigned id, const char *u
 		r->status = 409;
 }
 
-static bool query_has_key(const char *query, const char *key)
+bool query_has_key(const char *query, const char *key)
 {
 	size_t n = strlen(key);
 

@@ -7,8 +7,8 @@ DESTDIR ?=
 
 all: discweb
 
-discweb: server.c player.c lyrics.c web.h
-	$(CC) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags libmpdclient) -o $@ server.c player.c lyrics.c $(LDFLAGS) $(shell $(PKG_CONFIG) --libs libmpdclient) -ldisc -lm
+discweb: server.c player.c lyrics.c upload.c web.h
+	$(CC) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags libmpdclient) -o $@ server.c player.c lyrics.c upload.c $(LDFLAGS) $(shell $(PKG_CONFIG) --libs libmpdclient) -ldisc -lm -lpthread
 
 install: discweb
 	install -D -m 0755 discweb $(DESTDIR)/usr/sbin/discweb

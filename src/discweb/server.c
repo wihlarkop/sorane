@@ -28,6 +28,11 @@
 #define HEADER_FIELDS 32
 #define HEADER_MS 4000
 #define BODY_MS 6000
+#define DROP_IDLE_MS 10000
+#define DROP_TOTAL_MS 120000
+#define DROP_CHUNK (16 * 1024)
+#define DRAIN_MS 1000
+#define DRAIN_MAX (64 * 1024)
 #define WRITE_MS 5000
 #define WAIT_MS 22000
 #define RECONNECT_MS 5000
@@ -44,12 +49,13 @@ static const char policy[] =
 	"Cache-Control: no-store\r\n";
 
 struct session {
-	char token[TOKEN_LEN + 1];
+	char token[TOKEN_LEN + 1], csrf[TOKEN_LEN + 1];
 	uint64_t expires;
 	struct replacement replacement;
+	struct drop_batch batch;
 };
 
-enum phase { HEAD, BODY, WAIT, WRITE };
+enum phase { HEAD, BODY, UPLOAD, WAIT, WRITE, DRAIN };
 
 struct client {
 	struct request req;
@@ -59,6 +65,8 @@ struct client {
 	size_t received;
 	unsigned since;
 	struct session *session;
+	struct drop_upload *upload;
+	uint64_t upload_limit;
 	struct response res;
 	char reply[1024];
 	size_t reply_length, sent;
@@ -298,6 +306,7 @@ static const char *reason(int status)
 	case 413: return "Content Too Large";
 	case 415: return "Unsupported Media Type";
 	case 421: return "Misdirected Request";
+	case 423: return "Locked";
 	case 429: return "Too Many Requests";
 	case 500: return "Internal Server Error";
 	case 503: return "Service Unavailable";
@@ -307,9 +316,16 @@ static const char *reason(int status)
 	}
 }
 
+static bool drop_route(const struct request *q)
+{
+	return q->path && (!strcmp(q->path, "/api/upload") || !strcmp(q->path, "/api/drop-info") ||
+			   !strcmp(q->path, "/api/drop-rescan"));
+}
+
 static void close_client(struct client *c)
 {
 	close(c->req.fd);
+	drop_abort(c->upload);
 	free(c->req.body);
 	free(c->res.body);
 	c->req.fd = -1;
@@ -340,7 +356,10 @@ static void start_reply(struct client *c)
 
 static void send_error(struct client *c, int status, const char *message)
 {
-	failure(&c->res, status, message);
+	if (drop_route(&c->req))
+		drop_error(&c->res, status, message);
+	else
+		failure(&c->res, status, message);
 	start_reply(c);
 }
 
@@ -368,8 +387,17 @@ static void write_reply(struct client *c)
 		}
 		c->sent += (size_t)written;
 	}
-	if (c->sent == c->reply_length + c->res.length)
-		close_client(c);
+	if (c->sent == c->reply_length + c->res.length) {
+		/* Give a sender that still has body bytes in flight time to receive an early error. */
+		if (c->req.post && drop_route(&c->req) && c->res.status >= 400 &&
+		    shutdown(c->req.fd, SHUT_WR) == 0) {
+			c->phase = DRAIN;
+			c->deadline = now_ms() + DRAIN_MS;
+			c->received = 0;
+		} else {
+			close_client(c);
+		}
+	}
 }
 
 static struct session *authenticate(const char *cookie)
@@ -403,7 +431,7 @@ static void pair(const struct request *q, struct response *r)
 {
 	uint64_t now = now_ms();
 	struct session *slot = NULL;
-	char token[TOKEN_LEN + 1];
+	char token[TOKEN_LEN + 1], csrf[TOKEN_LEN + 1];
 
 	if (now >= pin_window) {
 		pin_window = now + PIN_WINDOW_MS;
@@ -428,12 +456,13 @@ static void pair(const struct request *q, struct response *r)
 		failure(r, 503, "All pairing slots are occupied. Turn Web remote off and on to clear them.");
 		return;
 	}
-	if (!random_token(token)) {
+	if (!random_token(token) || !random_token(csrf)) {
 		failure(r, 503, "Secure randomness unavailable");
 		return;
 	}
 	memset(slot, 0, sizeof(*slot));
 	memcpy(slot->token, token, sizeof(token));
+	memcpy(slot->csrf, csrf, sizeof(csrf));
 	slot->expires = now + (uint64_t)SESSION_SECONDS * 1000;
 	r->status = 204;
 	memcpy(r->cookie, token, sizeof(token));
@@ -528,6 +557,10 @@ static void handle_request(struct client *c)
 	} else if (!strcmp(q->path, "/api/lyrics")) {
 		q->replacement = &c->session->replacement;
 		upload_lyrics(q, &c->res);
+	} else if (!strcmp(q->path, "/api/drop-info")) {
+		drop_info(&c->res, c->session->csrf);
+	} else if (!strcmp(q->path, "/api/drop-rescan")) {
+		drop_rescan(&c->res);
 	} else {
 		player_request(q, &c->res, revision, library_revision);
 	}
@@ -598,11 +631,15 @@ static int parse_head(struct request *q, char *buf)
 			dst = &q->cookie;
 		else if (!strcasecmp(line, "Content-Type"))
 			dst = &q->type;
+		else if (!strcasecmp(line, "X-Discweb-CSRF") && drop_route(q))
+			dst = &q->csrf;
 		else if (!strcasecmp(line, "Content-Length")) {
 			unsigned n;
 			if (content_length)
 				return 400;
-			if (!parse_uint(value, LRC_MAX, &n))
+			if (!*value || value[strspn(value, "0123456789")])
+				return 400;
+			if (!parse_uint(value, UINT32_MAX, &n))
 				return 413;
 			q->length = n;
 			content_length = true;
@@ -634,7 +671,9 @@ static int check_route(struct client *c)
 		{ "/api/pair", true, 32 }, { "/api/state", false, 0 }, { "/api/events", false, 0 },
 		{ "/api/queue", false, 0 }, { "/api/library", false, 0 }, { "/api/art", false, 0 },
 		{ "/api/action", true, URI_MAX }, { "/api/eq", false, 0 }, { "/api/eq", true, 128 },
-		{ "/api/lyrics", true, LRC_MAX }
+		{ "/api/lyrics", true, LRC_MAX },
+		{ "/api/upload", true, DROP_TRACK_MAX }, { "/api/drop-info", false, 0 },
+		{ "/api/drop-rescan", true, 0 }
 	};
 	struct request *q = &c->req;
 	const struct route *route = NULL;
@@ -654,14 +693,93 @@ static int check_route(struct client *c)
 		return known ? 405 : 404;
 	if (strcmp(q->path, "/api/pair") && !(c->session = authenticate(q->cookie)))
 		return 401;
+	if (q->post && drop_route(q) &&
+	    (!q->csrf || strlen(q->csrf) != TOKEN_LEN || !secret_equal(q->csrf, c->session->csrf, TOKEN_LEN)))
+		return 403;
 	if (q->length > route->max)
 		return 413;
 	if (q->post && q->length) {
-		const char *type = !strcmp(q->path, "/api/lyrics") ? "application/octet-stream" : "text/plain";
+		const char *type = !strcmp(q->path, "/api/lyrics") || !strcmp(q->path, "/api/upload") ?
+			"application/octet-stream" : "text/plain";
 		if (!q->type || strcasecmp(q->type, type))
 			return 415;
 	}
 	return 0;
+}
+
+static void release_upload(struct client *c)
+{
+	drop_abort(c->upload);
+	c->upload = NULL;
+}
+
+static void feed_upload(struct client *c, const void *data, size_t len)
+{
+	uint64_t now = now_ms();
+
+	if (now >= c->session->expires || now >= c->deadline) {
+		release_upload(c);
+		int status = now >= c->session->expires ? 401 : 504;
+		send_error(c, status, status == 401 ? "Pair to continue" : "Upload timed out");
+		return;
+	}
+	if (drop_write(c->upload, &c->res, data, len)) {
+		c->received += len;
+		if (c->received < c->req.length) {
+			c->deadline = now_ms() + DROP_IDLE_MS;
+			if (c->deadline > c->upload_limit)
+				c->deadline = c->upload_limit;
+			return;
+		}
+		unsigned char extra;
+		ssize_t n;
+		do {
+			n = recv(c->req.fd, &extra, 1, MSG_PEEK);
+		} while (n < 0 && errno == EINTR && !stopping);
+		if (n > 0)
+			drop_error(&c->res, 400, "Unexpected request bytes");
+		else if (!stopping && n < 0 && errno == EAGAIN) {
+			now = now_ms();
+			if (now >= c->session->expires)
+				drop_error(&c->res, 401, "Pair to continue");
+			else if (now >= c->upload_limit)
+				drop_error(&c->res, 504, "Upload timed out");
+			else
+				drop_finish(c->upload, &c->res);
+		} else {
+			close_client(c);
+			return;
+		}
+	}
+	release_upload(c);
+	start_reply(c);
+}
+
+static void read_upload(struct client *c)
+{
+	unsigned char chunk[DROP_CHUNK];
+	size_t left = c->req.length - c->received;
+	ssize_t got = recv(c->req.fd, chunk, left < sizeof(chunk) ? left : sizeof(chunk), 0);
+
+	if (got > 0)
+		feed_upload(c, chunk, (size_t)got);
+	else if (!got || (errno != EAGAIN && errno != EINTR))
+		close_client(c);
+}
+
+static void drain_request(struct client *c)
+{
+	unsigned char discard[4096];
+	size_t left = DRAIN_MAX - c->received;
+	ssize_t got = recv(c->req.fd, discard, left < sizeof(discard) ? left : sizeof(discard), 0);
+
+	if (got > 0) {
+		c->received += (size_t)got;
+		if (c->received == DRAIN_MAX)
+			close_client(c);
+	} else if (!got || (errno != EAGAIN && errno != EINTR)) {
+		close_client(c);
+	}
 }
 
 static void read_head(struct client *c)
@@ -701,6 +819,24 @@ static void read_head(struct client *c)
 	size_t buffered = (size_t)(c->head + c->received - tail);
 	if (buffered > c->req.length) {
 		send_error(c, 400, "Unexpected request bytes");
+		return;
+	}
+	if (!strcmp(c->req.path, "/api/upload")) {
+		uint64_t now = now_ms();
+		c->upload = drop_begin(&c->req, &c->res, &c->session->batch);
+		if (!c->upload) {
+			start_reply(c);
+			return;
+		}
+		c->received = 0;
+		c->phase = UPLOAD;
+		c->upload_limit = now + DROP_TOTAL_MS;
+		if (c->upload_limit > c->session->expires)
+			c->upload_limit = c->session->expires;
+		c->deadline = now + DROP_IDLE_MS;
+		if (c->deadline > c->upload_limit)
+			c->deadline = c->upload_limit;
+		feed_upload(c, tail, buffered);
 		return;
 	}
 	if (!c->req.length) {
@@ -823,7 +959,11 @@ static void server_loop(int listener)
 			struct client *c = &clients[i];
 			if (c->req.fd >= 0 && c->phase == WAIT && (c->deadline <= now || c->since != revision))
 				event_reply(c);
-			else if (c->req.fd >= 0 && c->deadline <= now)
+			else if (c->req.fd >= 0 && c->phase == UPLOAD && c->deadline <= now) {
+				release_upload(c);
+				int status = now >= c->session->expires ? 401 : 504;
+				send_error(c, status, status == 401 ? "Pair to continue" : "Upload timed out");
+			} else if (c->req.fd >= 0 && c->deadline <= now)
 				close_client(c);
 			if (c->req.fd < 0)
 				fds[0].events = POLLIN;
@@ -873,6 +1013,10 @@ static void server_loop(int listener)
 				read_head(c);
 			else if (c->phase == BODY && (events & POLLIN))
 				read_body(c);
+			else if (c->phase == UPLOAD && (events & POLLIN))
+				read_upload(c);
+			else if (c->phase == DRAIN && (events & POLLIN))
+				drain_request(c);
 			else
 				close_client(c);
 		}
