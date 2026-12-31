@@ -31,6 +31,8 @@ use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEve
 
 slint::include_modules!();
 
+mod fixer;
+
 const LOG_LINES: usize = 2000;
 const SCAN_EVERY: Duration = Duration::from_millis(700);
 
@@ -179,6 +181,7 @@ struct Flasher {
     companion_done: bool,
     pending_companion: Option<PendingCompanionMeta>,
     doctor_root: Option<PathBuf>,
+    fixer: fixer::Fixer,
     doctor_running: bool,
     doctor_report: Option<DoctorReport>,
     doctor_resize_plan: Option<CoverResizePlan>,
@@ -269,6 +272,7 @@ impl Flasher {
             companion_done: false,
             pending_companion: None,
             doctor_root: None,
+            fixer: fixer::Fixer::default(),
             doctor_running: false,
             doctor_report: None,
             doctor_resize_plan: None,
@@ -302,7 +306,7 @@ impl Flasher {
     }
 
     fn tick(&mut self) -> bool {
-        let mut changed = false;
+        let mut changed = self.fixer.tick();
         {
             let shared = self.shared.clone();
             let mut sh = shared.lock().unwrap();
@@ -830,11 +834,14 @@ impl Flasher {
     }
 
     fn back(&mut self) {
-        if self.companion_running || self.doctor_running || (self.screen == Screen::Sync && self.busy) {
+        if self.companion_running || self.doctor_running || self.fixer.busy()
+            || (self.screen == Screen::Sync && self.busy)
+        {
             return;
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
+            Screen::TagCoverFixer if self.fixer.from_doctor => self.go(Screen::LibraryDoctor),
             Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::LibraryDoctor => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
@@ -859,7 +866,7 @@ impl Flasher {
 
     fn drop_sync_sources(&mut self, paths: Vec<PathBuf>) {
         if self.busy || self.companion_running || self.doctor_running || self.fetching.is_some()
-            || self.screen == Screen::Run
+            || matches!(self.screen, Screen::Run | Screen::TagCoverFixer)
         {
             return;
         }
@@ -1638,6 +1645,9 @@ impl Flasher {
 
     fn sync(&mut self, ui: &AppWindow) {
         ui.set_screen(self.screen);
+        if self.screen == Screen::TagCoverFixer {
+            self.fixer.sync(ui);
+        }
         ui.set_action(self.action);
         ui.set_udev_banner(matches!(self.udev, udev::State::Missing | udev::State::MaskRomOnly));
         ui.set_udev_msg(
@@ -2442,6 +2452,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let log_model = Rc::new(VecModel::default());
     ui.set_log(log_model.clone().into());
     let app: App = Rc::new(RefCell::new(Flasher::new(log_model)));
+    fixer::bind(&ui, &app);
     ui.set_sky_presets(sky_presets_model());
     install_drop_handler(&ui, &app);
     if let Some(p) = &initial {
@@ -3353,5 +3364,31 @@ mod tests {
         );
         ui.set_doctor_resize_confirmed(false);
         save("library_doctor_screen", 680, 1280);
+
+        ui.set_screen(Screen::TagCoverFixer);
+        ui.set_fixer_root("E:/Music".into());
+        ui.set_fixer_track("Example Album/01 First Track.flac".into());
+        ui.set_fixer_access("Native FLAC · Tags and cover".into());
+        ui.set_fixer_writable(true);
+        ui.set_fixer_can_preview(true);
+        ui.set_fixer_can_apply(true);
+        ui.set_fixer_fields(Rc::new(VecModel::from(vec![
+            FixerField {
+                label: "Title".into(),
+                value: "First Track".into(),
+                saved: "".into(),
+                suggestion: "".into(),
+            },
+            FixerField {
+                label: "Artist".into(),
+                value: "BeyoncÃ©".into(),
+                saved: "".into(),
+                suggestion: "High confidence: \"BeyoncÃ©\" → \"Beyoncé\"".into(),
+            },
+        ])).into());
+        ui.set_fixer_report(Rc::new(VecModel::from(vec![
+            SharedString::from("PREVIEW · Example Album/01 First Track.flac\nArtist: [\"BeyoncÃ©\"] → [\"Beyoncé\"]"),
+        ])).into());
+        save("tag_cover_fixer_screen", 680, 1100);
     }
 }

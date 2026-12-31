@@ -2,7 +2,8 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, library-doctor }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, library-doctor, tag-cover-fixer }
+export struct FixerField { label: string, value: string, saved: string, suggestion: string }
 export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
 export enum DoctorCategory { all, covers, tags, duplicates, lyrics }
 export struct DoctorResultItem { category: string, tone: Tone, path: string, detail: string }
@@ -972,7 +973,7 @@ component AppHeader inherits Rectangle {
                     }
                 }
 
-                if root.screen != Screen.home && !root.is-companion && !root.is-doctor: HorizontalLayout {
+                if root.screen != Screen.home && !root.is-companion && !root.is-doctor && root.screen != Screen.tag-cover-fixer: HorizontalLayout {
                     spacing: 8px;
                     StepNode {
                         number: 1;
@@ -1357,10 +1358,35 @@ export component AppWindow inherits Window {
     in property <bool> doctor-resize-confirmed;
     in property <string> doctor-action-note;
     in property <Tone> doctor-action-tone;
+    in property <bool> fixer-busy;
+    in property <bool> fixer-writable;
+    in property <bool> fixer-png;
+    in property <bool> fixer-backup: true;
+    in property <bool> fixer-can-preview;
+    in property <bool> fixer-can-apply;
+    in property <string> fixer-root;
+    in property <string> fixer-track;
+    in property <string> fixer-access;
+    in property <string> fixer-cover;
+    in property <string> fixer-status;
+    in property <[FixerField]> fixer-fields;
+    in property <[string]> fixer-report;
 
     callback choose(Action);
     callback open-sync();
     callback open-library-doctor();
+    callback open-fixer();
+    callback fixer-pick-folder();
+    callback fixer-pick-track();
+    callback fixer-pick-cover();
+    callback fixer-optimize();
+    callback fixer-clear-cover();
+    callback fixer-format(bool);
+    callback fixer-set-backup(bool);
+    callback fixer-edit(int, string);
+    callback fixer-suggest(int);
+    callback fixer-preview();
+    callback fixer-apply();
     callback open-settings-backup();
     callback open-hotreload();
     callback open-sky-presets();
@@ -1434,7 +1460,7 @@ export component AppWindow inherits Window {
             doctor-has-report: root.doctor-has-report;
         }
 
-        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.is-companion || root.is-doctor: sv := ScrollView {
+        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.is-companion || root.is-doctor || root.screen == Screen.tag-cover-fixer: sv := ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 width: sv.visible-width;
@@ -1573,6 +1599,13 @@ export component AppWindow inherits Window {
                             clicked => {
                                 root.open-library-doctor();
                             }
+                        }
+
+                        ActionCard {
+                            heading: "Tag & Cover Fixer";
+                            tag: "Local";
+                            text: "Preview track tag edits and repair folder cover art.";
+                            clicked => { root.open-fixer(); }
                         }
 
                         ActionCard {
@@ -2613,6 +2646,160 @@ export component AppWindow inherits Window {
                         }
                     }
 
+
+                    if root.screen == Screen.tag-cover-fixer: PageTitle {
+                        title: "Tag & Cover Fixer";
+                        subtitle: "Preview tag edits and album covers on this PC or a mounted SD card.";
+                    }
+
+                    if root.screen == Screen.tag-cover-fixer: VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: LayoutAlignment.start;
+                            Btn {
+                                text: "Choose folder";
+                                enabled: !root.fixer-busy;
+                                clicked => { root.fixer-pick-folder(); }
+                            }
+                            Btn {
+                                text: "Choose track";
+                                enabled: !root.fixer-busy;
+                                clicked => { root.fixer-pick-track(); }
+                            }
+                        }
+                        if root.fixer-root != "": Label { text: root.fixer-root; tone: Tone.muted; }
+                        if root.fixer-track != "": Label { text: root.fixer-track; }
+                        if root.fixer-access != "": Label { text: root.fixer-access; tone: Tone.muted; }
+                    }
+
+                    if root.screen == Screen.tag-cover-fixer && root.fixer-fields.length > 0: Rectangle {
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            spacing: 8px;
+                            padding: 14px;
+                            SectionHeading { text: "TRACK TAGS"; }
+                            if root.fixer-writable: Label {
+                                text: "Editing a field replaces its stored values. Clear it to remove the field.";
+                                tone: Tone.muted;
+                            }
+                            for field[index] in root.fixer-fields: VerticalLayout {
+                                spacing: 4px;
+                                Label { text: field.label; }
+                                if root.fixer-writable: LineEdit {
+                                    text: field.value;
+                                    enabled: !root.fixer-busy;
+                                    edited(value) => { root.fixer-edit(index, value); }
+                                }
+                                if !root.fixer-writable && field.value != "": Label { text: field.value; }
+                                if field.saved != "": Label { text: field.saved; tone: Tone.muted; }
+                                if field.suggestion != "": Label {
+                                    text: field.suggestion;
+                                    tone: Tone.muted;
+                                }
+                                if field.suggestion != "" && root.fixer-writable: HorizontalLayout {
+                                    alignment: LayoutAlignment.start;
+                                    Btn {
+                                        text: "Use suggestion";
+                                        enabled: !root.fixer-busy;
+                                        clicked => { root.fixer-suggest(index); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.tag-cover-fixer && root.fixer-root != "": Rectangle {
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            spacing: 8px;
+                            padding: 14px;
+                            SectionHeading { text: "FOLDER COVER"; }
+                            Label {
+                                text: root.fixer-track == ""
+                                    ? "Save in the selected folder. Up to 600 × 600 px."
+                                    : "Save beside the selected track. Up to 600 × 600 px.";
+                                tone: Tone.muted;
+                            }
+                            CheckBox {
+                                text: "Save as cover.png";
+                                checked: root.fixer-png;
+                                enabled: !root.fixer-busy;
+                                toggled => { root.fixer-format(self.checked); }
+                            }
+                            if !root.fixer-png: Label { text: "Output: cover.jpg"; tone: Tone.muted; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose image";
+                                    enabled: !root.fixer-busy;
+                                    clicked => { root.fixer-pick-cover(); }
+                                }
+                                Btn {
+                                    text: "Optimize existing";
+                                    enabled: !root.fixer-busy;
+                                    clicked => { root.fixer-optimize(); }
+                                }
+                                if root.fixer-cover != "": Btn {
+                                    text: "Clear";
+                                    enabled: !root.fixer-busy;
+                                    clicked => { root.fixer-clear-cover(); }
+                                }
+                            }
+                            if root.fixer-cover != "": Label { text: root.fixer-cover; }
+                        }
+                    }
+
+                    if root.screen == Screen.tag-cover-fixer: VerticalLayout {
+                        spacing: 8px;
+                        if root.fixer-root != "": CheckBox {
+                            text: "Keep a .orig backup of each replaced file";
+                            checked: root.fixer-backup;
+                            enabled: !root.fixer-busy;
+                            toggled => { root.fixer-set-backup(self.checked); }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: LayoutAlignment.start;
+                            Btn {
+                                text: "Back";
+                                enabled: !root.fixer-busy;
+                                clicked => { root.back(); }
+                            }
+                            Btn {
+                                text: "Preview changes";
+                                primary: !root.fixer-can-apply;
+                                enabled: root.fixer-can-preview && !root.fixer-busy;
+                                clicked => { root.fixer-preview(); }
+                            }
+                            Btn {
+                                text: "Apply changes";
+                                primary: root.fixer-can-apply;
+                                enabled: root.fixer-can-apply && !root.fixer-busy;
+                                clicked => { root.fixer-apply(); }
+                            }
+                        }
+                        if root.fixer-status != "": Label { text: root.fixer-status; }
+                        for entry in root.fixer-report: Rectangle {
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.inset;
+                            VerticalLayout {
+                                padding: 12px;
+                                Label { text: entry; }
+                            }
+                        }
+                    }
+
+
                     // === LIBRARY DOCTOR SCREEN ===
                     if root.screen == Screen.library-doctor: PageTitle {
                         title: "Library Doctor";
@@ -2800,6 +2987,13 @@ export component AppWindow inherits Window {
                             if root.doctor-items.length == 0: Label {
                                 text: "No findings in this category.";
                                 tone: Tone.ok;
+                            }
+                            if root.doctor-items.length > 0: HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Open Tag & Cover Fixer";
+                                    clicked => { root.open-fixer(); }
+                                }
                             }
 
                             for item in root.doctor-items: Rectangle {

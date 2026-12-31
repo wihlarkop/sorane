@@ -80,6 +80,7 @@ Select **Back up settings before updating** on the Wi-Fi connection screen to sa
 
 - **Sync Music & Lyrics.** Drop music files or a folder into the window while the flasher is idle. The Sync screen previews the selected tracks and lyrics before you start the transfer. Choose **Sync to Disc** to copy to the SD card and request an MPD library rescan. If the window system does not deliver native file drops, use **Choose folder** or **Choose files** on the Sync screen.
 - **Library Doctor.** Read-only audit for a local music folder or mounted SD card: checks for oversized cover art (> 800×800 or > 1 MiB), missing/mojibake tags and FAT32/MPD path issues, exact/candidate duplicate audio files (report-only), and missing `.lrc` sidecars. Exports JSON/CSV reports and offers an opt-in, `.orig`-backed resize helper for standalone cover files with dry-run preview.
+- **Tag & Cover Fixer.** Preview local FLAC and MP3 tag edits and mojibake repairs, or resize and replace folder cover art on a PC or mounted SD card. Apply verifies the audio bytes and keeps `.orig` backups by default. [Format support and rollback](../sorane/docs/TAG-COVER-FIXER.md)
 - **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
 
 ## USB access

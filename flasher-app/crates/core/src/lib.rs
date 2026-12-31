@@ -16,6 +16,7 @@ pub mod serial;
 pub mod squashfs;
 pub mod ssh;
 pub mod stock;
+pub mod tag_fixer;
 pub mod update;
 
 use std::sync::Arc;
