@@ -700,7 +700,7 @@ impl Flasher {
         while self.log.len() > LOG_LINES {
             self.log.pop_front();
         }
-        let scanning = matches!(self.screen, Screen::Home | Screen::Connect);
+        let scanning = matches!(self.screen, Screen::Home | Screen::Connect | Screen::Device);
         self.scan_wanted.store(scanning, Ordering::Relaxed);
         if let Some(s) = self.scans.try_iter().last().filter(|_| scanning) {
             #[cfg(windows)]
@@ -730,7 +730,7 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks) {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::Device) {
             self.wifi_password.clear();
         }
     }
@@ -821,6 +821,15 @@ impl Flasher {
             self.wifi_host = saved.clone();
         }
         self.go(Screen::Hotreload);
+    }
+
+    fn open_device(&mut self) {
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        self.go(Screen::Device);
     }
 
     fn open_library_doctor(&mut self) {
@@ -957,7 +966,7 @@ impl Flasher {
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
             Screen::TagCoverFixer if self.fixer.from_doctor => self.go(Screen::LibraryDoctor),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::LibraryDoctor => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::LibraryDoctor | Screen::Device => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -2991,6 +3000,17 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             fl.sync(&ui);
         }
     });
+    ui.on_open_home(handler(&ui, &app, |fl| {
+        if !fl.companion_running
+            && !fl.doctor_running
+            && !fl.fixer.busy()
+            && fl.fetching.is_none()
+            && !(fl.screen == Screen::ThemeStudio && fl.theme_studio_locked())
+        {
+            fl.go(Screen::Home);
+        }
+    }));
+    ui.on_open_device(handler(&ui, &app, Flasher::open_device));
     ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
     ui.on_open_library_doctor(handler(&ui, &app, Flasher::open_library_doctor));
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
@@ -3573,8 +3593,8 @@ mod tests {
         .unwrap();
 
         let ui = AppWindow::new().unwrap();
-        ui.set_version("0.1.0 (a16bab5)".into());
-        ui.set_repo("wihlarkop/sorane".into());
+        ui.set_version(crate::VERSION.into());
+        ui.set_repo(release::REPO.into());
         ui.set_has_pkexec(false);
         ui.set_udev_banner(false);
 
@@ -4006,6 +4026,19 @@ mod tests {
         ui.set_studio_starters(theme_studio::starter_model());
         theme_studio::ThemeEditor::new().sync(&ui, "");
         save("theme_studio", 960, 1460);
+
+        // 16. Revamped desktop & compact laptop shell captures
+        ui.set_screen(Screen::Home);
+        ui.set_log_expanded(false);
+        save("home_desktop", 980, 680);
+        save("home_compact_laptop", 880, 600);
+
+        // 17. Device & Logs screen
+        ui.set_screen(Screen::Device);
+        ui.set_wifi_host("snowsky-disk-a4c2.local".into());
+        ui.set_wifi_scan_status("Found 1 Disc player — click to fill:".into());
+        ui.set_log_expanded(false);
+        save("device_screen", 980, 680);
     }
 
     #[test]
