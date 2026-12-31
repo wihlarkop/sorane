@@ -685,7 +685,7 @@ struct chrono_np {
 	lv_obj_t *disc, *img, *monogram_ring, *monogram_lbl;
 	lv_obj_t *title, *artist;
 	lv_obj_t *elapsed_lbl, *rem_lbl;
-	lv_obj_t *play_btn, *play_lbl, *fav_btn, *fav_lbl, *order_btn, *order_lbl;
+	lv_obj_t *play_btn, *play_lbl, *fav_btn, *fav_on, *fav_off, *order_btn, *order_lbl;
 	lv_timer_t *anim;
 	int mode, angle, song_id;
 	int last_elapsed_s, last_total_s, last_state;
@@ -754,6 +754,43 @@ static void np_update_anim(struct chrono_np *n)
 	}
 }
 
+static lv_obj_t *chrono_heart_icon(lv_obj_t *parent, bool filled)
+{
+	static const char *const solid[] = { ".##.##.", "#######", "#######", ".#####.", "..###..", "...#..." };
+	static const lv_point_precise_t outline[] = { { 10, 18 }, { 2, 10 }, { 1, 7 }, { 1, 4 }, { 3, 2 }, { 6, 1 },
+		{ 8, 2 }, { 10, 4 }, { 12, 2 }, { 14, 1 }, { 17, 2 }, { 19, 4 }, { 19, 7 }, { 18, 10 }, { 10, 18 } };
+	lv_obj_t *icon = lv_obj_create(parent);
+
+	lv_obj_remove_style_all(icon);
+	lv_obj_set_size(icon, 24, 24);
+	lv_obj_center(icon);
+	lv_obj_set_clickable(icon, false);
+	if (filled) {
+		for (int y = 0; y < 6; y++) {
+			for (int x = 0; x < 7; x++) {
+				if (solid[y][x] != '#')
+					continue;
+				lv_obj_t *px = lv_obj_create(icon);
+				lv_obj_remove_style_all(px);
+				lv_obj_set_size(px, 3, 3);
+				lv_obj_align(px, LV_ALIGN_CENTER, (x - 3) * 3, (y - 3) * 3 + 1);
+				lv_obj_set_style_bg_color(px, ui_color_accent(), 0);
+				lv_obj_set_style_bg_opa(px, LV_OPA_COVER, 0);
+				lv_obj_set_clickable(px, false);
+			}
+		}
+	} else {
+		lv_obj_t *line = lv_line_create(icon);
+		lv_line_set_points(line, outline, sizeof(outline) / sizeof(outline[0]));
+		lv_obj_set_style_line_color(line, ui_color_muted(), 0);
+		lv_obj_set_style_line_width(line, 2, 0);
+		lv_obj_set_style_line_rounded(line, true, 0);
+		lv_obj_center(line);
+		lv_obj_set_clickable(line, false);
+	}
+	return icon;
+}
+
 void chrono_np_favorite_changed(lv_obj_t *scr)
 {
 	struct chrono_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
@@ -763,8 +800,16 @@ void chrono_np_favorite_changed(lv_obj_t *scr)
 	if (!n)
 		return;
 	lv_obj_set_hidden(n->fav_btn, !uri[0]);
-	set_text_if_changed(n->fav_lbl, on ? "♥" : "♡");
-	lv_obj_set_style_text_color(n->fav_lbl, on ? ui_color_accent() : ui_color_muted(), 0);
+	lv_obj_set_hidden(n->fav_on, !on);
+	lv_obj_set_hidden(n->fav_off, on);
+	if (on) {
+		lv_color_t c = ui_color_accent();
+		uint32_t cnt = lv_obj_get_child_count(n->fav_on);
+		for (uint32_t i = 0; i < cnt; i++)
+			lv_obj_set_style_bg_color(lv_obj_get_child(n->fav_on, (int32_t)i), c, 0);
+	} else {
+		lv_obj_set_style_line_color(lv_obj_get_child(n->fav_off, 0), ui_color_muted(), 0);
+	}
 	lv_obj_set_style_border_color(n->fav_btn, on ? ui_color_accent() : ui_color_border(), 0);
 }
 
@@ -812,9 +857,9 @@ static void np_update_meta(struct chrono_np *n)
 				 app.mpd.rate / 1000, app.mpd.rate % 1000 / 100);
 	}
 	if (ext[0] && rate[0])
-		snprintf(buf, sizeof(buf), "%s %d%%  ·  %s %s", ui_out_symbol(), app.sys.volume, ext, rate);
+		snprintf(buf, sizeof(buf), "%s %d%%  |  %s %s", ui_out_symbol(), app.sys.volume, ext, rate);
 	else if (ext[0])
-		snprintf(buf, sizeof(buf), "%s %d%%  ·  %s", ui_out_symbol(), app.sys.volume, ext);
+		snprintf(buf, sizeof(buf), "%s %d%%  |  %s", ui_out_symbol(), app.sys.volume, ext);
 	else
 		snprintf(buf, sizeof(buf), "%s %d%%", ui_out_symbol(), app.sys.volume);
 
@@ -1215,8 +1260,10 @@ lv_obj_t *chrono_np_create(void)
 	n->order_btn = np_side_btn(n->scr, 42, 162, "SEQ", &lv_font_montserrat_14, np_on_order, n);
 	n->order_lbl = lv_obj_get_child(n->order_btn, 0);
 	np_side_btn(n->scr, 274, 112, LV_SYMBOL_BARS, &lv_font_montserrat_16, chrono_np_menu, n);
-	n->fav_btn = np_side_btn(n->scr, 274, 162, "♡", &lv_font_montserrat_20, np_on_fav, n);
-	n->fav_lbl = lv_obj_get_child(n->fav_btn, 0);
+	n->fav_btn = np_side_btn(n->scr, 274, 162, "", &lv_font_montserrat_20, np_on_fav, n);
+	n->fav_on = chrono_heart_icon(n->fav_btn, true);
+	n->fav_off = chrono_heart_icon(n->fav_btn, false);
+	lv_obj_set_hidden(n->fav_on, true);
 
 	/* Track title & artist / album (dynamic spacing handles all ui.font sizes). */
 	int title_h = lv_font_get_line_height(app.font.l);
