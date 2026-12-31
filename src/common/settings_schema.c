@@ -160,6 +160,7 @@ const struct set_def set_defs[] = {
 	S("net.mpd_password", "", "wifi", "MPD password"),
 	B("net.ssh", "1", "wifi", "SSH / SFTP"),
 	S("net.ssh_password", "", "wifi", "SSH password"),
+	B("net.web_remote", "0", "wifi", "Web remote"),
 	S("net.airplay_name", "", "wifi", "AirPlay name"),
 	S("net.rtp_name", "", "wifi", "RTP receiver name"),
 	E("net.rtp_rates", "base", "base=44.1 + 48 kHz|hires=Up to 96 kHz|all=Up to 192 kHz", "wifi", "RTP sample rates"),

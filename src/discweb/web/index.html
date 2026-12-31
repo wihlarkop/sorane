@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#B4DFF4">
+  <title>Sorane Remote</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="sky-orb" aria-hidden="true"></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">Sorane</span>
+      </div>
+      <nav id="desktop-nav" class="nav desktop-nav" aria-label="Views" hidden>
+        <button type="button" class="nav-btn active" data-view="playing">Playing</button>
+        <button type="button" class="nav-btn" data-view="queue">Queue</button>
+        <button type="button" class="nav-btn" data-view="library">Library</button>
+        <button type="button" class="nav-btn" data-view="eq">EQ</button>
+        <button type="button" class="nav-btn" data-view="lyrics">Lyrics</button>
+      </nav>
+      <span id="conn-pill" class="pill pill-muted">Connecting</span>
+    </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <main id="pair-view" class="pair-view" hidden>
+      <section class="glass card pair-card">
+        <h1 class="pair-title">Pair with Disc</h1>
+        <p class="muted">Enter the 6-digit PIN shown under Settings → Wi-Fi → Web remote pairing.</p>
+        <form id="pair-form" class="pair-form" novalidate>
+          <label class="sr-only" for="pin-input">6-digit PIN</label>
+          <input id="pin-input" class="input pin-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
+          <button id="pair-submit" class="btn btn-primary" type="submit">Pair</button>
+        </form>
+        <p id="pair-error" class="msg-error" role="alert" hidden></p>
+        <p class="note muted">Uses plain HTTP on your local Wi-Fi network.</p>
+      </section>
+    </main>
+
+    <main id="main-view" class="main-view" hidden>
+      <section id="view-playing" class="view active" aria-label="Now Playing">
+        <div class="playing-grid">
+          <div class="art-wrap glass">
+            <img id="cover-img" class="cover-img" alt="Album artwork" hidden>
+            <div id="cover-empty" class="cover-empty" aria-hidden="true">♪</div>
+          </div>
+
+          <div class="np-info glass card">
+            <div class="np-meta">
+              <h1 id="np-title" class="np-title">Nothing playing</h1>
+              <p id="np-artist" class="np-sub muted">—</p>
+              <p id="np-album" class="np-album muted"></p>
+            </div>
+
+            <div class="range-group">
+              <label class="sr-only" for="seek-range">Seek position</label>
+              <input id="seek-range" class="range" type="range" min="0" max="0" step="1" value="0" disabled>
+              <div class="time-row muted">
+                <span id="time-cur">0:00</span>
+                <span id="time-dur">0:00</span>
+              </div>
+            </div>
+
+            <div class="transport">
+              <button id="btn-shuffle" class="btn-icon" type="button" aria-label="Shuffle" aria-pressed="false" title="Shuffle">⇄</button>
+              <button id="btn-prev" class="btn-icon" type="button" aria-label="Previous track" title="Previous">⏮</button>
+              <button id="btn-play" class="btn-play" type="button" aria-label="Play or pause" title="Play / Pause">▶</button>
+              <button id="btn-next" class="btn-icon" type="button" aria-label="Next track" title="Next">⏭</button>
+              <button id="btn-repeat" class="btn-icon" type="button" aria-label="Repeat" aria-pressed="false" title="Repeat">↻</button>
+            </div>
+
+            <div class="volume-row">
+              <span class="vol-icon muted" aria-hidden="true">♪</span>
+              <label class="sr-only" for="vol-range">Volume</label>
+              <input id="vol-range" class="range" type="range" min="0" max="100" step="1" value="0" disabled>
+              <span id="vol-val" class="vol-val">—</span>
+            </div>
+            <p id="vol-cap" class="vol-cap muted" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-queue" class="view" aria-label="Queue" hidden>
+        <div class="glass card list-card">
+          <div class="section-head">
+            <h2>Queue</h2>
+            <button id="queue-refresh" class="btn btn-sm" type="button">Refresh</button>
+          </div>
+          <ul id="queue-list" class="track-list"></ul>
+          <p id="queue-empty" class="empty muted" hidden>Queue is empty.</p>
+          <button id="queue-more" class="btn btn-block" type="button" hidden>Load more</button>
+        </div>
+      </section>
+
+      <section id="view-library" class="view" aria-label="Library" hidden>
+        <div class="glass card list-card">
+          <div class="section-head">
+            <h2>Library</h2>
+            <button id="lib-up" class="btn btn-sm" type="button" hidden>Up</button>
+          </div>
+          <form id="lib-search-form" class="search-row" role="search">
+            <label class="sr-only" for="lib-search">Search library</label>
+            <input id="lib-search" class="input" type="search" maxlength="128" placeholder="Search songs, artists, albums">
+            <button class="btn btn-primary btn-sm" type="submit">Search</button>
+            <button id="lib-clear" class="btn btn-sm" type="button" hidden>Clear</button>
+          </form>
+          <p id="lib-crumb" class="crumb muted">/</p>
+          <ul id="lib-list" class="track-list"></ul>
+          <p id="lib-empty" class="empty muted" hidden>No items found.</p>
+          <button id="lib-more" class="btn btn-block" type="button" hidden>Load more</button>
+        </div>
+      </section>
+
+      <section id="view-eq" class="view" aria-label="Equalizer" hidden>
+        <div class="glass card list-card">
+          <div class="section-head">
+            <h2>Equalizer</h2>
+            <span id="eq-output" class="pill pill-muted">—</span>
+          </div>
+          <ul id="eq-list" class="preset-list"></ul>
+          <p id="eq-empty" class="empty muted" hidden>No custom EQ presets saved on this Disc.</p>
+        </div>
+      </section>
+
+      <section id="view-lyrics" class="view" aria-label="Upload Lyrics" hidden>
+        <div class="glass card">
+          <div class="section-head">
+            <h2>Upload .lrc Lyrics</h2>
+          </div>
+          <p id="lrc-song" class="muted">Play a song on the Disc to upload synced lyrics for it.</p>
+          <form id="lrc-form" class="lrc-form" novalidate>
+            <label class="field-label" for="lrc-file">Lyrics file (.lrc, max 64 KB, UTF-8 with timestamps)</label>
+            <input id="lrc-file" class="input file-input" type="file" accept=".lrc,text/plain">
+
+            <label class="field-label" for="lrc-target">Save location</label>
+            <select id="lrc-target" class="input">
+              <option value="track">Next to the current track</option>
+              <option value="lyrics">Existing Lyrics folder</option>
+            </select>
+
+            <button id="lrc-upload" class="btn btn-primary" type="submit">Upload .lrc</button>
+          </form>
+
+          <div id="lrc-confirm" class="confirm-box" role="alertdialog" aria-labelledby="lrc-confirm-text" hidden>
+            <p id="lrc-confirm-text"></p>
+            <div class="confirm-actions">
+              <button id="lrc-replace" class="btn btn-primary" type="button">Replace</button>
+              <button id="lrc-cancel" class="btn" type="button">Cancel</button>
+            </div>
+          </div>
+          <p id="lrc-status" class="msg-status" role="status" hidden></p>
+        </div>
+      </section>
+    </main>
+
+    <nav id="mobile-nav" class="nav mobile-nav glass" aria-label="Views" hidden>
+      <button type="button" class="nav-btn active" data-view="playing">Playing</button>
+      <button type="button" class="nav-btn" data-view="queue">Queue</button>
+      <button type="button" class="nav-btn" data-view="library">Library</button>
+      <button type="button" class="nav-btn" data-view="eq">EQ</button>
+      <button type="button" class="nav-btn" data-view="lyrics">Lyrics</button>
+    </nav>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

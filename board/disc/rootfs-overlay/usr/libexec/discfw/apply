@@ -14,6 +14,7 @@ audio.spdif) killall mpd bluealsa-aplay shairport-sync discrtp discuac 2>/dev/nu
 net.airplay_name) [ "$mode" != airplay ] || killall shairport-sync 2>/dev/null ;;
 net.rtp_name | net.rtp_rates | net.rtp_buffer_ms) [ "$mode" != rtp ] || killall discrtp 2>/dev/null ;;
 net.ssh | net.ssh_password) /etc/init.d/S50dropbear restart ;;
+net.web_remote) /etc/init.d/S55discweb restart ;;
 lib.cue_charset) $L/library recue ;;
 time.ntp) [ "$v" = 1 ] && [ -e /run/dhcp.wlan0.ssid ] && $L/ntp start || $L/ntp stop ;;
 bt.autoreconnect) /etc/init.d/S40bluetoothd restart ;;

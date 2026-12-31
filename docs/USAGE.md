@@ -321,6 +321,24 @@ You can also update over Wi-Fi from a PC with `discfw-flasher update IMAGE --hos
 - With Bluetooth absolute volume, or with the volume control of an external USB DAC, the MPD volume stays at 100 %. Refer to [Bluetooth headphones](#bluetooth-headphones) and [External USB DAC](#external-usb-dac).
 - On the player: `mpc -h /run/mpd.sock status`.
 
+## Web remote
+
+With Wi-Fi on in Player mode, you can control the player from a phone or laptop browser with no app to install.
+
+- **Off by default:** turn on Settings → Wi-Fi → **Web remote** (`net.web_remote`). While it is off (or while Wi-Fi is disconnected), `discweb` does not run and uses no CPU or RAM.
+- **Address, PIN and QR code:** once Wi-Fi connects, open Settings → Wi-Fi → **Web remote pairing**. The screen shows the player's real `.local` address (`http://snowsky-disk-XXXX.local:8080`), a random 6-digit PIN generated each time the service starts, and a QR code you can scan with a phone camera.
+- **What you can do:**
+  - **Playing:** cover art, track metadata, seek slider, play/pause, previous/next, shuffle, repeat, and volume (capped at `audio.vol_max`).
+  - **Queue:** paged view with jump-to-track and remove.
+  - **Library:** folder browse and search with paging, plus add-to-queue.
+  - **EQ:** choose `Off` or one of your saved presets for the active output.
+  - **Lyrics:** upload a UTF-8 `.lrc` file (timestamps required, max 64 KB) for the currently playing song, either next to the track or into an existing `Lyrics` folder. Writes are atomic and never overwrite an existing file without confirmation.
+- **Security and limits:**
+  - The browser pairs with the 6-digit PIN (rate-limited to 5 attempts per minute, constant-time comparison) and receives a random `HttpOnly; SameSite=Strict` session cookie (valid for 12 hours, max 4 paired sessions).
+  - Every request validates the `Host` header against the player's `.local` address (DNS rebinding protection). State-changing actions require `POST` with a matching `Origin` header.
+  - The server exposes a fixed set of playback actions only (no raw MPD proxy, and no access to Wi-Fi passwords, SSH or firmware updates). Live updates use long polling driven by MPD `idle` (no busy polling), with strict limits on connections, headers, bodies and timeouts.
+  - **Plain HTTP:** traffic runs over **plain HTTP** on your local Wi-Fi network without TLS encryption. Only enable Web remote on a trusted home network, and turn it off when you are done.
+
 ## Bluetooth headphones
 
 - On the player, go to Settings → Bluetooth → Devices. You can search, pair, connect, disconnect and forget.

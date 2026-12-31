@@ -1,0 +1,32 @@
+#!/bin/sh
+# discweb HTTP web remote (setting net.web_remote, off by default).
+# Runs only in player mode while Wi-Fi has a DHCP lease.
+L=/run/discweb.respawn
+I=/run/discweb.info
+
+start() {
+	[ "$(discfw cfg net.web_remote)" = 1 ] || return 0
+	[ -e /run/dhcp.wlan0.ssid ] || return 0
+	mode=$(cat /run/discfw.mode 2>/dev/null)
+	[ -z "$mode" ] || [ "$mode" = player ] || return 0
+	umask 077
+	/usr/libexec/discfw/respawn $L /usr/sbin/discweb > /dev/null 2>&1 &
+}
+
+stop() {
+	/usr/libexec/discfw/respawn -s $L discweb
+	rm -f $I
+}
+
+case "$1" in
+start) start ;;
+stop) stop ;;
+restart | reload)
+	stop
+	start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

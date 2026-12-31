@@ -245,6 +245,47 @@ static int btdev(const char *line, char *e, size_t elen)
 	return 0;
 }
 
+static const char *active_output(void)
+{
+	if (sys.output == OUT_BT)
+		return "bt";
+	if (sys.output == OUT_USB)
+		return "usb";
+	return set_get_bool("audio.spdif") ? "spdif" : "dac";
+}
+
+static int select_active(const char *line, char *e, size_t elen)
+{
+	char id[EQ_ID_MAX] = "";
+	const char *out_name = active_output();
+
+	if (!kv_get(line, "id", id, sizeof(id))) {
+		snprintf(e, elen, "missing id");
+		return -1;
+	}
+	if (id[0] && (strncmp(id, "my:", 3) || !eq_name_valid(id + 3) || !exists(id + 3))) {
+		snprintf(e, elen, "invalid preset");
+		return -1;
+	}
+	if (!strcmp(out_name, "bt") && bt_device_active()) {
+		char key[256];
+		bt_key(key, sizeof(key));
+		state_set_str(key, id);
+		eq_apply();
+		announce();
+		return 0;
+	}
+	const char *key = !strcmp(out_name, "dac") ? (sys.jack == 44 ? "eq.jack44" : "eq.jack35")
+			: !strcmp(out_name, "spdif") ? "eq.spdif"
+			: !strcmp(out_name, "usb") ? "eq.usb" : "eq.bt";
+	if (cfg_set(key, id)) {
+		snprintf(e, elen, "cannot select preset");
+		return -1;
+	}
+	announce();
+	return 0;
+}
+
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, size_t elen)
 {
 	if (!strcmp(verb, "status")) {
@@ -256,6 +297,17 @@ int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, s
 		kv_end(out);
 		return 0;
 	}
+	if (!strcmp(verb, "active")) {
+		const char *out_name = active_output();
+		const char *id = resolve(out_name);
+		kv_raw(out, "=eq");
+		kv_str(out, "output", out_name);
+		kv_str(out, "id", id ? id : "");
+		kv_end(out);
+		return 0;
+	}
+	if (!strcmp(verb, "select"))
+		return select_active(line, e, elen);
 	if (!strcmp(verb, "put"))
 		return put(line, e, elen);
 	if (!strcmp(verb, "delete"))

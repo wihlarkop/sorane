@@ -1,0 +1,8 @@
+config BR2_PACKAGE_DISCWEB
+	bool "discweb"
+	depends on BR2_USE_MMU
+	select BR2_PACKAGE_LIBDISC
+	select BR2_PACKAGE_LIBMPDCLIENT
+	help
+	  Small mobile-first web remote for controlling Sorane from a phone
+	  or laptop browser over Wi-Fi (off by default, PIN-paired).
