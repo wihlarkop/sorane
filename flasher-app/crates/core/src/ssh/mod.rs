@@ -1,4 +1,5 @@
 pub mod client;
+pub mod hotreload;
 pub mod settings_backup;
 pub mod sync;
 pub mod update;

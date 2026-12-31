@@ -2,7 +2,7 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload }
 export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
@@ -829,7 +829,7 @@ component AppHeader inherits Rectangle {
     in property <bool> done-ok;
     in property <bool> companion-running;
     in property <bool> companion-done;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
         : root.screen == Screen.run ? 2
@@ -953,7 +953,7 @@ component AppHeader inherits Rectangle {
                     StepLine { active: root.companion-step > 0; }
                     StepNode {
                         number: 2;
-                        label: root.screen == Screen.sync ? "Sync" : "Transfer";
+                        label: root.screen == Screen.sync ? "Sync" : root.screen == Screen.hotreload ? "Deploy" : "Transfer";
                         current: root.companion-step == 1;
                         done: root.companion-step > 1;
                     }
@@ -1236,6 +1236,8 @@ export component AppWindow inherits Window {
     in property <string> settings-dir;
     in property <ImageInfo> settings-backup-info;
     in property <bool> settings-restore-confirmed;
+    in property <ImageInfo> hotreload-info;
+    in property <bool> hotreload-host-ready;
     in property <bool> companion-running;
     in property <bool> companion-done;
     in property <bool> companion-ready;
@@ -1243,6 +1245,7 @@ export component AppWindow inherits Window {
     callback choose(Action);
     callback open-sync();
     callback open-settings-backup();
+    callback open-hotreload();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
@@ -1266,6 +1269,9 @@ export component AppWindow inherits Window {
     callback pick-settings-dir();
     callback confirm-settings-restore(bool);
     callback start-settings-job();
+    callback pick-hotreload-binary();
+    callback start-hotreload();
+    callback start-hotreload-revert();
     callback start();
     callback confirm-unverified(bool);
     callback confirm-downgrade(string);
@@ -1297,7 +1303,7 @@ export component AppWindow inherits Window {
             companion-done: root.companion-done;
         }
 
-        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.sync || root.screen == Screen.settings-backup: sv := ScrollView {
+        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload: sv := ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 width: sv.visible-width;
@@ -1435,6 +1441,15 @@ export component AppWindow inherits Window {
                             text: "Archive or restore discfw settings, EQ presets, and playlists (keys & passwords excluded).";
                             clicked => {
                                 root.open-settings-backup();
+                            }
+                        }
+
+                        ActionCard {
+                            heading: "Hot-Reload UI (discui)";
+                            tag: "Wi-Fi · SSH";
+                            text: "Upload a compiled discui ELF binary to /tmp, bind-mount over /usr/bin/discui, and restart only the UI.";
+                            clicked => {
+                                root.open-hotreload();
                             }
                         }
                     }
@@ -2091,8 +2106,83 @@ export component AppWindow inherits Window {
                         device-selected(idx) => { root.select-discovered-wifi(idx); }
                     }
 
+                    // === HOT-RELOAD UI (DISCUI) SCREEN ===
+                    if root.screen == Screen.hotreload: PageTitle {
+                        title: "Hot-Reload UI (discui)";
+                        subtitle: "Upload a locally compiled discui ELF binary to /tmp/discui.new and bind-mount over /usr/bin/discui over Wi-Fi.";
+                    }
+
+                    if root.screen == Screen.hotreload: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: "Local discui ELF binary";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Choose discui binary…";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.pick-hotreload-binary();
+                                    }
+                                }
+                            }
+
+                            if root.hotreload-info.desc != "": ImageCard {
+                                info: root.hotreload-info;
+                            }
+
+                            if root.hotreload-info.desc == "": Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: "No discui binary selected yet. You can still revert an active hot-reload below.";
+                                        font-size: 12.5px;
+                                        wrap: word-wrap;
+                                        color: Theme.muted;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: "Validates the ELF header, stages at /tmp/discui.new, bind-mounts onto /usr/bin/discui, and restarts only discui (mpd, discsys, and mq_player stay untouched). Rebooting restores the flashed squashfs build.";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.hotreload: WifiTargetBox {
+                        wifi-host <=> root.wifi-host;
+                        wifi-password <=> root.wifi-password;
+                        wifi-scanning: root.wifi-scanning;
+                        wifi-scan-status: root.wifi-scan-status;
+                        discovered-devices: root.discovered-devices;
+                        enabled: !root.companion-running;
+                        host-changed(text) => { root.wifi-host-changed(text); }
+                        password-changed(text) => { root.wifi-password-changed(text); }
+                        scan-clicked => { root.scan-wifi(); }
+                        device-selected(idx) => { root.select-discovered-wifi(idx); }
+                    }
+
                     // === SHARED COMPANION STATUS, PROGRESS & LOG ===
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && root.note != "": AlertBox {
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && root.note != "": AlertBox {
                         tone: root.note-tone;
                         Label {
                             text: root.note;
@@ -2100,7 +2190,7 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && !root.companion-running && !root.companion-done: AlertBox {
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && !root.companion-running && !root.companion-done: AlertBox {
                         tone: root.status-tone;
                         HorizontalLayout {
                             spacing: 10px;
@@ -2125,7 +2215,7 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup) && (root.companion-running || root.companion-done || root.log.length > 0): Rectangle {
+                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && (root.companion-running || root.companion-done || root.log.length > 0): Rectangle {
                         vertical-stretch: 0;
                         border-radius: 10px;
                         border-width: 1px;
@@ -2240,6 +2330,39 @@ export component AppWindow inherits Window {
                             enabled: !root.companion-running && root.companion-ready;
                             clicked => {
                                 root.start-settings-job();
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.hotreload: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.companion-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => {
+                                root.cancel();
+                            }
+                        }
+                        if !root.companion-running: Btn {
+                            text: "Back";
+                            clicked => {
+                                root.back();
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: "Revert to flashed UI";
+                            enabled: !root.companion-running && !root.busy && root.hotreload-host-ready;
+                            clicked => {
+                                root.start-hotreload-revert();
+                            }
+                        }
+                        Btn {
+                            text: "Hot-reload UI";
+                            primary: true;
+                            enabled: !root.companion-running && !root.busy && root.companion-ready;
+                            clicked => {
+                                root.start-hotreload();
                             }
                         }
                     }

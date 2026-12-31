@@ -16,6 +16,7 @@ use discfw_flasher_core::profile::{self, Profile};
 use discfw_flasher_core::release::{self, Release};
 use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
+use discfw_flasher_core::ssh::hotreload::{self, DiscuiBinaryInfo};
 use discfw_flasher_core::ssh::settings_backup::{self, SettingsBackupManifest};
 use discfw_flasher_core::ssh::sync::{self, SyncPlan};
 use discfw_flasher_core::ssh::{self, update as wifi_update};
@@ -67,6 +68,7 @@ struct Shared {
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
     inspected_settings: Option<Result<SettingsBackupManifest, Error>>,
+    inspected_hotreload: Option<Result<DiscuiBinaryInfo, Error>>,
     fetched: Option<Result<(Release, Image), Error>>,
     udev: Option<Result<(), String>>,
     #[cfg(windows)]
@@ -79,6 +81,8 @@ enum CompanionKind {
     Sync { target_dir: String },
     SettingsBackup { dir: PathBuf },
     SettingsRestore,
+    HotReload { sha256: String },
+    HotReloadRevert,
 }
 
 #[derive(Clone)]
@@ -157,6 +161,7 @@ struct Flasher {
     settings_dir: Option<PathBuf>,
     settings_manifest: Option<SettingsBackupManifest>,
     settings_restore_confirmed: bool,
+    hotreload_binary: Option<DiscuiBinaryInfo>,
     companion_running: bool,
     companion_done: bool,
     pending_companion: Option<PendingCompanionMeta>,
@@ -235,6 +240,7 @@ impl Flasher {
             settings_dir: None,
             settings_manifest: None,
             settings_restore_confirmed: false,
+            hotreload_binary: None,
             companion_running: false,
             companion_done: false,
             pending_companion: None,
@@ -374,6 +380,28 @@ impl Flasher {
                                 meta.wifi_label.as_deref(),
                             );
                         }
+                        CompanionKind::HotReload { sha256 } => {
+                            self.profile.record_hotreload(
+                                "Hot-reload UI",
+                                &descriptor,
+                                &sha256,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::HotReloadRevert => {
+                            self.profile.record_hotreload(
+                                "Revert UI",
+                                &descriptor,
+                                "",
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
                     }
                     self.profile_dirty = true;
                     self.save_profile();
@@ -431,6 +459,20 @@ impl Flasher {
                     }
                     Err(e) => {
                         self.settings_manifest = None;
+                        self.note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
+            if let Some(res) = sh.inspected_hotreload.take() {
+                self.busy = false;
+                match res {
+                    Ok(bin) => {
+                        self.hotreload_binary = Some(bin);
+                        self.note = None;
+                    }
+                    Err(e) => {
+                        self.hotreload_binary = None;
                         self.note = Some((e.to_string(), Tone::Danger));
                     }
                 }
@@ -496,7 +538,7 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup) {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload) {
             self.wifi_password.clear();
         }
     }
@@ -540,6 +582,16 @@ impl Flasher {
         self.go(Screen::SettingsBackup);
     }
 
+    fn open_hotreload(&mut self) {
+        self.reset_companion_progress();
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        self.go(Screen::Hotreload);
+    }
+
     fn choose(&mut self, action: Action) {
         self.action = action;
         self.source = Source::Latest;
@@ -562,7 +614,7 @@ impl Flasher {
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
-            Screen::Sync | Screen::SettingsBackup => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -940,6 +992,9 @@ impl Flasher {
         if self.screen == Screen::SettingsBackup {
             return self.settings_backup_status();
         }
+        if self.screen == Screen::Hotreload {
+            return self.hotreload_status();
+        }
         if self.action == Action::Update {
             if self.update_transport == UpdateTransport::Wifi {
                 let h = self.wifi_host.trim();
@@ -1018,6 +1073,122 @@ impl Flasher {
             format!("Ready to restore settings from {} to {h}.", dir.display())
         };
         (verb, Tone::Ok, true)
+    }
+
+    fn hotreload_host_ready(&self) -> bool {
+        let h = self.wifi_host.trim();
+        !h.is_empty() && ssh::parse_host(h).is_ok()
+    }
+
+    fn hotreload_status(&self) -> (String, Tone, bool) {
+        let h = self.wifi_host.trim();
+        if h.is_empty() {
+            return ("Enter the player's IP address or .local name (or click Scan).".into(), Tone::Muted, false);
+        }
+        if let Err(e) = ssh::parse_host(h) {
+            return (e.to_string(), Tone::Danger, false);
+        }
+        if self.busy {
+            return ("Validating discui ELF binary…".into(), Tone::Muted, false);
+        }
+        let Some(bin) = &self.hotreload_binary else {
+            return (
+                format!("Choose a discui ELF binary to hot-reload, or click Revert to flashed UI on {h}."),
+                Tone::Muted,
+                false,
+            );
+        };
+        (
+            format!("Ready to hot-reload {} onto /usr/bin/discui on {h}.", bin.describe()),
+            Tone::Ok,
+            true,
+        )
+    }
+
+    fn inspect_hotreload_binary(&mut self, path: PathBuf) {
+        self.hotreload_binary = None;
+        self.busy = true;
+        self.note = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = hotreload::validate_discui_binary(&path);
+            shared.lock().unwrap().inspected_hotreload = Some(res);
+        });
+    }
+
+    fn start_hotreload(&mut self) {
+        if self.companion_running || self.busy {
+            return;
+        }
+        let (_, _, ready) = self.hotreload_status();
+        if !ready {
+            return;
+        }
+        let Some(bin) = self.hotreload_binary.clone() else { return };
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::HotReload {
+                sha256: bin.sha256.clone(),
+            },
+            descriptor: bin.describe(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = hotreload::hotreload_over_ssh(
+                &bin.path,
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let out = match res {
+                Ok(s) => Ok(CompanionOutput {
+                    summary: s.describe(),
+                    descriptor: Some(bin.describe()),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
+    }
+
+    fn start_hotreload_revert(&mut self) {
+        if self.companion_running || self.busy || !self.hotreload_host_ready() {
+            return;
+        }
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        let descriptor = "/usr/bin/discui (flashed)".to_string();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::HotReloadRevert,
+            descriptor: descriptor.clone(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = hotreload::revert_over_ssh(
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let out = match res {
+                Ok(s) => Ok(CompanionOutput {
+                    summary: s.describe(),
+                    descriptor: Some(descriptor),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
     }
 
     fn record_wifi_target_to_profile(&mut self) -> (String, Option<String>) {
@@ -1252,6 +1423,8 @@ impl Flasher {
             self.settings_dir.as_deref(),
         ));
         ui.set_settings_restore_confirmed(self.settings_restore_confirmed);
+        ui.set_hotreload_info(hotreload_info(self.hotreload_binary.as_ref()));
+        ui.set_hotreload_host_ready(self.hotreload_host_ready());
         #[cfg(windows)]
         ui.set_driver_missing(self.driver == discfw_flasher_core::platform::winusb::DriverState::NoDriver);
         ui.set_stage(self.stage.as_str().into());
@@ -1358,6 +1531,18 @@ fn settings_backup_info(m: Option<&SettingsBackupManifest>, dir: Option<&std::pa
             sha: format!("manifest v{} · {} files SHA-256 verified", m.version, m.files.len()).into(),
         },
         _ => ImageInfo::default(),
+    }
+}
+
+fn hotreload_info(bin: Option<&DiscuiBinaryInfo>) -> ImageInfo {
+    match bin {
+        Some(b) => ImageInfo {
+            desc: b.describe().into(),
+            release: "ELF binary · stages at /tmp/discui.new -> /usr/bin/discui".into(),
+            path: b.path.display().to_string().into(),
+            sha: format!("sha256 {}", b.sha256).into(),
+        },
+        None => ImageInfo::default(),
     }
 }
 
@@ -1690,6 +1875,26 @@ fn pick_settings_dir(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
     }
 }
 
+fn pick_hotreload_binary(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new().set_title("Choose compiled discui ELF binary");
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(file) = dialog.pick_file().await else { return };
+            let path = file.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.inspect_hotreload_binary(path);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
 fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     let _ = slint::set_xdg_app_id("discfw-flasher");
@@ -1718,6 +1923,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     });
     ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
+    ui.on_open_hotreload(handler(&ui, &app, Flasher::open_hotreload));
     ui.on_back(handler(&ui, &app, Flasher::back));
     ui.on_set_source({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -1821,6 +2027,9 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         }
     });
     ui.on_start_settings_job(handler(&ui, &app, Flasher::start_settings_job));
+    ui.on_pick_hotreload_binary(pick_hotreload_binary(&ui, &app));
+    ui.on_start_hotreload(handler(&ui, &app, Flasher::start_hotreload));
+    ui.on_start_hotreload_revert(handler(&ui, &app, Flasher::start_hotreload_revert));
     ui.on_start(handler(&ui, &app, Flasher::start));
     ui.on_confirm_unverified({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -2030,6 +2239,40 @@ mod tests {
         assert_eq!(tone, Tone::Ok);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn companion_hotreload_validation() {
+        let mut p = Profile::default();
+        p.set_wifi_host("snowsky-disk-a4c2.local", Some("Snowsky Disc A4C2"));
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, p, None);
+
+        fl.open_hotreload();
+        assert_eq!(fl.screen, Screen::Hotreload);
+        assert_eq!(fl.wifi_host, "snowsky-disk-a4c2.local");
+        assert!(fl.hotreload_host_ready());
+        let (_, tone, ready) = fl.hotreload_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Muted);
+
+        fl.wifi_host = "bad host".into();
+        assert!(!fl.hotreload_host_ready());
+        let (_, tone, ready) = fl.hotreload_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Danger);
+
+        fl.wifi_host = "snowsky-disk-a4c2.local".into();
+        fl.hotreload_binary = Some(DiscuiBinaryInfo {
+            path: PathBuf::from("output/target/usr/bin/discui"),
+            file_name: "discui".into(),
+            size: 3_145_728,
+            sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
+        });
+        let (msg, tone, ready) = fl.hotreload_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
+        assert!(msg.contains("discui"));
     }
 
     #[test]
@@ -2313,5 +2556,55 @@ mod tests {
         ]));
         ui.set_log(bak_log.into());
         save("settings_backup_screen", 680, 1250);
+
+        // 12. Hot-Reload UI (discui) screen
+        ui.set_screen(Screen::Hotreload);
+        ui.set_hotreload_info(ImageInfo {
+            desc: "discui · 3.1 MiB".into(),
+            release: "ELF binary · stages at /tmp/discui.new -> /usr/bin/discui".into(),
+            path: "C:/Users/Edo/Project/sorane/output/target/usr/bin/discui".into(),
+            sha: "sha256 4d6f8b2e1c90a43e1f78c5d9e2034a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f".into(),
+        });
+        ui.set_hotreload_host_ready(true);
+        ui.set_wifi_host("snowsky-disk-a4c2.local".into());
+        ui.set_wifi_password("".into());
+        ui.set_wifi_scanning(false);
+        ui.set_wifi_scan_status("Found 1 Disc player — click to fill:".into());
+        ui.set_discovered_devices(discovered_model(&[DiscoveredDevice {
+            name: "snowsky-disk-a4c2".into(),
+            host: "snowsky-disk-a4c2.local".into(),
+            ip: Some("192.168.1.42".into()),
+            port: 22,
+            version: Some("1.0.2".into()),
+            service: "_discfw._tcp".into(),
+        }]));
+        ui.set_status("Ready to hot-reload discui · 3.1 MiB onto /usr/bin/discui on snowsky-disk-a4c2.local.".into());
+        ui.set_status_tone(Tone::Ok);
+        ui.set_companion_running(false);
+        ui.set_companion_done(true);
+        ui.set_done_ok(true);
+        ui.set_companion_ready(true);
+        ui.set_stage("Completed".into());
+        ui.set_progress(1.0);
+        ui.set_progress_text("100%  ·  0:02 elapsed".into());
+        ui.set_result(
+            Rc::new(VecModel::from(vec![
+                SharedString::from("Hot-reloaded discui (3.1 MiB) onto /usr/bin/discui via /tmp/discui.new on snowsky-disk-a4c2.local (respawned PID 412)."),
+                SharedString::from("Only discui was restarted (mpd, discsys, and mq_player stayed running). Rebooting the Disc restores the flashed squashfs UI, or click Revert to flashed UI."),
+            ]))
+            .into(),
+        );
+        let hr_log = Rc::new(VecModel::from(vec![
+            SharedString::from("— Validating discui ELF binary"),
+            SharedString::from("validated discui (3.1 MiB, sha256 4d6f8b2e1c90)"),
+            SharedString::from("— Connecting to the Disc over Wi-Fi"),
+            SharedString::from("authenticated with SSH key"),
+            SharedString::from("— Uploading discui binary over Wi-Fi"),
+            SharedString::from("staged /tmp/discui.new (3250585 bytes, mode 0755)"),
+            SharedString::from("bind-mounted /tmp/discui.new -> /usr/bin/discui"),
+            SharedString::from("discui respawned by init (PID 412)"),
+        ]));
+        ui.set_log(hr_log.into());
+        save("hotreload_screen", 680, 1340);
     }
 }

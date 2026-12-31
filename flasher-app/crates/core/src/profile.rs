@@ -575,6 +575,31 @@ impl Profile {
             ok,
         });
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_hotreload(
+        &mut self,
+        action: &str,
+        descriptor: &str,
+        sha256: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+    ) {
+        if let Some(h) = host {
+            self.set_wifi_host(h, label);
+        }
+        self.push_history(HistoryEntry {
+            timestamp: utc_now_iso8601(),
+            action: action.to_string(),
+            transport: "Wi-Fi".into(),
+            image: descriptor.to_string(),
+            sha_prefix: sha_prefix(sha256),
+            result: short_result(result),
+            ok,
+        });
+    }
 }
 
 #[cfg(test)]
