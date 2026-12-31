@@ -30,6 +30,8 @@ bool mpdc_toggle(void);
 bool mpdc_next(void);
 bool mpdc_prev(void);
 bool mpdc_play_pos(int pos);
+bool mpdc_play_radio(const char *url);
+bool mpdc_stop_radio(void);
 bool mpdc_seek_ms(unsigned ms);
 bool mpdc_set_order(const char *order);
 const char *mpdc_order(void);

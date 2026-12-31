@@ -1,4 +1,5 @@
 #include "mpdc.h"
+#include "scr_radio.h"
 #include "ui.h"
 #include "lang.h"
 #include "weather.h"
@@ -122,7 +123,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_RADIO
 };
 
 struct srow {
@@ -744,8 +745,10 @@ static void build(struct spage *p)
 		add_action(p, A_BT, "Devices", NULL);
 	if (!strcmp(p->id, "time"))
 		add_action(p, A_SETTIME, "Set date and time…", NULL);
-	if (!strcmp(p->id, "playback"))
+	if (!strcmp(p->id, "playback")) {
 		add_action(p, A_SLEEP, app.sys.sleep_left ? "Sleep timer (running)" : "Sleep timer", NULL);
+		add_action(p, A_RADIO, "Pocket Radio", NULL);
+	}
 	if (!strcmp(p->id, "audio")) {
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
@@ -1555,6 +1558,9 @@ static void click(void *ctx, int idx)
 		break;
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);
+		break;
+	case A_RADIO:
+		nav_push(&scr_radio, NULL);
 		break;
 	case A_BT:
 		nav_push(&scr_bt, NULL);
