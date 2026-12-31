@@ -15,7 +15,7 @@ pytestmark = pytest.mark.ui
 
 ROOT = [("playback", "Playback"), ("audio", "Audio"), ("display", "Display"), ("lock", "Lock screen"),
         ("buttons", "Buttons"), ("power", "Power"), ("battery", "Battery"), ("library", "Library"), ("wifi", "Wi-Fi"),
-        ("bluetooth", "Bluetooth"), ("time", "Time"), ("system", "System"), ("about", "About")]
+        ("bluetooth", "Bluetooth"), ("time", "Time"), ("system", "System"), ("tools", "Tools"), ("about", "About")]
 OFF_WORDS = ("after", "when", "0 = off")
 SLEEP_LABELS = ["Off", "15 min", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"]
 
@@ -135,7 +135,7 @@ def test_every_schema_page_is_reachable():
 
 OPENSKY_ROOT = [("wifi", "Wi-Fi"), ("bluetooth", "Bluetooth"), ("audio", "Audio"), ("playback", "Playback"),
                 ("library", "Library"), ("display", "Display"), ("power", "Power & Battery"),
-                ("system", "System"), ("about", "About")]
+                ("system", "System"), ("tools", "Tools"), ("about", "About")]
 
 
 @pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
