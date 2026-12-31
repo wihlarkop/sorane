@@ -1,4 +1,4 @@
-// Lightweight left navigation rail and calm top header bar for Sorane / discfw-flasher.
+// Left navigation rail and top header bar for Sorane Studio.
 // Uses tiny inline SVG vector paths (zero image assets, zero animations).
 
 import { Theme, Screen, NavSection, Action, ProfileSummary } from "./theme.slint";
@@ -128,7 +128,7 @@ export component NavRail inherits Rectangle {
                         }
                     }
                     Text {
-                        text: "Sorane";
+                        text: "Sorane Studio";
                         font-size: 14.5px;
                         font-weight: 600;
                         vertical-alignment: center;
@@ -220,13 +220,6 @@ export component NavRail inherits Rectangle {
             if !root.compact: VerticalLayout {
                 padding-left: 8px;
                 padding-right: 4px;
-                spacing: 2px;
-                Text {
-                    text: "discfw flasher";
-                    font-size: 11px;
-                    font-weight: 600;
-                    color: Theme.dim;
-                }
                 Text {
                     text: root.version;
                     font-size: 11px;

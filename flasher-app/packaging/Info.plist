@@ -9,7 +9,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>io.github.wihlarkop.sorane-flasher</string>
 	<key>CFBundleName</key>
-	<string>discfw flasher</string>
+	<string>Sorane Studio</string>
+	<key>CFBundleDisplayName</key>
+	<string>Sorane Studio</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

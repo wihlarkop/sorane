@@ -28,7 +28,8 @@ cargo build --release --locked
 
 
 %install
-install -Dm755 target/release/%{name} %{buildroot}%{_bindir}/%{name}
+install -Dm755 target/release/sorane-studio %{buildroot}%{_bindir}/sorane-studio
+ln -s sorane-studio %{buildroot}%{_bindir}/%{name}
 install -Dm644 udev/70-discfw.rules %{buildroot}%{_udevrulesdir}/70-discfw.rules
 install -Dm644 packaging/%{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
 install -Dm644 packaging/icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/%{name}.png
@@ -37,6 +38,7 @@ install -Dm644 packaging/icon.svg %{buildroot}%{_datadir}/icons/hicolor/scalable
 
 %files
 %{_bindir}/%{name}
+%{_bindir}/sorane-studio
 %{_udevrulesdir}/70-discfw.rules
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/256x256/apps/%{name}.png

@@ -341,7 +341,7 @@ export component AppWindow inherits Window {
     callback copy-log();
     callback open-repo();
 
-    title: "Sorane Flasher \{version}";
+    title: "Sorane Studio \{version}";
     icon: @image-url("../../../packaging/icon.svg");
     preferred-width: 980px;
     preferred-height: 680px;
@@ -684,11 +684,18 @@ export component AppWindow inherits Window {
                             expanded <=> root.log-expanded;
                         }
 
-                        if root.screen == Screen.home: HorizontalLayout {
+                        if root.screen == Screen.home: VerticalLayout {
                             padding-top: 2px;
-                            alignment: LayoutAlignment.center;
+                            spacing: 2px;
                             Text {
-                                text: "Sorane Flasher \{root.version} · github.com/\{root.repo}";
+                                text: "Sorane Studio — built on discfw";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                color: Theme.dim;
+                            }
+                            Text {
+                                text: "\{root.version} · github.com/\{root.repo}";
                                 font-size: 12px;
                                 wrap: word-wrap;
                                 horizontal-alignment: center;
@@ -1856,7 +1863,7 @@ export component AppWindow inherits Window {
                                 device-selected(index) => { root.select-discovered-wifi(index); }
                             }
                             Label {
-                                text: "Uses the Flasher’s enrolled SSH key. A file with the same theme ID on the Disc is replaced.";
+                                text: "Uses Sorane Studio’s enrolled SSH key. A file with the same theme ID on the Disc is replaced.";
                                 tone: Tone.muted;
                             }
                             HorizontalLayout {

@@ -12,6 +12,11 @@ fn main() {
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         println!("cargo:rerun-if-changed=../../packaging/icon.ico");
-        winresource::WindowsResource::new().set_icon("../../packaging/icon.ico").compile().expect("Windows resources");
+        winresource::WindowsResource::new()
+            .set_icon("../../packaging/icon.ico")
+            .set("ProductName", "Sorane Studio")
+            .set("FileDescription", "Sorane Studio — built on discfw")
+            .compile()
+            .expect("Windows resources");
     }
 }

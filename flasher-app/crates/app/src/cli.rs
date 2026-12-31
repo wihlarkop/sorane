@@ -16,7 +16,12 @@ use discfw_flasher_core::ssh::update as wifi_update;
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 
 #[derive(Parser)]
-#[command(name = "discfw-flasher", version = crate::VERSION, about = "Install, update or remove discfw on the FiiO Snowsky Disc. Without arguments: the graphical flasher.")]
+#[command(
+    name = "sorane-studio",
+    display_name = "Sorane Studio",
+    version = crate::VERSION,
+    about = "Sorane Studio — built on discfw. Manage firmware and companion tools for the FiiO SNOWSKY DISC. Run without arguments to open the graphical app."
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub cmd: Option<Cmd>,
@@ -63,7 +68,7 @@ pub enum Cmd {
         /// directory where mtd2.bin and manifest.json will be written
         dir: PathBuf,
     },
-    /// Full write of mtd2 from a backup created by 'discfw-flasher backup'
+    /// Full write of mtd2 from a backup created by 'sorane-studio backup'
     RestoreBackup {
         /// directory containing mtd2.bin and manifest.json
         dir: PathBuf,

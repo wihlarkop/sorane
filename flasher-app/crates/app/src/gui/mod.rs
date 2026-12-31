@@ -3363,7 +3363,10 @@ fn install_drop_handler(ui: &AppWindow, app: &App) {
 
 pub fn run(initial: Option<PathBuf>) {
     if let Err(e) = window(initial) {
-        eprintln!("discfw-flasher: cannot open a window ({e}); use the command line (discfw-flasher --help)");
+        eprintln!(
+            "Sorane Studio: cannot open a window ({e}); use the command line ({} --help)",
+            env!("CARGO_BIN_NAME")
+        );
         std::process::exit(1);
     }
 }
