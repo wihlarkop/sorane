@@ -192,3 +192,52 @@ def test_weather_http_fetch_gating_and_parsing(make_stack):
         assert "22°" in s2.ui.texts()
     finally:
         srv.close()
+
+
+def test_weather_auto_city_from_timezone_and_picker(make_stack):
+    payload = {"current_condition": [{"temp_C": "28", "weatherCode": "113"}]}
+    srv = WeatherServer(payload)
+    try:
+        # Auto-derive city from time.zone when weather.city is empty
+        s1 = make_stack(
+            settings={
+                "ui.theme": "opensky-light",
+                "weather.enabled": "1",
+                "weather.city": "",
+                "time.zone": "Asia/Jakarta",
+            },
+            files={"run/dhcp.wlan0.ssid": "TestNet\n"},
+            env={"DISCUI_WEATHER_URL": srv.url_fmt},
+        )
+        s1.ui.wait(lambda st: st["wxcode"] == 113 and st["wxtemp"] == 28, what="auto Jakarta weather")
+        assert srv.requests == ["/Jakarta?format=j1"]
+
+        # Display page shows Auto · Jakarta and picker opens Regions -> Asia
+        s1.ui.page("display")
+        rows = s1.ui.rows()
+        wx_row = next(r for r in rows.items if r.text == "Weather city")
+        assert wx_row.sub == "Auto · Jakarta"
+        s1.ui.row(wx_row.i, how="")
+        maybe_shot(s1.ui, "display-weather-auto")
+
+        s1.ui.row(wx_row.i)
+        assert s1.ui.state()["nav"].endswith(">weather_picker")
+        maybe_shot(s1.ui, "weather-picker-regions")
+
+        s1.ui.tap_row("Asia")
+        assert s1.ui.state()["nav"].endswith(">weather_cities")
+        maybe_shot(s1.ui, "weather-picker-asia")
+
+        # Tapping a city in picker saves weather.city and triggers refresh
+        s1.ui.tap_row("Tokyo")
+        until(lambda: "/Tokyo?format=j1" in srv.requests, "picker city weather fetch")
+        assert s1.sys.get("weather.city") == "Tokyo"
+
+        # Switching back to Auto and changing time.zone triggers auto-city refresh
+        s1.ui.tap_row("Weather city")
+        s1.ui.tap_row("Auto (from timezone)")
+        until(lambda: srv.requests.count("/Jakarta?format=j1") >= 2, "auto restore fetch")
+        s1.sys.set("time.zone", "America/Argentina/Buenos_Aires")
+        until(lambda: "/Buenos%20Aires?format=j1" in srv.requests, "tz change weather fetch")
+    finally:
+        srv.close()

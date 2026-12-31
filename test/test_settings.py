@@ -215,6 +215,8 @@ def test_page_lists_schema_settings_in_order(ui, dsys, page):
         sub = rows[texts.index(e["label"])].sub
         if e["key"] in ("net.airplay_name", "net.rtp_name") and not vals[e["key"]]:
             assert sub.startswith("Snowsky Disc"), sub
+        elif e["key"] == "weather.city" and not vals[e["key"]]:
+            assert sub.startswith("Auto · "), sub
         else:
             assert shows(sub, value_text(e, vals[e["key"]])), (e["key"], sub)
 
@@ -301,12 +303,12 @@ def test_int_rows_edit(stack, ui, dsys, page):
         wait_row(ui, label, value_text(e, str(cur)))
 
 
-@pytest.mark.parametrize("page", pages_with("str", {"time.zone"}))
+@pytest.mark.parametrize("page", pages_with("str", {"time.zone", "weather.city"}))
 def test_string_rows_type(stack, ui, dsys, page):
     open_enabled(ui, dsys, page)
     for e in entries(page, "str"):
         key, label = e["key"], e["label"]
-        if key == "time.zone":
+        if key in ("time.zone", "weather.city"):
             continue
         cur = dsys.get(key)
         new = "Mine=TITLE / ALBUM" if key == "pl.sort_presets" else "Disc test 7"
@@ -395,6 +397,66 @@ def test_timezone_pick_lists_zones_and_applies(stack, ui, dsys):
     wait_row(ui, "Timezone", "Europe/Berlin")
     tz = os.path.join(stack.data, "TZ")
     until(lambda: os.path.exists(tz) and open(tz).read() == zones["Europe/Berlin"] + "\n", "the TZ file")
+
+
+def test_weather_city_picker_and_auto_subtitle(stack, ui, dsys):
+    dsys.set("time.zone", "Asia/Jakarta")
+    ui.page("display")
+    wait_row(ui, "Weather city", "Auto · Jakarta")
+
+    open_row(ui, "Weather city")
+    st = ui.state()
+    assert st["nav"].endswith(">weather_picker")
+    rows = ui.rows()
+    texts = rows.texts()
+    assert texts[:2] == ["Auto (from timezone)", "Custom city…"]
+    assert row(ui, "Auto (from timezone)").sub == "Jakarta"
+    assert "Etc" not in texts and "UTC" not in texts
+    assert "Asia" in texts and "Europe" in texts and "America" in texts
+
+    ui.tap_row("Asia")
+    st = ui.state()
+    assert st["nav"].endswith(">weather_cities") and st["view"] == "Asia"
+    cities = ui.rows().texts()
+    assert cities == sorted(set(cities))
+    assert "Ho Chi Minh" in cities
+    assert "Jakarta" in cities
+
+    mark = stack.watch.mark()
+    ui.tap_row("Tokyo")
+    assert wait_set(stack, "weather.city", mark) == "Tokyo"
+    assert ui.state()["page"] == "display"
+    wait_row(ui, "Weather city", "Tokyo")
+
+    open_row(ui, "Weather city")
+    assert row(ui, "Asia").sub == "Tokyo"
+    ui.tap_row("Custom city…")
+    assert ui.state()["modalk"] == "text"
+    mark = stack.watch.mark()
+    ui.type("Bandung")
+    assert wait_set(stack, "weather.city", mark) == "Bandung"
+    assert ui.state()["page"] == "display"
+    wait_row(ui, "Weather city", "Bandung")
+
+    open_row(ui, "Weather city")
+    assert row(ui, "Custom city…").sub == "Bandung"
+    mark = stack.watch.mark()
+    ui.tap_row("Auto (from timezone)")
+    assert wait_set(stack, "weather.city", mark) == ""
+    assert ui.state()["page"] == "display"
+    wait_row(ui, "Weather city", "Auto · Jakarta")
+
+
+@pytest.mark.stack(settings={"ui.theme": "discfw-dark"})
+def test_weather_city_discfw_dark_keeps_text_input(stack, ui, dsys):
+    ui.page("display")
+    wait_row(ui, "Weather city", "(empty)")
+    st = open_row(ui, "Weather city")
+    assert (st["modalk"], st["modalt"]) == ("text", "Weather city")
+    mark = stack.watch.mark()
+    ui.type("Kyoto")
+    assert wait_set(stack, "weather.city", mark) == "Kyoto"
+    wait_row(ui, "Weather city", "Kyoto")
 
 
 def clock_sets(stack):
