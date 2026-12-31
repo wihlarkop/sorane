@@ -367,7 +367,7 @@ impl Tags {
                     (_, 3) => "MP3 / ID3v2.3",
                     _ => "MP3 / ID3v2.4",
                 },
-                values: tags.values()?,
+                values: tags.values(),
                 read_only: tags.read_only.map(str::to_owned),
             }),
         }

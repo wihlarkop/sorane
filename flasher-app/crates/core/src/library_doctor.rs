@@ -978,7 +978,7 @@ pub fn scan_library(root: &Path, config: &DoctorConfig, rep: &Reporter) -> Resul
             };
 
             // Check embedded cover art
-            if let Some(emb) = inspection.embedded_cover {
+            if let Some(ref emb) = inspection.embedded_cover {
                 let dim_over = emb.width.is_some_and(|w| w > config.max_embedded_cover_dim)
                     || emb.height.is_some_and(|h| h > config.max_embedded_cover_dim);
                 let bytes_over = emb.bytes > config.max_embedded_cover_bytes;
@@ -1956,7 +1956,7 @@ pub fn detect_mojibake(text: &str) -> Option<&'static str> {
         let is_pair = (a == '\u{00C3}' && ('\u{0080}'..='\u{00BF}').contains(&b)) // Ãx
             || (a == '\u{00C2}' && ('\u{00A0}'..='\u{00BF}').contains(&b)) // Âx
             || (a == '\u{00E2}' && b == '\u{20AC}') // â€ (smart quotes/dashes)
-            || (a == '\u{00E3}' && ('\u{0080}'..='\u{00BF}' | '\u{0192}' | '\u{201A}' | '\u{201E}').contains(&b)) // ãƒ / ã‚
+            || (a == '\u{00E3}' && matches!(b, '\u{0080}'..='\u{00BF}' | '\u{0192}' | '\u{201A}' | '\u{201E}')) // ãƒ / ã‚
             || (matches!(a, '\u{00D0}' | '\u{00D1}') && ('\u{0080}'..='\u{00BF}').contains(&b)) // Cyrillic UTF-8 as Latin-1
             || (a == '\u{00EF}' && matches!(b, '\u{00BC}' | '\u{00BD}')); // ï¼ / ï½
         if is_pair {

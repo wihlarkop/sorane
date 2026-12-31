@@ -9,7 +9,7 @@ use discfw_flasher_core::gif_studio::{
 use discfw_flasher_core::ssh::{self, client::PasswordSource};
 use slint::{ComponentHandle, Image as SlintImage, Rgba8Pixel, SharedPixelBuffer, Timer, TimerMode};
 
-use super::{App, AppWindow, CompanionOutput, Flasher, Screen, Tone, handler};
+use super::{App, AppWindow, CompanionOutput, Flasher, Screen, Tone};
 
 enum GifJob {
     Loaded {

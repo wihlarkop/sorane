@@ -2,7 +2,29 @@ import { ScrollView, CheckBox, LineEdit, ComboBox, Slider } from "std-widgets.sl
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-import { Theme } from "./theme.slint";
+import {
+    Theme,
+    Screen,
+    NavSection,
+    Action,
+    Tone,
+    Source,
+    Channel,
+    UpdateTransport,
+    SettingsMode,
+    DoctorCategory,
+    ImageInfo,
+    ProfileSummary,
+    DiscoveredWifiItem,
+    HistoryItem,
+    SkyPresetItem,
+    PackDiffItem,
+    DoctorResultItem,
+    FixerField,
+    StudioField,
+    StudioContrast,
+    StudioPreview,
+} from "./theme.slint";
 
 export {
     Screen,
@@ -220,7 +242,7 @@ export component AppWindow inherits Window {
     property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio || root.screen == Screen.gif-studio;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
     property <bool> nav-locked: root.screen == Screen.run || root.companion-running || root.doctor-running || root.fixer-busy || root.fetching || root.studio-dialog || root.gif-dialog;
-    property <bool> rail-compact: root.nav-collapsed || root.width < 860px;
+    property <bool> rail-compact: root.nav-collapsed;
 
     property <NavSection> active-section:
         (root.screen == Screen.sync || (root.action == Action.update && (root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.run || root.screen == Screen.done))) ? NavSection.sync-update
@@ -1958,7 +1980,7 @@ export component AppWindow inherits Window {
                                         changed(val) => { root.gif-scrub-frame(val); }
                                     }
                                     CheckBox {
-                                        text: "Show mini idle clock & ring overlay (active Theme Studio palette)";
+                                        text: "Show clock & theme ring overlay";
                                         checked: root.gif-show-clock;
                                         enabled: !root.companion-running;
                                         toggled => { root.gif-set-show-clock(self.checked); }
@@ -2772,7 +2794,7 @@ export component AppWindow inherits Window {
                                 AlertBox {
                                     tone: Tone.warn;
                                     CheckBox {
-                                        text: "Save .orig backups and resize these standalone cover files (never deletes audio or touches symlinks)";
+                                        text: "Save .orig backups & resize covers (audio untouched)";
                                         enabled: !root.doctor-running;
                                         checked: root.doctor-resize-confirmed;
                                         toggled => { root.confirm-doctor-resize(self.checked); }

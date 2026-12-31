@@ -238,7 +238,7 @@ impl ThemeTokens {
 
     pub fn auto_fix_contrast(&mut self) {
         let mut backgrounds = [self.bg, self.bg_grad_top, self.surface, self.surface_alt];
-        let mut text = [&mut self.text_primary, &mut self.text_muted, &mut self.text_faint];
+        let text = [&mut self.text_primary, &mut self.text_muted, &mut self.text_faint];
         if text.iter().any(|fg| closest_passing_tint(**fg, &backgrounds).is_none()) {
             // Preserve the base background. Bring incompatible backgrounds onto
             // the same side of a passing text color.

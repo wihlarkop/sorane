@@ -522,9 +522,9 @@ pub fn transform_frame_square(
             let crop_side = src_w.min(src_h).max(1);
             let cx = (src_w - crop_side) / 2;
             let cy = (src_h - crop_side) / 2;
-            let cropped = imageops::crop_imm(&src, cx, cy, crop_side, crop_side);
+            let cropped = imageops::crop_imm(&src, cx, cy, crop_side, crop_side).to_image();
             let scaled = if crop_side == side {
-                cropped.to_image()
+                cropped
             } else {
                 imageops::resize(&cropped, side, side, FilterType::Lanczos3)
             };
