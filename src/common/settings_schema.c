@@ -46,7 +46,7 @@ const struct set_def set_defs[] = {
 	B("saver.gif_rotate", "0", "display", "Rotate GIFs"),
 	E("saver.gif_scale", "crop", "crop=Center crop|fit=Fit", "display", "GIF sizing"),
 	B("saver.gif_clock", "0", "display", "GIF clock overlay"),
-	S("saver.gif_file", "", "saver", "GIF file"),
+	S("saver.gif_file", "", "", "GIF file"),
 	I("ui.back_px", "60", 30, 120, 5, "display", "Back swipe distance", "px"),
 	I("ui.edge_px", "24", 12, 48, 2, "display", "Edge zone width", "px"),
 	B("weather.enabled", "0", "display", "Weather on sky"),

@@ -345,9 +345,6 @@ static void add_settings(struct spage *p, const char *page)
 	for (int i = 0; i < set_ndefs; i++)
 		if (!strcmp(set_defs[i].page, page) && set_available(&set_defs[i])) {
 			const char *key = set_defs[i].key;
-
-			if (!strncmp(key, "saver.gif_", 10) && !gif_saver_selected())
-				continue;
 			struct srow *r = add(p, R_SET);
 			r->def = i;
 			if (!strcmp(key, "play.replaygain"))
