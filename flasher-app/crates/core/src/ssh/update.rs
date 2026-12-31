@@ -1,9 +1,11 @@
 //! Update a player that runs discfw over Wi-Fi (SSH): trial-boot the new image from /usr/data, then run
 //! detached `discflash` and poll across any transient Wi-Fi drops.
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::client::{ConnectError, PasswordSource, SshSession};
+use super::settings_backup::backup_settings_with_shell;
 use super::{host_label, parse_host};
 use crate::image::Image;
 use crate::platform::power;
@@ -11,7 +13,7 @@ use crate::update::{
     BOOT_DIR, SHORT, Target, arm_trial_boot, boot_id, check_release, check_writable_and_prepare,
     clean_after_discflash, discflash_summary, prepare_boot_dir, ready, validate_image,
 };
-use crate::{Error, Reporter, Result};
+use crate::{Error, Reporter, Result, cache, utc_now_iso8601};
 
 const RECONNECT_TIMEOUT: Duration = Duration::from_secs(180);
 const DISCFLASH_TIMEOUT: Duration = Duration::from_secs(600);
@@ -232,6 +234,16 @@ fn run_discflash_detached(
 }
 
 pub fn update(img: &Image, host_input: &str, password: PasswordSource<'_>, rep: &Reporter) -> Result<String> {
+    update_with_settings_backup(img, host_input, password, false, rep)
+}
+
+pub fn update_with_settings_backup(
+    img: &Image,
+    host_input: &str,
+    password: PasswordSource<'_>,
+    backup_settings: bool,
+    rep: &Reporter,
+) -> Result<String> {
     let data = validate_image(img)?;
     let (host, port) = parse_host(host_input)?;
     let label = host_label(&host, port);
@@ -243,6 +255,75 @@ pub fn update(img: &Image, host_input: &str, password: PasswordSource<'_>, rep: 
 
     let desc = check_release(&mut ssh, img.seq, &label)?;
     rep.log(format!("player runs {desc}"));
+    backup_then_update(
+        ssh,
+        backup_settings,
+        |ssh| {
+            let mut backup = || -> Result<PathBuf> {
+                rep.check()?;
+                let root = cache::data_dir()?.join("settings-backups");
+                let dir = new_backup_dir(&root)?;
+                rep.log(format!("Settings backup destination: {}", dir.display()));
+                backup_settings_with_shell(ssh, &dir, &label, None, rep)?;
+                rep.log(format!("Settings backup saved to {}", dir.display()));
+                Ok(dir)
+            };
+            backup().map_err(|e| Error::Device {
+                msg: format!("Pre-update settings backup did not complete. Firmware update aborted: {e}"),
+                written: false,
+            })
+        },
+        |ssh, backup_dir| {
+            if backup_dir.is_some() {
+                rep.stage("Preparing the player for the update");
+            }
+            let result = update_connected(ssh, img, &data, &host, port, rep);
+            let Some(dir) = backup_dir else { return result };
+            let backup_note = format!("Settings backup saved to {}", dir.display());
+            result.map(|summary| format!("{summary}\n\n{backup_note}")).map_err(|e| {
+                let written = matches!(e, Error::Device { written: true, .. });
+                let msg = match e {
+                    Error::Device { msg, .. } => msg,
+                    other => other.to_string(),
+                };
+                Error::Device { msg: format!("{msg}\n\n{backup_note}"), written }
+            })
+        },
+    )
+}
+
+fn new_backup_dir(root: &Path) -> Result<PathBuf> {
+    std::fs::create_dir_all(root)?;
+    let timestamp = utc_now_iso8601().replace(':', "-");
+    for suffix in 0..100 {
+        let name = if suffix == 0 { timestamp.clone() } else { format!("{timestamp}-{suffix}") };
+        let dir = root.join(name);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(Error::Io(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "could not reserve a unique settings backup folder",
+    )))
+}
+
+fn backup_then_update<T>(
+    mut target: T,
+    enabled: bool,
+    backup: impl FnOnce(&mut T) -> Result<PathBuf>,
+    update: impl FnOnce(T, Option<PathBuf>) -> Result<String>,
+) -> Result<String> {
+    let backup_dir = if enabled { Some(backup(&mut target)?) } else { None };
+    update(target, backup_dir)
+}
+
+fn update_connected(
+    mut ssh: SshSession, img: &Image, data: &[u8], host: &str, port: u16, rep: &Reporter,
+) -> Result<String> {
+    rep.check()?;
     check_writable_and_prepare(&mut ssh)?;
     if ready(&mut ssh, &img.sha256)? {
         rep.log("the player already runs this image as a trial boot");
@@ -251,7 +332,7 @@ pub fn update(img: &Image, host_input: &str, password: PasswordSource<'_>, rep: 
         prepare_boot_dir(&mut ssh, data.len())?;
         let old = boot_id(&mut ssh)?;
         rep.stage("Copying the image to the player");
-        ssh.push(&data, &format!("{BOOT_DIR}/rootfs.sqfs"), rep)?;
+        ssh.push(data, &format!("{BOOT_DIR}/rootfs.sqfs"), rep)?;
         rep.check()?;
         arm_trial_boot(&mut ssh)?;
         rep.stage("Restarting into the new image");
@@ -263,7 +344,7 @@ pub fn update(img: &Image, host_input: &str, password: PasswordSource<'_>, rep: 
             return Err(Error::Net(format!("could not restart the player: {out}")));
         }
         ssh.close();
-        ssh = reconnect(&host, port, &old, &img.sha256, rep)?;
+        ssh = reconnect(host, port, &old, &img.sha256, rep)?;
         rep.log(format!("trial boot: {}", ssh.ok("head -1 /etc/discfw-release", SHORT)?.trim()));
     }
 
@@ -271,10 +352,58 @@ pub fn update(img: &Image, host_input: &str, password: PasswordSource<'_>, rep: 
     rep.stage("Writing the NAND (discflash)");
     rep.commit();
     let mut conn = Some(ssh);
-    let out = run_discflash_detached(&mut conn, &host, port, &trial_boot, img.blocks() as u64, rep)?;
+    let out = run_discflash_detached(&mut conn, host, port, &trial_boot, img.blocks() as u64, rep)?;
     if let Some(mut s) = conn {
         let _ = clean_after_discflash(&mut s);
         let _ = s.run("rm -f /tmp/discflash.log /tmp/discflash.rc /tmp/discflash.rc.new /tmp/discflash.prog", SHORT);
     }
     Ok(discflash_summary(&out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_backup_prevents_firmware_update() {
+        let result = backup_then_update(
+            (),
+            true,
+            |_| Err(Error::Net("backup failed".into())),
+            |_, _| panic!("must abort before entering the firmware update"),
+        );
+        assert_eq!(result.unwrap_err().to_string(), "backup failed");
+    }
+
+    #[test]
+    fn unchecked_backup_does_not_run() {
+        let result = backup_then_update(
+            (),
+            false,
+            |_| panic!("backup is opt-in"),
+            |_, dir| {
+                assert!(dir.is_none());
+                Ok("updated".into())
+            },
+        );
+        assert_eq!(result.unwrap(), "updated");
+    }
+
+    #[test]
+    fn successful_backup_passes_path_to_update() {
+        let result = backup_then_update(
+            false,
+            true,
+            |backed_up| {
+                *backed_up = true;
+                Ok(PathBuf::from("backup"))
+            },
+            |backed_up, dir| {
+                assert!(backed_up);
+                assert_eq!(dir.as_deref(), Some(Path::new("backup")));
+                Ok("updated".into())
+            },
+        );
+        assert_eq!(result.unwrap(), "updated");
+    }
 }

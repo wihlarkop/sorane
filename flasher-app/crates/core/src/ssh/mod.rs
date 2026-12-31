@@ -1,6 +1,7 @@
 pub mod client;
 pub mod hotreload;
 pub mod settings_backup;
+pub mod sky_preset;
 pub mod sync;
 pub mod update;
 

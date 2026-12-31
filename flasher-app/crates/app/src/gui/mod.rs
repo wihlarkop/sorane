@@ -18,10 +18,12 @@ use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
 use discfw_flasher_core::ssh::hotreload::{self, DiscuiBinaryInfo};
 use discfw_flasher_core::ssh::settings_backup::{self, SettingsBackupManifest};
+use discfw_flasher_core::ssh::sky_preset::{self, SkyPreset};
 use discfw_flasher_core::ssh::sync::{self, SyncPlan};
 use discfw_flasher_core::ssh::{self, update as wifi_update};
 use discfw_flasher_core::{AFTER_FULL_WRITE, Error, Event, Reporter, stock};
 use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 
 slint::include_modules!();
 
@@ -65,6 +67,8 @@ struct Shared {
     events: VecDeque<Event>,
     finished: Option<Result<JobOutput, (String, bool)>>,
     companion_finished: Option<Result<CompanionOutput, String>>,
+    sky_active: Option<SkyPreset>,
+    dropped_sync_plan: Option<Result<SyncPlan, Error>>,
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
     inspected_settings: Option<Result<SettingsBackupManifest, Error>>,
@@ -122,6 +126,7 @@ struct Flasher {
     source: Source,
     channel: Channel,
     update_transport: UpdateTransport,
+    backup_before_update: bool,
     wifi_host: String,
     wifi_password: String,
     latest: Option<(Image, Release)>,
@@ -157,6 +162,8 @@ struct Flasher {
     sync_sources: Vec<PathBuf>,
     sync_plan: Option<SyncPlan>,
     sync_remote_dir: String,
+    sky_selected: usize,
+    sky_active: Option<SkyPreset>,
     settings_mode: SettingsMode,
     settings_dir: Option<PathBuf>,
     settings_manifest: Option<SettingsBackupManifest>,
@@ -201,6 +208,7 @@ impl Flasher {
             source: Source::Latest,
             channel: Channel::Stable,
             update_transport: UpdateTransport::Usb,
+            backup_before_update: false,
             wifi_host: initial_host,
             wifi_password: String::new(),
             latest: None,
@@ -236,6 +244,8 @@ impl Flasher {
             sync_sources: Vec::new(),
             sync_plan: None,
             sync_remote_dir: sync::DEFAULT_REMOTE_MUSIC_DIR.into(),
+            sky_selected: 0,
+            sky_active: None,
             settings_mode: SettingsMode::Backup,
             settings_dir: None,
             settings_manifest: None,
@@ -334,6 +344,17 @@ impl Flasher {
                 self.reporter = None;
                 self.screen = Screen::Done;
                 changed = true;
+            }
+            if let Some(plan) = sh.dropped_sync_plan.take() {
+                self.busy = false;
+                match plan {
+                    Ok(plan) => self.sync_plan = Some(plan),
+                    Err(e) => self.note = Some((e.to_string(), Tone::Danger)),
+                }
+                changed = true;
+            }
+            if let Some(active) = sh.sky_active.take() {
+                self.sky_active = Some(active);
             }
             if let Some(r) = sh.companion_finished.take() {
                 self.companion_running = false;
@@ -538,7 +559,7 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload) {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets) {
             self.wifi_password.clear();
         }
     }
@@ -582,6 +603,27 @@ impl Flasher {
         self.go(Screen::SettingsBackup);
     }
 
+    fn open_sky_presets(&mut self) {
+        self.reset_companion_progress();
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        self.sky_active = None;
+        self.go(Screen::SkyPresets);
+    }
+
+    fn set_wifi_host(&mut self, host: String) {
+        if self.wifi_host.trim() != host.trim() {
+            self.sky_active = None;
+            if self.screen == Screen::SkyPresets {
+                self.reset_companion_progress();
+            }
+        }
+        self.wifi_host = host;
+    }
+
     fn open_hotreload(&mut self) {
         self.reset_companion_progress();
         if self.wifi_host.trim().is_empty()
@@ -594,6 +636,7 @@ impl Flasher {
 
     fn choose(&mut self, action: Action) {
         self.action = action;
+        self.backup_before_update = false;
         self.source = Source::Latest;
         self.latest = None;
         self.file = None;
@@ -609,12 +652,12 @@ impl Flasher {
     }
 
     fn back(&mut self) {
-        if self.companion_running {
+        if self.companion_running || (self.screen == Screen::Sync && self.busy) {
             return;
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -634,6 +677,31 @@ impl Flasher {
             Ok(plan) => self.sync_plan = Some(plan),
             Err(e) => self.note = Some((e.to_string(), Tone::Danger)),
         }
+    }
+
+    fn drop_sync_sources(&mut self, paths: Vec<PathBuf>) {
+        if self.busy || self.companion_running || self.fetching.is_some()
+            || self.screen == Screen::Run
+        {
+            return;
+        }
+        self.open_sync();
+        self.sync_sources.clear();
+        self.sync_plan = None;
+        let paths = match sync::normalize_dropped_sources(paths) {
+            Ok(paths) => paths,
+            Err(e) => {
+                self.note = Some((e.to_string(), Tone::Danger));
+                return;
+            }
+        };
+        self.sync_sources = paths.clone();
+        self.busy = true;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let plan = sync::build_sync_plan(&paths);
+            shared.lock().unwrap().dropped_sync_plan = Some(plan);
+        });
     }
 
     fn set_settings_mode(&mut self, mode: SettingsMode) {
@@ -718,7 +786,7 @@ impl Flasher {
             return;
         };
         let target = dev.connect_target();
-        self.wifi_host = target.clone();
+        self.set_wifi_host(target.clone());
         self.profile.set_wifi_host(&target, Some(&dev.name));
         self.profile_dirty = true;
         self.save_profile();
@@ -967,6 +1035,7 @@ impl Flasher {
             UpdateTarget::Wifi {
                 host: self.wifi_host.trim().to_string(),
                 password: (!pw.is_empty()).then_some(pw),
+                backup_settings: self.backup_before_update,
             }
         } else {
             UpdateTarget::Usb
@@ -995,6 +1064,15 @@ impl Flasher {
         if self.screen == Screen::Hotreload {
             return self.hotreload_status();
         }
+        if self.screen == Screen::SkyPresets {
+            if self.wifi_host.trim().is_empty() {
+                return ("Enter the player's IP address or .local name.".into(), Tone::Muted, false);
+            }
+            return match ssh::parse_host(&self.wifi_host) {
+                Ok(_) => (String::new(), Tone::Muted, true),
+                Err(e) => (e.to_string(), Tone::Danger, false),
+            };
+        }
         if self.action == Action::Update {
             if self.update_transport == UpdateTransport::Wifi {
                 let h = self.wifi_host.trim();
@@ -1020,8 +1098,11 @@ impl Flasher {
     }
 
     fn sync_status(&self) -> (String, Tone, bool) {
+        if self.busy {
+            return ("Scanning dropped music and lyrics…".into(), Tone::Muted, false);
+        }
         let Some(plan) = &self.sync_plan else {
-            return ("Choose a local folder or audio/lyrics files to sync.".into(), Tone::Muted, false);
+            return (String::new(), Tone::Muted, false);
         };
         let target_dir = match sync::validate_remote_music_dir(&self.sync_remote_dir) {
             Ok(d) => d,
@@ -1219,6 +1300,38 @@ impl Flasher {
         (rep, (!pw.is_empty()).then_some(pw))
     }
 
+    fn start_sky_job(&mut self, apply: bool) {
+        if self.companion_running || self.busy || !self.connect_status().2 {
+            return;
+        }
+        let (host, _) = self.record_wifi_target_to_profile();
+        let selected = sky_preset::PRESETS[self.sky_selected];
+        let (rep, mut password) = self.begin_companion_job();
+        self.sky_active = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let auth = PasswordSource::Provided(password.as_deref());
+            let result = if apply {
+                sky_preset::apply_sky_preset_over_ssh(&host, auth, selected.id, &rep)
+            } else {
+                sky_preset::read_sky_preset_over_ssh(&host, auth, &rep)
+            };
+            if let Some(pw) = &mut password {
+                pw.clear();
+            }
+            let mut sh = shared.lock().unwrap();
+            sh.sky_active = result.as_ref().ok().copied();
+            sh.companion_finished = Some(result.map(|preset| {
+                let summary = if apply {
+                    format!("Applied {} on {host}.", preset.name)
+                } else {
+                    format!("{} is active on {host}.", preset.name)
+                };
+                CompanionOutput { summary, descriptor: None }
+            }).map_err(|e| e.to_string()));
+        });
+    }
+
     fn start_sync(&mut self) {
         if self.companion_running || self.busy {
             return;
@@ -1361,6 +1474,7 @@ impl Flasher {
         ui.set_source(self.source);
         ui.set_channel(self.channel);
         ui.set_update_transport(self.update_transport);
+        ui.set_backup_before_update(self.backup_before_update);
         if ui.get_wifi_host().as_str() != self.wifi_host {
             ui.set_wifi_host(self.wifi_host.as_str().into());
         }
@@ -1394,6 +1508,8 @@ impl Flasher {
         ui.set_companion_ready(ready);
         ui.set_companion_running(self.companion_running);
         ui.set_companion_done(self.companion_done);
+        ui.set_sky_selected(self.sky_selected as i32);
+        ui.set_sky_active(self.sky_active.map(|p| p.name).unwrap_or("").into());
         ui.set_settings_mode(self.settings_mode);
         let (sync_summary, sync_detail) = match (&self.sync_plan, self.sync_sources.first()) {
             (Some(plan), Some(first)) => {
@@ -1661,7 +1777,7 @@ fn history_model(p: &Profile) -> slint::ModelRc<HistoryItem> {
 
 enum UpdateTarget {
     Usb,
-    Wifi { host: String, password: Option<String> },
+    Wifi { host: String, password: Option<String>, backup_settings: bool },
 }
 
 fn run_job(
@@ -1705,8 +1821,10 @@ fn run_job(
             let sha = img.sha256.clone();
             let s = match update_target {
                 UpdateTarget::Usb => usb_update::update(&img, None, rep)?,
-                UpdateTarget::Wifi { host, mut password } => {
-                    let res = wifi_update::update(&img, &host, PasswordSource::Provided(password.as_deref()), rep);
+                UpdateTarget::Wifi { host, mut password, backup_settings } => {
+                    let res = wifi_update::update_with_settings_backup(
+                        &img, &host, PasswordSource::Provided(password.as_deref()), backup_settings, rep,
+                    );
                     if let Some(p) = &mut password {
                         p.clear();
                     }
@@ -1817,6 +1935,9 @@ fn pick_sync_folder(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
             let Some(folder) = dialog.pick_folder().await else { return };
             let path = folder.path().to_path_buf();
             let mut fl = app.borrow_mut();
+            if fl.screen != Screen::Sync || fl.busy || fl.companion_running {
+                return;
+            }
             fl.set_sync_sources(vec![path]);
             if let Some(ui) = weak.upgrade() {
                 fl.sync(&ui);
@@ -1842,6 +1963,9 @@ fn pick_sync_files(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
             let Some(files) = dialog.pick_files().await else { return };
             let paths: Vec<PathBuf> = files.into_iter().map(|f| f.path().to_path_buf()).collect();
             let mut fl = app.borrow_mut();
+            if fl.screen != Screen::Sync || fl.busy || fl.companion_running {
+                return;
+            }
             fl.set_sync_sources(paths);
             if let Some(ui) = weak.upgrade() {
                 fl.sync(&ui);
@@ -1904,6 +2028,8 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let log_model = Rc::new(VecModel::default());
     ui.set_log(log_model.clone().into());
     let app: App = Rc::new(RefCell::new(Flasher::new(log_model)));
+    ui.set_sky_presets(sky_presets_model());
+    install_drop_handler(&ui, &app);
     if let Some(p) = &initial {
         let mut fl = app.borrow_mut();
         fl.action = Action::Install;
@@ -1924,6 +2050,20 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
     ui.on_open_hotreload(handler(&ui, &app, Flasher::open_hotreload));
+    ui.on_open_sky_presets(handler(&ui, &app, Flasher::open_sky_presets));
+    ui.on_refresh_sky(handler(&ui, &app, |fl| fl.start_sky_job(false)));
+    ui.on_apply_sky(handler(&ui, &app, |fl| fl.start_sky_job(true)));
+    ui.on_select_sky({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |index| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            if !fl.companion_running && (0..sky_preset::PRESETS.len() as i32).contains(&index) {
+                fl.sky_selected = index as usize;
+                fl.sync(&ui);
+            }
+        }
+    });
     ui.on_back(handler(&ui, &app, Flasher::back));
     ui.on_set_source({
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -1952,12 +2092,21 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             fl.sync(&ui);
         }
     });
+    ui.on_set_backup_before_update({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.backup_before_update = checked;
+            fl.sync(&ui);
+        }
+    });
     ui.on_wifi_host_changed({
         let (weak, app) = (ui.as_weak(), app.clone());
         move |host| {
             let Some(ui) = weak.upgrade() else { return };
             let mut fl = app.borrow_mut();
-            fl.wifi_host = host.to_string();
+            fl.set_wifi_host(host.to_string());
             fl.sync(&ui);
         }
     });
@@ -2096,6 +2245,36 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         }
     });
     ui.run()
+}
+
+fn sky_presets_model() -> slint::ModelRc<SkyPresetItem> {
+    let to_color = |[r, g, b]: [u8; 3]| slint::Color::from_rgb_u8(r, g, b);
+    Rc::new(VecModel::from(sky_preset::PRESETS.iter().map(|preset| SkyPresetItem {
+        name: preset.name.into(),
+        description: preset.description.into(),
+        swatch_top: to_color(preset.swatch_top),
+        swatch_bottom: to_color(preset.swatch_bottom),
+    }).collect::<Vec<_>>())).into()
+}
+
+fn install_drop_handler(ui: &AppWindow, app: &App) {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    let pending = Rc::new(RefCell::new(Vec::new()));
+    let batch_timer = Timer::default();
+    ui.window().on_winit_window_event(move |_, event| {
+        if let WindowEvent::DroppedFile(path) = event {
+            pending.borrow_mut().push(path.clone());
+            let (weak, app, pending) = (weak.clone(), app.clone(), pending.clone());
+            // Winit emits one event per path. Batch a multi-file gesture before scanning.
+            batch_timer.start(TimerMode::SingleShot, Duration::from_millis(80), move || {
+                let Some(ui) = weak.upgrade() else { return };
+                let mut fl = app.borrow_mut();
+                fl.drop_sync_sources(std::mem::take(&mut *pending.borrow_mut()));
+                fl.sync(&ui);
+            });
+        }
+        EventResult::Propagate
+    });
 }
 
 pub fn run(initial: Option<PathBuf>) {
@@ -2411,6 +2590,9 @@ mod tests {
         ui.set_ready(true);
         save("connect_wifi", 680, 740);
         save("connect_wifi_scan", 680, 740);
+        ui.set_backup_before_update(true);
+        save("connect_wifi_with_backup", 680, 980);
+        ui.set_backup_before_update(false);
 
         // 5. Connect (Install - Mask-ROM)
         ui.set_action(Action::Install);
@@ -2444,15 +2626,15 @@ mod tests {
         // 7. Done (Success with recent history)
         ui.set_screen(Screen::Done);
         ui.set_done_ok(true);
-        ui.set_result(
-            Rc::new(VecModel::from(vec![
-                SharedString::from("Updated 117 of 182 blocks (65 unchanged blocks skipped) and verified SHA-256."),
-                SharedString::from("The player now runs the new version and starts it from the NAND from now on."),
-            ]))
-            .into(),
-        );
+        let update_summary = Rc::new(VecModel::from(vec![
+            SharedString::from("Updated 117 of 182 blocks (65 unchanged blocks skipped) and verified SHA-256."),
+            SharedString::from("The player now runs the new version and starts it from the NAND from now on."),
+        ]));
+        ui.set_result(update_summary.clone().into());
         save("done", 680, 740);
         save("done_history", 680, 740);
+        update_summary.push("Settings backup saved to C:/Users/Edo/AppData/Local/discfw-flasher/settings-backups/2026-12-30T17-15-00Z".into());
+        save("done_with_settings_backup", 680, 740);
 
         // 8. Done (Failed)
         ui.set_action(Action::Install);
@@ -2487,8 +2669,6 @@ mod tests {
 
         // 10. Sync Music & Lyrics screen
         ui.set_screen(Screen::Sync);
-        ui.set_sync_source_summary("14 files (11 audio, 3 lyrics) · 312.4 MiB".into());
-        ui.set_sync_source_detail("C:/Users/Edo/Music/Joe Hisaishi - Studio Ghibli".into());
         ui.set_sync_remote_dir("/media/sd/Music".into());
         ui.set_wifi_host("snowsky-disk-a4c2.local".into());
         ui.set_wifi_password("".into());
@@ -2502,6 +2682,15 @@ mod tests {
             version: Some("1.0.2".into()),
             service: "_discfw._tcp".into(),
         }]));
+        ui.set_sync_source_summary("".into());
+        ui.set_sync_source_detail("".into());
+        ui.set_status("".into());
+        ui.set_companion_running(false);
+        ui.set_companion_done(false);
+        ui.set_companion_ready(false);
+        save("sync_drop_target", 680, 900);
+        ui.set_sync_source_summary("14 files (11 audio, 3 lyrics) · 312.4 MiB".into());
+        ui.set_sync_source_detail("C:/Users/Edo/Music/Joe Hisaishi - Studio Ghibli".into());
         ui.set_companion_running(true);
         ui.set_companion_done(false);
         ui.set_companion_ready(true);
@@ -2606,5 +2795,14 @@ mod tests {
         ]));
         ui.set_log(hr_log.into());
         save("hotreload_screen", 680, 1340);
+
+        ui.set_screen(Screen::SkyPresets);
+        ui.set_sky_presets(sky_presets_model());
+        ui.set_sky_selected(1);
+        ui.set_sky_active("Open Sky Default".into());
+        ui.set_status("".into());
+        ui.set_companion_done(false);
+        ui.set_log(Rc::new(VecModel::<SharedString>::default()).into());
+        save("sky_presets", 680, 980);
     }
 }

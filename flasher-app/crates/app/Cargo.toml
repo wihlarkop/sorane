@@ -13,7 +13,7 @@ gui = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:arboard", "dep:open", "de
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 discfw-flasher-core = { path = "../core" }
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"], optional = true }
+slint = { version = "~1.19", default-features = false, features = ["std", "compat-1-2", "unstable-winit-030", "renderer-software"], optional = true }
 rfd = { version = "0.18", optional = true }
 arboard = { version = "3", default-features = false, optional = true }
 open = { version = "5", optional = true }
@@ -25,7 +25,7 @@ fontique = { version = "0.12", default-features = false, features = ["fontconfig
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [build-dependencies]
-slint-build = { version = "1.19", optional = true }
+slint-build = { version = "~1.19", optional = true }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = { version = "0.1", default-features = false }

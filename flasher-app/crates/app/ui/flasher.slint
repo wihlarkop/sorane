@@ -2,7 +2,8 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets }
+export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
 export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
 export enum Source { latest, file }
@@ -829,7 +830,7 @@ component AppHeader inherits Rectangle {
     in property <bool> done-ok;
     in property <bool> companion-running;
     in property <bool> companion-done;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
         : root.screen == Screen.run ? 2
@@ -953,7 +954,7 @@ component AppHeader inherits Rectangle {
                     StepLine { active: root.companion-step > 0; }
                     StepNode {
                         number: 2;
-                        label: root.screen == Screen.sync ? "Sync" : root.screen == Screen.hotreload ? "Deploy" : "Transfer";
+                        label: root.screen == Screen.sync ? "Sync" : root.screen == Screen.hotreload ? "Deploy" : root.screen == Screen.sky-presets ? "Connect" : "Transfer";
                         current: root.companion-step == 1;
                         done: root.companion-step > 1;
                     }
@@ -1196,6 +1197,7 @@ export component AppWindow inherits Window {
     in property <Source> source;
     in property <Channel> channel;
     in property <UpdateTransport> update-transport;
+    in property <bool> backup-before-update;
     in-out property <string> wifi-host;
     in-out property <string> wifi-password;
     in property <string> zip-path;
@@ -1238,6 +1240,10 @@ export component AppWindow inherits Window {
     in property <bool> settings-restore-confirmed;
     in property <ImageInfo> hotreload-info;
     in property <bool> hotreload-host-ready;
+    in property <[SkyPresetItem]> sky-presets;
+    in property <int> sky-selected;
+    in property <string> sky-active;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
     in property <bool> companion-running;
     in property <bool> companion-done;
     in property <bool> companion-ready;
@@ -1246,10 +1252,15 @@ export component AppWindow inherits Window {
     callback open-sync();
     callback open-settings-backup();
     callback open-hotreload();
+    callback open-sky-presets();
+    callback select-sky(int);
+    callback refresh-sky();
+    callback apply-sky();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
     callback set-update-transport(UpdateTransport);
+    callback set-backup-before-update(bool);
     callback wifi-host-changed(string);
     callback wifi-password-changed(string);
     callback scan-wifi();
@@ -1303,7 +1314,7 @@ export component AppWindow inherits Window {
             companion-done: root.companion-done;
         }
 
-        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload: sv := ScrollView {
+        if root.screen == Screen.home || root.screen == Screen.source || root.screen == Screen.connect || root.is-companion: sv := ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
                 width: sv.visible-width;
@@ -1429,7 +1440,7 @@ export component AppWindow inherits Window {
                         ActionCard {
                             heading: "Sync Music & Lyrics";
                             tag: "Wi-Fi · SSH";
-                            text: "Copy local audio tracks and .lrc lyrics to the Disc SD card and trigger a library rescan.";
+                            text: "Drop audio files or a music folder here to sync to the Disc SD card.";
                             clicked => {
                                 root.open-sync();
                             }
@@ -1442,6 +1453,13 @@ export component AppWindow inherits Window {
                             clicked => {
                                 root.open-settings-backup();
                             }
+                        }
+
+                        ActionCard {
+                            heading: "Sky Presets";
+                            tag: "Wi-Fi · SSH";
+                            text: "Choose the atmosphere of Now Playing on your Sorane Disc.";
+                            clicked => { root.open-sky-presets(); }
                         }
 
                         ActionCard {
@@ -1782,6 +1800,22 @@ export component AppWindow inherits Window {
                             scan-clicked => { root.scan-wifi(); }
                             device-selected(idx) => { root.select-discovered-wifi(idx); }
                         }
+                        AlertBox {
+                            tone: Tone.muted;
+                            VerticalLayout {
+                                spacing: 4px;
+                                CheckBox {
+                                    text: "Back up settings before updating";
+                                    checked: root.backup-before-update;
+                                    toggled => { root.set-backup-before-update(self.checked); }
+                                }
+                                Label {
+                                    text: "Save settings, EQ presets, and playlists on this computer before sending the update.";
+                                    tone: Tone.muted;
+                                    font-size: 12px;
+                                }
+                            }
+                        }
                     }
 
                     if root.screen == Screen.connect: AlertBox {
@@ -1952,7 +1986,7 @@ export component AppWindow inherits Window {
                                     padding: 10px;
                                     spacing: 4px;
                                     Text {
-                                        text: root.sync-source-summary != "" ? root.sync-source-summary : "No audio or lyrics files selected yet.";
+                                        text: root.sync-source-summary != "" ? root.sync-source-summary : "Drop music files or a folder into this window.";
                                         font-size: 13px;
                                         font-weight: root.sync-source-summary != "" ? 600 : 400;
                                         wrap: word-wrap;
@@ -2181,8 +2215,65 @@ export component AppWindow inherits Window {
                         device-selected(idx) => { root.select-discovered-wifi(idx); }
                     }
 
+                    if root.screen == Screen.sky-presets: PageTitle {
+                        title: "Sky Presets";
+                        subtitle: "Choose a gradient for Now Playing on your Sorane Disc.";
+                    }
+
+                    if root.screen == Screen.sky-presets: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Label {
+                                text: root.sky-active != "" ? "Active on Disc: \{root.sky-active}" : "Active on Disc: unknown";
+                                tone: root.sky-active != "" ? Tone.ok : Tone.muted;
+                            }
+                            for preset[idx] in root.sky-presets: HorizontalLayout {
+                                spacing: 12px;
+                                Rectangle {
+                                    width: 40px;
+                                    height: 34px;
+                                    border-radius: 6px;
+                                    background: @linear-gradient(180deg, preset.swatch-top, preset.swatch-bottom);
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: LayoutAlignment.center;
+                                    spacing: 2px;
+                                    Label { text: preset.name; }
+                                    Label { text: preset.description; tone: Tone.muted; font-size: 12px; }
+                                }
+                                Btn {
+                                    text: root.sky-selected == idx ? "Selected" : "Select";
+                                    primary: root.sky-selected == idx;
+                                    enabled: !root.companion-running;
+                                    clicked => { root.select-sky(idx); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.sky-presets: WifiTargetBox {
+                        wifi-host <=> root.wifi-host;
+                        wifi-password <=> root.wifi-password;
+                        wifi-scanning: root.wifi-scanning;
+                        wifi-scan-status: root.wifi-scan-status;
+                        discovered-devices: root.discovered-devices;
+                        enabled: !root.companion-running;
+                        password-hint: "Used once to install this computer's Ed25519 key.";
+                        host-changed(text) => { root.wifi-host-changed(text); }
+                        password-changed(text) => { root.wifi-password-changed(text); }
+                        scan-clicked => { root.scan-wifi(); }
+                        device-selected(idx) => { root.select-discovered-wifi(idx); }
+                    }
+
                     // === SHARED COMPANION STATUS, PROGRESS & LOG ===
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && root.note != "": AlertBox {
+                    if root.is-companion && root.note != "": AlertBox {
                         tone: root.note-tone;
                         Label {
                             text: root.note;
@@ -2190,7 +2281,7 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && !root.companion-running && !root.companion-done: AlertBox {
+                    if root.is-companion && root.status != "" && !root.companion-running && !root.companion-done: AlertBox {
                         tone: root.status-tone;
                         HorizontalLayout {
                             spacing: 10px;
@@ -2215,7 +2306,7 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if (root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload) && (root.companion-running || root.companion-done || root.log.length > 0): Rectangle {
+                    if root.is-companion && (root.companion-running || root.companion-done || root.log.length > 0): Rectangle {
                         vertical-stretch: 0;
                         border-radius: 10px;
                         border-width: 1px;
@@ -2293,6 +2384,7 @@ export component AppWindow inherits Window {
                         }
                         if !root.companion-running: Btn {
                             text: "Back";
+                            enabled: !root.busy;
                             clicked => {
                                 root.back();
                             }
@@ -2305,6 +2397,31 @@ export component AppWindow inherits Window {
                             clicked => {
                                 root.start-sync();
                             }
+                        }
+                    }
+
+                    if root.screen == Screen.sky-presets: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.companion-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => { root.cancel(); }
+                        }
+                        if !root.companion-running: Btn {
+                            text: "Back";
+                            clicked => { root.back(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: "Check active";
+                            enabled: !root.companion-running && root.companion-ready;
+                            clicked => { root.refresh-sky(); }
+                        }
+                        Btn {
+                            text: "Apply over Wi-Fi";
+                            primary: true;
+                            enabled: !root.companion-running && root.companion-ready;
+                            clicked => { root.apply-sky(); }
                         }
                     }
 

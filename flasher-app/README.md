@@ -74,6 +74,13 @@ mode for USB (USB DAC mode has no console). On Windows, USB update requires a di
 
 For Wi-Fi (`discfw-flasher update IMAGE --host HOST`, or **Wi-Fi** in the window), turn on Wi-Fi and SSH on the player. On the first Wi-Fi update from a computer, set **Settings → Wi-Fi → SSH password** on the player; the flasher creates its own Ed25519 key in the user app data folder, adds it to `/usr/data/discfw/ssh/root/authorized_keys`, remembers the player's SSH host key, and uses key authentication afterwards. `discflash` runs detached on the player so a dropped Wi-Fi link does not interrupt the write.
 
+Select **Back up settings before updating** on the Wi-Fi connection screen to save settings, EQ presets, and playlists with passwords and private keys excluded. The flasher reports the path to the timestamped folder under `settings-backups` in its app data directory. If the backup fails, the flasher stops before firmware staging.
+
+## Companion tools
+
+- **Sync Music & Lyrics.** Drop music files or a folder into the window while the flasher is idle. The Sync screen previews the selected tracks and lyrics before you start the transfer. Choose **Sync to Disc** to copy to the SD card and request an MPD library rescan. If the window system does not deliver native file drops, use **Choose folder** or **Choose files** on the Sync screen.
+- **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
+
 ## USB access
 
 - Linux: the package installs `udev/70-discfw.rules`. Without the package, the window asks to install the rule. You can also run `discfw-flasher udev --install`.

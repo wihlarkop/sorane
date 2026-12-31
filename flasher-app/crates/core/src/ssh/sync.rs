@@ -1,6 +1,6 @@
 //! Music & lyrics library sync to the Disc SD card over SSH.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
@@ -197,6 +197,34 @@ fn is_ignored_name(name: &str) -> bool {
     name.starts_with('.')
         || name.eq_ignore_ascii_case("Thumbs.db")
         || name.eq_ignore_ascii_case("desktop.ini")
+}
+
+/// Winit provides native paths. Reject ambiguous paths before scanning the selection.
+pub fn normalize_dropped_sources(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
+    let mut normalized = Vec::new();
+    let mut seen = HashSet::new();
+    for path in paths {
+        if !path.is_absolute() || path.components().any(|part| matches!(part, Component::ParentDir)) {
+            return Err(Error::Image(format!("refusing unsafe dropped path {}", path.display())));
+        }
+        #[cfg(windows)]
+        if let Some(Component::Prefix(prefix)) = path.components().next()
+            && matches!(prefix.kind(), std::path::Prefix::DeviceNS(_) | std::path::Prefix::Verbatim(_))
+        {
+            return Err(Error::Image(format!("refusing device path {}", path.display())));
+        }
+        #[cfg(windows)]
+        if path.components().any(|part| {
+            matches!(part, Component::Normal(name) if name.as_encoded_bytes().contains(&b':'))
+        }) {
+            return Err(Error::Image(format!("refusing alternate stream path {}", path.display())));
+        }
+        let path: PathBuf = path.components().collect();
+        if seen.insert(path.clone()) {
+            normalized.push(path);
+        }
+    }
+    Ok(normalized)
 }
 
 fn walk_dir_collect(
@@ -672,6 +700,41 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn dropped_folder_and_audio_files_use_the_normal_sync_plan() {
+        let root = temp_dir("drop-sources");
+        let folder = root.join("Music Collection");
+        fs::create_dir_all(folder.join("Album")).unwrap();
+        fs::write(folder.join("Album/Song.FLAC"), b"audio").unwrap();
+        fs::write(folder.join("Album/Song.lrc"), b"lyrics").unwrap();
+        let single = root.join("Single.mp3");
+        fs::write(&single, b"audio").unwrap();
+        let sources = normalize_dropped_sources(vec![
+            root.join("./Music Collection"),
+            single.clone(),
+            folder.clone(),
+        ]).unwrap();
+        assert_eq!(sources, [folder, single]);
+        let plan = build_sync_plan(&sources).unwrap();
+        let paths: Vec<_> = plan.items.iter().map(|item| item.rel_path.as_str()).collect();
+        assert_eq!(paths, ["Album/Song.FLAC", "Album/Song.lrc", "Single.mp3"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn dropped_paths_reject_traversal_relative_paths_and_unsupported_files() {
+        let root = temp_dir("drop-unsafe");
+        assert!(normalize_dropped_sources(vec![root.join("dir/../Song.mp3")]).is_err());
+        assert!(normalize_dropped_sources(vec![PathBuf::from("Song.mp3")]).is_err());
+        #[cfg(windows)]
+        assert!(normalize_dropped_sources(vec![root.join("file.txt:stream.mp3")]).is_err());
+        let unsupported = root.join("invalid.exe");
+        fs::write(&unsupported, b"not supported").unwrap();
+        let sources = normalize_dropped_sources(vec![unsupported]).unwrap();
+        assert!(build_sync_plan(&sources).is_err());
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
