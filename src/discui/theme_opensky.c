@@ -5,6 +5,8 @@
  */
 #include "theme_opensky.h"
 #include "ui.h"
+#include "opensky_adaptive.h"
+#include "opensky_stats.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -113,6 +115,8 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	}
 	preset_native_accent = active_tokens.accent;
 	active_ready = true;
+	if (ui_theme_is_opensky())
+		opensky_stats_init();
 
 	if (accent_idx >= 0) {
 		if (!active_tokens.allow_accent_override ||
@@ -300,6 +304,20 @@ void ui_apply_bg(lv_obj_t *obj)
 		return;
 	t = discui_opensky_tokens();
 	lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+	if (ui_theme_is_opensky() && t->bg_grad_top != t->bg) {
+		lv_color_t top = lv_color_hex(t->bg_grad_top), bot = lv_color_hex(t->bg);
+
+		opensky_adaptive_apply(&top, NULL, &bot);
+		if ((lv_color_to_u32(top) & 0xffffffu) != t->bg_grad_top ||
+		    (lv_color_to_u32(bot) & 0xffffffu) != t->bg) {
+			lv_obj_set_style_bg_image_src(obj, NULL, 0);
+			lv_obj_set_style_bg_color(obj, top, 0);
+			lv_obj_set_style_bg_grad_color(obj, bot, 0);
+			lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
+			lv_obj_set_style_text_color(obj, lv_color_hex(t->text_primary), 0);
+			return;
+		}
+	}
 	if (t->bg_grad_top != t->bg) {
 		const lv_image_dsc_t *grad = opensky_grad_image(t->bg_grad_top, t->bg);
 
