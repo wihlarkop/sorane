@@ -1,8 +1,8 @@
-import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
+import { ScrollView, ListView, CheckBox, LineEdit, ComboBox } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, preset-packs, library-doctor, tag-cover-fixer }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, preset-packs, theme-studio, library-doctor, tag-cover-fixer }
 export struct FixerField { label: string, value: string, saved: string, suggestion: string }
 export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
 export struct PackDiffItem { key: string, label: string, current-value: string, new-value: string, unchanged: bool }
@@ -10,6 +10,14 @@ export enum DoctorCategory { all, covers, tags, duplicates, lyrics }
 export struct DoctorResultItem { category: string, tone: Tone, path: string, detail: string }
 export enum Action { install, update, restore, backup, restore-backup }
 export enum Tone { text, muted, ok, warn, danger }
+export struct StudioField { key: string, value: string, swatch: color, valid: bool }
+export struct StudioContrast { pair: string, ratio: string, status: string, tone: Tone }
+export struct StudioPreview {
+    bg: color, bg-grad-top: color, surface: color, surface-alt: color, border: color,
+    text-primary: color, text-muted: color, text-faint: color,
+    accent: color, accent-soft: color, on-accent: color,
+    danger: color, warning: color, ok: color,
+}
 export enum Source { latest, file }
 export enum Channel { stable, nightly }
 export enum UpdateTransport { usb, wifi }
@@ -409,6 +417,7 @@ component WifiTargetBox inherits Rectangle {
     in property <[DiscoveredWifiItem]> discovered-devices;
     in property <bool> enabled: true;
     in property <string> password-hint: "Used once to install this computer's Ed25519 key; subsequent connections use key auth.";
+    in property <bool> show-password: true;
     callback host-changed(string);
     callback password-changed(string);
     callback scan-clicked();
@@ -527,7 +536,7 @@ component WifiTargetBox inherits Rectangle {
             }
         }
 
-        VerticalLayout {
+        if root.show-password: VerticalLayout {
             spacing: 5px;
             Text {
                 text: "SSH password (first time only)";
@@ -895,7 +904,7 @@ component AppHeader inherits Rectangle {
     in property <bool> companion-done;
     in property <bool> doctor-running;
     in property <bool> doctor-has-report;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
@@ -1273,6 +1282,157 @@ component RecentHistoryCard inherits Rectangle {
     }
 }
 
+component StudioFieldRow inherits HorizontalLayout {
+    in property <StudioField> field;
+    in property <bool> enabled;
+    in property <bool> show-swatch;
+    callback changed(string);
+    spacing: 8px;
+    Label {
+        text: root.field.key;
+        tone: root.field.valid ? Tone.text : Tone.danger;
+        font-size: 12px;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    if root.show-swatch: VerticalLayout {
+        alignment: LayoutAlignment.center;
+        Rectangle {
+            width: 13px;
+            height: 13px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: root.field.swatch;
+        }
+    }
+    LineEdit {
+        min-width: root.show-swatch ? 106px : 140px;
+        max-width: self.min-width;
+        enabled: root.enabled;
+        accessible-label: root.field.key;
+        text: root.field.value;
+        edited(value) => { root.changed(value); }
+    }
+}
+
+component ThemeDisc inherits Rectangle {
+    in property <StudioPreview> palette;
+    in property <length> diameter: 360px;
+    property <float> scale: root.diameter / 360px;
+    width: root.diameter;
+    height: root.diameter;
+    border-radius: root.diameter / 2;
+    border-width: 2px;
+    border-color: root.palette.accent;
+    background: @linear-gradient(180deg, root.palette.bg-grad-top, root.palette.bg);
+    clip: true;
+
+    Rectangle {
+        x: 10px * root.scale;
+        y: 10px * root.scale;
+        width: 340px * root.scale;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: root.palette.border;
+    }
+    Text {
+        text: "Home";
+        y: 45px * root.scale;
+        width: parent.width;
+        color: root.palette.text-primary;
+        font-size: 25px * root.scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    Rectangle {
+        x: 60px * root.scale;
+        y: 91px * root.scale;
+        width: 240px * root.scale;
+        height: 120px * root.scale;
+        border-radius: 20px * root.scale;
+        border-width: 1px;
+        border-color: root.palette.border;
+        background: root.palette.surface;
+        VerticalLayout {
+            padding: 15px * root.scale;
+            spacing: 4px * root.scale;
+            Text {
+                text: "Now Playing";
+                font-size: 13px * root.scale;
+                color: root.palette.text-faint;
+            }
+            Text {
+                text: "Blue Hour";
+                font-size: 23px * root.scale;
+                font-weight: 600;
+                color: root.palette.text-primary;
+            }
+            Text {
+                text: "June Coast";
+                font-size: 14px * root.scale;
+                color: root.palette.text-muted;
+            }
+            Rectangle {
+                height: 5px * root.scale;
+                border-radius: self.height / 2;
+                background: root.palette.surface-alt;
+                Rectangle {
+                    width: parent.width * 0.65;
+                    height: parent.height;
+                    border-radius: self.height / 2;
+                    background: root.palette.accent;
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 111px * root.scale;
+        y: 227px * root.scale;
+        width: 138px * root.scale;
+        height: 34px * root.scale;
+        border-radius: self.height / 2;
+        border-width: 2px;
+        border-color: root.palette.accent-soft;
+        background: root.palette.accent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "Playing";
+            color: root.palette.on-accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 15px * root.scale;
+            font-weight: 600;
+        }
+    }
+    HorizontalLayout {
+        x: 79px * root.scale;
+        y: 278px * root.scale;
+        width: 202px * root.scale;
+        spacing: 4px * root.scale;
+        for item in [
+            { label: "Ready", ink: root.palette.ok },
+            { label: "Low", ink: root.palette.warning },
+            { label: "Error", ink: root.palette.danger },
+        ]: Rectangle {
+            height: 23px * root.scale;
+            border-radius: self.height / 2;
+            background: root.palette.surface-alt;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: item.label;
+                color: item.ink;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 12px * root.scale;
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     in property <string> version;
     in property <Screen> screen;
@@ -1350,7 +1510,22 @@ export component AppWindow inherits Window {
     in property <bool> preset-pack-host-ready;
     in property <[string]> builtin-pack-names;
     in property <int> builtin-pack-selected;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs;
+    in property <[string]> studio-starters;
+    in property <int> studio-starter;
+    in-out property <string> studio-id;
+    in property <[StudioField]> studio-colors;
+    in property <[StudioField]> studio-geometry;
+    in property <[StudioContrast]> studio-contrast;
+    in property <StudioPreview> studio-preview;
+    in property <bool> studio-dark;
+    in property <bool> studio-accent-override;
+    in property <bool> studio-dialog;
+    in property <bool> studio-can-fix;
+    in property <bool> studio-can-activate;
+    in property <string> studio-problem;
+    property <bool> studio-editable: !root.companion-running && !root.studio-dialog;
+    property <bool> studio-show-geometry;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs || root.screen == Screen.theme-studio;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
     in property <bool> companion-running;
     in property <bool> companion-done;
@@ -1420,6 +1595,16 @@ export component AppWindow inherits Window {
     callback preview-preset-pack();
     callback apply-preset-pack();
     callback rollback-preset-pack();
+    callback open-theme-studio();
+    callback studio-id-changed(string);
+    callback studio-starter-changed(int);
+    callback studio-field-changed(bool, int, string);
+    callback studio-flags-changed(bool, bool);
+    callback studio-auto-fix();
+    callback studio-import();
+    callback studio-export();
+    callback studio-send();
+    callback studio-activate();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
@@ -1493,7 +1678,7 @@ export component AppWindow inherits Window {
                 width: sv.visible-width;
                 Rectangle { horizontal-stretch: 1; }
                 VerticalLayout {
-                    width: clamp(sv.visible-width - 48px, 280px, 520px);
+                    width: clamp(sv.visible-width - 48px, 280px, root.screen == Screen.theme-studio ? 880px : 520px);
                     padding-top: 24px;
                     padding-bottom: 28px;
                     spacing: 16px;
@@ -1665,6 +1850,11 @@ export component AppWindow inherits Window {
                             clicked => {
                                 root.open-hotreload();
                             }
+                        }
+                        ActionCard {
+                            heading: "Theme Studio";
+                            text: "Create, preview, and send an SD card color theme.";
+                            clicked => { root.open-theme-studio(); }
                         }
                     }
 
@@ -2679,8 +2869,209 @@ export component AppWindow inherits Window {
                         device-selected(idx) => { root.select-discovered-wifi(idx); }
                     }
 
+                    if root.screen == Screen.theme-studio: VerticalLayout {
+                        spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Btn {
+                                text: "Back";
+                                enabled: root.studio-editable;
+                                clicked => { root.back(); }
+                            }
+                            PageTitle { title: "Theme Studio"; }
+                        }
+
+                        if root.note != "": AlertBox {
+                            tone: root.note-tone;
+                            Label { text: root.note; tone: root.note-tone; }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                spacing: 4px;
+                                horizontal-stretch: 1;
+                                Label { text: "Starter palette"; }
+                                ComboBox {
+                                    model: root.studio-starters;
+                                    current-index: root.studio-starter;
+                                    enabled: root.studio-editable;
+                                    selected => { root.studio-starter-changed(self.current-index); }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 4px;
+                                horizontal-stretch: 1;
+                                Label { text: "Theme ID"; }
+                                LineEdit {
+                                    accessible-label: "Theme ID";
+                                    text <=> root.studio-id;
+                                    enabled: root.studio-editable;
+                                    edited(value) => { root.studio-id-changed(value); }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Btn {
+                                text: "Import .theme";
+                                enabled: root.studio-editable;
+                                clicked => { root.studio-import(); }
+                            }
+                            Btn {
+                                text: "Export .theme";
+                                enabled: root.studio-editable && root.studio-problem == "";
+                                clicked => { root.studio-export(); }
+                            }
+                        }
+                        if root.studio-problem != "": Label {
+                            text: root.studio-problem;
+                            tone: Tone.warn;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 16px;
+                            VerticalLayout {
+                                width: min(360px, (parent.width - 16px) * 0.49);
+                                alignment: LayoutAlignment.start;
+                                spacing: 10px;
+                                SectionHeading { text: "360 × 360 DISC PREVIEW"; }
+                                ThemeDisc {
+                                    diameter: parent.width;
+                                    palette: root.studio-preview;
+                                }
+                                CheckBox {
+                                    text: "Dark theme";
+                                    checked: root.studio-dark;
+                                    enabled: root.studio-editable;
+                                    toggled => { root.studio-flags-changed(self.checked, root.studio-accent-override); }
+                                }
+                                CheckBox {
+                                    text: "Allow Disc accent override";
+                                    checked: root.studio-accent-override;
+                                    enabled: root.studio-editable;
+                                    toggled => { root.studio-flags-changed(root.studio-dark, self.checked); }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                for token[index] in root.studio-colors: VerticalLayout {
+                                    spacing: 5px;
+                                    if index == 0 || index == 5 || index == 8 || index == 11: SectionHeading {
+                                        text: index == 0 ? "BACKGROUNDS & BORDER"
+                                            : index == 5 ? "TEXT"
+                                            : index == 8 ? "ACCENT" : "STATUS";
+                                    }
+                                    StudioFieldRow {
+                                        field: token;
+                                        enabled: root.studio-editable;
+                                        show-swatch: true;
+                                        changed(value) => { root.studio-field-changed(false, index, value); }
+                                    }
+                                }
+                            }
+                        }
+
+                        Btn {
+                            text: root.studio-show-geometry ? "Hide geometry" : "Show geometry";
+                            enabled: root.studio-editable;
+                            clicked => { root.studio-show-geometry = !root.studio-show-geometry; }
+                        }
+                        if root.studio-show-geometry: VerticalLayout {
+                            spacing: 5px;
+                            Label {
+                                text: "Advanced values control firmware layout. The color preview uses a fixed round mockup.";
+                                tone: Tone.muted;
+                            }
+                            for token[index] in root.studio-geometry: StudioFieldRow {
+                                field: token;
+                                enabled: root.studio-editable;
+                                changed(value) => { root.studio-field-changed(true, index, value); }
+                            }
+                        }
+
+                        Rectangle {
+                            background: Theme.panel;
+                            border-radius: 10px;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 6px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Label {
+                                        text: "WCAG AA contrast";
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+                                    Btn {
+                                        text: "Auto-fix";
+                                        enabled: root.studio-editable && root.studio-can-fix;
+                                        clicked => { root.studio-auto-fix(); }
+                                    }
+                                }
+                                Label {
+                                    text: "The Disc requires 4.50:1 for every pair. WARN marks 3.00:1 to below 4.50:1.";
+                                    tone: Tone.muted;
+                                }
+                                for check in root.studio-contrast: HorizontalLayout {
+                                    spacing: 10px;
+                                    Label {
+                                        text: check.pair;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+                                    Label {
+                                        text: check.ratio;
+                                        vertical-alignment: center;
+                                    }
+                                    Badge {
+                                        text: check.status;
+                                        tone: check.tone;
+                                    }
+                                }
+                            }
+                        }
+
+                        WifiTargetBox {
+                            wifi-host <=> root.wifi-host;
+                            wifi-scanning: root.wifi-scanning;
+                            wifi-scan-status: root.wifi-scan-status;
+                            discovered-devices: root.discovered-devices;
+                            enabled: root.studio-editable;
+                            show-password: false;
+                            host-changed(value) => { root.wifi-host-changed(value); }
+                            scan-clicked => { root.scan-wifi(); }
+                            device-selected(index) => { root.select-discovered-wifi(index); }
+                        }
+                        Label {
+                            text: "Uses the Flasher’s enrolled SSH key. A file with the same theme ID on the Disc is replaced.";
+                            tone: Tone.muted;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            if root.companion-running && root.can-cancel: Btn {
+                                text: "Cancel";
+                                clicked => { root.cancel(); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.studio-can-activate: Btn {
+                                text: "Activate on Disc";
+                                enabled: root.studio-editable;
+                                clicked => { root.studio-activate(); }
+                            }
+                            Btn {
+                                text: "Send to Disc";
+                                primary: true;
+                                enabled: root.studio-editable && root.companion-ready;
+                                clicked => { root.studio-send(); }
+                            }
+                        }
+                    }
                     // === SHARED COMPANION STATUS, PROGRESS & LOG ===
-                    if root.is-companion && root.note != "": AlertBox {
+                    if root.is-companion && root.screen != Screen.theme-studio && root.note != "": AlertBox {
                         tone: root.note-tone;
                         Label {
                             text: root.note;
@@ -2688,7 +3079,8 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    if root.is-companion && root.status != "" && !root.companion-running && !root.companion-done: AlertBox {
+                    if root.is-companion && root.status != "" && !root.companion-running && !root.companion-done
+                        && (root.screen != Screen.theme-studio || root.studio-problem == ""): AlertBox {
                         tone: root.status-tone;
                         HorizontalLayout {
                             spacing: 10px;

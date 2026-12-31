@@ -83,6 +83,7 @@ Select **Back up settings before updating** on the Wi-Fi connection screen to sa
 - **Tag & Cover Fixer.** Preview local FLAC and MP3 tag edits and mojibake repairs, or resize and replace folder cover art on a PC or mounted SD card. Apply verifies the audio bytes and keeps `.orig` backups by default. [Format support and rollback](../sorane/docs/TAG-COVER-FIXER.md)
 - **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
 - **Community Preset Packs.** Export, import, preview diff, and safely apply shareable `.sorane-pack` JSON files (Sky preset plus allowlisted display, lock, playback, audio filter, and power-profile settings). Secrets and device-identifying keys are never exported or imported, and pre-apply backup + one-click rollback are supported. See [sorane/docs/PRESET-PACKS.md](../sorane/docs/PRESET-PACKS.md).
+- **Theme Studio.** Edit Sorane colors with a live circular preview and WCAG contrast checks. Import or export an SD `.theme` file, or send and optionally activate it over Wi-Fi using the Flasher’s enrolled SSH key. [Theme Studio guide](../sorane/docs/THEME-STUDIO.md)
 
 ## USB access
 
