@@ -2,9 +2,10 @@ import { ScrollView, ListView, CheckBox, LineEdit } from "std-widgets.slint";
 import "../assets/fonts/IBMPlexSans-Regular.ttf";
 import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
 
-export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, library-doctor, tag-cover-fixer }
+export enum Screen { home, source, connect, run, done, sync, settings-backup, hotreload, sky-presets, preset-packs, library-doctor, tag-cover-fixer }
 export struct FixerField { label: string, value: string, saved: string, suggestion: string }
 export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
+export struct PackDiffItem { key: string, label: string, current-value: string, new-value: string, unchanged: bool }
 export enum DoctorCategory { all, covers, tags, duplicates, lyrics }
 export struct DoctorResultItem { category: string, tone: Tone, path: string, detail: string }
 export enum Action { install, update, restore, backup, restore-backup }
@@ -894,7 +895,7 @@ component AppHeader inherits Rectangle {
     in property <bool> companion-done;
     in property <bool> doctor-running;
     in property <bool> doctor-has-report;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
     property <int> step-index: root.screen == Screen.source ? 0
         : root.screen == Screen.connect ? 1
@@ -1020,7 +1021,7 @@ component AppHeader inherits Rectangle {
                     StepLine { active: root.companion-step > 0; }
                     StepNode {
                         number: 2;
-                        label: root.screen == Screen.sync ? "Sync" : root.screen == Screen.hotreload ? "Deploy" : root.screen == Screen.sky-presets ? "Connect" : "Transfer";
+                        label: root.screen == Screen.sync ? "Sync" : root.screen == Screen.hotreload ? "Deploy" : root.screen == Screen.sky-presets ? "Connect" : root.screen == Screen.preset-packs ? "Preset Pack" : "Transfer";
                         current: root.companion-step == 1;
                         done: root.companion-step > 1;
                     }
@@ -1335,7 +1336,21 @@ export component AppWindow inherits Window {
     in property <[SkyPresetItem]> sky-presets;
     in property <int> sky-selected;
     in property <string> sky-active;
-    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets;
+    in-out property <string> pack-export-name;
+    in-out property <string> pack-export-author;
+    in-out property <string> pack-export-description;
+    in property <ImageInfo> preset-pack-info;
+    in property <string> preset-pack-preview-summary;
+    in property <[PackDiffItem]> preset-pack-diff;
+    in property <int> preset-pack-changed-count;
+    in property <bool> preset-pack-has-preview;
+    in property <bool> preset-pack-backup-before-apply;
+    in property <bool> preset-pack-apply-confirmed;
+    in property <bool> preset-pack-can-rollback;
+    in property <bool> preset-pack-host-ready;
+    in property <[string]> builtin-pack-names;
+    in property <int> builtin-pack-selected;
+    property <bool> is-companion: root.screen == Screen.sync || root.screen == Screen.settings-backup || root.screen == Screen.hotreload || root.screen == Screen.sky-presets || root.screen == Screen.preset-packs;
     property <bool> is-doctor: root.screen == Screen.library-doctor;
     in property <bool> companion-running;
     in property <bool> companion-done;
@@ -1390,9 +1405,21 @@ export component AppWindow inherits Window {
     callback open-settings-backup();
     callback open-hotreload();
     callback open-sky-presets();
+    callback open-preset-packs();
     callback select-sky(int);
     callback refresh-sky();
     callback apply-sky();
+    callback select-builtin-pack(int);
+    callback pick-import-pack();
+    callback export-preset-pack();
+    callback pack-export-name-changed(string);
+    callback pack-export-author-changed(string);
+    callback pack-export-description-changed(string);
+    callback set-pack-backup-before-apply(bool);
+    callback confirm-pack-apply(bool);
+    callback preview-preset-pack();
+    callback apply-preset-pack();
+    callback rollback-preset-pack();
     callback back();
     callback set-source(Source);
     callback set-channel(Channel);
@@ -1622,6 +1649,13 @@ export component AppWindow inherits Window {
                             tag: "Wi-Fi · SSH";
                             text: "Choose the atmosphere of Now Playing on your Sorane Disc.";
                             clicked => { root.open-sky-presets(); }
+                        }
+
+                        ActionCard {
+                            heading: "Community Preset Packs";
+                            tag: "Wi-Fi · SSH";
+                            text: "Export, import, preview diff, and safely apply shareable .sorane-pack theme & playback presets.";
+                            clicked => { root.open-preset-packs(); }
                         }
 
                         ActionCard {
@@ -2434,6 +2468,217 @@ export component AppWindow inherits Window {
                         device-selected(idx) => { root.select-discovered-wifi(idx); }
                     }
 
+                    // === COMMUNITY PRESET PACKS SCREEN ===
+                    if root.screen == Screen.preset-packs: PageTitle {
+                        title: "Community Preset Packs";
+                        subtitle: "Share safe Sky, theme, display, and playback presets as .sorane-pack JSON files (never includes secrets).";
+                    }
+
+                    if root.screen == Screen.preset-packs: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: "Import or pick a sample pack";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Import .sorane-pack…";
+                                    enabled: !root.companion-running && !root.busy;
+                                    clicked => {
+                                        root.pick-import-pack();
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Built-in community sample packs";
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: Theme.muted;
+                                }
+                                for pname[idx] in root.builtin-pack-names: HorizontalLayout {
+                                    spacing: 8px;
+                                    Btn {
+                                        text: root.builtin-pack-selected == idx ? "Selected: \{pname}" : pname;
+                                        primary: root.builtin-pack-selected == idx;
+                                        enabled: !root.companion-running && !root.busy;
+                                        clicked => {
+                                            root.select-builtin-pack(idx);
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.preset-pack-info.desc != "": ImageCard {
+                                info: root.preset-pack-info;
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.preset-packs && root.preset-pack-has-preview: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Preview diff on Disc";
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    color: Theme.text;
+                                }
+                                Badge {
+                                    text: root.preset-pack-preview-summary;
+                                    tone: root.preset-pack-changed-count > 0 ? Tone.warn : Tone.ok;
+                                    accent: root.preset-pack-changed-count > 0;
+                                }
+                            }
+
+                            if root.preset-pack-changed-count == 0: Label {
+                                text: "All allowlisted settings in this pack already match your Disc.";
+                                tone: Tone.ok;
+                            }
+
+                            for item in root.preset-pack-diff: Rectangle {
+                                height: 32px;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: Theme.inset;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    Text {
+                                        text: item.key;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                        color: Theme.text;
+                                    }
+                                    Text {
+                                        text: "\{item.current-value}  →  \{item.new-value}";
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 0;
+                                        color: Theme.accent-text;
+                                    }
+                                }
+                            }
+
+                            AlertBox {
+                                tone: Tone.warn;
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    CheckBox {
+                                        text: "Back up current Disc settings before applying (enables rollback)";
+                                        enabled: !root.companion-running;
+                                        checked: root.preset-pack-backup-before-apply;
+                                        toggled => {
+                                            root.set-pack-backup-before-apply(self.checked);
+                                        }
+                                    }
+                                    CheckBox {
+                                        text: "I have reviewed the preview diff and want to apply this pack";
+                                        enabled: !root.companion-running;
+                                        checked: root.preset-pack-apply-confirmed;
+                                        toggled => {
+                                            root.confirm-pack-apply(self.checked);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.preset-packs: Rectangle {
+                        vertical-stretch: 0;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.panel;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Text {
+                                text: "Export active Disc settings as .sorane-pack";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+                            LineEdit {
+                                enabled: !root.companion-running && !root.busy;
+                                text <=> root.pack-export-name;
+                                placeholder-text: "Pack name (e.g. My Open Sky Setup)";
+                                edited(text) => { root.pack-export-name-changed(text); }
+                            }
+                            LineEdit {
+                                enabled: !root.companion-running && !root.busy;
+                                text <=> root.pack-export-author;
+                                placeholder-text: "Author";
+                                edited(text) => { root.pack-export-author-changed(text); }
+                            }
+                            LineEdit {
+                                enabled: !root.companion-running && !root.busy;
+                                text <=> root.pack-export-description;
+                                placeholder-text: "Short description (optional)";
+                                edited(text) => { root.pack-export-description-changed(text); }
+                            }
+                            HorizontalLayout {
+                                alignment: LayoutAlignment.start;
+                                Btn {
+                                    text: "Export from Disc…";
+                                    enabled: !root.companion-running && !root.busy && root.preset-pack-host-ready;
+                                    clicked => {
+                                        root.export-preset-pack();
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "Exports only allowlisted display, lock, playback, audio filter, and Sky preset fields. Passwords, SSH keys, and Wi-Fi PSKs are never read.";
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                                color: Theme.muted;
+                            }
+                        }
+                    }
+
+                    if root.screen == Screen.preset-packs: WifiTargetBox {
+                        wifi-host <=> root.wifi-host;
+                        wifi-password <=> root.wifi-password;
+                        wifi-scanning: root.wifi-scanning;
+                        wifi-scan-status: root.wifi-scan-status;
+                        discovered-devices: root.discovered-devices;
+                        enabled: !root.companion-running;
+                        host-changed(text) => { root.wifi-host-changed(text); }
+                        password-changed(text) => { root.wifi-password-changed(text); }
+                        scan-clicked => { root.scan-wifi(); }
+                        device-selected(idx) => { root.select-discovered-wifi(idx); }
+                    }
+
                     // === SHARED COMPANION STATUS, PROGRESS & LOG ===
                     if root.is-companion && root.note != "": AlertBox {
                         tone: root.note-tone;
@@ -2584,6 +2829,37 @@ export component AppWindow inherits Window {
                             primary: true;
                             enabled: !root.companion-running && root.companion-ready;
                             clicked => { root.apply-sky(); }
+                        }
+                    }
+
+                    if root.screen == Screen.preset-packs: HorizontalLayout {
+                        padding-top: 4px;
+                        spacing: 8px;
+                        if root.companion-running && root.can-cancel: Btn {
+                            text: "Cancel";
+                            clicked => { root.cancel(); }
+                        }
+                        if !root.companion-running: Btn {
+                            text: "Back";
+                            enabled: !root.busy;
+                            clicked => { root.back(); }
+                        }
+                        if root.preset-pack-can-rollback && !root.companion-running: Btn {
+                            text: "Rollback last pack";
+                            enabled: !root.busy && root.preset-pack-host-ready;
+                            clicked => { root.rollback-preset-pack(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: "Preview diff";
+                            enabled: !root.companion-running && !root.busy && root.preset-pack-info.desc != "" && root.preset-pack-host-ready;
+                            clicked => { root.preview-preset-pack(); }
+                        }
+                        Btn {
+                            text: "Apply pack";
+                            primary: true;
+                            enabled: !root.companion-running && !root.busy && root.preset-pack-has-preview && root.preset-pack-apply-confirmed && root.preset-pack-host-ready;
+                            clicked => { root.apply-preset-pack(); }
                         }
                     }
 

@@ -82,6 +82,7 @@ Select **Back up settings before updating** on the Wi-Fi connection screen to sa
 - **Library Doctor.** Read-only audit for a local music folder or mounted SD card: checks for oversized cover art (> 800×800 or > 1 MiB), missing/mojibake tags and FAT32/MPD path issues, exact/candidate duplicate audio files (report-only), and missing `.lrc` sidecars. Exports JSON/CSV reports and offers an opt-in, `.orig`-backed resize helper for standalone cover files with dry-run preview.
 - **Tag & Cover Fixer.** Preview local FLAC and MP3 tag edits and mojibake repairs, or resize and replace folder cover art on a PC or mounted SD card. Apply verifies the audio bytes and keeps `.orig` backups by default. [Format support and rollback](../sorane/docs/TAG-COVER-FIXER.md)
 - **Sky Presets.** Choose Open Sky Default, Tokyo Dusk, Alpine Dawn, or Nordic Snow. Enter the Disc's Wi-Fi address, then use **Check active** to read its saved preset or **Apply over Wi-Fi** to update it. The gradient is displayed by Sorane firmware with Sky preset support.
+- **Community Preset Packs.** Export, import, preview diff, and safely apply shareable `.sorane-pack` JSON files (Sky preset plus allowlisted display, lock, playback, audio filter, and power-profile settings). Secrets and device-identifying keys are never exported or imported, and pre-apply backup + one-click rollback are supported. See [sorane/docs/PRESET-PACKS.md](../sorane/docs/PRESET-PACKS.md).
 
 ## USB access
 

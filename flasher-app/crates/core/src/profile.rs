@@ -600,6 +600,30 @@ impl Profile {
             ok,
         });
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_preset_pack(
+        &mut self,
+        action: &str,
+        descriptor: &str,
+        result: &str,
+        ok: bool,
+        host: Option<&str>,
+        label: Option<&str>,
+    ) {
+        if let Some(h) = host {
+            self.set_wifi_host(h, label);
+        }
+        self.push_history(HistoryEntry {
+            timestamp: utc_now_iso8601(),
+            action: action.to_string(),
+            transport: "Wi-Fi".into(),
+            image: descriptor.to_string(),
+            sha_prefix: String::new(),
+            result: short_result(result),
+            ok,
+        });
+    }
 }
 
 #[cfg(test)]
