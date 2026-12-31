@@ -87,7 +87,7 @@ static const char *scan(struct gif_list *list)
 	list->count = 0;
 	list->limited = false;
 	if (fd < 0)
-		return errno == ENOENT ? "Put GIFs in CustomCover on the SD card" : "Can't read CustomCover";
+		return errno == ENOENT ? "Put GIFs in\nCustomCover on SD card" : "Can't read CustomCover";
 	dir = fdopendir(fd);
 	if (!dir) {
 		close(fd);
@@ -115,7 +115,7 @@ static const char *scan(struct gif_list *list)
 	qsort(list->names, list->count, sizeof(list->names[0]), name_compare);
 	if (error)
 		return "Can't read CustomCover";
-	return list->count ? NULL : "Put GIFs in CustomCover on the SD card";
+	return list->count ? NULL : "Put GIFs in\nCustomCover on SD card";
 }
 
 static enum saver_gif_result open_gif(const char *name, struct saver_gif **gif)
