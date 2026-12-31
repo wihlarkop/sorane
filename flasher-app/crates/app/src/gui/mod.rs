@@ -17,6 +17,7 @@ use discfw_flasher_core::release::{self, Release};
 use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
 use discfw_flasher_core::ssh::hotreload::{self, DiscuiBinaryInfo};
+use discfw_flasher_core::ssh::preset_pack::{self, PackPreview, PresetPack};
 use discfw_flasher_core::ssh::settings_backup::{self, SettingsBackupManifest};
 use discfw_flasher_core::ssh::sky_preset::{self, SkyPreset};
 use discfw_flasher_core::ssh::sync::{self, SyncPlan};
@@ -68,6 +69,9 @@ struct Shared {
     finished: Option<Result<JobOutput, (String, bool)>>,
     companion_finished: Option<Result<CompanionOutput, String>>,
     sky_active: Option<SkyPreset>,
+    loaded_pack: Option<Result<(PresetPack, PathBuf), Error>>,
+    pack_preview: Option<PackPreview>,
+    pack_rollback: Option<(PathBuf, Option<String>)>,
     dropped_sync_plan: Option<Result<SyncPlan, Error>>,
     opened: Option<Result<Image, Error>>,
     inspected_backup: Option<Result<BackupManifest, Error>>,
@@ -87,6 +91,10 @@ enum CompanionKind {
     SettingsRestore,
     HotReload { sha256: String },
     HotReloadRevert,
+    PresetPackExport,
+    PresetPackPreview,
+    PresetPackApply,
+    PresetPackRollback,
 }
 
 #[derive(Clone)]
@@ -164,6 +172,17 @@ struct Flasher {
     sync_remote_dir: String,
     sky_selected: usize,
     sky_active: Option<SkyPreset>,
+    pack_export_name: String,
+    pack_export_author: String,
+    pack_export_description: String,
+    loaded_pack: Option<PresetPack>,
+    loaded_pack_path: Option<PathBuf>,
+    builtin_pack_selected: Option<usize>,
+    pack_preview: Option<PackPreview>,
+    pack_preview_dirty: bool,
+    pack_backup_before_apply: bool,
+    pack_apply_confirmed: bool,
+    last_pack_backup: Option<(PathBuf, Option<String>)>,
     settings_mode: SettingsMode,
     settings_dir: Option<PathBuf>,
     settings_manifest: Option<SettingsBackupManifest>,
@@ -246,6 +265,17 @@ impl Flasher {
             sync_remote_dir: sync::DEFAULT_REMOTE_MUSIC_DIR.into(),
             sky_selected: 0,
             sky_active: None,
+            pack_export_name: "My Sorane Pack".into(),
+            pack_export_author: "Sorane User".into(),
+            pack_export_description: String::new(),
+            loaded_pack: None,
+            loaded_pack_path: None,
+            builtin_pack_selected: None,
+            pack_preview: None,
+            pack_preview_dirty: true,
+            pack_backup_before_apply: true,
+            pack_apply_confirmed: false,
+            last_pack_backup: None,
             settings_mode: SettingsMode::Backup,
             settings_dir: None,
             settings_manifest: None,
@@ -356,6 +386,34 @@ impl Flasher {
             if let Some(active) = sh.sky_active.take() {
                 self.sky_active = Some(active);
             }
+            if let Some(res) = sh.loaded_pack.take() {
+                self.busy = false;
+                match res {
+                    Ok((pack, path)) => {
+                        self.loaded_pack = Some(pack);
+                        self.loaded_pack_path = Some(path);
+                        self.builtin_pack_selected = None;
+                        self.pack_preview = None;
+                        self.pack_preview_dirty = true;
+                        self.pack_apply_confirmed = false;
+                        self.note = None;
+                    }
+                    Err(e) => {
+                        self.note = Some((e.to_string(), Tone::Danger));
+                    }
+                }
+                changed = true;
+            }
+            if let Some(preview) = sh.pack_preview.take() {
+                self.pack_preview = Some(preview);
+                self.pack_preview_dirty = true;
+                self.pack_apply_confirmed = false;
+                changed = true;
+            }
+            if let Some(rb) = sh.pack_rollback.take() {
+                self.last_pack_backup = Some(rb);
+                changed = true;
+            }
             if let Some(r) = sh.companion_finished.take() {
                 self.companion_running = false;
                 self.companion_done = true;
@@ -417,6 +475,37 @@ impl Flasher {
                                 "Revert UI",
                                 &descriptor,
                                 "",
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::PresetPackExport => {
+                            self.profile.record_preset_pack(
+                                "Export preset pack",
+                                &descriptor,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::PresetPackPreview => {}
+                        CompanionKind::PresetPackApply => {
+                            self.profile.record_preset_pack(
+                                "Apply preset pack",
+                                &descriptor,
+                                &summary_text,
+                                ok,
+                                Some(&meta.wifi_host),
+                                meta.wifi_label.as_deref(),
+                            );
+                        }
+                        CompanionKind::PresetPackRollback => {
+                            self.profile.record_preset_pack(
+                                "Rollback preset pack",
+                                &descriptor,
                                 &summary_text,
                                 ok,
                                 Some(&meta.wifi_host),
@@ -559,7 +648,7 @@ impl Flasher {
         self.unverified_confirmed = false;
         self.downgrade_text.clear();
         self.restore_text.clear();
-        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets) {
+        if !matches!(screen, Screen::Connect | Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks) {
             self.wifi_password.clear();
         }
     }
@@ -614,10 +703,28 @@ impl Flasher {
         self.go(Screen::SkyPresets);
     }
 
+    fn open_preset_packs(&mut self) {
+        self.reset_companion_progress();
+        if self.wifi_host.trim().is_empty()
+            && let Some(saved) = &self.profile.host
+        {
+            self.wifi_host = saved.clone();
+        }
+        self.pack_apply_confirmed = false;
+        self.pack_preview_dirty = true;
+        self.go(Screen::PresetPacks);
+    }
+
     fn set_wifi_host(&mut self, host: String) {
         if self.wifi_host.trim() != host.trim() {
             self.sky_active = None;
             if self.screen == Screen::SkyPresets {
+                self.reset_companion_progress();
+            }
+            if self.screen == Screen::PresetPacks {
+                self.pack_preview = None;
+                self.pack_preview_dirty = true;
+                self.pack_apply_confirmed = false;
                 self.reset_companion_progress();
             }
         }
@@ -657,7 +764,7 @@ impl Flasher {
         }
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -1073,6 +1180,9 @@ impl Flasher {
                 Err(e) => (e.to_string(), Tone::Danger, false),
             };
         }
+        if self.screen == Screen::PresetPacks {
+            return self.preset_pack_status();
+        }
         if self.action == Action::Update {
             if self.update_transport == UpdateTransport::Wifi {
                 let h = self.wifi_host.trim();
@@ -1159,6 +1269,261 @@ impl Flasher {
     fn hotreload_host_ready(&self) -> bool {
         let h = self.wifi_host.trim();
         !h.is_empty() && ssh::parse_host(h).is_ok()
+    }
+
+    fn preset_pack_status(&self) -> (String, Tone, bool) {
+        let h = self.wifi_host.trim();
+        if h.is_empty() {
+            return ("Enter the player's IP address or .local name (or click Scan).".into(), Tone::Muted, false);
+        }
+        if let Err(e) = ssh::parse_host(h) {
+            return (e.to_string(), Tone::Danger, false);
+        }
+        if self.busy {
+            return ("Validating .sorane-pack file…".into(), Tone::Muted, false);
+        }
+        if self.loaded_pack.is_none() {
+            return (
+                format!("Import a .sorane-pack, pick a sample pack, or export from {h}."),
+                Tone::Muted,
+                false,
+            );
+        }
+        let Some(preview) = &self.pack_preview else {
+            return (
+                format!("Click Preview diff to inspect changes against {h}."),
+                Tone::Muted,
+                true,
+            );
+        };
+        if !self.pack_apply_confirmed {
+            return (
+                format!("{} — confirm above before applying to {h}.", preview.describe()),
+                Tone::Warn,
+                false,
+            );
+        }
+        (
+            format!("Ready to apply \"{}\" to {h}.", preview.pack.name),
+            Tone::Ok,
+            true,
+        )
+    }
+
+    fn select_builtin_pack(&mut self, index: usize) {
+        if self.companion_running || self.busy {
+            return;
+        }
+        let packs = preset_pack::builtin_packs();
+        let Some(pack) = packs.into_iter().nth(index) else {
+            return;
+        };
+        self.loaded_pack = Some(pack);
+        self.loaded_pack_path = None;
+        self.builtin_pack_selected = Some(index);
+        self.pack_preview = None;
+        self.pack_preview_dirty = true;
+        self.pack_apply_confirmed = false;
+        self.note = None;
+    }
+
+    fn inspect_import_pack(&mut self, path: PathBuf) {
+        self.busy = true;
+        self.note = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = preset_pack::load_pack_from_file(&path).map(|pack| (pack, path));
+            shared.lock().unwrap().loaded_pack = Some(res);
+        });
+    }
+
+    fn start_export_pack(&mut self, out_path: PathBuf) {
+        if self.companion_running || self.busy || !self.hotreload_host_ready() {
+            return;
+        }
+        let name = self.pack_export_name.trim().to_string();
+        let author = self.pack_export_author.trim().to_string();
+        let description = self.pack_export_description.trim().to_string();
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        let descriptor = out_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("preset.sorane-pack")
+            .to_string();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::PresetPackExport,
+            descriptor: descriptor.clone(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = preset_pack::export_preset_pack_over_ssh(
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &name,
+                &author,
+                &description,
+                &out_path,
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let out = match res {
+                Ok(pack) => Ok(CompanionOutput {
+                    summary: format!(
+                        "Exported {} to {}\n\nOnly allowlisted non-secret settings and Sky preset metadata were included.",
+                        pack.describe(),
+                        out_path.display()
+                    ),
+                    descriptor: Some(pack.describe()),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
+    }
+
+    fn start_preview_pack(&mut self) {
+        if self.companion_running || self.busy || !self.hotreload_host_ready() {
+            return;
+        }
+        let Some(pack) = self.loaded_pack.clone() else {
+            return;
+        };
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::PresetPackPreview,
+            descriptor: pack.describe(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = preset_pack::preview_preset_pack_over_ssh(
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &pack,
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let mut sh = shared.lock().unwrap();
+            let out = match res {
+                Ok(preview) => {
+                    let msg = format!(
+                        "Previewed \"{}\" against {}: {}.",
+                        preview.pack.name,
+                        host,
+                        preview.describe()
+                    );
+                    sh.pack_preview = Some(preview);
+                    Ok(CompanionOutput {
+                        summary: msg,
+                        descriptor: None,
+                    })
+                }
+                Err(e) => Err(e.to_string()),
+            };
+            sh.companion_finished = Some(out);
+        });
+    }
+
+    fn start_apply_pack(&mut self) {
+        if self.companion_running || self.busy || !self.hotreload_host_ready() {
+            return;
+        }
+        if self.pack_preview.is_none() || !self.pack_apply_confirmed {
+            return;
+        }
+        let Some(pack) = self.loaded_pack.clone() else {
+            return;
+        };
+        let backup_before_apply = self.pack_backup_before_apply;
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        let desc = pack.describe();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::PresetPackApply,
+            descriptor: desc.clone(),
+            wifi_host: host.clone(),
+            wifi_label: label.clone(),
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = preset_pack::apply_preset_pack_over_ssh(
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &pack,
+                label.as_deref(),
+                backup_before_apply,
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let mut sh = shared.lock().unwrap();
+            let out = match res {
+                Ok(summary) => {
+                    if let Some(dir) = &summary.backup_dir {
+                        sh.pack_rollback = Some((dir.clone(), summary.previous_sky.clone()));
+                    }
+                    if summary.failed_count > 0 && summary.applied_count == 0 {
+                        Err(summary.describe())
+                    } else {
+                        Ok(CompanionOutput {
+                            summary: summary.describe(),
+                            descriptor: Some(desc),
+                        })
+                    }
+                }
+                Err(e) => Err(e.to_string()),
+            };
+            sh.companion_finished = Some(out);
+        });
+    }
+
+    fn start_rollback_pack(&mut self) {
+        if self.companion_running || self.busy || !self.hotreload_host_ready() {
+            return;
+        }
+        let Some((backup_dir, prev_sky)) = self.last_pack_backup.clone() else {
+            return;
+        };
+        let (host, label) = self.record_wifi_target_to_profile();
+        let (rep, mut password) = self.begin_companion_job();
+        let desc = backup_dir.display().to_string();
+        self.pending_companion = Some(PendingCompanionMeta {
+            kind: CompanionKind::PresetPackRollback,
+            descriptor: desc.clone(),
+            wifi_host: host.clone(),
+            wifi_label: label,
+        });
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = preset_pack::rollback_preset_pack_over_ssh(
+                &host,
+                PasswordSource::Provided(password.as_deref()),
+                &backup_dir,
+                prev_sky.as_deref(),
+                &rep,
+            );
+            if let Some(p) = &mut password {
+                p.clear();
+            }
+            let out = match res {
+                Ok(summary) => Ok(CompanionOutput {
+                    summary,
+                    descriptor: Some(desc),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            shared.lock().unwrap().companion_finished = Some(out);
+        });
     }
 
     fn hotreload_status(&self) -> (String, Tone, bool) {
@@ -1541,6 +1906,46 @@ impl Flasher {
         ui.set_settings_restore_confirmed(self.settings_restore_confirmed);
         ui.set_hotreload_info(hotreload_info(self.hotreload_binary.as_ref()));
         ui.set_hotreload_host_ready(self.hotreload_host_ready());
+        if ui.get_pack_export_name().as_str() != self.pack_export_name {
+            ui.set_pack_export_name(self.pack_export_name.as_str().into());
+        }
+        if ui.get_pack_export_author().as_str() != self.pack_export_author {
+            ui.set_pack_export_author(self.pack_export_author.as_str().into());
+        }
+        if ui.get_pack_export_description().as_str() != self.pack_export_description {
+            ui.set_pack_export_description(self.pack_export_description.as_str().into());
+        }
+        ui.set_preset_pack_info(preset_pack_info(
+            self.loaded_pack.as_ref(),
+            self.loaded_pack_path.as_deref(),
+        ));
+        ui.set_builtin_pack_selected(
+            self.builtin_pack_selected
+                .map(|i| i as i32)
+                .unwrap_or(-1),
+        );
+        ui.set_preset_pack_has_preview(self.pack_preview.is_some());
+        ui.set_preset_pack_preview_summary(
+            self.pack_preview
+                .as_ref()
+                .map(PackPreview::describe)
+                .unwrap_or_default()
+                .into(),
+        );
+        ui.set_preset_pack_changed_count(
+            self.pack_preview
+                .as_ref()
+                .map(|p| p.changed_count() as i32)
+                .unwrap_or(0),
+        );
+        if self.pack_preview_dirty {
+            self.pack_preview_dirty = false;
+            ui.set_preset_pack_diff(pack_diff_model(self.pack_preview.as_ref()));
+        }
+        ui.set_preset_pack_backup_before_apply(self.pack_backup_before_apply);
+        ui.set_preset_pack_apply_confirmed(self.pack_apply_confirmed);
+        ui.set_preset_pack_can_rollback(self.last_pack_backup.is_some());
+        ui.set_preset_pack_host_ready(self.hotreload_host_ready());
         #[cfg(windows)]
         ui.set_driver_missing(self.driver == discfw_flasher_core::platform::winusb::DriverState::NoDriver);
         ui.set_stage(self.stage.as_str().into());
@@ -1660,6 +2065,58 @@ fn hotreload_info(bin: Option<&DiscuiBinaryInfo>) -> ImageInfo {
         },
         None => ImageInfo::default(),
     }
+}
+
+fn preset_pack_info(pack: Option<&PresetPack>, path: Option<&std::path::Path>) -> ImageInfo {
+    match pack {
+        Some(p) => ImageInfo {
+            desc: p.describe().into(),
+            release: p.description.as_str().into(),
+            path: path
+                .map(|d| d.display().to_string())
+                .unwrap_or_else(|| "Built-in community sample pack".into())
+                .into(),
+            sha: format!("schema {}", p.schema).into(),
+        },
+        None => ImageInfo::default(),
+    }
+}
+
+fn pack_diff_model(preview: Option<&PackPreview>) -> slint::ModelRc<PackDiffItem> {
+    let mut items = Vec::new();
+    if let Some(p) = preview {
+        if let Some(sky_new) = &p.sky_new
+            && !p.sky_unchanged
+        {
+            items.push(PackDiffItem {
+                key: "sky.preset".into(),
+                label: "Sky preset".into(),
+                current_value: p.sky_current.as_deref().unwrap_or("default").into(),
+                new_value: sky_new.as_str().into(),
+                unchanged: false,
+            });
+        }
+        for e in &p.entries {
+            if !e.unchanged {
+                items.push(PackDiffItem {
+                    key: e.key.as_str().into(),
+                    label: e.label.as_str().into(),
+                    current_value: e.current_value.as_str().into(),
+                    new_value: e.new_value.as_str().into(),
+                    unchanged: false,
+                });
+            }
+        }
+    }
+    Rc::new(VecModel::from(items)).into()
+}
+
+fn builtin_pack_names_model() -> slint::ModelRc<SharedString> {
+    let names: Vec<SharedString> = preset_pack::builtin_packs()
+        .into_iter()
+        .map(|p| p.name.into())
+        .collect();
+    Rc::new(VecModel::from(names)).into()
 }
 
 fn format_short_ts(ts: &str) -> String {
@@ -2019,6 +2476,51 @@ fn pick_hotreload_binary(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
     }
 }
 
+fn pick_import_pack(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title("Import Sorane preset pack")
+            .add_filter("Sorane Preset Pack (*.sorane-pack, *.json)", &["sorane-pack", "json"]);
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(file) = dialog.pick_file().await else { return };
+            let path = file.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.inspect_import_pack(path);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
+fn pick_export_pack(ui: &AppWindow, app: &App) -> impl Fn() + 'static {
+    let (weak, app) = (ui.as_weak(), app.clone());
+    move || {
+        if app.borrow().busy || app.borrow().companion_running || !app.borrow().hotreload_host_ready() {
+            return;
+        }
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title("Export Sorane preset pack")
+            .set_file_name("sorane-preset.sorane-pack")
+            .add_filter("Sorane Preset Pack (*.sorane-pack)", &["sorane-pack"]);
+        let (weak, app) = (weak.clone(), app.clone());
+        let _ = slint::spawn_local(async move {
+            let Some(file) = dialog.save_file().await else { return };
+            let path = file.path().to_path_buf();
+            let mut fl = app.borrow_mut();
+            fl.start_export_pack(path);
+            if let Some(ui) = weak.upgrade() {
+                fl.sync(&ui);
+            }
+        });
+    }
+}
+
 fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     let _ = slint::set_xdg_app_id("discfw-flasher");
@@ -2029,6 +2531,7 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.set_log(log_model.clone().into());
     let app: App = Rc::new(RefCell::new(Flasher::new(log_model)));
     ui.set_sky_presets(sky_presets_model());
+    ui.set_builtin_pack_names(builtin_pack_names_model());
     install_drop_handler(&ui, &app);
     if let Some(p) = &initial {
         let mut fl = app.borrow_mut();
@@ -2051,6 +2554,68 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
     ui.on_open_hotreload(handler(&ui, &app, Flasher::open_hotreload));
     ui.on_open_sky_presets(handler(&ui, &app, Flasher::open_sky_presets));
+    ui.on_open_preset_packs(handler(&ui, &app, Flasher::open_preset_packs));
+    ui.on_select_builtin_pack({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |index| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            if index >= 0 {
+                fl.select_builtin_pack(index as usize);
+            }
+            fl.sync(&ui);
+        }
+    });
+    ui.on_pick_import_pack(pick_import_pack(&ui, &app));
+    ui.on_export_preset_pack(pick_export_pack(&ui, &app));
+    ui.on_pack_export_name_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |name| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.pack_export_name = name.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_pack_export_author_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |author| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.pack_export_author = author.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_pack_export_description_changed({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |desc| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.pack_export_description = desc.to_string();
+            fl.sync(&ui);
+        }
+    });
+    ui.on_set_pack_backup_before_apply({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.pack_backup_before_apply = checked;
+            fl.sync(&ui);
+        }
+    });
+    ui.on_confirm_pack_apply({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |checked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.pack_apply_confirmed = checked;
+            fl.sync(&ui);
+        }
+    });
+    ui.on_preview_preset_pack(handler(&ui, &app, Flasher::start_preview_pack));
+    ui.on_apply_preset_pack(handler(&ui, &app, Flasher::start_apply_pack));
+    ui.on_rollback_preset_pack(handler(&ui, &app, Flasher::start_rollback_pack));
     ui.on_refresh_sky(handler(&ui, &app, |fl| fl.start_sky_job(false)));
     ui.on_apply_sky(handler(&ui, &app, |fl| fl.start_sky_job(true)));
     ui.on_select_sky({
@@ -2804,5 +3369,71 @@ mod tests {
         ui.set_companion_done(false);
         ui.set_log(Rc::new(VecModel::<SharedString>::default()).into());
         save("sky_presets", 680, 980);
+
+        // 13. Community Preset Packs screen
+        let sample_pack = preset_pack::builtin_packs().into_iter().next().unwrap();
+        let mut cur_settings = std::collections::BTreeMap::new();
+        cur_settings.insert("ui.theme".into(), "opensky".into());
+        cur_settings.insert("ui.brightness".into(), "30".into());
+        let sample_preview = preset_pack::preview_against_device_state(
+            &sample_pack,
+            &cur_settings,
+            Some("default"),
+        );
+        ui.set_screen(Screen::PresetPacks);
+        ui.set_builtin_pack_names(builtin_pack_names_model());
+        ui.set_builtin_pack_selected(0);
+        ui.set_preset_pack_info(preset_pack_info(Some(&sample_pack), None));
+        ui.set_preset_pack_has_preview(true);
+        ui.set_preset_pack_preview_summary(sample_preview.describe().into());
+        ui.set_preset_pack_changed_count(sample_preview.changed_count() as i32);
+        ui.set_preset_pack_diff(pack_diff_model(Some(&sample_preview)));
+        ui.set_preset_pack_backup_before_apply(true);
+        ui.set_preset_pack_apply_confirmed(true);
+        ui.set_preset_pack_can_rollback(true);
+        ui.set_preset_pack_host_ready(true);
+        ui.set_pack_export_name("My Sorane Pack".into());
+        ui.set_pack_export_author("Sorane User".into());
+        ui.set_pack_export_description("Evening warm dark theme".into());
+        ui.set_status("Ready to apply \"Tokyo Dusk Minimal\" to snowsky-disk-a4c2.local.".into());
+        ui.set_status_tone(Tone::Ok);
+        save("preset_packs_screen", 680, 1340);
+    }
+
+    #[test]
+    fn companion_preset_pack_validation() {
+        let mut p = Profile::default();
+        p.set_wifi_host("snowsky-disk-a4c2.local", Some("Snowsky Disc A4C2"));
+        let log_model = Rc::new(VecModel::default());
+        let mut fl = Flasher::new_with_profile(log_model, p, None);
+
+        fl.open_preset_packs();
+        assert_eq!(fl.screen, Screen::PresetPacks);
+        assert!(fl.hotreload_host_ready());
+        let (_, tone, ready) = fl.preset_pack_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Muted);
+
+        fl.select_builtin_pack(0);
+        assert!(fl.loaded_pack.is_some());
+        let (_, tone, ready) = fl.preset_pack_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Muted);
+
+        let pack = fl.loaded_pack.clone().unwrap();
+        let preview = preset_pack::preview_against_device_state(
+            &pack,
+            &std::collections::BTreeMap::new(),
+            Some("default"),
+        );
+        fl.pack_preview = Some(preview);
+        let (_, tone, ready) = fl.preset_pack_status();
+        assert!(!ready);
+        assert_eq!(tone, Tone::Warn);
+
+        fl.pack_apply_confirmed = true;
+        let (_, tone, ready) = fl.preset_pack_status();
+        assert!(ready);
+        assert_eq!(tone, Tone::Ok);
     }
 }
