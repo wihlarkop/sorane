@@ -208,15 +208,232 @@ static bool query_has_key(const char *query, const char *key)
 	return false;
 }
 
+static bool open_track_context(unsigned id, const char *uri, int *root_fd_out, int *track_fd_out,
+			       char dest_name[NAME_MAX_LEN + 1], struct response *r)
+{
+	char root_canon[PATH_MAX];
+	const char *track_base = NULL;
+	struct mpd_connection *c = NULL;
+	struct mpd_song *song = NULL;
+	struct stat track_st;
+	int root_fd = -1, track_fd = -1;
+	bool ok = false;
+
+	c = player_connect();
+	if (!c) {
+		failure(r, 503, "Music service unavailable");
+		return false;
+	}
+	song = mpd_run_current_song(c);
+	if (!song || mpd_song_get_id(song) != id || strcmp(mpd_song_get_uri(song), uri)) {
+		failure(r, 409, "Current track changed");
+		goto cleanup;
+	}
+	mpd_song_free(song);
+	song = NULL;
+	mpd_connection_free(c);
+	c = NULL;
+
+	if (!realpath(disc_music_root(), root_canon)) {
+		failure(r, 503, "Music storage unavailable");
+		goto cleanup;
+	}
+	root_fd = open(root_canon, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (root_fd < 0) {
+		failure(r, 503, "Music storage unavailable");
+		goto cleanup;
+	}
+	track_fd = walk_track_dir(root_fd, uri, &track_base);
+	if (track_fd < 0 || !track_base || fstatat(track_fd, track_base, &track_st, AT_SYMLINK_NOFOLLOW) ||
+	    !S_ISREG(track_st.st_mode)) {
+		failure(r, 409, "Track file unavailable for lyrics");
+		goto cleanup;
+	}
+	if (!make_dest_name(track_base, dest_name)) {
+		failure(r, 400, "Cannot derive lyrics filename for this track");
+		goto cleanup;
+	}
+	*root_fd_out = root_fd;
+	*track_fd_out = track_fd;
+	root_fd = -1;
+	track_fd = -1;
+	ok = true;
+
+cleanup:
+	if (track_fd >= 0)
+		close(track_fd);
+	if (root_fd >= 0)
+		close(root_fd);
+	if (song)
+		mpd_song_free(song);
+	if (c)
+		mpd_connection_free(c);
+	return ok;
+}
+
+static bool open_existing_lrc(int root_fd, int track_fd, const char *dest_name, const char *target,
+			      const char **matched_target, int *fd_out, struct response *r)
+{
+	static const char *const dirs[] = { "Lyrics", "lyrics", "LRC", "lrc" };
+	bool try_track = !strcmp(target, "track") || !strcmp(target, "auto");
+	bool try_lyrics = !strcmp(target, "lyrics") || !strcmp(target, "auto");
+
+	if (try_track) {
+		int fd = openat(track_fd, dest_name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd >= 0) {
+			*matched_target = "track";
+			*fd_out = fd;
+			return true;
+		}
+		if (errno == ELOOP) {
+			failure(r, 409, "Existing lyrics target is not a regular file");
+			return false;
+		}
+		if (errno != ENOENT) {
+			failure(r, 503, "Cannot check existing lyrics file");
+			return false;
+		}
+	}
+	if (try_lyrics) {
+		int parents[2] = { track_fd, root_fd };
+		for (size_t p = 0; p < 2; p++) {
+			for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+				int sub = open_subdir(parents[p], dirs[i]);
+				if (sub < 0)
+					continue;
+				int fd = openat(sub, dest_name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+				int err = errno;
+				close(sub);
+				if (fd >= 0) {
+					*matched_target = "lyrics";
+					*fd_out = fd;
+					return true;
+				}
+				if (err == ELOOP) {
+					failure(r, 409, "Existing lyrics target is not a regular file");
+					return false;
+				}
+				if (err != ENOENT) {
+					failure(r, 503, "Cannot check existing lyrics file");
+					return false;
+				}
+			}
+		}
+	}
+	failure(r, 404, "No .lrc file found for this track");
+	return false;
+}
+
+void read_lyrics(const struct request *q, struct response *r)
+{
+	unsigned id;
+	char uri[URI_MAX], target[16] = "auto", dest_name[NAME_MAX_LEN + 1];
+	const char *matched_target = NULL;
+	int root_fd = -1, track_fd = -1, fd = -1;
+	unsigned char *buf = NULL;
+	struct stat st;
+
+	if (!query_value(q->query, "id", target, sizeof(target)) || !parse_uint(target, INT_MAX, &id) ||
+	    !query_value(q->query, "uri", uri, sizeof(uri)) || !local_uri(uri)) {
+		failure(r, 400, "Invalid lyrics request");
+		return;
+	}
+	if (!query_value(q->query, "target", target, sizeof(target)))
+		snprintf(target, sizeof(target), "auto");
+	if (strcmp(target, "auto") && strcmp(target, "track") && strcmp(target, "lyrics")) {
+		failure(r, 400, "Invalid lyrics target");
+		return;
+	}
+	if (!open_track_context(id, uri, &root_fd, &track_fd, dest_name, r))
+		return;
+	if (!open_existing_lrc(root_fd, track_fd, dest_name, target, &matched_target, &fd, r))
+		goto cleanup;
+	if (fstat(fd, &st) != 0) {
+		failure(r, 503, "Cannot inspect existing lyrics file");
+		goto cleanup;
+	}
+	if (!S_ISREG(st.st_mode)) {
+		failure(r, 409, "Existing lyrics target is not a regular file");
+		goto cleanup;
+	}
+	if (st.st_size < 0 || st.st_size > LRC_MAX) {
+		failure(r, 413, "Lyrics file exceeds 64 KB limit");
+		goto cleanup;
+	}
+
+	size_t cap = (size_t)st.st_size + 2;
+	if (cap > LRC_MAX + 1)
+		cap = LRC_MAX + 1;
+	buf = malloc(cap);
+	if (!buf) {
+		failure(r, 503, "Memory unavailable");
+		goto cleanup;
+	}
+	size_t len = 0;
+	for (;;) {
+		ssize_t n = read(fd, buf + len, cap - len);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n < 0) {
+			failure(r, 503, "Could not read lyrics file");
+			goto cleanup;
+		}
+		if (n == 0)
+			break;
+		len += (size_t)n;
+		if (len > LRC_MAX) {
+			failure(r, 413, "Lyrics file exceeds 64 KB limit");
+			goto cleanup;
+		}
+	}
+	buf[len] = 0;
+
+	const unsigned char *text = buf;
+	size_t tlen = len;
+	if (memchr(buf, 0, len)) {
+		failure(r, 415, "Existing lyrics file is not valid UTF-8");
+		goto cleanup;
+	}
+	if (tlen >= 3 && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF) {
+		text += 3;
+		tlen -= 3;
+	}
+	if (!valid_utf8(text, tlen)) {
+		failure(r, 415, "Existing lyrics file is not valid UTF-8");
+		goto cleanup;
+	}
+
+	struct json j = { 0 };
+	json_add(&j, "{\"file\":");
+	json_string(&j, dest_name, NAME_MAX_LEN);
+	json_add(&j, ",\"target\":");
+	json_string(&j, matched_target, 16);
+	json_add(&j, ",\"text\":");
+	json_string(&j, (const char *)text, tlen);
+	json_add(&j, "}");
+	if (j.failed) {
+		free(j.s);
+		failure(r, 413, "Lyrics file too large to load");
+	} else {
+		json_finish(&j, r);
+	}
+
+cleanup:
+	free(buf);
+	if (fd >= 0)
+		close(fd);
+	if (track_fd >= 0)
+		close(track_fd);
+	if (root_fd >= 0)
+		close(root_fd);
+}
+
 void upload_lyrics(const struct request *q, struct response *r)
 {
 	unsigned id;
 	char uri[URI_MAX], name[NAME_MAX_LEN + 1], target[16] = "track", confirm[TOKEN_LEN + 1] = "";
-	char root_canon[PATH_MAX], dest_name[NAME_MAX_LEN + 1], tmp_name[32] = "";
-	const char *track_base = NULL;
-	struct mpd_connection *c = NULL;
-	struct mpd_song *song = NULL;
-	struct stat track_st, existing, check;
+	char dest_name[NAME_MAX_LEN + 1], tmp_name[32] = "";
+	struct stat existing, check;
 	int root_fd = -1, track_fd = -1, dest_fd = -1, tmp_fd = -1;
 	bool has_confirm = false, replacing = false, remounted = false, tmp_created = false;
 	struct replacement *rep = q->replacement;
@@ -244,41 +461,8 @@ void upload_lyrics(const struct request *q, struct response *r)
 		failure(r, 400, "File must be a UTF-8 .lrc with timestamps");
 		return;
 	}
-
-	c = player_connect();
-	if (!c) {
-		failure(r, 503, "Music service unavailable");
+	if (!open_track_context(id, uri, &root_fd, &track_fd, dest_name, r))
 		return;
-	}
-	song = mpd_run_current_song(c);
-	if (!song || mpd_song_get_id(song) != id || strcmp(mpd_song_get_uri(song), uri)) {
-		failure(r, 409, "Current track changed");
-		goto cleanup;
-	}
-	mpd_song_free(song);
-	song = NULL;
-	mpd_connection_free(c);
-	c = NULL;
-
-	if (!realpath(disc_music_root(), root_canon)) {
-		failure(r, 503, "Music storage unavailable");
-		goto cleanup;
-	}
-	root_fd = open(root_canon, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-	if (root_fd < 0) {
-		failure(r, 503, "Music storage unavailable");
-		goto cleanup;
-	}
-	track_fd = walk_track_dir(root_fd, uri, &track_base);
-	if (track_fd < 0 || !track_base || fstatat(track_fd, track_base, &track_st, AT_SYMLINK_NOFOLLOW) ||
-	    !S_ISREG(track_st.st_mode)) {
-		failure(r, 409, "Track file unavailable for lyrics upload");
-		goto cleanup;
-	}
-	if (!make_dest_name(track_base, dest_name)) {
-		failure(r, 400, "Cannot derive lyrics filename for this track");
-		goto cleanup;
-	}
 
 	if (!strcmp(target, "lyrics")) {
 		static const char *const dirs[] = { "Lyrics", "lyrics", "LRC", "lrc" };
@@ -382,8 +566,4 @@ cleanup:
 		close(track_fd);
 	if (root_fd >= 0)
 		close(root_fd);
-	if (song)
-		mpd_song_free(song);
-	if (c)
-		mpd_connection_free(c);
 }

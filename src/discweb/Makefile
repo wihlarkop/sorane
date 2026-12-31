@@ -12,7 +12,7 @@ discweb: server.c player.c lyrics.c web.h
 
 install: discweb
 	install -D -m 0755 discweb $(DESTDIR)/usr/sbin/discweb
-	for f in index.html app.js app.css; do install -D -m 0644 web/$$f $(DESTDIR)/usr/share/discfw/web/$$f; done
+	for f in index.html app.js studio.js app.css; do install -D -m 0644 web/$$f $(DESTDIR)/usr/share/discfw/web/$$f; done
 
 clean:
 	rm -f discweb

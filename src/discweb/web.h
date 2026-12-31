@@ -11,7 +11,7 @@
 #define TOKEN_LEN 64
 #define LRC_MAX (64 * 1024)
 #define COVER_MAX (256 * 1024)
-#define JSON_MAX (64 * 1024)
+#define JSON_MAX (128 * 1024 + 1024)
 #define PAGE_SIZE 20
 
 struct response {
@@ -58,4 +58,5 @@ void json_finish(struct json *j, struct response *r);
 
 struct mpd_connection *player_connect(void);
 void player_request(const struct request *q, struct response *r, unsigned revision, unsigned library_revision);
+void read_lyrics(const struct request *q, struct response *r);
 void upload_lyrics(const struct request *q, struct response *r);

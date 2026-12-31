@@ -126,33 +126,140 @@
         </div>
       </section>
 
-      <section id="view-lyrics" class="view" aria-label="Upload Lyrics" hidden>
-        <div class="glass card">
-          <div class="section-head">
-            <h2>Upload .lrc Lyrics</h2>
+      <section id="view-lyrics" class="view" aria-label="Lyric Sync Studio" hidden>
+        <div class="glass card studio-card">
+          <div class="section-head studio-head">
+            <div>
+              <h2>Lyric Sync Studio</h2>
+              <p id="studio-track" class="studio-track muted">Play a song on the Disc to sync and save lyrics.</p>
+            </div>
+            <button id="studio-preview-btn" class="btn btn-sm" type="button" aria-pressed="false">Preview</button>
           </div>
-          <p id="lrc-song" class="muted">Play a song on the Disc to upload synced lyrics for it.</p>
-          <form id="lrc-form" class="lrc-form" novalidate>
-            <label class="field-label" for="lrc-file">Lyrics file (.lrc, max 64 KB, UTF-8 with timestamps)</label>
-            <input id="lrc-file" class="input file-input" type="file" accept=".lrc,text/plain">
 
-            <label class="field-label" for="lrc-target">Save location</label>
-            <select id="lrc-target" class="input">
-              <option value="track">Next to the current track</option>
-              <option value="lyrics">Existing Lyrics folder</option>
-            </select>
-
-            <button id="lrc-upload" class="btn btn-primary" type="submit">Upload .lrc</button>
-          </form>
-
-          <div id="lrc-confirm" class="confirm-box" role="alertdialog" aria-labelledby="lrc-confirm-text" hidden>
-            <p id="lrc-confirm-text"></p>
+          <div id="studio-mismatch" class="confirm-box studio-mismatch" role="alert" hidden>
+            <p id="studio-mismatch-text"></p>
             <div class="confirm-actions">
-              <button id="lrc-replace" class="btn btn-primary" type="button">Replace</button>
-              <button id="lrc-cancel" class="btn" type="button">Cancel</button>
+              <button id="studio-rebind" class="btn btn-sm btn-primary" type="button">Bind to current track</button>
             </div>
           </div>
-          <p id="lrc-status" class="msg-status" role="status" hidden></p>
+
+          <div class="studio-clock-bar">
+            <div class="studio-clock">
+              <span id="studio-elapsed" class="studio-time">00:00.00</span>
+              <span class="muted">/</span>
+              <span id="studio-duration" class="studio-dur muted">00:00</span>
+              <span id="studio-playstate" class="pill pill-muted">Stopped</span>
+            </div>
+            <div class="studio-transport">
+              <button id="studio-back5" class="btn btn-sm" type="button" title="Seek back 5s">-5s</button>
+              <button id="studio-play" class="btn btn-sm btn-primary" type="button" aria-label="Play or pause">▶</button>
+              <button id="studio-fwd5" class="btn btn-sm" type="button" title="Seek forward 5s">+5s</button>
+            </div>
+          </div>
+
+          <div class="studio-source-bar">
+            <button id="studio-load-disc" class="btn btn-sm" type="button">Load from Disc</button>
+            <button id="studio-import-btn" class="btn btn-sm" type="button">Import file</button>
+            <input id="studio-import-file" class="sr-only" type="file" accept=".lrc,.txt,text/plain">
+            <button id="studio-toggle-input" class="btn btn-sm" type="button" aria-expanded="false">Paste / Edit text</button>
+          </div>
+
+          <div id="studio-discard-confirm" class="confirm-box" role="alertdialog" aria-labelledby="studio-discard-text" hidden>
+            <p id="studio-discard-text">Discard unsaved lyrics edits in the studio?</p>
+            <div class="confirm-actions">
+              <button id="studio-discard-ok" class="btn btn-sm btn-primary" type="button">Discard &amp; Load</button>
+              <button id="studio-discard-cancel" class="btn btn-sm" type="button">Keep edits</button>
+            </div>
+          </div>
+
+          <div id="studio-input-panel" class="studio-input-panel" hidden>
+            <label class="field-label" for="studio-raw">Paste plain lyrics or existing .lrc (blank lines preserved as cues)</label>
+            <textarea id="studio-raw" class="input studio-textarea" rows="6" placeholder="Paste lyrics here...&#10;&#10;Blank lines stay as instrumental / break cues."></textarea>
+            <label class="studio-check">
+              <input id="studio-strip-ts" type="checkbox" checked>
+              <span>Strip existing timestamps when loading (re-sync)</span>
+            </label>
+            <div class="studio-input-actions">
+              <button id="studio-apply-text" class="btn btn-sm btn-primary" type="button">Load into Sync List</button>
+              <button id="studio-clear-stamps" class="btn btn-sm" type="button">Reset all stamps</button>
+              <button id="studio-clear-all" class="btn btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div id="studio-preview-box" class="studio-preview-box" hidden>
+            <p id="studio-prev-line" class="studio-pv-sub muted"></p>
+            <p id="studio-cur-line" class="studio-pv-cur">Waiting for timestamp...</p>
+            <p id="studio-next-line" class="studio-pv-sub muted"></p>
+          </div>
+
+          <div class="studio-controls">
+            <button id="studio-stamp" class="btn btn-primary studio-stamp-btn" type="button">
+              <span class="studio-stamp-main">Stamp Line</span>
+              <span id="studio-stamp-next" class="studio-stamp-sub">Space · Select a line</span>
+            </button>
+            <div class="studio-tool-row">
+              <button id="studio-undo" class="btn btn-sm" type="button" disabled title="Undo (Z / Backspace)">Undo</button>
+              <button id="studio-nudge-back" class="btn btn-sm" type="button" disabled title="Nudge -0.2s ([)">-0.2s</button>
+              <button id="studio-nudge-fwd" class="btn btn-sm" type="button" disabled title="Nudge +0.2s (])">+0.2s</button>
+              <button id="studio-skip" class="btn btn-sm" type="button" disabled title="Skip line (Down)">Skip</button>
+              <button id="studio-seek-line" class="btn btn-sm" type="button" disabled title="Seek to line (Enter)">Seek</button>
+            </div>
+          </div>
+
+          <ul id="studio-lines" class="studio-lines" tabindex="0" aria-label="Lyric lines"></ul>
+          <p id="studio-empty" class="empty muted">No lyrics loaded yet. Load from Disc, import a file, or paste lyrics above.</p>
+
+          <p class="studio-shortcuts muted">Keys: Space stamp · Z / ⌫ undo · ↑/↓ select · [ / ] ±0.2s · Enter seek</p>
+
+          <div class="studio-save-bar">
+            <div class="studio-meta-row">
+              <label class="sr-only" for="studio-target">Save location</label>
+              <select id="studio-target" class="input studio-target">
+                <option value="track">Next to the current track</option>
+                <option value="lyrics">Existing Lyrics folder</option>
+              </select>
+              <span id="studio-bytes" class="studio-bytes muted">0 B / 64 KB · 0 lines</span>
+            </div>
+            <div class="studio-save-actions">
+              <button id="studio-export" class="btn" type="button" disabled>Export .lrc</button>
+              <button id="studio-save" class="btn btn-primary" type="button" disabled>Save to Disc</button>
+            </div>
+          </div>
+
+          <div id="studio-confirm" class="confirm-box" role="alertdialog" aria-labelledby="studio-confirm-text" hidden>
+            <p id="studio-confirm-text"></p>
+            <div class="confirm-actions">
+              <button id="studio-replace" class="btn btn-primary" type="button">Replace</button>
+              <button id="studio-cancel" class="btn" type="button">Cancel</button>
+            </div>
+          </div>
+          <p id="studio-status" class="msg-status" role="status" hidden></p>
+
+          <details class="quick-upload">
+            <summary class="quick-upload-summary muted">Upload a ready-made .lrc file directly</summary>
+            <p id="lrc-song" class="muted">Play a song on the Disc to upload synced lyrics for it.</p>
+            <form id="lrc-form" class="lrc-form" novalidate>
+              <label class="field-label" for="lrc-file">Lyrics file (.lrc, max 64 KB, UTF-8 with timestamps)</label>
+              <input id="lrc-file" class="input file-input" type="file" accept=".lrc,text/plain">
+
+              <label class="field-label" for="lrc-target">Save location</label>
+              <select id="lrc-target" class="input">
+                <option value="track">Next to the current track</option>
+                <option value="lyrics">Existing Lyrics folder</option>
+              </select>
+
+              <button id="lrc-upload" class="btn btn-primary" type="submit">Upload .lrc</button>
+            </form>
+
+            <div id="lrc-confirm" class="confirm-box" role="alertdialog" aria-labelledby="lrc-confirm-text" hidden>
+              <p id="lrc-confirm-text"></p>
+              <div class="confirm-actions">
+                <button id="lrc-replace" class="btn btn-primary" type="button">Replace</button>
+                <button id="lrc-cancel" class="btn" type="button">Cancel</button>
+              </div>
+            </div>
+            <p id="lrc-status" class="msg-status" role="status" hidden></p>
+          </details>
         </div>
       </section>
     </main>
@@ -165,6 +272,7 @@
       <button type="button" class="nav-btn" data-view="lyrics">Lyrics</button>
     </nav>
   </div>
+  <script src="/studio.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

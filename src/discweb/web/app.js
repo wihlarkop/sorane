@@ -14,6 +14,7 @@
     artKey: "",
     elapsedAtFetch: 0,
     fetchedAt: 0,
+    fetchedMono: 0,
     seeking: false,
     volDragging: false,
     queueOffset: 0,
@@ -62,6 +63,19 @@
     else if (kind === "err") pill.classList.add("pill-err");
   }
 
+  let studio = null;
+
+  function getElapsedMs() {
+    if (!state.data || !state.data.song) return 0;
+    const baseMs = Math.max(0, Number(state.data.elapsed) || 0);
+    const durMs = Math.max(0, (Number(state.data.duration) || 0) * 1000);
+    if (state.data.playback !== "playing") {
+      return durMs > 0 ? Math.min(durMs, baseMs) : baseMs;
+    }
+    const cur = baseMs + (performance.now() - state.fetchedMono);
+    return durMs > 0 ? Math.min(durMs, cur) : cur;
+  }
+
   function setPaired(on) {
     state.paired = on;
     $("pair-view").hidden = on;
@@ -77,6 +91,7 @@
       setConn("Not paired", "err");
       $("pin-input").focus();
     }
+    if (studio && studio.onPairChange) studio.onPairChange(on);
   }
 
   function switchView(name) {
@@ -93,6 +108,7 @@
     if (name === "queue") loadQueue(false);
     else if (name === "library") loadLibrary(false);
     else if (name === "eq") loadEq();
+    if (studio && studio.onViewChange) studio.onViewChange(name);
   }
 
   async function api(path, opts) {
@@ -150,6 +166,7 @@
     state.queueVersion = d.queueVersion ?? -1;
     state.elapsedAtFetch = (d.elapsed || 0) / 1000;
     state.fetchedAt = Date.now();
+    state.fetchedMono = performance.now();
 
     const song = d.song;
     $("np-title").textContent = song ? song.title || "Untitled" : "Nothing playing";
@@ -210,6 +227,8 @@
       lrcSong.textContent = "Play a song on the Disc to upload synced lyrics for it.";
     }
     $("lrc-upload").disabled = !song;
+
+    if (studio && studio.onState) studio.onState(d);
 
     if (state.view === "queue" && prevQ !== state.queueVersion) loadQueue(false);
     if (state.view === "library" && prevLib !== 0 && prevLib !== state.libraryRevision) loadLibrary(false);
@@ -620,6 +639,20 @@
     $("time-cur").textContent = formatTime(shown);
     if (dur > 0) $("seek-range").value = String(Math.floor(shown));
   }, 500);
+
+  if (window.DiscLyricStudio) {
+    studio = window.DiscLyricStudio.init({
+      api,
+      errorText,
+      showToast,
+      sendAction,
+      getState: () => state.data,
+      getView: () => state.view,
+      isPaired: () => state.paired,
+      getElapsedMs,
+      el,
+    });
+  }
 
   (async () => {
     try {
