@@ -254,10 +254,16 @@ static void on_delete(lv_event_t *e)
 	free(p);
 }
 
+static void smart_click(lv_event_t *e)
+{
+	(void)e;
+	nav_push(&scr_smart_pl, NULL);
+}
+
 static lv_obj_t *create(void *arg)
 {
 	struct pls *p = calloc(1, sizeof(*p));
-	lv_obj_t *title;
+	lv_obj_t *title, *smart;
 
 	(void)arg;
 	p->scr = ui_screen(tr("Playlists"), &title);
@@ -265,9 +271,14 @@ static lv_obj_t *create(void *arg)
 	lv_obj_set_ext_click_area(title, 12);
 	lv_obj_add_event_cb(title, title_click, LV_EVENT_CLICKED, p);
 	p->list = vlist_create(p->scr, &ops, p);
-	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);
+	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y - 58);
 	lv_obj_set_pos(p->list, 0, CONTENT_Y);
 	vlist_set_empty(p->list, "No playlists.\nHold a folder → Create playlist,\nor copy .m3u files to the\nPlaylists folder on the card");
+	smart = ui_text_button(p->scr, "Smart Playlists", smart_click, NULL);
+	lv_obj_set_size(smart, 160, 34);
+	lv_obj_align(smart, LV_ALIGN_BOTTOM_MID, 0, -22);
+	if (ui_theme_is_opensky())
+		discui_opensky_style_dialog_btn(smart, false);
 	reload(p);
 	app_listen(p->scr, EV_PLAYLISTS | EV_QUEUE, on_event, p);
 	lv_obj_add_event_cb(p->scr, on_delete, LV_EVENT_DELETE, p);
