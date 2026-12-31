@@ -376,12 +376,12 @@ static lv_obj_t *make_pill_btn(lv_obj_t *parent, int width, lv_event_cb_t cb,
 	lv_obj_t *btn = lv_button_create(parent), *lbl = lv_label_create(btn);
 
 	lv_obj_remove_style_all(btn);
-	lv_obj_set_size(btn, width, 24);
-	lv_obj_set_style_radius(btn, 12, 0);
-	lv_obj_set_style_pad_hor(btn, 8, 0);
+	lv_obj_set_size(btn, width, 26);
+	lv_obj_set_style_radius(btn, 13, 0);
+	lv_obj_set_style_pad_hor(btn, 4, 0);
 	lv_obj_set_style_shadow_width(btn, 0, 0);
 	lv_obj_set_style_text_font(lbl, app.font.s, 0);
-	lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_DOT);
+	lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_width(lbl, LV_PCT(100));
 	lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_center(lbl);
@@ -408,17 +408,17 @@ static lv_obj_t *create(void *arg)
 	lv_obj_remove_style_all(b->toolbar);
 	lv_obj_set_clickable(b->toolbar, false);
 	lv_obj_set_scrollable(b->toolbar, false);
-	lv_obj_set_size(b->toolbar, 224, 26);
+	lv_obj_set_size(b->toolbar, 248, 28);
 	lv_obj_align(b->toolbar, LV_ALIGN_TOP_MID, 0, 58);
 	lv_obj_set_flex_flow(b->toolbar, LV_FLEX_FLOW_ROW);
 	lv_obj_set_flex_align(b->toolbar, LV_FLEX_ALIGN_CENTER,
 			      LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 	lv_obj_set_style_pad_column(b->toolbar, 6, 0);
 
-	b->file_btn = make_pill_btn(b->toolbar, 114, on_file_click, b, &b->file_lbl);
+	b->file_btn = make_pill_btn(b->toolbar, 110, on_file_click, b, &b->file_lbl);
 	lv_obj_set_flex_grow(b->file_btn, 1);
-	b->font_btn = make_pill_btn(b->toolbar, 46, on_font_click, b, &b->font_lbl);
-	b->night_btn = make_pill_btn(b->toolbar, 46, on_night_click, b, &b->night_lbl);
+	b->font_btn = make_pill_btn(b->toolbar, 64, on_font_click, b, &b->font_lbl);
+	b->night_btn = make_pill_btn(b->toolbar, 58, on_night_click, b, &b->night_lbl);
 
 	b->card = lv_obj_create(b->scr);
 	lv_obj_remove_style_all(b->card);
