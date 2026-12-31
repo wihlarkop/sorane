@@ -1,4 +1,5 @@
 #include "mpdc.h"
+#include "gif_saver.h"
 #include "ui.h"
 #include "lang.h"
 #include "weather.h"
@@ -122,7 +123,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_GIF_PICKER
 };
 
 struct srow {
@@ -343,10 +344,20 @@ static void add_settings(struct spage *p, const char *page)
 {
 	for (int i = 0; i < set_ndefs; i++)
 		if (!strcmp(set_defs[i].page, page) && set_available(&set_defs[i])) {
+			const char *key = set_defs[i].key;
+
+			if (!strncmp(key, "saver.gif_", 10) && !gif_saver_selected())
+				continue;
 			struct srow *r = add(p, R_SET);
 			r->def = i;
-			if (!strcmp(set_defs[i].key, "play.replaygain"))
+			if (!strcmp(key, "play.replaygain"))
 				add_page(p, "crossfade");
+			if (!strcmp(key, "saver.style") && gif_saver_selected()) {
+				r = add_action(p, A_GIF_PICKER, "Choose GIF", NULL);
+				const char *name = set_get("saver.gif_file");
+
+				snprintf(r->sub, sizeof(r->sub), "%s", *name ? name : tr("CustomCover on SD card"));
+			}
 		}
 }
 
@@ -1593,6 +1604,9 @@ static void click(void *ctx, int idx)
 		ui_info(tr("Weather privacy"),
 			tr("Weather on sky fetches forecasts for your typed city over Wi-Fi. "
 			   "The weather service still sees the request's IP address, as any internet request does."));
+		break;
+	case A_GIF_PICKER:
+		nav_push(&scr_gif_picker, NULL);
 		break;
 	}
 }

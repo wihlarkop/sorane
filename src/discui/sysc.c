@@ -339,8 +339,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			lyrics_invalidate();
 		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city") || !strcmp(key, "time.zone"))
 			weather_settings_changed();
-		else if (!strcmp(key, "saver.idle"))
-			opensky_saver_touch();
+		else if (!strncmp(key, "saver.", 6))
+			opensky_saver_close();
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {
 		app_notify(EV_EQ);
