@@ -92,6 +92,18 @@ static const struct sor_theme_tokens PRESETS[] = {
 		.danger = 0xFFADA1, .warning = 0xEAB86F, .ok = 0xC1DAAD,
 		SOR_GEOM_FLAT,
 	},
+	{
+		.id = "chrono-minimal",
+		.label = "Chrono Minimal",
+		.is_dark = true,
+		.allow_accent_override = true,
+		.bg = 0x080A0D, .bg_grad_top = 0x080A0D,
+		.surface = 0x14181F, .surface_alt = 0x1E242E, .border = 0x3A4352,
+		.text_primary = 0xF2F5F8, .text_muted = 0xA6B0BD, .text_faint = 0x838E9E,
+		.accent = 0x6EC6FF, .accent_soft = 0x1B3142, .on_accent = 0x080A0D,
+		.danger = 0xFF7A70, .warning = 0xF5C257, .ok = 0x6FE3A1,
+		SOR_GEOM_FLAT,
+	},
 };
 
 static uint32_t blend_rgb24(uint32_t a, uint32_t b, unsigned pct_a)

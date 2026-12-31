@@ -1,6 +1,7 @@
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
+#include "chrono_minimal.h"
 #include "vinyl_deck.h"
 
 #include <disc/lyrics.h>
@@ -457,10 +458,10 @@ static void menu_picked(int idx, void *ctx)
 		if (app.mpd.cur.uri[0])
 			favs_toggle(app.mpd.cur.uri);
 		if (nav_top() == &scr_np) {
-			if (ui_theme_is_opensky())
+			if (ui_theme_current()->np_fav_changed)
+				ui_theme_current()->np_fav_changed(lv_screen_active());
+			else if (ui_theme_is_opensky())
 				opensky_np_refresh_fav(lv_screen_active());
-			else if (ui_theme_has(UI_THEME_FIXED_ARTWORK))
-				vinyl_player_favorite_changed(lv_screen_active());
 			else
 				update_heart(lv_obj_get_user_data(lv_screen_active()));
 		}
@@ -503,6 +504,7 @@ void opensky_np_menu(lv_event_t *e)
 }
 void opensky_np_queue(lv_event_t *e) { open_queue(e); }
 void opensky_np_info(void) { coverview_open(0); }
+void chrono_np_menu(lv_event_t *e) { open_menu(e); }
 
 static void vinyl_menu_picked(int idx, void *ctx)
 {

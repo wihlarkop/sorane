@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "lang.h"
+#include "chrono_minimal.h"
 
 #include <disc/settings.h>
 #include <disc/text.h>
@@ -160,6 +161,8 @@ static void build_row(struct vl *vl, struct row *r)
 				  LV_STATE_PRESSED);
 	lv_obj_set_style_bg_opa(r->obj, ui_theme_has(UI_THEME_SOLID_CHROME) ? LV_OPA_COVER : LV_OPA_40,
 				LV_STATE_PRESSED);
+	if (ui_theme_has(UI_THEME_MINIMAL_CHROME))
+		chrono_style_focus(r->obj, 1);
 	lv_obj_set_scrollable(r->obj, false);
 	lv_obj_add_event_cb(r->obj, row_click, LV_EVENT_SHORT_CLICKED, r);
 	lv_obj_add_event_cb(r->obj, row_hold, LV_EVENT_LONG_PRESSED, r);
@@ -283,6 +286,35 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 			lv_obj_set_style_border_width(r->obj, 1, 0);
 			lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
 			lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
+		}
+	} else if (ui_theme_has(UI_THEME_MINIMAL_CHROME)) {
+		if (d.header) {
+			lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
+			lv_obj_set_style_radius(r->obj, 0, 0);
+			lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_BOTTOM, 0);
+			lv_obj_set_style_border_width(r->obj, 1, 0);
+			lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
+			lv_obj_set_style_border_opa(r->obj, LV_OPA_80, 0);
+		} else if (!empty && (d.active || d.accent_tint)) {
+			lv_obj_set_style_bg_color(r->obj, ui_color_accent_soft(), 0);
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_COVER, 0);
+			lv_obj_set_style_radius(r->obj, 14, 0);
+			lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_FULL, 0);
+			lv_obj_set_style_border_width(r->obj, 1, 0);
+			lv_obj_set_style_border_color(r->obj, app.accent, 0);
+			lv_obj_set_style_border_opa(r->obj, LV_OPA_80, 0);
+		} else if (!empty) {
+			lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
+			lv_obj_set_style_radius(r->obj, 12, 0);
+			lv_obj_set_style_border_side(r->obj, LV_BORDER_SIDE_BOTTOM, 0);
+			lv_obj_set_style_border_width(r->obj, 1, 0);
+			lv_obj_set_style_border_color(r->obj, ui_color_border(), 0);
+			lv_obj_set_style_border_opa(r->obj, LV_OPA_40, 0);
+		} else {
+			lv_obj_set_style_bg_opa(r->obj, LV_OPA_TRANSP, 0);
+			lv_obj_set_style_border_width(r->obj, 0, 0);
 		}
 	} else {
 		lv_obj_set_style_bg_color(r->obj, ui_color_surface(), 0);
