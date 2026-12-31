@@ -1273,7 +1273,9 @@ impl Flasher {
             ui.set_profile_summary(profile_summary(&self.profile));
             ui.set_history(history_model(&self.profile));
         }
-        ui.set_can_cancel(self.reporter.as_ref().is_some_and(|r| r.can_cancel()));
+        let can_cancel = self.reporter.as_ref().is_some_and(|r| r.can_cancel());
+        ui.set_can_cancel(can_cancel);
+        ui.set_stage_badge(stage_badge_label(&self.stage, can_cancel).into());
         match &self.result {
             Some(Ok(s)) => {
                 ui.set_done_ok(true);
@@ -1308,6 +1310,19 @@ impl Flasher {
 
 fn percent(p: Option<(u64, u64)>) -> Option<u64> {
     p.and_then(|(d, t)| (d * 100).checked_div(t))
+}
+
+fn stage_badge_label(stage: &str, can_cancel: bool) -> &'static str {
+    let lower = stage.trim().to_ascii_lowercase();
+    if lower.starts_with("copying") || lower.starts_with("uploading") {
+        "Uploading"
+    } else if lower.starts_with("checking") || lower.starts_with("verifying") {
+        "Verifying"
+    } else if !can_cancel || lower.starts_with("writing") {
+        "Writing"
+    } else {
+        "Preparing"
+    }
 }
 
 fn image_info(img: Option<(&Image, &str)>) -> ImageInfo {
@@ -1884,6 +1899,20 @@ pub fn run(initial: Option<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stage_badge_mapping() {
+        assert_eq!(stage_badge_label("Copying the image to the player", true), "Uploading");
+        assert_eq!(stage_badge_label("Uploading the image", true), "Uploading");
+        assert_eq!(stage_badge_label("Checking FiiO's kernel and recovery", true), "Verifying");
+        assert_eq!(stage_badge_label("Checking the uploaded image", true), "Verifying");
+        assert_eq!(stage_badge_label("Verifying the rootfs", false), "Verifying");
+        assert_eq!(stage_badge_label("Writing the NAND (discflash)", false), "Writing");
+        assert_eq!(stage_badge_label("Writing the rootfs", false), "Writing");
+        assert_eq!(stage_badge_label("Connecting to the player over Wi-Fi", true), "Preparing");
+        assert_eq!(stage_badge_label("Restarting into the new image", true), "Preparing");
+        assert_eq!(stage_badge_label("Starting", true), "Preparing");
+    }
 
     #[test]
     fn state_flow_and_wifi_validation() {

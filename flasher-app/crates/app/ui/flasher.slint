@@ -1218,6 +1218,7 @@ export component AppWindow inherits Window {
     in property <bool> ready;
     in property <bool> driver-missing;
     in property <string> stage;
+    in property <string> stage-badge;
     in property <float> progress;
     in property <string> progress-text;
     in property <bool> can-cancel;
@@ -2283,7 +2284,7 @@ export component AppWindow inherits Window {
                                 color: Theme.text;
                             }
                             Badge {
-                                text: root.can-cancel ? "Preparing" : "Writing";
+                                text: root.stage-badge != "" ? root.stage-badge : (root.can-cancel ? "Preparing" : "Writing");
                                 tone: root.can-cancel ? Tone.muted : Tone.warn;
                                 accent: root.can-cancel;
                             }
