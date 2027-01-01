@@ -149,14 +149,57 @@ static lv_obj_t *shape(lv_obj_t *parent, int x, int y, int w, int h, int radius,
 	return o;
 }
 
+static void bookmark_glyph(lv_obj_t *parent, bool saved)
+{
+	static const lv_point_precise_t outline[] = { { 4, 2 }, { 17, 2 }, { 17, 20 }, { 10, 15 }, { 4, 20 }, { 4, 2 } };
+	lv_obj_t *icon;
+	if (lv_obj_get_child_count(parent)) {
+		icon = lv_obj_get_child(parent, 0);
+		lv_obj_clean(icon);
+	} else {
+		icon = lv_obj_create(parent);
+		lv_obj_remove_style_all(icon);
+		lv_obj_set_size(icon, 22, 22);
+		lv_obj_center(icon);
+		lv_obj_set_clickable(icon, false);
+	}
+	if (saved) {
+		/* Short ink strokes make the ribbon fill while preserving its V notch. */
+		for (int y = 4; y <= 12; y += 3) {
+			lv_obj_t *piece = lv_obj_create(icon);
+			lv_obj_remove_style_all(piece);
+			lv_obj_set_size(piece, 10, 2);
+			lv_obj_align(piece, LV_ALIGN_TOP_MID, 0, y);
+			lv_obj_set_style_bg_color(piece, ui_color_sky_ink(), 0);
+			lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, 0);
+			lv_obj_set_clickable(piece, false);
+		}
+		lv_obj_t *left = lv_obj_create(icon), *right = lv_obj_create(icon);
+		lv_obj_remove_style_all(left); lv_obj_remove_style_all(right);
+		lv_obj_set_size(left, 2, 6); lv_obj_set_size(right, 2, 6);
+		lv_obj_align(left, LV_ALIGN_BOTTOM_MID, -3, -1); lv_obj_align(right, LV_ALIGN_BOTTOM_MID, 3, -1);
+		lv_obj_set_style_bg_color(left, ui_color_sky_ink(), 0); lv_obj_set_style_bg_color(right, ui_color_sky_ink(), 0);
+		lv_obj_set_style_bg_opa(left, LV_OPA_COVER, 0); lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
+		lv_obj_set_clickable(left, false); lv_obj_set_clickable(right, false);
+	}
+	lv_obj_t *line = lv_line_create(icon);
+	lv_line_set_points(line, outline, sizeof(outline) / sizeof(outline[0]));
+	lv_obj_set_style_line_color(line, ui_color_sky_ink(), 0);
+	lv_obj_set_style_line_width(line, 2, 0);
+	lv_obj_set_style_line_rounded(line, true, 0);
+	lv_obj_set_clickable(line, false);
+}
+
 void opensky_ab_refresh(lv_obj_t *button)
 {
 	lv_obj_t *state = lv_obj_get_child(button, 0);
 	opensky_ab_track(&loop, active_track(), app.mpd.song_id);
-	lv_obj_set_style_bg_color(button, lv_color_white(), 0);
-	lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
+	bool marked = loop.mode != AB_OFF;
+	lv_obj_t *badge = lv_obj_get_child(button, 1);
+	lv_obj_set_style_bg_color(badge, ui_color_sky_ink(), 0);
+	lv_obj_set_style_bg_opa(badge, marked ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 	lv_label_set_text(state, loop.mode == AB_A_SET ? "A-" : "A-B");
-	lv_obj_set_style_text_color(state, ui_color_sky_ink(), 0);
+	lv_obj_set_style_text_color(state, marked ? ui_color_on_accent() : ui_color_sky_ink(), 0);
 	if (!active_track() || strcmp(bookmark_uri, app.mpd.cur.uri)) {
 		bookmark_matches = false; bookmark_uri[0] = 0;
 		if (active_track()) {
@@ -167,12 +210,7 @@ void opensky_ab_refresh(lv_obj_t *button)
 	}
 	if (bookmark_button) {
 		bool saved = bookmark_matches;
-		lv_obj_set_style_bg_color(bookmark_button, lv_color_white(), 0);
-		lv_obj_set_style_bg_opa(bookmark_button, LV_OPA_COVER, 0);
-		lv_obj_t *glyph = lv_obj_get_child(bookmark_button, 0);
-		lv_color_t mark_ink = ui_color_sky_ink();
-		lv_obj_set_style_bg_color(glyph, mark_ink, 0);
-		lv_obj_set_style_bg_opa(glyph, saved ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+		bookmark_glyph(bookmark_button, saved);
 	}
 }
 
@@ -237,35 +275,33 @@ static void bookmark_menu(lv_event_t *e)
 
 static lv_obj_t *pill(lv_obj_t *screen, int x, bool bookmark)
 {
-	lv_obj_t *button = lv_button_create(screen);
+	lv_obj_t *button = lv_obj_create(screen);
+	lv_obj_remove_style_all(button);
 	lv_obj_set_size(button, 44, 44);
 	lv_obj_align(button, LV_ALIGN_CENTER, x, 0);
-	discui_opensky_style_pill(button, false);
-	lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
-	lv_obj_set_style_pad_all(button, 0, 0);
-	lv_obj_set_ext_click_area(button, 0);
+	lv_obj_set_scrollable(button, false);
+	lv_obj_set_clickable(button, true);
 	if (bookmark) {
-		lv_obj_t *glyph = lv_obj_create(button);
-		lv_obj_remove_style_all(glyph);
-		lv_obj_set_size(glyph, 14, 20);
-		lv_obj_center(glyph);
-		lv_obj_set_style_bg_color(glyph, ui_color_sky_ink(), 0);
-		lv_obj_set_style_bg_opa(glyph, LV_OPA_TRANSP, 0);
-		lv_obj_set_style_border_width(glyph, 2, 0);
-		lv_obj_set_style_border_color(glyph, ui_color_sky_ink(), 0);
-		lv_obj_set_style_radius(glyph, 3, 0);
-		lv_obj_set_clickable(glyph, false);
+		bookmark_glyph(button, false);
 	} else {
 		lv_obj_t *label = ui_label(button, app.font.s, "A-B");
 		lv_obj_center(label);
+		lv_obj_set_style_text_color(label, ui_color_sky_ink(), 0);
+		lv_obj_t *badge = lv_obj_create(button);
+		lv_obj_remove_style_all(badge);
+		lv_obj_set_size(badge, 30, 22);
+		lv_obj_center(badge);
+		lv_obj_set_style_radius(badge, 4, 0);
+		lv_obj_set_style_bg_opa(badge, LV_OPA_TRANSP, 0);
+		lv_obj_set_clickable(badge, false);
 	}
 	return button;
 }
 
 void opensky_ab_controls(lv_obj_t *screen, lv_obj_t **label)
 {
-	lv_obj_t *ab = pill(screen, -128, false);
-	lv_obj_t *mark = pill(screen, 128, true);
+	lv_obj_t *ab = pill(screen, -136, false);
+	lv_obj_t *mark = pill(screen, 136, true);
 	bookmark_button = mark;
 	*label = ab;
 	lv_obj_add_event_cb(ab, toggle_loop, LV_EVENT_CLICKED, ab);
