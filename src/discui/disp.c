@@ -132,6 +132,11 @@ static lv_display_t *create_fb(const char *dev)
 		perror("fb mmap");
 		return NULL;
 	}
+	/* Panning to page 0 must not show what happens to be left in it: bring the picture on screen along. */
+	size_t page = (size_t)fb.v.yres * fb.stride, shown = (size_t)fb.v.yoffset * fb.stride;
+
+	if (shown && shown + page <= fb.len)
+		memmove(fb.mem, fb.mem + shown, page);
 	fb.v.xoffset = 0;
 	fb.v.yoffset = 0;
 	ioctl(fb.fd, FBIOPAN_DISPLAY, &fb.v);
