@@ -14,8 +14,16 @@ name: build
 on:
   workflow_dispatch:
     inputs:
+      build_firmware:
+        description: "Build Buildroot firmware image (MAINLINE=0)"
+        type: boolean
+        default: true
       build_studio:
-        description: "Build macOS (10x min) and Windows (2x min) Sorane Studio binaries"
+        description: "Build Windows (2x min) Sorane Studio binary"
+        type: boolean
+        default: false
+      build_studio_macos:
+        description: "Also build macOS (10x min) Sorane Studio binary"
         type: boolean
         default: false
       build_mainline:
@@ -102,7 +110,7 @@ jobs:
 
   studio-macos:
     needs: studio-reuse
-    if: needs.studio-reuse.outputs.build == 'true'
+    if: needs.studio-reuse.outputs.build == 'true' && (github.event_name == 'release' || inputs.build_studio_macos == true)
     runs-on: macos-15
     defaults:
       run:
@@ -148,7 +156,7 @@ jobs:
           path: flasher-app/target/dist/discfw-flasher-windows-x86_64.exe
 
   firmware:
-    if: github.event_name != 'release' || vars.ENABLE_RELEASE == 'true'
+    if: (github.event_name == 'release' && vars.ENABLE_RELEASE == 'true') || (github.event_name == 'workflow_dispatch' && inputs.build_firmware == true)
     runs-on: ubuntu-latest
     timeout-minutes: 340
     permissions:

@@ -57,7 +57,39 @@ env:
   FULL: ${{ (github.event_name == 'schedule' || inputs.full) && '--full' || '' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      flasher: ${{ steps.filter.outputs.flasher }}
+      firmware: ${{ steps.filter.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            echo "flasher=true" >> "$GITHUB_OUTPUT"
+            echo "firmware=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$base" "${{ github.sha }}" 2>/dev/null || true)
+          flasher=false
+          firmware=false
+          if echo "$files" | grep -qE '^flasher-app/|\.github/workflows/test\.yml$'; then
+            flasher=true
+          fi
+          if echo "$files" | grep -qE '^(src/|scripts/host-|test/|package/lvgl/|patches/packages/(mpd|lvgl)/|docker/hosttest\.Dockerfile|board/disc/rootfs-overlay/usr/share/discfw/blobs\.tsv|\.github/workflows/test\.yml)'; then
+            firmware=true
+          fi
+          echo "flasher=$flasher firmware=$firmware"
+          echo "flasher=$flasher" >> "$GITHUB_OUTPUT"
+          echo "firmware=$firmware" >> "$GITHUB_OUTPUT"
+
   flasher:
+    needs: changes
+    if: needs.changes.outputs.flasher == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -69,6 +101,8 @@ jobs:
       - run: make -C writer test
 
   image:
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -82,7 +116,8 @@ jobs:
           cache-to: type=gha,scope=hosttest,mode=max
 
   test:
-    needs: image
+    needs: [changes, image]
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'schedule' && 90 || 40 }}
     strategy:
