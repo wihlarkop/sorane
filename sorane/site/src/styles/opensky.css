@@ -1030,7 +1030,7 @@ starlight-toc a[aria-current="true"] {
   position: relative;
   width: min(324px, 84vw);
   aspect-ratio: 1 / 1;
-  border-radius: 56px;
+  border-radius: 30px;
   background: var(--sky-device-bg);
   border: 1px solid var(--sky-device-border);
   box-shadow:
@@ -1058,8 +1058,8 @@ starlight-toc a[aria-current="true"] {
 }
 
 .disc-bezel {
-  width: 240px;
-  height: 240px;
+  width: 262px;
+  height: 262px;
   border-radius: 50%;
   padding: 7px;
   background: var(--sky-device-bezel);
@@ -1484,12 +1484,12 @@ starlight-toc a[aria-current="true"] {
   }
 
   .disc-chassis {
-    border-radius: 48px;
+    border-radius: 26px;
   }
 
   .disc-bezel {
-    width: 212px;
-    height: 212px;
+    width: 226px;
+    height: 226px;
   }
 }
 

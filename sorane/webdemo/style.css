@@ -301,27 +301,28 @@ a {
 
 .hw-power-top {
   position: absolute;
-  top: -11px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: -8px;
+  right: 46px;
+  left: auto;
+  transform: none;
   flex-direction: column-reverse;
   gap: 0;
   z-index: 3;
 }
 
 .hw-power-top .hw-cap {
-  width: 54px;
-  height: 11px;
-  border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, #ba5e5e, #8b4545);
-  border: 1px solid #d07b7b;
+  width: 30px;
+  height: 8px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #8a96a8, #586375);
+  border: 1px solid #a3b0c4;
   border-bottom: 0;
-  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.35);
 }
 
 .hw-power-top .hw-label {
   position: absolute;
-  bottom: 15px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   font-size: 0.62rem;
@@ -334,12 +335,12 @@ a {
 
 .hw-buttons {
   position: absolute;
-  right: -12px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: -9px;
+  top: 20%;
+  transform: none;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 28px;
 }
 
 .hw-rocker {
@@ -349,15 +350,25 @@ a {
 }
 
 .hw-volup .hw-cap {
-  height: 46px;
-  border-radius: 0 6px 0 0;
+  width: 9px;
+  height: 54px;
+  border-radius: 0 5px 0 0;
   border-bottom: 1px solid rgba(15, 23, 42, 0.55);
 }
 
 .hw-voldown .hw-cap {
-  height: 46px;
-  border-radius: 0 0 6px 0;
+  width: 9px;
+  height: 54px;
+  border-radius: 0 0 5px 0;
   border-top: 0;
+}
+
+.hw-play .hw-cap {
+  width: 9px;
+  height: 28px;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(90deg, #586375, #8a96a8);
+  border-color: #a3b0c4;
 }
 
 .hw-btn {
@@ -385,9 +396,11 @@ a {
 }
 
 .hw-play .hw-cap {
-  height: 42px;
-  background: linear-gradient(90deg, #2d7a89, #4ab0c4);
-  border-color: #6fd3e6;
+  width: 9px;
+  height: 28px;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(90deg, #586375, #8a96a8);
+  border-color: #a3b0c4;
 }
 
 .hw-btn:hover .hw-cap {
