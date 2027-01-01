@@ -1,3 +1,4 @@
+#include "cardio.h"
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
@@ -625,6 +626,10 @@ static void coverflow_selected(void *ctx, const char *album, const char *artist)
 
 static void play(char *const *uris, int n, int start, bool shuffle, const char *origin)
 {
+	if (!card_present()) {
+		ui_toast("No SD card inserted");
+		return;
+	}
 	if (!n) {
 		ui_toast("No music here");
 		return;
@@ -638,6 +643,10 @@ static void shuffle_all(void)
 {
 	int n;
 
+	if (!card_present()) {
+		ui_toast("No SD card inserted");
+		return;
+	}
 	mpdc_set_order("random");
 	n = mpdc_play_all("library:Songs");
 	if (n > 0)
@@ -679,6 +688,10 @@ static void surprise_me(void)
 	char msg[320];
 	int al_rc, n;
 
+	if (!card_present()) {
+		ui_toast("No SD card inserted");
+		return;
+	}
 	if (!app.mpd.connected) {
 		ui_toast("Music service not running");
 		return;
@@ -770,6 +783,10 @@ static void play_book(const char *uri)
 	char dir[1024], **names, **labels, **uris, *one = (char *)uri, *slash;
 	int n, start = -1;
 
+	if (!card_present()) {
+		ui_toast("No SD card inserted");
+		return;
+	}
 	snprintf(dir, sizeof(dir), "%s", uri);
 	slash = strrchr(dir, '/');
 	*(slash ? slash : dir) = 0;

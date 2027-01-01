@@ -4,6 +4,7 @@
  * Pure LVGL 9.6 primitives, zero per-frame heap allocations, and strict
  * change-gated redraws for low power and 117.5 MiB RAM safety.
  */
+#include "cardio.h"
 #include "chrono_minimal.h"
 #include "lang.h"
 #include "mpdc.h"
@@ -339,6 +340,10 @@ static void home_idle_pick(int idx, void *ctx)
 		else
 			ui_toast("No previous queue");
 	} else if (idx == 1) {
+		if (!card_present()) {
+			ui_toast("No SD card inserted");
+			return;
+		}
 		if (mpdc_set_order("random") && mpdc_play_all("library:Songs") == 0)
 			ui_toast("No music here");
 	}
