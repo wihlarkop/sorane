@@ -99,6 +99,8 @@ const struct set_def set_defs[] = {
 	  "nos=Non-oversampling|wideband=Wideband flat",
 	  "audio", "DAC filter"),
 	B("audio.dre", "0", "audio", "Dynamic range enhancement"),
+	E("audio.crossfeed", "0", "0=Off|1=Subtle|2=Standard|3=Strong", "audio", "Crossfeed"),
+	E("audio.night_mode", "0", "0=Off|1=Gentle|2=Strong", "audio", "Night mode"),
 	B("audio.spdif", "0", "audio", "S/PDIF output (3.5 mm)", .cap = "spdif"),
 	B("audio.pause_bt_loss", "1", "audio", "Pause when Bluetooth disconnects"),
 	B("audio.pause_usb_loss", "1", "audio", "Pause when USB DAC disconnects", .cap = "usbhost"),

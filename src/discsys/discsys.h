@@ -237,6 +237,7 @@ void eq_init(void);
 void eq_apply(void);
 bool eq_apply_active(void);
 const char *eq_active_name(void);
+void eq_fx_apply(void);
 void eq_flush(void);
 void eq_bt_changed(void);
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err, size_t errlen);

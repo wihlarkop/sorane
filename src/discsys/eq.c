@@ -17,6 +17,7 @@ static const char *const outputs[] = { "dac", "spdif", "bt", "usb" };
 static const char *const keys[] = { "eq.jack35", "eq.jack44", "eq.spdif", "eq.bt", "eq.usb" };
 static char *written[G_N_ELEMENTS(outputs)];
 static char written_names[G_N_ELEMENTS(outputs)][EQ_NAME_MAX];
+static char written_fx[64];
 
 static struct eq_preset dirty;
 static char dirty_name[EQ_NAME_MAX];
@@ -293,7 +294,28 @@ int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, s
 	return -1;
 }
 
+void eq_fx_apply(void)
+{
+	char text[64];
+	int cf = set_get_enum("audio.crossfeed");
+	int nm = set_get_enum("audio.night_mode");
+
+	if (cf < 0)
+		cf = 0;
+	if (nm < 0)
+		nm = 0;
+	snprintf(text, sizeof(text), "crossfeed=%d\nnight_mode=%d\n", cf, nm);
+	if (!strcmp(written_fx, text))
+		return;
+	if (eq_write_atomic(disc_run_path("fx"), text)) {
+		logmsg(LOG_ERR, "eq: writing fx failed");
+		return;
+	}
+	snprintf(written_fx, sizeof(written_fx), "%s", text);
+}
+
 void eq_init(void)
 {
 	eq_apply();
+	eq_fx_apply();
 }

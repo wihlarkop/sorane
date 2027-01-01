@@ -165,6 +165,8 @@ static void apply(const char *key)
 		tz_apply();
 	else if (prefix(key, "eq."))
 		eq_apply();
+	else if (!strcmp(key, "audio.crossfeed") || !strcmp(key, "audio.night_mode"))
+		eq_fx_apply();
 	else if (!strcmp(key, "bt.abs_volume"))
 		volume_abs_sync();
 	else if (!strcmp(key, "ota.channel"))
