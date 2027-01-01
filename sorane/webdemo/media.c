@@ -7,6 +7,7 @@
 #include <disc/settings.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 enum { ART_SIZE = 144, DISC_SIZE = 256, THUMB_SLOTS = 5 };
 static uint32_t cover_pixels[3][ART_SIZE * ART_SIZE];
@@ -175,3 +176,21 @@ void weather_init(void) {}
 void weather_wifi_changed(bool connected) { (void)connected; }
 void weather_settings_changed(void) { app_notify(EV_WEATHER); }
 void weather_refresh(void) { weather_settings_changed(); }
+bool weather_refresh_now(void) { weather_settings_changed(); return weather.valid; }
+
+bool weather_meta_current(struct weather_meta *out)
+{
+	if (!out)
+		return false;
+	memset(out, 0, sizeof(*out));
+	out->enabled = set_get_bool("weather.enabled");
+	out->wifi_connected = false;
+	out->valid = weather.valid;
+	out->code = weather.code;
+	out->mood = weather.mood;
+	out->temp_c = weather.temp_c;
+	out->is_injected = weather.valid;
+	snprintf(out->city, sizeof(out->city), "Demo");
+	snprintf(out->condition, sizeof(out->condition), "%s", weather_mood_label(weather.mood));
+	return out->valid && out->enabled;
+}

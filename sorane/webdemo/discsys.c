@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "beamproc.h"
 #include "mpdc.h"
+#include "scr_sanctuary.h"
+#include "scr_smart_pl.h"
 #include "ui.h"
 #include "weather.h"
 #include "webdemo.h"
@@ -14,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/sysinfo.h>
 #include <unistd.h>
 
 static uint32_t pending;
@@ -265,3 +268,40 @@ struct beamproc *beamproc_start(char *const argv[], bool commands, const struct 
 }
 void beamproc_send(struct beamproc *p, const char *cmd) { (void)p; (void)cmd; }
 void beamproc_stop(struct beamproc *p) { (void)p; }
+
+static lv_obj_t *sanctuary_create(void *arg)
+{
+	(void)arg;
+	lv_obj_t *scr = ui_screen("Ambient Sanctuary", NULL);
+	lv_obj_t *msg = lv_label_create(scr);
+	lv_label_set_text(msg, "Unavailable in the browser demo");
+	lv_obj_center(msg);
+	return scr;
+}
+
+const struct screen_ops scr_sanctuary = { .name = "sanctuary", .create = sanctuary_create };
+void sanctuary_pause(void) {}
+
+static lv_obj_t *smart_pl_create(void *arg)
+{
+	(void)arg;
+	lv_obj_t *scr = ui_screen("Smart Playlists", NULL);
+	lv_obj_t *msg = lv_label_create(scr);
+	lv_label_set_text(msg, "Unavailable in the browser demo");
+	lv_obj_center(msg);
+	return scr;
+}
+
+const struct screen_ops scr_smart_pl = { .name = "smart_pl", .create = smart_pl_create };
+
+int sysinfo(struct sysinfo *info)
+{
+	if (!info)
+		return -1;
+	memset(info, 0, sizeof(*info));
+	info->uptime = 3600;
+	info->totalram = 117UL * 1024 * 1024;
+	info->freeram = 72UL * 1024 * 1024;
+	info->mem_unit = 1;
+	return 0;
+}

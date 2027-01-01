@@ -151,7 +151,7 @@ DISCUI_SRCS=""
 for f in "$TOP"/src/discui/*.c; do
 	base=$(basename "$f")
 	case "$base" in
-	beamproc.c|cover.c|dbg.c|disp.c|dtsguard.c|hid.c|lyrics.c|lyrics_online.c|mpdc.c|plimport.c|sysc.c|weather.c)
+	ambient_synth.c|beamproc.c|cover.c|dbg.c|disp.c|dtsguard.c|hid.c|lyrics.c|lyrics_online.c|mpdc.c|plimport.c|scr_sanctuary.c|scr_smart_pl.c|sysc.c|weather.c)
 		continue
 		;;
 	esac

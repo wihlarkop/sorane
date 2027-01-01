@@ -925,3 +925,47 @@ void mpdc_append_report(int added, int requested)
 	if (added < requested)
 		ui_toast("Unavailable in the browser demo");
 }
+
+bool mpdc_play_radio(const char *url)
+{
+	(void)url;
+	ui_toast("Unavailable in the browser demo");
+	return false;
+}
+
+bool mpdc_stop_radio(void)
+{
+	return false;
+}
+
+int mpdc_stream_albums(const char *expr, int min_tracks, mpdc_album_cb cb, void *ctx)
+{
+	int count = 0;
+
+	if (!cb)
+		return 0;
+	for (int r = 0; r < N_RELEASES; r++) {
+		uint16_t tc = 0;
+		const char *sample = NULL;
+		for (int i = 0; i < N_TRACKS; i++) {
+			if (tracks[i].release == r && matches(i, expr)) {
+				if (!sample)
+					sample = tracks[i].uri;
+				tc++;
+			}
+		}
+		if (tc < min_tracks || !tc)
+			continue;
+		struct mpdc_album_entry entry = {
+			.album = releases[r].album,
+			.artist = releases[r].artist,
+			.year = atoi(releases[r].date),
+			.track_count = tc,
+			.sample_uri = sample,
+		};
+		count++;
+		if (!cb(&entry, ctx))
+			break;
+	}
+	return count;
+}
