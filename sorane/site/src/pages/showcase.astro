@@ -1,0 +1,69 @@
+---
+import '../styles/opensky.css';
+import SeoHead from '../components/SeoHead.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+const shots = [
+  { src: '/img/home-day.png', alt: 'Open Sky Home — clear day', caption: 'Open Sky Home — clear day' },
+  { src: '/img/home-snow.png', alt: 'Open Sky Home — snowy night', caption: 'Open Sky Home — snowy night' },
+  { src: '/img/lock-sunset.png', alt: 'Lock screen — sunset sleep timer', caption: 'Lock screen — sunset sleep' },
+  { src: '/img/splash.png', alt: 'Animated boot and shutdown splash', caption: 'Boot & shutdown splash' },
+  { src: '/img/eq3.png', alt: 'Simple 3-point EQ with A/B compare', caption: 'Simple 3-point EQ + A/B compare' },
+  { src: '/img/settings.png', alt: '9-row Open Sky Settings', caption: '9-row Settings' },
+  { src: '/img/saver.png', alt: 'Constellation Clock Screensaver', caption: 'Constellation Clock Screensaver' },
+  { src: '/img/flasher-home.png', alt: 'Companion Flasher home screen', caption: 'Companion Flasher — Home' },
+  { src: '/img/flasher-hotreload.png', alt: 'Developer Hot-Reload discui', caption: 'Companion Flasher — Hot-Reload' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <SeoHead
+      title="Showcase Gallery — Sorane"
+      description="Screenshots and capture workflow for Sorane Open Sky UI and Companion Flasher."
+    />
+  </head>
+  <body>
+    <SiteNav active="showcase" />
+
+    <main class="sky-container" style="padding-top: 2rem;">
+      <div class="sky-section-head">
+        <span class="sky-badge">360&times;360 Round Display &amp; Companion Flasher</span>
+        <h1 style="margin: 0.7rem 0 0.4rem;">Showcase Gallery</h1>
+        <p>
+          Current screenshots from the Open Sky UI and Rust + Slint companion flasher. Promo
+          GIF/WebM animations for upcoming themes can be assembled from Docker UI harness captures
+          using <code>sorane/site/scripts/make-showcase.sh</code>.
+        </p>
+      </div>
+
+      <div class="sky-shot-grid">
+        {shots.map((shot) => (
+          <figure class="sky-shot">
+            <img src={shot.src} alt={shot.alt} loading="lazy" />
+            <figcaption>{shot.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <section class="sky-section">
+        <div class="sky-card">
+          <h3>Assemble Promo GIFs &amp; WebM Clips</h3>
+          <p style="margin-bottom: 0.75rem;">
+            Once the Docker UI test harness generates PNG frames, run the included
+            <code>ffmpeg</code> helper script to produce optimized GIF and WebM clips for the
+            showcase:
+          </p>
+          <pre style="margin: 0; padding: 0.85rem; border-radius: 10px; background: rgba(6, 10, 18, 0.85); overflow-x: auto;"><code>sh sorane/site/scripts/make-showcase.sh path/to/frames sorane/site/public/img/showcase-promo</code></pre>
+          <p style="margin-top: 0.75rem;">
+            Full instructions are in the <a href="/showcase-guide/">Showcase &amp; Capture Guide</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <SiteFooter />
+  </body>
+</html>

@@ -1,0 +1,193 @@
+---
+import '../styles/opensky.css';
+import SeoHead from '../components/SeoHead.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <SeoHead
+      title="Sorane — Open Sky Firmware & UI for FiiO Snowsky Disc"
+      description="Open-source firmware, Open Sky LVGL 9.6 UI, WebAssembly live demo, and Sorane Studio desktop companion for the FiiO Snowsky Disc."
+      includeJsonLd={true}
+    />
+  </head>
+  <body>
+    <SiteNav active="home" />
+
+    <main>
+      <section class="sky-hero">
+        <div class="sky-container sky-hero-grid">
+          <div>
+            <span class="sky-badge">FiiO Snowsky Disc &middot; Open-Source Firmware</span>
+            <h1>Open Sky for your Snowsky Disc.</h1>
+            <p class="sky-hero-lead">
+              Sorane pairs the proven <strong>discfw</strong> Linux&nbsp;4.4.94 + MPD core
+              with an atmospheric 360&times;360 round-screen interface, custom themes,
+              Ed25519-signed OTA updates, and the <strong>Sorane Studio</strong> desktop companion.
+            </p>
+            <div class="sky-cta-row">
+              <a class="sky-btn sky-btn-primary" href="/demo/">Try Live Web Demo</a>
+              <a class="sky-btn" href="/overview/">Firmware Docs</a>
+              <a class="sky-btn" href="/studio/overview/">Sorane Studio</a>
+            </div>
+            <p class="sky-hero-meta">
+              Built on <code>discfw 1.0.2+</code> (commit <code>ce6f658</code>) &middot;
+              Stock Linux <code>4.4.94</code> &middot; GPL-3.0-or-later
+            </p>
+          </div>
+
+          <div class="disc-mockup-wrap" aria-label="Snowsky Disc Open Sky UI preview">
+            <div class="disc-chassis">
+              <div class="disc-bezel">
+                <div class="disc-screen">
+                  <div class="disc-status-bar">
+                    <span>14:32</span>
+                    <span>FLAC 96k</span>
+                    <span>88%</span>
+                  </div>
+                  <div class="disc-orb" aria-hidden="true"></div>
+                  <div>
+                    <div class="disc-track-title">Rivulet Atlas</div>
+                    <div class="disc-track-sub">Aster of Tin &middot; Open Sky</div>
+                  </div>
+                </div>
+              </div>
+              <div class="disc-label-bottom">SORANE &middot; DISC</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sky-section">
+        <div class="sky-container">
+          <div class="sky-section-head">
+            <h2>Two Parts, One Cohesive Experience</h2>
+            <p>
+              Install and maintain Sorane firmware safely on your Snowsky Disc using Sorane Studio,
+              or update directly over Wi-Fi with Ed25519-verified OTA updates.
+            </p>
+          </div>
+
+          <div class="sky-grid-3">
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Firmware</span>
+              <h3>Open Sky &amp; Themes</h3>
+              <p>
+                Open Sky, Living Open Sky, Vinyl Deck, Chrono Minimal, Retro Cassette Deck,
+                Audio Ring / VU, and upgraded USB DAC screen &mdash; tailored for the 360&times;360 display.
+              </p>
+            </article>
+
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Audio &amp; Listening</span>
+              <h3>EQ, DSP &amp; Discovery</h3>
+              <p>
+                3-point Simple EQ with A/B compare, Crossfeed &amp; Night Mode DSP, Safe Volume Handoff,
+                Album Roulette, Album Booklet, Smart Playlists, Sorane Wrapped, Scrobbler, and Golden Ears.
+              </p>
+            </article>
+
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Wi-Fi &amp; Tools</span>
+              <h3>Connected Extras</h3>
+              <p>
+                Ed25519-verified on-device OTA updates, Pocket Radio, Web Remote, Lyric Studio,
+                DiscWeb Drop, Focus Timer, Sleep Sanctuary, Desk Clock, Diagnostics, and On-Device Backup.
+              </p>
+            </article>
+
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Desktop App</span>
+              <h3>Sorane Studio v1.2.0</h3>
+              <p>
+                Unified flashing, Online Ed25519 / Wi-Fi SSH / USB updates, <code>mtd2</code> backup,
+                and official Stock Restore from one centered desktop window.
+              </p>
+            </article>
+
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Studio Workflows</span>
+              <h3>Themes, GIFs &amp; Library</h3>
+              <p>
+                Theme Studio, GIF Asset Studio, Library Doctor, Tag &amp; Cover Fixer,
+                Preset Packs, Music/Lyrics Sync, Settings Backup/Restore, and Hot-Reload <code>discui</code>.
+              </p>
+            </article>
+
+            <article class="sky-card">
+              <span class="sky-badge sky-badge-ok">Open Source</span>
+              <h3>Safe by Design</h3>
+              <p>
+                Only <code>mtd2</code> (rootfs) is written during install. <code>mtd6</code>,
+                bootloader, kernel, and Recovery 18 are never touched.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="sky-section">
+        <div class="sky-container">
+          <div class="sky-section-head">
+            <h2>Safe Migration &amp; Compatibility</h2>
+            <p>
+              All installs go through <strong>Sorane Studio</strong>. Sorane only writes
+              <code>mtd2</code> (rootfs) and stores user state under <code>/usr/data/discfw</code>
+              on <code>mtd7</code>. Per-unit <code>mtd6</code> calibration data and bootloaders are never touched.
+            </p>
+          </div>
+
+          <div class="sky-table-wrap">
+            <table class="sky-table">
+              <thead>
+                <tr>
+                  <th>Starting Firmware</th>
+                  <th>Status</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>StockOS V2.73</strong></td>
+                  <td>Supported (hash-verified)</td>
+                  <td>Recommended baseline; shares unmodified Recovery 18 (<code>mtd3</code>/<code>mtd4</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong>StockOS V2.57</strong></td>
+                  <td>Supported fallback</td>
+                  <td>Hash-verified fallback baseline; shares Recovery 18 (<code>mtd3</code>/<code>mtd4</code>).</td>
+                </tr>
+                <tr>
+                  <td><strong><code>diskOS</code> / <code>disco!</code></strong></td>
+                  <td>Supported on V2.57 / V2.73</td>
+                  <td>Must have V2.57/V2.73 kernel and Recovery 18. Export playlists first &mdash; data format differs.</td>
+                </tr>
+                <tr>
+                  <td><strong><code>discfw</code></strong></td>
+                  <td>Supported (<code>mtd2</code>-only)</td>
+                  <td>Back up <code>mtd2</code> first via Sorane Studio before migrating to Sorane.</td>
+                </tr>
+                <tr>
+                  <td><strong>Unknown / newer stock (&gt; V2.73)</strong></td>
+                  <td>Refused by Sorane Studio</td>
+                  <td>Studio refuses unrecognized kernels before any erase occurs.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p style="margin-top: 1rem;">
+            Read the full <a href="/install-and-restore/">Install &amp; Migrate guide</a>,
+            <a href="/updates-and-recovery/">Updates &amp; Recovery</a>, or
+            <a href="/release-notes/">Changelog &amp; Release Notes</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <SiteFooter />
+  </body>
+</html>

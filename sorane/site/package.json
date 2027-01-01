@@ -1,0 +1,19 @@
+{
+  "name": "sorane-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unified website, Starlight documentation, showcase, and WebAssembly demo hub for Sorane and Sorane Studio",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.2.1",
+    "@astrojs/starlight": "^0.33.0",
+    "astro": "^5.7.0"
+  }
+}

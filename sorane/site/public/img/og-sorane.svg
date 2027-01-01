@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Sorane — Open Sky Firmware and UI for FiiO Snowsky Disc">
+  <defs>
+    <radialGradient id="sky" cx="25%" cy="15%" r="85%">
+      <stop offset="0%" stop-color="#1d3c6e"/>
+      <stop offset="48%" stop-color="#0d1930"/>
+      <stop offset="100%" stop-color="#060a12"/>
+    </radialGradient>
+    <radialGradient id="orb" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffd29d"/>
+      <stop offset="40%" stop-color="#f58b54"/>
+      <stop offset="85%" stop-color="#2e5fa8"/>
+      <stop offset="100%" stop-color="#122447"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <circle cx="910" cy="315" r="190" fill="#0e182a" stroke="#66b8ff" stroke-opacity="0.35" stroke-width="3"/>
+  <circle cx="910" cy="315" r="145" fill="url(#orb)"/>
+  <text x="90" y="250" fill="#91ceff" font-family="system-ui, sans-serif" font-size="24" font-weight="600" letter-spacing="3">FIIO SNOWSKY DISC · OPEN-SOURCE FIRMWARE</text>
+  <text x="90" y="335" fill="#eef4ff" font-family="system-ui, sans-serif" font-size="84" font-weight="700">Sorane</text>
+  <text x="90" y="405" fill="#a6b8d4" font-family="system-ui, sans-serif" font-size="30">Open Sky LVGL 9.6 UI · WebAssembly Demo · Companion Flasher</text>
+  <text x="90" y="485" fill="#66b8ff" font-family="monospace" font-size="22">https://sorane.wihlarkop.com · GPL-3.0-or-later</text>
+</svg>

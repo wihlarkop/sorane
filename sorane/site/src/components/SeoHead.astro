@@ -1,0 +1,50 @@
+---
+interface Props {
+  title: string;
+  description: string;
+  includeJsonLd?: boolean;
+}
+
+const { title, description, includeJsonLd = false } = Astro.props;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://sorane.wihlarkop.com').toString();
+const ogImage = 'https://sorane.wihlarkop.com/img/og-sorane.svg';
+
+const softwareJsonLd = includeJsonLd
+  ? JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Sorane',
+      applicationCategory: 'MultimediaApplication',
+      operatingSystem: 'Embedded Linux (FiiO Snowsky Disc)',
+      license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+      url: 'https://sorane.wihlarkop.com',
+      codeRepository: 'https://github.com/wihlarkop/sorane',
+      description,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+    })
+  : null;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonicalUrl} />
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Sorane" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:image" content={ogImage} />
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImage} />
+
+{softwareJsonLd && <script type="application/ld+json" set:html={softwareJsonLd} />}
