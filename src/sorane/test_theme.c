@@ -16,10 +16,11 @@ static void test_presets_and_accents(void)
 	const struct sor_theme_tokens *dfw;
 	const struct sor_theme_tokens *osl;
 	const struct sor_theme_tokens *osd;
+	const struct sor_theme_tokens *cm;
 	struct sor_theme_tokens copy;
 
-	assert(sor_theme_preset_count() == 4);
-	assert(sor_theme_preset_at(4) == NULL);
+	assert(sor_theme_preset_count() == 5);
+	assert(sor_theme_preset_at(5) == NULL);
 	assert(sor_theme_preset_find(NULL) == NULL);
 	assert(sor_theme_preset_find("") == NULL);
 	assert(sor_theme_preset_find("nonexistent") == NULL);
@@ -27,9 +28,12 @@ static void test_presets_and_accents(void)
 	dfw = sor_theme_preset_find("discfw-dark");
 	osl = sor_theme_preset_find("opensky-light");
 	osd = sor_theme_preset_find("opensky-dark");
+	cm = sor_theme_preset_find("chrono-minimal");
 	assert(dfw && dfw->is_dark && dfw->bg == 0x000000 && dfw->bg_grad_top == 0x000000);
 	assert(osl && !osl->is_dark && osl->bg_grad_top != osl->bg);
 	assert(osd && osd->is_dark && osd->bg_grad_top != osd->bg);
+	assert(cm && cm->is_dark && cm->bg == 0x080A0D && cm->bg_grad_top == cm->bg);
+	assert(cm->screen_w == 360 && cm->screen_h == 360);
 
 
 	/* Only Open Sky presets carry a vertical gradient. */
