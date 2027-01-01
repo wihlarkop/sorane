@@ -80,7 +80,9 @@ static void record_deleted(lv_event_t *e)
 {
 	(void)e;
 	if (--record_users == 0) {
+#if defined(LV_CACHE_DEF_SIZE) && LV_CACHE_DEF_SIZE > 0
 		lv_image_cache_drop(&record_image);
+#endif
 		free(record_pixels);
 		record_pixels = NULL;
 	}

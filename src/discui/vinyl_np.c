@@ -163,7 +163,9 @@ static void set_label_art(struct deck *d)
 		}
 	}
 	d->cover_dirty = false;
+#if defined(LV_CACHE_DEF_SIZE) && LV_CACHE_DEF_SIZE > 0
 	lv_image_cache_drop(&d->label_src);
+#endif
 	lv_obj_invalidate(d->label);
 }
 
@@ -195,7 +197,9 @@ static void label_detach(struct deck *d)
 		return;
 	lv_obj_delete(d->label);
 	d->label = NULL;
+#if defined(LV_CACHE_DEF_SIZE) && LV_CACHE_DEF_SIZE > 0
 	lv_image_cache_drop(&d->label_src);
+#endif
 	free(d->label_pixels);
 	d->label_pixels = NULL;
 }
