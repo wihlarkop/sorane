@@ -379,6 +379,7 @@ static void handle(struct client *cl, char *line)
 			kv_str(&b, "status", st);
 			reply(cl, &b);
 		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "diag")) {
 		char e[96] = "", outcome[16] = "FAILED";
 		struct kvbuf out;
@@ -393,6 +394,17 @@ static void handle(struct client *cl, char *line)
 			kv_raw(&b, "ok");
 			kv_str(&b, "outcome", outcome);
 			reply(cl, &b);
+		}
+		kv_free(&out);
+	} else if (!strcmp(cmd, "scrobble")) {
+		char e[128] = "";
+		struct kvbuf out;
+		kv_init(&out);
+		if (scrobble_command(a1, &out, e, sizeof(e))) {
+			err(cl, e);
+		} else {
+			lc_puts(&cl->c, out.s ? out.s : "");
+			ok(cl);
 		}
 		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
@@ -517,6 +529,7 @@ static gboolean wifi_status_poll(gpointer data)
 	connected = ip[0] != 0;
 	if (connected != previous) {
 		previous = connected;
+		scrobble_on_wifi(connected);
 		kv_init(&b);
 		kv_raw(&b, "!wifi");
 		kv_int(&b, "connected", connected);

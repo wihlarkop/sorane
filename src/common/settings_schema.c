@@ -76,6 +76,8 @@ const struct set_def set_defs[] = {
 	E("play.resume", "position", "off=Off|song=Song|position=Position", "playback", "Resume after power-on"),
 	B("play.recursive", "0", "playback", "Folder play includes subfolders"),
 	B("play.listen_recording", "1", "playback", "Record listening history"),
+	B("scrobble.enabled", "0", "playback", "Scrobble played tracks"),
+	E("scrobble.service", "both", "both=Last.fm and ListenBrainz|listenbrainz=ListenBrainz|lastfm=Last.fm", "playback", "Scrobble service"),
 	B("play.through_folders", "1", "playback", "Play through folders"),
 	E("play.replaygain", "off", "off=Off|track=Track|album=Album|auto=Auto", "playback", "ReplayGain"),
 	I("play.crossfade", "0", 0, 12, 1, "crossfade", "Crossfade", "s"),
