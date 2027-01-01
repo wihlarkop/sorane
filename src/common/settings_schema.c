@@ -36,6 +36,7 @@ const struct set_def set_defs[] = {
 	  "theme=Theme default|teal=Teal|cyan=Cyan|blue=Blue|purple=Purple|pink=Pink|red=Red|orange=Orange|amber=Amber|green=Green",
 	  "display", "Accent color"),
 	E("ui.cover_mode", "static", "none=None|static=Static|rotating=Rotating|vinyl=Vinyl", "display", "Cover"),
+	E("ui.meter", "0", "0=Off|1=Ring|2=VU", "display", "Audio meter"),
 	I("ui.anim_fps", "12", 4, 30, 1, "display", "Animation frame rate", "fps"),
 	E("ui.start_screen", "last", "last=Last screen|home=Home|folders=Folders|nowplaying=Now playing", "display", "Start screen"),
 	B("ui.index", "1", "display", "Letter index in lists"),

@@ -348,6 +348,7 @@ static void add_settings(struct spage *p, const char *page)
 
 			if ((!ui_theme_has(UI_THEME_WEATHER_SETTINGS) && !strncmp(key, "weather.", 8)) ||
 			    (ui_theme_has(UI_THEME_FIXED_ARTWORK) && !strcmp(key, "ui.cover_mode")) ||
+			    (!strcmp(key, "ui.meter") && !ui_theme_is_opensky()) ||
 			    (!discui_opensky_tokens()->allow_accent_override && !strcmp(key, "ui.accent") &&
 			     ui_theme_has(UI_THEME_SOLID_CHROME)))
 				continue;
