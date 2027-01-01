@@ -1,119 +1,85 @@
-# discfw-flasher
+# Sorane Studio
 
-[![OmniPackage repositories badge x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/badge.svg)](https://repositories.omnipackage.org/discfw-flasher/stable/install.html)
-[![OmniPackage repositories badge aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/badge.svg)](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html)
+Desktop companion app for **Sorane** on the **FiiO Snowsky Disc** (Linux, macOS, and Windows), built on the [discfw-flasher](https://github.com/olegantonyan/discfw) core (`discfw 1.0.2+`, commit `ce6f658`) and sharing lock-file compatibility with [diskOS](https://github.com/b0hemia/diskOS).
 
-One program for Linux, macOS and Windows. It installs discfw on the FiiO Snowsky Disc, updates discfw, or puts the
-stock firmware back. To open a window, start it without arguments. To use it in a terminal, give it a command.
+Open without arguments for the Slint GUI, or run with a subcommand for CLI usage (`sorane-studio`, keeping `discfw-flasher` binary compatibility during transition).
 
 ## What it does
 
 | Task | Player | Time |
 |---|---|---|
-| Install discfw | in mask-ROM mode | 1–2 minutes |
-| Update discfw | runs discfw in Player mode | 1–2 minutes |
-| Restore stock | in mask-ROM mode | approximately 3 minutes (estimate) |
+| Install Sorane | in mask-ROM mode | 1–2 minutes |
+| Update Sorane | runs Sorane / discfw in Player mode | 1–2 minutes |
+| Restore stock | in mask-ROM mode (V2.57 / V2.73) | ~3 minutes |
+| Backup `mtd2` | in mask-ROM mode (read-only) | ~1 minute |
 
-To put the player into mask-ROM mode:
+### Companion tools (GUI)
 
-1. Turn off the player.
-2. Hold Volume Down.
-3. Connect the USB cable.
-4. After 3 seconds, release Volume Down. The screen stays black.
+- **Install & Restore:** Guided 4-step mask-ROM install, `mtd2` backup/restore, **Restore Stock (V2.73 / V2.57)**, and Wi-Fi SSH updates (pure-Rust `russh`).
+- **Theme Studio:** Live 360×360 circular preview, 41-field firmware schema, 13 WCAG contrast checks, import/export, and verified SD upload.
+- **GIF Asset Studio:** Optimize and resize GIFs to firmware limits (`360×360`, 256 KiB/frame, 2 MB file) with SHA-256-verified SD upload.
+- **Library Doctor & Tag/Cover Fixer:** Read-only audit, safe PNG/JPEG cover resizing with `.orig` backups, FLAC/ID3 tag preview, mojibake suggestions, and cover sidecars.
+- **Sync, Backup & Dev Tools:** Preset Packs, Music & Lyrics Sync over SSH, Settings Backup/Restore (secrets excluded), mDNS `.local` scan, and **Hot-Reload (`discui`)**.
 
-After a full write:
+To enter **mask-ROM mode**:
+1. Power off the player.
+2. Hold **Volume Down**.
+3. Plug in the USB cable.
+4. After 3 seconds, release **Volume Down** (screen stays black).
 
-1. Disconnect the USB cable.
-2. Hold Power for approximately 6 seconds.
+After a full write, unplug USB and hold **Power** for ~6 seconds.
 
-Each task writes only the system partition (`mtd2`). The flasher never writes the boot loader, the kernels or the
-recovery system. If a write fails, do the write again in mask-ROM mode.
+> Only the system partition (`mtd2`) is written during flash/restore. Bootloader (`mtd0`), kernel (`mtd1`), recovery (`mtd3`/`mtd4`), OTA flag (`mtd5`), and unit data (`mtd6`) are never touched.
 
-The macOS and Windows binaries and the image `discfw-VERSION.squashfs` are in the [latest release](https://github.com/wihlarkop/sorane/releases/latest) (note: Sorane Next pre-releases are **unsigned** until `#75` detached signature verification is implemented). The OmniPackage badges above and [packages](#linux-packages) below point to upstream `discfw-flasher` repositories, not Sorane Next builds. For nightly builds, refer to [DEVELOPMENT.md](../docs/DEVELOPMENT.md#nightly-builds).
+Download builds from [Releases](https://github.com/wihlarkop/sorane/releases). Current pre-public builds are **unsigned** until `#75` detached signature verification is complete.
 
 ## Commands
 
-```
-discfw-flasher install --allow-unverified IMAGE             full write in mask-ROM mode
-discfw-flasher update --allow-unverified IMAGE              update a player that runs discfw over USB
-discfw-flasher update --allow-unverified IMAGE --host HOST  update a player that runs discfw over Wi-Fi (SSH)
-discfw-flasher backup DIR                                   mask-ROM mode, read only: dump mtd2 and manifest
-discfw-flasher restore-backup DIR                 full write of mtd2 from a saved backup
-discfw-flasher restore-stock                      full write of FiiO's system that goes with the player's kernel (--zip FILE: use a downloaded FiiO update)
-discfw-flasher probe                              mask-ROM mode, read only: check the player, write nothing
-discfw-flasher check IMAGE                        check an image file
-discfw-flasher udev --install                     Linux: allow USB access without root
-discfw-flasher gui IMAGE                          open the window with an image already chosen
+```sh
+sorane-studio install --allow-unverified IMAGE             # full write in mask-ROM mode
+sorane-studio update --allow-unverified IMAGE              # update over USB
+sorane-studio update --allow-unverified IMAGE --host HOST  # update over Wi-Fi (SSH)
+sorane-studio backup DIR                                   # mask-ROM read-only mtd2 dump + manifest
+sorane-studio restore-backup DIR                           # full write of mtd2 from saved backup
+sorane-studio restore-stock --zip FILE                     # restore FiiO stock V2.57 / V2.73 system
+sorane-studio probe                                        # mask-ROM read-only check
+sorane-studio check IMAGE                                  # verify image file
+sorane-studio udev --install                               # Linux: USB access without root
+sorane-studio gui IMAGE                                    # open GUI with image pre-selected
 ```
 
-`IMAGE` is a discfw image (`*.squashfs`). Local image files are unverified: `install` and `update` require `--allow-unverified` and a typed confirmation, even with `--yes`. `check` does not flash and needs no flag. Use `--latest` or `--nightly` to download a release verified against its signed manifest; this flasher currently has no release key and refuses release downloads. In the window, select **Download the newest image from GitHub**, select **Stable** or **Nightly**, and click **Download**. `--yes` skips the ordinary write confirmation, but not the unverified image confirmation.
+`IMAGE` is a firmware image (`*.squashfs`). Local files require `--allow-unverified` and explicit confirmation.
 
 ## How a full write works
 
-1. The boot ROM loads a RAM loader from diskOS and our writer (`writer/`).
-2. The writer accepts only a NAND chip that FiiO's stock kernel supports. Then it uses SHA-256 to make sure that the
-   kernel is FiiO's V2.57 or V2.73 and the recovery system is FiiO's (recovery 18). If they are not, the writer stops
-   before it writes anything.
-3. The flasher uploads the image. It sends only the used part, approximately 22 MB for discfw. The writer checks the
-   SHA-256 of the image. A stock system goes only with the kernel of the same version: restore-stock writes the system
-   of the version that the writer found, and downloads FiiO's update for it if necessary. With `--zip`, a FiiO update
-   of the other version is refused before anything is written.
-4. The writer finds bad blocks with the rule of the stock kernel. Thus, the kernel finds each block where it expects
-   it. The writer skips blocks that already contain the same data, and writes the other blocks. It reads back each
-   block that it wrote. If the stock kernel refuses the ECC status of a page, the writer writes that page again.
-5. At the end, the writer reads back all of the image and checks its SHA-256.
+1. The boot ROM loads the RAM loader from `diskOS` and the Sorane/discfw writer (`writer/`).
+2. The writer accepts only supported NAND chips and verifies via SHA-256 that the kernel is FiiO V2.57 or V2.73 and recovery is FiiO recovery 18 before writing anything.
+3. Only the used part of the image is uploaded and SHA-256 verified. `restore-stock` refuses any ZIP that doesn't match the player's kernel version.
+4. Bad blocks follow the stock kernel's rule. Unchanged blocks are skipped, written blocks are read back, and pages rejected by ECC are rewritten.
+5. At the end, the entire image is read back and SHA-256 verified.
 
-The writer works in short steps. Thus, the program shows the real progress and knows when the write is complete.
+## Wi-Fi updates
 
-## Update
-
-The flasher copies the image to the player. The player starts the
-image one time from `/usr/data`. Then `discflash` writes only the blocks that changed. The player must be in Player
-mode for USB (USB DAC mode has no console). On Windows, USB update requires a discfw image built on 2026-12-02 or later
-(USB class `0xef 02 01`).
-
-For Wi-Fi (`discfw-flasher update IMAGE --host HOST`, or **Wi-Fi** in the window), turn on Wi-Fi and SSH on the player. On the first Wi-Fi update from a computer, set **Settings → Wi-Fi → SSH password** on the player; the flasher creates its own Ed25519 key in the user app data folder, adds it to `/usr/data/discfw/ssh/root/authorized_keys`, remembers the player's SSH host key, and uses key authentication afterwards. `discflash` runs detached on the player so a dropped Wi-Fi link does not interrupt the write.
+Enable Wi-Fi and SSH on the player. On the first Wi-Fi update, set **Settings → Wi-Fi → SSH password** on the Disc; Sorane Studio generates an Ed25519 key in user app data, adds it to `/usr/data/discfw/ssh/root/authorized_keys`, remembers the host key, and uses key auth afterwards. `discflash` runs detached on the player so a dropped Wi-Fi connection cannot interrupt the write.
 
 ## USB access
 
-- Linux: the package installs `udev/70-discfw.rules`. Without the package, the window asks to install the rule. You can also run `discfw-flasher udev --install`.
-- macOS: you do not have to install anything.
-- Windows: the window asks to install Microsoft's WinUSB driver for mask-ROM mode. For this, you must have administrator rights.
-
-## Linux packages
-
-Packages for Debian, Ubuntu, Fedora, openSUSE, AlmaLinux, Rocky Linux, Mageia, Arch and Manjaro: [x86_64](https://repositories.omnipackage.org/discfw-flasher/stable/install.html), [aarch64](https://repositories.omnipackage.org/discfw-flasher/stable-aarch64/install.html). Each release updates them. Choose your distribution on that page and do the steps. The package adds the udev rule, a menu entry and the icon.
-
-Linux Mint uses the Ubuntu packages, and LMDE uses the Debian packages. Choose the release that your Mint release uses as its base:
-
-| Mint | Packages |
-|---|---|
-| Mint 23 | Ubuntu 26.04 |
-| Mint 22 | Ubuntu 24.04 |
-| Mint 21 | Ubuntu 22.04 |
-| Mint 20 | Ubuntu 20.04 |
-| LMDE 6 | Debian 12 |
-| LMDE 7 | Debian 13 |
-
-### Window
-
-The CPU draws the window ([Slint](https://slint.dev)), so the window works with all graphics drivers. The window needs an X11 or a Wayland desktop. At start, the flasher loads libX11, libXcursor, libXi and libxkbcommon-x11 (X11), or libwayland-client and libxkbcommon (Wayland). The command line works without a window (`discfw-flasher --help`).
+- **Linux:** run `sorane-studio udev --install` (or install `udev/70-discfw.rules`).
+- **macOS:** no extra driver needed.
+- **Windows:** the GUI offers to install Microsoft's WinUSB driver for mask-ROM mode (requires Administrator).
 
 ## Build
 
-You must have Rust 1.95 or newer.
+Requires Rust 1.95 or newer.
 
-```
-cargo build --release                         # target/release/discfw-flasher
-cargo build --release --no-default-features   # command line only, no window
-cargo test                                    # tests
-make -C writer test                           # the writer on a simulated NAND
-make -C writer install                        # rebuild the writer (Buildroot cross compiler)
-omnipackage build --distros debian_13         # Linux package (.omnipackage/, podman or docker)
-scripts/make-icons                            # packaging/icon.svg → icon.png, .ico, .icns (inkscape, Pillow)
+```sh
+cargo build --release                         # GUI + CLI binary
+cargo build --release --no-default-features   # CLI only
+cargo test                                    # unit tests
+make -C writer test                           # writer on simulated NAND
+make -C writer install                        # rebuild writer (Buildroot cross compiler)
 ```
 
-## License
+## License & Credits
 
-GPL-3.0-or-later. The window uses Slint under GPL-3.0. For the payloads, refer to `crates/core/payload/README.md`. The flasher uses the same lock file as
-diskOS. Thus, only 1 program at a time uses the player.
+GPL-3.0-or-later ([LICENSE](../LICENSE)). The GUI uses [Slint](https://slint.dev) under GPL-3.0. Built on **[discfw](https://github.com/olegantonyan/discfw)** (`discfw-flasher`) by Oleg Antonyan and sharing lock-file/RAM-loader compatibility with **[diskOS](https://github.com/b0hemia/diskOS)**. For payloads, see `crates/core/payload/README.md`.
