@@ -270,12 +270,19 @@ static void rebuild(struct flow *f, int offset, int index)
 		f->card[i] = lv_obj_create(cell);
 		lv_obj_remove_style_all(f->card[i]);
 		lv_obj_set_style_bg_opa(f->card[i], LV_OPA_COVER, 0);
-		lv_obj_set_style_bg_color(f->card[i], ui_color_faint(), 0);
+		lv_obj_set_style_bg_color(f->card[i], ui_theme_is_default() ? ui_color_faint() : ui_color_raised(), 0);
+		if (!ui_theme_is_opensky() && !ui_theme_is_default()) {
+			lv_obj_set_style_radius(f->card[i], 12, 0);
+			lv_obj_set_style_border_width(f->card[i], 1, 0);
+			lv_obj_set_style_border_color(f->card[i], ui_color_border(), 0);
+		}
 		lv_obj_center(f->card[i]);
 		lv_obj_set_clickable(f->card[i], false);
 		f->initial[i] = ui_label(f->card[i], app.font.l, "");
 		if (ui_theme_is_opensky())
 			style_sky_card(f->card[i], f->initial[i], i == f->index);
+		else if (!ui_theme_is_default())
+			lv_obj_set_style_text_color(f->initial[i], ui_color_text(), 0);
 		char initial[8] = "?";
 		const char *name = f->albums.v[i].name;
 		const char *end = name;

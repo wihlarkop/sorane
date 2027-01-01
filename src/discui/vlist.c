@@ -156,8 +156,10 @@ static void build_row(struct vl *vl, struct row *r)
 	lv_obj_remove_style_all(r->obj);
 	lv_obj_set_height(r->obj, ROW_PITCH - 4);
 	lv_obj_set_style_radius(r->obj, 12, 0);
-	lv_obj_set_style_bg_color(r->obj, app.accent, LV_STATE_PRESSED);
-	lv_obj_set_style_bg_opa(r->obj, LV_OPA_40, LV_STATE_PRESSED);
+	lv_obj_set_style_bg_color(r->obj, ui_theme_has(UI_THEME_SOLID_CHROME) ? ui_color_raised() : app.accent,
+				  LV_STATE_PRESSED);
+	lv_obj_set_style_bg_opa(r->obj, ui_theme_has(UI_THEME_SOLID_CHROME) ? LV_OPA_COVER : LV_OPA_40,
+				LV_STATE_PRESSED);
 	lv_obj_set_scrollable(r->obj, false);
 	lv_obj_add_event_cb(r->obj, row_click, LV_EVENT_SHORT_CLICKED, r);
 	lv_obj_add_event_cb(r->obj, row_hold, LV_EVENT_LONG_PRESSED, r);

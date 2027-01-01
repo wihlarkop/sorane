@@ -343,6 +343,13 @@ static void add_settings(struct spage *p, const char *page)
 {
 	for (int i = 0; i < set_ndefs; i++)
 		if (!strcmp(set_defs[i].page, page) && set_available(&set_defs[i])) {
+			const char *key = set_defs[i].key;
+
+			if ((!ui_theme_has(UI_THEME_WEATHER_SETTINGS) && !strncmp(key, "weather.", 8)) ||
+			    (ui_theme_has(UI_THEME_FIXED_ARTWORK) && !strcmp(key, "ui.cover_mode")) ||
+			    (!discui_opensky_tokens()->allow_accent_override && !strcmp(key, "ui.accent") &&
+			     ui_theme_has(UI_THEME_SOLID_CHROME)))
+				continue;
 			struct srow *r = add(p, R_SET);
 			r->def = i;
 			if (!strcmp(set_defs[i].key, "play.replaygain"))
@@ -759,7 +766,7 @@ static void build(struct spage *p)
 		add_header(p, "Power");
 	}
 	add_settings(p, p->id);
-	if (!strcmp(p->id, "display")) {
+	if (!strcmp(p->id, "display") && ui_theme_has(UI_THEME_WEATHER_SETTINGS)) {
 		struct srow *r = add_action(p, A_WEATHER_NOTE, "Weather privacy", NULL);
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Service sees request IP"));
 	}
@@ -1232,7 +1239,7 @@ static const struct screen_ops scr_weather_cities = {
 };
 
 #define MAX_SD_THEMES 64
-#define BUILTIN_THEMES 4
+#define BUILTIN_THEMES UI_THEME_BUILTIN_COUNT
 static char theme_ids[MAX_SD_THEMES + BUILTIN_THEMES][36];
 static char theme_labels[MAX_SD_THEMES + BUILTIN_THEMES][96];
 static const char *theme_items[MAX_SD_THEMES + BUILTIN_THEMES];
@@ -1250,20 +1257,12 @@ static void pick_theme(const struct set_def *d)
 	struct sor_theme_tokens tokens;
 	struct dirent *entry;
 	DIR *dp;
-	int n = set_choice_count(d), cur = -1;
+	int n = BUILTIN_THEMES, cur = -1;
 
 	memset(theme_ids, 0, sizeof(theme_ids));
-	if (n > BUILTIN_THEMES)
-		n = BUILTIN_THEMES;
 	for (int i = 0; i < n; i++) {
-		set_choice(d, i, theme_ids[i], sizeof(theme_ids[i]));
-		set_choice_label(d, i, theme_labels[i], sizeof(theme_labels[i]));
-		const char *label = tr(theme_labels[i]);
-		if (label != theme_labels[i]) {
-			char translated[96];
-			snprintf(translated, sizeof(translated), "%s", label);
-			memcpy(theme_labels[i], translated, strlen(translated) + 1);
-		}
+		snprintf(theme_ids[i], sizeof(theme_ids[i]), "%s", ui_theme_builtins[i].id);
+		snprintf(theme_labels[i], sizeof(theme_labels[i]), "%s", tr(ui_theme_builtins[i].name));
 	}
 	if (snprintf(dir, sizeof(dir), "%s/.discfw/themes", disc_music_root()) < (int)sizeof(dir) && (dp = opendir(dir))) {
 		while (n < MAX_SD_THEMES + BUILTIN_THEMES && (entry = readdir(dp))) {
