@@ -8,7 +8,13 @@ build_dir() {
 	for f in /etc/mdns.d/*.service; do
 		[ -e "$f" ] && ln -s "$f" $D/
 	done
-	[ "$(discfw cfg net.mpd)" = 1 ] && printf 'type _mpd._tcp\nport 6600\n' > $D/mpd.service
+	mpd_pw=$(discfw cfg net.mpd_password)
+	if [ "$(discfw cfg net.mpd)" = 1 ] && [ -n "$mpd_pw" ]; then
+		case "$mpd_pw" in
+		*@*) ;;
+		*) printf 'type _mpd._tcp\nport 6600\n' > $D/mpd.service ;;
+		esac
+	fi
 }
 
 mode_ok() {
