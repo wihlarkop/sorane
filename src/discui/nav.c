@@ -21,7 +21,7 @@ static int depth;
 static lv_obj_t *status;
 static void status_update(uint32_t evs, void *ctx);
 
-static const struct screen_ops *const all[] = { &scr_home, &scr_folders, &scr_np, &scr_queue, &scr_playlists, &scr_smart_pl, &scr_library, &scr_settings, &scr_wifi, &scr_bt, &scr_beam, &scr_eq, &scr_focus, &scr_wrapped, &scr_desk };
+static const struct screen_ops *const all[] = { &scr_home, &scr_folders, &scr_np, &scr_queue, &scr_playlists, &scr_smart_pl, &scr_library, &scr_roulette, &scr_settings, &scr_wifi, &scr_bt, &scr_beam, &scr_eq, &scr_focus, &scr_wrapped, &scr_desk };
 
 static void remember(void)
 {

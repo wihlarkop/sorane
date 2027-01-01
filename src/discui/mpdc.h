@@ -103,6 +103,18 @@ void names_free(struct names *nm);
 int mpdc_list_tag(enum mpd_tag_type tag, enum mpd_tag_type sort_tag, const char *expr, struct names *out);
 void albums_free(struct albums *a);
 int mpdc_albums(const char *const *exprs, int n_exprs, struct albums *out);
+
+struct mpdc_album_entry {
+	const char *album;
+	const char *artist;
+	int year;
+	uint16_t track_count;
+	const char *sample_uri;
+};
+
+typedef bool (*mpdc_album_cb)(const struct mpdc_album_entry *entry, void *ctx);
+int mpdc_stream_albums(const char *expr, int min_tracks, mpdc_album_cb cb, void *ctx);
+
 struct mpddb_song;
 
 int mpdc_songs(const char *expr, unsigned window, struct items *out);

@@ -128,7 +128,7 @@ enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
 	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WRAPPED, A_WEATHER_NOTE, A_GIF_PICKER,
-	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK
+	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK, A_ROULETTE
 };
 
 struct srow {
@@ -748,6 +748,7 @@ static void library_rows(struct spage *p)
 		struct srow *r = add_action(p, A_WRAPPED, "Sorane Wrapped", NULL);
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Offline listening recap"));
 	}
+	add_action(p, A_ROULETTE, "Album roulette", NULL);
 }
 
 static void backup_rows(struct spage *p)
@@ -804,6 +805,7 @@ static void backup_rows(struct spage *p)
 	} else {
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("SD card · max 10"));
 	}
+
 }
 
 static void build(struct spage *p)
@@ -1661,6 +1663,9 @@ static void click(void *ctx, int idx)
 		break;
 	case A_WRAPPED:
 		nav_push(&scr_wrapped, NULL);
+		break;
+	case A_ROULETTE:
+		nav_push(&scr_roulette, NULL);
 		break;
 	case A_LIB_RESET:
 		ui_confirm("Delete the library database and scan again?", "Reset", lib_reset, NULL);
