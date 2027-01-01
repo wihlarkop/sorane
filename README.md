@@ -26,13 +26,21 @@ Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Ope
 | <img src="sorane/docs/img/flasher-home.png" width="320" alt="Sorane Studio home"> | <img src="sorane/docs/img/flasher-hotreload.png" width="320" alt="Hot-Reload discui"> |
 | Home & companion tools | Developer Hot-Reload (`discui`) |
 
-## Highlights
+## Features
 
-- **Open Sky UI:** Bayer 8×8 dithered RGB565 sky gradients (dawn/day/dusk/night), animated Concept A2 boot & reverse shutdown splashes, frosted glass cards, fixed centered single-column lists, Songs first in Library, evenly spaced A–Z strip, **Surprise me**, 9-row Settings, and 2-step first-run welcome.
-- **Additional Themes (`v1.1.0`):** **Vinyl Deck**, **Chrono Minimal**, and **Retro Cassette Deck**, all built on the shared `ui_theme` registry with pure LVGL heart icons and clean focus rings.
-- **Audio & EQ:** MPD gapless playback, ReplayGain, Crossfade/MixRamp, USB DAC (upgraded audiophile view in `v1.1.0`), Bluetooth **Absolute Volume ON by default**, 3-point **Simple EQ** (`Bass / Vocal / Treble`) with hold **A/B** (`Flat`) compare, plus 10-band graphic & 20-band parametric EQ.
-- **Atmosphere (opt-in):** **Constellation Clock Screensaver** (`saver.idle`), **GIF Idle Screensaver** (`v1.1.0`), **Sunset sleep timer** (`☾ 15m`), and **Weather on the sky** (auto-city from `time.zone` + Region→City picker, `wttr.in` over HTTPS on Wi-Fi only, off by default).
-- **Sorane Studio (`flasher-app/`):** Lightweight pure-Slint desktop companion (`sorane-studio`, keeping legacy `discfw-flasher` entry point compatibility): **Flash & Restore Stock (V2.73 / V2.57)**, **Wi-Fi SSH updates**, **Theme Studio** (41 fields, 13 WCAG checks, live circular preview), **GIF Asset Studio** (`360×360` optimizer), **Library Doctor**, **Tag & Cover Fixer**, **Preset Packs**, **Music/Lyrics Sync**, **Settings Backup/Restore** (secrets excluded), and **Hot-Reload (`discui`)**.
+### Sorane (Firmware)
+- **Open Sky UI:** Bayer 8×8 dithered RGB565 sky gradients (dawn, day, dusk, night), animated Concept A2 boot & reverse shutdown splashes, frosted glass cards, single-column lists, Songs first in Library, A–Z jump strip, **Surprise me**, 9-row Settings, and 2-step first-run welcome.
+- **Themes:** **Open Sky** (Auto / Light / Dark), **discFW Dark**, **Vinyl Deck** (turntable Now Playing & brass shelf Home), **Chrono Minimal** (60-tick watch dial), and **Retro Cassette Deck** (dual spinning reels & 4-digit counter).
+- **Audio & EQ:** MPD gapless playback, ReplayGain, Crossfade/MixRamp, **USB DAC Audiophile Screen** (sample-rate readout, `USB > CS43131 > 3.5mm/4.4mm` or `S/PDIF` path, quick DAC filter), Bluetooth **Absolute Volume ON by default**, **Safe Volume Handoff** (15% safe cap on switch), **Audio Ring & Stereo VU Meter**, 3-point **Simple EQ** with **A/B** compare, 10-band graphic & 20-band parametric EQ, plus **Crossfeed & Night Mode DSP**.
+- **Atmosphere & Screens:** **Constellation Clock Screensaver**, **GIF Idle Screensaver**, **Desk Clock & Weather Station**, **Sunset sleep timer**, **Weather on the sky** (opt-in, Wi-Fi only), and **Sleep Sanctuary** (6-layer ambient mixer).
+- **Library, Tools & Daily Use:** **A–B loop & Track Bookmark**, **Smart Playlists**, **Album Roulette Dial**, **Album Booklet Reader**, **Sorane Wrapped** (offline listening recap & SVG/JSON export), **Focus / Study Timer**, **On-Device Backup & Restore** (`.m3u8` export), and **Diagnostics & Bug Report**.
+
+### Sorane Studio (Desktop App)
+- **Flash & Restore:** Mask-ROM install, `mtd2` backup & restore, official **Restore Stock (V2.73 / V2.57)**, and Wi-Fi SSH updates (pure-Rust `russh`).
+- **Theme Studio:** Live 360×360 circular preview, full 41-field firmware schema, 13 WCAG contrast checks, import/export, and verified SD upload.
+- **GIF Asset Studio:** Resize and optimize GIFs to firmware `saver_gif` limits (`360×360`, 256 KiB/frame, 2 MB file) with live circular preview and SHA-256-verified SD upload.
+- **Library Doctor & Tag/Cover Fixer:** Read-only library audit, safe PNG/JPEG cover resizing with `.orig` backups, FLAC/ID3 tag preview, mojibake suggestions, and cover sidecars.
+- **Sync, Backup & Dev Tools:** **Preset Packs**, Music & Lyrics Sync over SSH, Settings Backup/Restore (secrets excluded), mDNS `.local` scan, and **Hot-Reload (`discui`)**.
 
 ## Quick start
 
