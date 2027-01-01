@@ -425,7 +425,7 @@ static int btdev(const char *line, char *e, size_t elen)
 	return 0;
 }
 
-static const char *active_output(void)
+static const char *active_output_name(void)
 {
 	if (sys.output == OUT_BT)
 		return "bt";
@@ -437,7 +437,7 @@ static const char *active_output(void)
 static int select_active(const char *line, char *e, size_t elen)
 {
 	char id[EQ_ID_MAX] = "";
-	const char *out_name = active_output();
+	const char *out_name = active_output_name();
 
 	if (!kv_get(line, "id", id, sizeof(id))) {
 		snprintf(e, elen, "missing id");
@@ -478,7 +478,7 @@ int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, s
 		return 0;
 	}
 	if (!strcmp(verb, "active")) {
-		const char *out_name = active_output();
+		const char *out_name = active_output_name();
 		const char *id = resolve(out_name);
 		kv_raw(out, "=eq");
 		kv_str(out, "output", out_name);

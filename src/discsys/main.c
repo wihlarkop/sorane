@@ -70,6 +70,8 @@ int main(int argc, char **argv)
 	airplay_init();
 	rtp_init();
 	eq_init();
+	if (sys.fake_hw && sys.mode != MODE_PLAYER)
+		volume_route_finish(false, false);
 	ota_init();
 	scrobble_init();
 	mpdc_init();
