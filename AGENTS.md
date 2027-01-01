@@ -12,10 +12,6 @@ Sorane Next builds an open-source firmware and UI for the FiiO SNOWSKY DISC on t
 - **Dual boot:** Not required. Return to stock firmware uses `sorane-studio restore-stock --zip ...`.
 - **Releases:** firmware `vX.Y.Z`, Sorane Studio `studio-vX.Y.Z`, website `site-vX.Y.Z` (tag only, no GitHub release).
 
-## Legacy
-
-The diskOS-based Sorane (Open Sky) predates this codebase. Its branches and tags are not in this repo; see [sorane/docs/LEGACY-ARCHIVE.md](sorane/docs/LEGACY-ARCHIVE.md) for the record. Do **not** carry over binaries built from it (e.g. `ui/mq_ui`): the ABI is incompatible with discfw's MIPS32r5 + FP64 + NaN2008 + uClibc-ng.
-
 ## Safety and licensing rules
 
 1. **No unapproved device writes.** Never flash, update, or write to a Disc without separate explicit owner approval after all gates in [sorane/docs/MIGRATION-AND-RESTORE.md](sorane/docs/MIGRATION-AND-RESTORE.md) pass.
@@ -27,7 +23,7 @@ The diskOS-based Sorane (Open Sky) predates this codebase. Its branches and tags
 7. **Explicit command outcomes.** Core operations in `libsorane` must return explicit statuses (`DONE`, `PARTIAL`, `REJECTED`, `FAILED`, `UNAVAILABLE`, `UNKNOWN`, `CANCELLED`, `SUPERSEDED`). Timeouts are `UNKNOWN`, never silently `FAILED` or swallowed.
 8. **Preserve GPL-3.0-or-later and attribution.** Keep `LICENSE`, upstream `discfw` notices, and corresponding source. Credit `diskOS` for ported code/design. Keep the codec set GPL-compatible: `libfreeaptx` on, `libopenaptx` and `fdk-aac` off.
 9. **No proprietary blobs in git or images.** FiiO kernel modules and Broadcom radio firmware are loaded at boot from `mtd4` and verified by SHA-256 (`board/disc/rootfs-overlay/etc/fiio/sha256`). Keep `board/disc/post-build.sh` blob checks and `check-abi.sh` intact.
-10. **Keep upstream merges easy.** Put Sorane-only docs, specs, and design assets under `sorane/`. Keep changes to upstream files (`src/`, `package/`, `configs/`, `board/`, `flasher-app/`) small and cohesive. Never force-push or delete legacy tags/branches.
+10. **Keep upstream merges easy.** Put Sorane-only docs, specs, and design assets under `sorane/`. Keep changes to upstream files (`src/`, `package/`, `configs/`, `board/`, `flasher-app/`) small and cohesive. Never force-push.
 
 ## Build and test rules
 
