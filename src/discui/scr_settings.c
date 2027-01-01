@@ -633,7 +633,7 @@ static void about_rows(struct spage *p)
 	h = si.uptime / 3600 % 24;
 	m = si.uptime / 60 % 60;
 
-	add_header(p, "discfw");
+	add_header(p, "Sorane");
 	version_text(line, sizeof(line));
 	r = add_action(p, ota_on() ? A_UPDATE : A_CHANGELOG, "Version", NULL);
 	if (ota_on() && !strcmp(app.sys.ota.state, "available")) {

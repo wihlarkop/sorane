@@ -18,20 +18,20 @@ commit=$(GIT_OPTIONAL_LOCKS=0 git -C "$BOARD" rev-parse --short=7 HEAD 2>/dev/nu
 base=$(cat "$BOARD/../../VERSION")
 release=
 [ -z "$DISCFW_RELEASE" ] || release=$base
-shown=${release:-$version}
+shown=${release:-$base}
 repo=$(sed -n 's/^BR2_DISCFW_REPO="\(.*\)"$/\1/p' "$BR2_CONFIG")
 {
-	echo "discfw $version $commit${release:+ $release}"
+	echo "discfw $version $commit $base"
 	echo "buildroot $BR2_VERSION"
 	echo "version $base"
 	echo "seq $(cat "$BOARD/ota-seq")"
 } > "$TARGET/etc/discfw-release"
 cat > "$TARGET/usr/lib/os-release" <<EOF
-NAME=discfw
-ID=discfw
+NAME=Sorane
+ID=sorane
 VERSION="$shown ($commit)"
 BUILD_ID=$commit
-PRETTY_NAME="discfw $shown ($commit)"
+PRETTY_NAME="Sorane $shown ($commit)"
 HOME_URL=https://github.com/${repo:-wihlarkop/sorane}
 EOF
 printf 'type _discfw._tcp\nport 22\ntxt model=FiiO Snowsky Disc\ntxt version=%s\n' "$shown" > "$TARGET/etc/mdns.d/discfw.service"
