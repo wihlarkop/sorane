@@ -124,7 +124,8 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_GIF_PICKER
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_GIF_PICKER,
+	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM
 };
 
 struct srow {
@@ -146,6 +147,7 @@ struct spage {
 	char bt_addr[24];
 	int packages;
 	int target;
+	char backup_names[12][48];
 };
 
 const char *profile_label(const char *profile)
@@ -169,6 +171,8 @@ static const char *page_title(const char *id)
 			return tr(pages[i].title);
 	if (!strcmp(id, "update"))
 		return tr("Update");
+	if (!strcmp(id, "backup"))
+		return tr("Backup");
 	if (!strcmp(id, "crossfade"))
 		return tr("Crossfade");
 	if (!strncmp(id, "power.", 6)) {
@@ -428,6 +432,7 @@ static void system_rows(struct spage *p)
 		add_action(p, A_REBOOT, "Reboot", NULL);
 		add_action(p, A_POWEROFF, "Power off", NULL);
 		add_action(p, A_RESET_UI, "Forget folder positions…", NULL);
+		add_action(p, A_BACKUP, "Backup & restore…", NULL);
 		add_action(p, A_RESET_SETTINGS, "Reset all settings…", NULL);
 		return;
 	}
@@ -441,6 +446,7 @@ static void system_rows(struct spage *p)
 	add_action(p, A_REBOOT, "Reboot", NULL);
 	add_action(p, A_POWEROFF, "Power off", NULL);
 	add_action(p, A_RESET_UI, "Forget folder positions…", NULL);
+	add_action(p, A_BACKUP, "Backup & restore…", NULL);
 	add_action(p, A_RESET_SETTINGS, "Reset all settings…", NULL);
 }
 
@@ -735,6 +741,62 @@ static void library_rows(struct spage *p)
 	add_action(p, A_CLEAR_HISTORY, "Clear play history…", NULL);
 }
 
+static void backup_rows(struct spage *p)
+{
+	char reply[4096] = "", sz[32];
+	int count = 0;
+	unsigned long long total_bytes = 0;
+	struct srow *r;
+
+	r = add_action(p, A_BACKUP_CREATE, "Create backup", NULL);
+	add_action(p, A_BACKUP_EXPORT, "Export .m3u8", NULL);
+
+	if (disc_request(DISCSYS_SOCK, "backup list\n", reply, sizeof(reply), 2000) < 0) {
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("System service not running"));
+		return;
+	}
+
+	char *save = NULL;
+	for (char *line = strtok_r(reply, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+		if (!strncmp(line, "err", 3)) {
+			char msg[128] = "";
+			kv_get(line, "msg", msg, sizeof(msg));
+			if (msg[0])
+				add_info(p, msg);
+			break;
+		}
+		if (line[0] != '=' || count >= 12)
+			continue;
+		char name[48] = "";
+		int valid = (int)kv_get_int(line, "valid", 0);
+		int files = (int)kv_get_int(line, "files", 0);
+		long bytes = kv_get_int(line, "bytes", 0);
+		kv_get(line, "name", name, sizeof(name));
+		if (!name[0])
+			continue;
+		if (count == 0)
+			add_header(p, "Available backups");
+		snprintf(p->backup_names[count], sizeof(p->backup_names[0]), "%s", name);
+		struct srow *item = add_action(p, A_BACKUP_ITEM, name, p->backup_names[count]);
+		if (valid) {
+			size_text(sz, sizeof(sz), (unsigned long long)(bytes > 0 ? bytes : 0));
+			snprintf(item->sub, sizeof(item->sub), tr("%d files · %s"), files, sz);
+			total_bytes += (unsigned long long)(bytes > 0 ? bytes : 0);
+		} else {
+			snprintf(item->sub, sizeof(item->sub), "%s", tr("Invalid manifest"));
+		}
+		count++;
+	}
+	if (count > 0) {
+		size_text(sz, sizeof(sz), total_bytes);
+		snprintf(r->sub, sizeof(r->sub),
+			 count >= 10 ? tr("%d of 10 kept (%s · oldest pruned)") : tr("%d of 10 kept (%s)"),
+			 count, sz);
+	} else {
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("SD card · max 10"));
+	}
+}
+
 static void build(struct spage *p)
 {
 	static const char *const profiles[] = { "saver", "balanced", "performance", "custom" };
@@ -744,6 +806,10 @@ static void build(struct spage *p)
 	p->n = 0;
 	if (!strcmp(p->id, "update")) {
 		update_rows(p);
+		return;
+	}
+	if (!strcmp(p->id, "backup")) {
+		backup_rows(p);
 		return;
 	}
 	if (!strcmp(p->id, "battery"))
@@ -1495,6 +1561,60 @@ static void sleep_picked(int idx, void *ctx)
 	sysc_send("sleep %d", sleep_mins[idx]);
 }
 
+static void refresh(struct spage *p);
+
+static void backup_reply_toast(const char *reply, const char *ok_msg)
+{
+	char msg[160] = "";
+	const char *err_line = strstr(reply, "err ");
+
+	if (err_line) {
+		kv_get(err_line, "msg", msg, sizeof(msg));
+		ui_toast(msg[0] ? msg : "Backup operation failed");
+	} else if (strstr(reply, "ok")) {
+		ui_toast(ok_msg);
+	} else {
+		ui_toast("System service not running");
+	}
+}
+
+static void do_backup_restore(void *ctx)
+{
+	const char *name = ctx;
+	char cmd[128], reply[1024] = "";
+
+	ui_busy("Restoring backup…");
+	snprintf(cmd, sizeof(cmd), "backup restore %s\n", name);
+	if (disc_request(DISCSYS_SOCK, cmd, reply, sizeof(reply), 10000) < 0) {
+		ui_toast("System service not running");
+		return;
+	}
+	if (strstr(reply, "ok")) {
+		ui_toast("Backup restored, restarting…");
+		ui_restart();
+		return;
+	}
+	backup_reply_toast(reply, "");
+}
+
+static void backup_item_picked(int idx, void *ctx)
+{
+	const char *name = ctx;
+	char cmd[128], reply[1024] = "", msg[192];
+
+	if (idx == 1) {
+		snprintf(msg, sizeof(msg), tr("Restore settings, favorites, and playlists from \"%s\"?"), name);
+		ui_confirm(msg, "Restore", do_backup_restore, (void *)name);
+	} else if (idx == 2) {
+		ui_busy("Verifying backup…");
+		snprintf(cmd, sizeof(cmd), "backup verify %s\n", name);
+		if (disc_request(DISCSYS_SOCK, cmd, reply, sizeof(reply), 5000) < 0)
+			ui_toast("System service not running");
+		else
+			backup_reply_toast(reply, "Backup verified (SHA-256 OK)");
+	}
+}
+
 static void click(void *ctx, int idx)
 {
 	static const char *const sleep_labels[] = { "Off", "15 min", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours" };
@@ -1611,6 +1731,29 @@ static void click(void *ctx, int idx)
 	case A_GIF_PICKER:
 		nav_push(&scr_gif_picker, NULL);
 		break;
+	case A_BACKUP:
+		nav_push(&scr_settings_page, "backup");
+		break;
+	case A_BACKUP_CREATE: {
+		char reply[1024] = "";
+		favs_save();
+		ui_busy("Creating backup…");
+		if (disc_request(DISCSYS_SOCK, "backup create\n", reply, sizeof(reply), 10000) < 0)
+			ui_toast("System service not running");
+		else
+			backup_reply_toast(reply, "Backup saved to SD card");
+		refresh(p);
+		break;
+	}
+	case A_BACKUP_EXPORT:
+		plexport_all();
+		break;
+	case A_BACKUP_ITEM: {
+		char msg[160];
+		snprintf(msg, sizeof(msg), tr("Backup %s"), s->arg);
+		ui_confirm_more(msg, "Restore…", "Verify", backup_item_picked, (void *)s->arg);
+		break;
+	}
 	}
 }
 
