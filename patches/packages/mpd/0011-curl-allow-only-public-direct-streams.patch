@@ -1,0 +1,112 @@
+From: Sorane contributors
+Subject: [PATCH] input: constrain curl streams to public direct HTTP(S)
+
+Validate the actual socket peer to enforce address and port restrictions
+after DNS resolution. Disable redirects and proxies so station URLs are
+direct origin endpoints. The DISC build uses curl for Internet radio.
+
+--- a/src/input/plugins/CurlInputPlugin.cxx
++++ b/src/input/plugins/CurlInputPlugin.cxx
+@@ -43,1 +43,3 @@
++#include <arpa/inet.h>
++#include <sys/socket.h>
+ #include <curl/curl.h>
+@@ -134,4 +136,1 @@
+-/** HTTP proxy settings */
+-static const char *proxy, *proxy_user, *proxy_password;
+-static unsigned proxy_port;
+ /** CA CERT settings*/
+@@ -396,6 +395,1 @@
+-	proxy = block.GetBlockValue("proxy");
+-	proxy_port = block.GetBlockValue("proxy_port", 0U);
+-	proxy_user = block.GetBlockValue("proxy_user");
+-	proxy_password = block.GetBlockValue("proxy_password");
+-
+ #ifdef ANDROID
+@@ -486,3 +480,58 @@
++static bool
++IsPublicRadioPeer(const sockaddr_in &peer) noexcept
++{
++	const auto addr = ntohl(peer.sin_addr.s_addr);
++	const unsigned a = addr >> 24, b = (addr >> 16) & 255, c = (addr >> 8) & 255;
++
++	return a > 0 && a < 224 && a != 10 && a != 127 &&
++		!(a == 100 && b >= 64 && b <= 127) &&
++		!(a == 169 && b == 254) && !(a == 172 && b >= 16 && b <= 31) &&
++		!(a == 192 && (b == 168 || (b == 0 && (c == 0 || c == 2)) ||
++			      (b == 88 && c == 99))) &&
++		!(a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) &&
++		!(a == 203 && b == 0 && c == 113);
++}
++
++static bool
++IsPublicRadioPeer(const sockaddr_in6 &peer) noexcept
++{
++	const auto *b = peer.sin6_addr.s6_addr;
++
++	return (b[0] & 0xe0) == 0x20 &&
++		!(b[0] == 0x20 && b[1] == 0x01 &&
++		  (b[2] < 2 || (b[2] == 0x0d && b[3] == 0xb8))) &&
++		!(b[0] == 0x20 && b[1] == 0x02) &&
++		!(b[0] == 0x3f && b[1] == 0xff && b[2] < 0x10);
++}
++
++static bool
++IsRadioPort(unsigned port) noexcept
++{
++	return port == 80 || port == 443 || port == 8000 ||
++		port == 8080 || port == 8443;
++}
++
++static curl_socket_t
++OpenRadioSocket(void *, curlsocktype purpose, curl_sockaddr *address) noexcept
++{
++	if (purpose != CURLSOCKTYPE_IPCXN)
++		return CURL_SOCKET_BAD;
++
++	if (address->family == AF_INET && address->addrlen >= sizeof(sockaddr_in)) {
++		const auto &peer = reinterpret_cast<const sockaddr_in &>(address->addr);
++		if (!IsRadioPort(ntohs(peer.sin_port)) || !IsPublicRadioPeer(peer))
++			return CURL_SOCKET_BAD;
++	} else if (address->family == AF_INET6 && address->addrlen >= sizeof(sockaddr_in6)) {
++		const auto &peer = reinterpret_cast<const sockaddr_in6 &>(address->addr);
++		if (!IsRadioPort(ntohs(peer.sin6_port)) || !IsPublicRadioPeer(peer))
++			return CURL_SOCKET_BAD;
++	} else {
++		return CURL_SOCKET_BAD;
++	}
++
++	return socket(address->family, address->socktype | SOCK_CLOEXEC, address->protocol);
++}
++
+ static CurlEasy
+ CreateEasy(const char *url, struct curl_slist *headers)
+ {
+@@ -497,17 +546,10 @@
+-	easy.SetOption(CURLOPT_FOLLOWLOCATION, 1L);
+-	easy.SetOption(CURLOPT_MAXREDIRS, 5L);
+-
+-	/* this option eliminates the probe request when
+-	   username/password are specified */
+-	easy.SetOption(CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
+-
+-	if (proxy != nullptr)
+-		easy.SetOption(CURLOPT_PROXY, proxy);
+-
+-	if (proxy_port > 0)
+-		easy.SetOption(CURLOPT_PROXYPORT, (long)proxy_port);
+-
+-	if (proxy_user != nullptr && proxy_password != nullptr)
+-		easy.SetOption(CURLOPT_PROXYUSERPWD,
+-			       FmtBuffer<1024>("{}:{}", proxy_user,
+-					       proxy_password).c_str());
++	/* Use direct HTTP(S) and check each resolved address at socket creation. */
++	easy.SetOption(CURLOPT_PROTOCOLS_STR, "http,https");
++	easy.SetOption(CURLOPT_FOLLOWLOCATION, 0L);
++	easy.SetOption(CURLOPT_OPENSOCKETFUNCTION, OpenRadioSocket);
++	/* A proxy may resolve the stream destination itself. When libcurl was
++	   built without proxy support NOPROXY may be unavailable. */
++	const auto no_proxy = easy.TrySetOption(CURLOPT_NOPROXY, "*");
++	if (no_proxy != CURLE_OK && no_proxy != CURLE_UNKNOWN_OPTION &&
++	    no_proxy != CURLE_NOT_BUILT_IN)
++		throw Curl::MakeError(no_proxy, "Failed to disable HTTP proxy");

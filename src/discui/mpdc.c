@@ -2,6 +2,7 @@
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
+#include "radio.h"
 
 #include <disc/conn.h>
 #include <disc/m3u.h>
@@ -32,6 +33,7 @@ static lv_timer_t *retry;
 static unsigned expected_queue_version;
 static int next_pos = -1;
 static char origin[1100];
+static char radio_url[RADIO_URL_SIZE];
 static enum sor_status last_status;
 static int64_t stalled_until;
 
@@ -163,6 +165,7 @@ void song_fill(struct song *dst, const struct mpd_song *s)
 {
 	snprintf(dst->uri, sizeof(dst->uri), "%s", mpd_song_get_uri(s));
 	copy_tag(dst->title, sizeof(dst->title), s, MPD_TAG_TITLE);
+	copy_tag(dst->name, sizeof(dst->name), s, MPD_TAG_NAME);
 	copy_tag(dst->artist, sizeof(dst->artist), s, MPD_TAG_ARTIST);
 	copy_tag(dst->album, sizeof(dst->album), s, MPD_TAG_ALBUM);
 	copy_tag(dst->albumartist, sizeof(dst->albumartist), s, MPD_TAG_ALBUM_ARTIST);
@@ -174,8 +177,12 @@ void song_fill(struct song *dst, const struct mpd_song *s)
 	dst->pos = mpd_song_get_pos(s);
 	dst->id = mpd_song_get_id(s);
 	if (!dst->title[0]) {
-		const char *slash = strrchr(dst->uri, '/');
-		snprintf(dst->title, sizeof(dst->title), "%.*s", (int)sizeof(dst->title) - 1, slash ? slash + 1 : dst->uri);
+		if (!strncmp(dst->uri, "http://", 7) || !strncmp(dst->uri, "https://", 8))
+			snprintf(dst->title, sizeof(dst->title), "%s", dst->name);
+		else {
+			const char *slash = strrchr(dst->uri, '/');
+			snprintf(dst->title, sizeof(dst->title), "%.*s", (int)sizeof(dst->title) - 1, slash ? slash + 1 : dst->uri);
+		}
 	}
 }
 
@@ -281,12 +288,20 @@ static bool start_play(int pos, const char *doing)
 	return false;
 }
 
+static bool radio_has_wifi(void)
+{
+	if (app.sys.connected && app.sys.wifi_connected)
+		return true;
+	ui_toast("Connect to Wi-Fi to play radio");
+	return false;
+}
+
 static enum ps map_state(enum mpd_state s)
 {
 	return s == MPD_STATE_PLAY ? PS_PLAY : s == MPD_STATE_PAUSE ? PS_PAUSE : s == MPD_STATE_STOP ? PS_STOP : PS_UNKNOWN;
 }
 
-void mpdc_refresh(void)
+static void refresh(bool player_event)
 {
 	struct mpd_connection *c = mpdc();
 	struct mpd_status *s;
@@ -329,13 +344,17 @@ void mpdc_refresh(void)
 	app.mpd.channels = af ? af->channels : 0;
 	snprintf(app.mpd.error, sizeof(app.mpd.error), "%s", mpd_status_get_error(s) ? mpd_status_get_error(s) : "");
 	mpd_status_free(s);
-	if (app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv) {
+	bool identity_changed = app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv;
+	if (identity_changed || (player_event && !strcmp(origin, "radio"))) {
 		song = app.mpd.song_id >= 0 ? mpd_run_current_song(c) : NULL;
 		char prev_uri[sizeof(app.mpd.cur.uri)];
 		snprintf(prev_uri, sizeof(prev_uri), "%s", app.mpd.cur.uri);
 		if (song) {
 			song_fill(&app.mpd.cur, song);
 			mpd_song_free(song);
+			if (!strcmp(origin, "radio") && !radio_url[0] && app.mpd.queue_len == 1 &&
+			    radio_url_valid(app.mpd.cur.uri))
+				snprintf(radio_url, sizeof(radio_url), "%s", app.mpd.cur.uri);
 		} else {
 			mpdc_check("currentsong");
 			memset(&app.mpd.cur, 0, sizeof(app.mpd.cur));
@@ -351,7 +370,11 @@ void mpdc_refresh(void)
 		app.mpd.total_ms = app.mpd.cur.duration_ms;
 	if (app.mpd.queue_version != prev_qv) {
 		ev |= EV_QUEUE;
-		if (expected_queue_version && app.mpd.queue_version != expected_queue_version && origin[0]) {
+		/* MPD also bumps queue version when ICY tags change. Keep radio
+		 * ownership while its single explicit station is still current. */
+		bool same_radio = !strcmp(origin, "radio") && app.mpd.queue_len == 1 &&
+				  radio_url[0] && !strcmp(radio_url, app.mpd.cur.uri);
+		if (expected_queue_version && app.mpd.queue_version != expected_queue_version && origin[0] && !same_radio) {
 			origin[0] = 0;
 			state_set("queue.origin", "");
 		}
@@ -366,6 +389,11 @@ void mpdc_refresh(void)
 	sysc_sleep_fade_sync_playback();
 	if (app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv || next_pos != prev_next)
 		dtsguard_watch(app.mpd.song_pos, next_pos);
+}
+
+void mpdc_refresh(void)
+{
+	refresh(false);
 }
 
 static void idle_lost(void);
@@ -395,7 +423,7 @@ static void on_idle(int fd, short revents, void *ctx)
 	if (out)
 		app_notify(out);
 	if (ev & (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS | MPD_IDLE_QUEUE | MPD_IDLE_UPDATE))
-		mpdc_refresh();
+		refresh((ev & MPD_IDLE_PLAYER) != 0);
 	/* A short scan can end before the status is read; whoever waits for it still has to hear. */
 	if (ev & MPD_IDLE_UPDATE)
 		app_notify(EV_UPDATE);
@@ -438,6 +466,16 @@ static void try_connect(lv_timer_t *t)
 	app_notify(EV_QUEUE | EV_PLAYLISTS | EV_DB);
 }
 
+static void radio_wifi_changed(uint32_t evs, void *ctx)
+{
+	(void)evs;
+	(void)ctx;
+	if ((!app.sys.connected || !app.sys.wifi_connected) &&
+	    (app.mpd.state == PS_PLAY || app.mpd.state == PS_PAUSE) &&
+	    mpdc_stop_radio())
+		mpdc_refresh();
+}
+
 void mpdc_init(void)
 {
 	const char *link = disc_run_path("sdfile");
@@ -448,12 +486,15 @@ void mpdc_init(void)
 	snprintf(origin, sizeof(origin), "%s", o ? o : "");
 	app.mpd.song_id = -2;
 	dtsguard_init();
+	app_listen(lv_layer_top(), EV_SYS, radio_wifi_changed, NULL);
 	retry = lv_timer_create(try_connect, 1000, NULL);
 	try_connect(NULL);
 }
 
 bool mpdc_toggle(void)
 {
+	if (!strcmp(origin, "radio") && app.mpd.state != PS_PLAY && !radio_has_wifi())
+		return false;
 	struct mpd_connection *c = mpdc();
 
 	if (c) {
@@ -484,6 +525,8 @@ bool mpdc_prev(void)
 
 bool mpdc_play_pos(int pos)
 {
+	if (!strcmp(origin, "radio") && !radio_has_wifi())
+		return false;
 	return start_play(pos, "play");
 }
 
@@ -957,6 +1000,8 @@ int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 		toast_failure("start playback");
 		return -1;
 	}
+	if (o && !strcmp(o, "radio") && n == 1)
+		snprintf(radio_url, sizeof(radio_url), "%s", uris[0]);
 	mpdc_set_origin(o);
 	if (!start_play(start < 0 ? -1 : pos, "start playback"))
 		return -1;
@@ -966,6 +1011,74 @@ int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 		ui_toast(msg);
 	}
 	return 0;
+}
+
+static bool radio_scheme_available(const char *url)
+{
+	struct mpd_connection *c = mpdc();
+	struct mpd_pair *pair;
+	const char *scheme = !strncmp(url, "https://", 8) ? "https://" : "http://";
+	bool supported = false;
+
+	if (!c || !mpd_send_command(c, "urlhandlers", NULL)) {
+		done("urlhandlers", "start playback");
+		return false;
+	}
+	while ((pair = mpd_recv_pair_named(c, "handler"))) {
+		supported |= !strcmp(pair->value, scheme);
+		mpd_return_pair(c, pair);
+	}
+	if (!mpd_response_finish(c)) {
+		done("urlhandlers", "start playback");
+		return false;
+	}
+	if (!supported)
+		ui_toast("Music service does not support radio streams");
+	return supported;
+}
+
+bool mpdc_play_radio(const char *url)
+{
+	struct mpd_connection *c;
+
+	if (!radio_has_wifi())
+		return false;
+	if (!radio_url_valid(url)) {
+		ui_toast("Invalid radio station URL");
+		return false;
+	}
+	if (!radio_scheme_available(url))
+		return false;
+	/* A single-station queue must stop at EOF even if music used repeat. */
+	c = mpdc();
+	if (!c || !mpd_run_repeat(c, false)) {
+		done("repeat", "start playback");
+		return false;
+	}
+	char *uris[] = { (char *)url };
+
+	return mpdc_play_uris(uris, 1, 0, "radio") == 0;
+}
+
+bool mpdc_stop_radio(void)
+{
+	struct mpd_connection *c;
+	struct mpd_song *s;
+	bool matches;
+
+	if (strcmp(origin, "radio") || !radio_url[0] || !(c = mpdc()))
+		return false;
+	s = mpd_run_current_song(c);
+	if (!s) {
+		mpdc_check("currentsong");
+		return false;
+	}
+	matches = !strcmp(radio_url, mpd_song_get_uri(s));
+	mpd_song_free(s);
+	if (!matches)
+		return false;
+	mpd_run_stop(c);
+	return done("stop", "stop the radio");
 }
 
 int mpdc_append_uris(char *const *uris, int n)

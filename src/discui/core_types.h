@@ -27,6 +27,7 @@ enum app_ev {
 struct song {
 	char uri[1024];
 	char title[256], artist[256], album[256], albumartist[256], date[32], genre[128], track[16], disc[16];
+	char name[128];
 	unsigned duration_ms;
 	int pos, id;
 };
