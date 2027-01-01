@@ -1188,6 +1188,73 @@ static int cmd_backup(const char *sock, int timeout_ms, bool as_json,
 			exit_rc = EXIT_UNKNOWN;
 			snprintf(outcome, sizeof(outcome), "UNKNOWN");
 			snprintf(reply_msg, sizeof(reply_msg), "timeout or disconnect");
+			break;
+		}
+		if (line[0] == '!')
+			continue;
+		if (line[0] == '=') {
+			if (n_rows < 64)
+				snprintf(rows[n_rows++], sizeof(rows[0]), "%s", line);
+			continue;
+		}
+		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
+			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "DONE"));
+			exit_rc = !strcmp(outcome, "PARTIAL") ? EXIT_PARTIAL : EXIT_DONE;
+			break;
+		}
+		if (!strncmp(line, "err", 3)) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
+			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "FAILED"));
+			snprintf(reply_msg, sizeof(reply_msg), "%s", kv_find(pairs, np, "msg", line));
+			exit_rc = EXIT_FAILED;
+			break;
+		}
+	}
+	close(fd);
+
+	if (as_json) {
+		fputs("{\"schema\":\"soranectl.backup.v1\",\"command\":", stdout);
+		json_str(verb);
+		fputs(",\"status\":", stdout);
+		json_str(outcome);
+		printf(",\"exit_code\":%d", exit_rc);
+		if (reply_msg[0]) {
+			fputs(",\"error\":", stdout);
+			json_str(reply_msg);
+		}
+		fputs(",\"items\":[", stdout);
+		for (int i = 0; i < n_rows; i++) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(rows[i], pairs, MAX_KV_PAIRS);
+			if (i > 0)
+				putchar(',');
+			putchar('{');
+			for (int j = 0; j < np; j++) {
+				if (j > 0)
+					putchar(',');
+				json_str(pairs[j].key);
+				putchar(':');
+				json_str(pairs[j].val);
+			}
+			putchar('}');
+		}
+		puts("]}");
+		return exit_rc;
+	}
+
+	for (int i = 0; i < n_rows; i++)
+		puts(rows[i] + (rows[i][1] == ' ' ? 2 : 1));
+	if (exit_rc != EXIT_DONE && reply_msg[0])
+		fprintf(stderr, "soranectl backup %s: %s (%s)\n", verb, outcome, reply_msg);
+	else if (!n_rows)
+		printf("%s\n", outcome);
+	return exit_rc;
+}
+
+
 static int outcome_to_exit(const char *outcome)
 {
 	if (!outcome || !*outcome)
@@ -1265,26 +1332,6 @@ static int cmd_diag(const char *sock, int timeout_ms, bool as_json, bool do_expo
 		}
 		if (line[0] == '!')
 			continue;
-		if (line[0] == '=') {
-			if (n_rows < 64)
-				snprintf(rows[n_rows++], sizeof(rows[0]), "%s", line);
-			continue;
-		}
-		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
-			struct kv_pair pairs[MAX_KV_PAIRS];
-			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
-			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "DONE"));
-			exit_rc = !strcmp(outcome, "PARTIAL") ? EXIT_PARTIAL : EXIT_DONE;
-			break;
-		}
-		if (!strncmp(line, "err", 3)) {
-			struct kv_pair pairs[MAX_KV_PAIRS];
-			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
-			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "FAILED"));
-			snprintf(reply_msg, sizeof(reply_msg), "%s", kv_find(pairs, np, "msg", line));
-			exit_rc = EXIT_FAILED;
-			break;
-		}
 		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
 			if (!kv_get(line, "outcome", outcome, sizeof(outcome)))
 				snprintf(outcome, sizeof(outcome), "DONE");
@@ -1322,42 +1369,6 @@ static int cmd_diag(const char *sock, int timeout_ms, bool as_json, bool do_expo
 	close(fd);
 
 	if (as_json) {
-		fputs("{\"schema\":\"soranectl.backup.v1\",\"command\":", stdout);
-		json_str(verb);
-		fputs(",\"status\":", stdout);
-		json_str(outcome);
-		printf(",\"exit_code\":%d", exit_rc);
-		if (reply_msg[0]) {
-			fputs(",\"error\":", stdout);
-			json_str(reply_msg);
-		}
-		fputs(",\"items\":[", stdout);
-		for (int i = 0; i < n_rows; i++) {
-			struct kv_pair pairs[MAX_KV_PAIRS];
-			int np = parse_kv_line(rows[i], pairs, MAX_KV_PAIRS);
-			if (i > 0)
-				putchar(',');
-			putchar('{');
-			for (int j = 0; j < np; j++) {
-				if (j > 0)
-					putchar(',');
-				json_str(pairs[j].key);
-				putchar(':');
-				json_str(pairs[j].val);
-			}
-			putchar('}');
-		}
-		puts("]}");
-		return exit_rc;
-	}
-
-	for (int i = 0; i < n_rows; i++)
-		puts(rows[i] + (rows[i][1] == ' ' ? 2 : 1));
-	if (exit_rc != EXIT_DONE && reply_msg[0])
-		fprintf(stderr, "soranectl backup %s: %s (%s)\n", verb, outcome, reply_msg);
-	else if (!n_rows)
-		printf("%s\n", outcome);
-	return exit_rc;
 		fputs("{\"schema\":\"soranectl.diag.v1\",\"exit_status\":", stdout);
 		json_str(status_name(out_rc));
 		printf(",\"exit_code\":%d,\"outcome\":", out_rc);
