@@ -9,7 +9,7 @@ pub struct Lock {
     handle: windows_sys::Win32::Foundation::HANDLE,
 }
 
-const BUSY: &str = "another flasher (discfw-flasher or the diskOS installer) is using the Disc";
+const BUSY: &str = "another app is using the Disc (for example, Sorane Studio or the diskOS installer)";
 
 #[cfg(unix)]
 pub fn acquire() -> Result<Lock> {

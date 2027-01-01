@@ -19,7 +19,8 @@ build() {
 
 package() {
   cd "$srcdir/{{ source_folder_name }}"
-  install -Dm755 target/release/$pkgname "$pkgdir/usr/bin/$pkgname"
+  install -Dm755 target/release/sorane-studio "$pkgdir/usr/bin/sorane-studio"
+  ln -s sorane-studio "$pkgdir/usr/bin/$pkgname"
   install -Dm644 udev/70-discfw.rules "$pkgdir/usr/lib/udev/rules.d/70-discfw.rules"
   install -Dm644 packaging/$pkgname.desktop "$pkgdir/usr/share/applications/$pkgname.desktop"
   install -Dm644 packaging/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png"

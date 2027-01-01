@@ -1,0 +1,1514 @@
+// Reusable pure-Slint UI primitives for Sorane Studio.
+// Zero extra dependencies, zero continuous animations, clear focus rings.
+
+import { ListView, LineEdit } from "std-widgets.slint";
+import {
+    Theme,
+    Tone,
+    Channel,
+    UpdateTransport,
+    SettingsMode,
+    DoctorCategory,
+    ImageInfo,
+    DiscoveredWifiItem,
+    HistoryItem,
+    StudioField,
+    StudioPreview,
+} from "./theme.slint";
+
+export component Label inherits Text {
+    in property <Tone> tone: Tone.text;
+    font-size: 13.5px;
+    wrap: word-wrap;
+    color: tone == Tone.muted ? Theme.muted
+        : tone == Tone.ok ? Theme.ok
+        : tone == Tone.warn ? Theme.warn
+        : tone == Tone.danger ? Theme.danger
+        : Theme.text;
+}
+
+export component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 4px;
+    Text {
+        text: root.title;
+        font-size: 20px;
+        font-weight: 600;
+        wrap: word-wrap;
+        color: Theme.text;
+    }
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        font-size: 13px;
+        wrap: word-wrap;
+        color: Theme.muted;
+    }
+}
+
+export component SectionHeading inherits Text {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: Theme.dim;
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <Tone> tone: Tone.muted;
+    in property <bool> accent: false;
+    horizontal-stretch: 0;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    background: root.accent ? Theme.accent-soft
+        : root.tone == Tone.ok ? Theme.ok-soft
+        : root.tone == Tone.warn ? Theme.warn-soft
+        : root.tone == Tone.danger ? Theme.danger-soft
+        : Theme.inset;
+    border-color: root.accent ? Theme.border-accent
+        : root.tone == Tone.ok ? Theme.border-ok
+        : root.tone == Tone.warn ? Theme.border-warn
+        : root.tone == Tone.danger ? Theme.border-danger
+        : Theme.border;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.text;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            color: root.accent ? Theme.accent-text
+                : root.tone == Tone.ok ? Theme.ok
+                : root.tone == Tone.warn ? Theme.warn
+                : root.tone == Tone.danger ? Theme.danger
+                : Theme.muted;
+        }
+    }
+}
+
+// Button roles: primary | secondary (default) | danger | ghost.
+// Includes visible keyboard focus ring and Enter/Space activation.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> ghost;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => {
+        if enabled {
+            clicked();
+        }
+    }
+    horizontal-stretch: 0;
+    height: 36px;
+    border-radius: 7px;
+    border-width: fs.has-focus ? 2px : ((primary || danger || ghost) ? 0px : 1px);
+    border-color: fs.has-focus ? Theme.focus
+        : enabled ? Theme.border
+        : Theme.border-subtle;
+    background: !enabled ? (ghost ? transparent : Theme.inset)
+        : primary ? (ta.has-hover ? Theme.accent-hover : Theme.accent)
+        : danger ? (ta.has-hover ? Theme.danger-btn-hover : Theme.danger-btn)
+        : ghost ? (ta.has-hover ? Theme.panel-hover : transparent)
+        : (ta.has-hover ? Theme.panel-hover : Theme.panel);
+    HorizontalLayout {
+        padding-left: root.ghost ? 10px : 15px;
+        padding-right: root.ghost ? 10px : 15px;
+        Text {
+            text: root.text;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            color: !root.enabled ? Theme.dim
+                : (root.primary || root.danger) ? Theme.on-accent
+                : root.ghost ? (ta.has-hover ? Theme.text : Theme.muted)
+                : Theme.text;
+        }
+    }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                if root.enabled {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
+export component RadioDot inherits Rectangle {
+    in property <bool> selected;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: root.selected ? Theme.accent-text : Theme.dim;
+    background: root.selected ? Theme.accent-soft : transparent;
+    if root.selected: Rectangle {
+        x: 5px;
+        y: 5px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.accent-text;
+    }
+}
+
+export component Segment inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: radio-button;
+    accessible-label: text;
+    accessible-checked: selected;
+    accessible-action-default => {
+        if enabled {
+            clicked();
+        }
+    }
+    border-radius: Theme.radius-sm;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    background: selected ? Theme.accent : (ta.has-hover && enabled ? Theme.panel-hover : transparent);
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 7px;
+        padding-bottom: 7px;
+        Text {
+            text: root.text;
+            font-size: 12.5px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: !root.enabled ? Theme.dim : root.selected ? Theme.on-accent : Theme.muted;
+        }
+    }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                if root.enabled {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
+export component SubTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: fs.has-focus ? 2px : (root.selected ? 1px : 0px);
+    border-color: fs.has-focus ? Theme.focus : Theme.border-accent;
+    background: root.selected ? Theme.accent-soft
+        : (ta.has-hover && root.enabled ? Theme.panel-hover : transparent);
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            font-size: 12.5px;
+            font-weight: 600;
+            vertical-alignment: center;
+            color: !root.enabled ? Theme.dim
+                : root.selected ? Theme.accent-text
+                : (ta.has-hover ? Theme.text : Theme.muted);
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                if root.enabled {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
+export component SubTabBar inherits Rectangle {
+    vertical-stretch: 0;
+    background: Theme.header;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 6px;
+            padding-bottom: 8px;
+            spacing: 6px;
+            alignment: LayoutAlignment.start;
+            @children
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+    }
+}
+
+export component ChannelSwitch inherits Rectangle {
+    in property <Channel> channel;
+    in property <bool> enabled: true;
+    callback changed(Channel);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Stable";
+            selected: root.channel == Channel.stable;
+            enabled: root.enabled;
+            clicked => { root.changed(Channel.stable); }
+        }
+        Segment {
+            text: "Nightly";
+            selected: root.channel == Channel.nightly;
+            enabled: root.enabled;
+            clicked => { root.changed(Channel.nightly); }
+        }
+    }
+}
+
+export component UpdateTransportSwitch inherits Rectangle {
+    in property <UpdateTransport> transport;
+    in property <bool> enabled: true;
+    callback changed(UpdateTransport);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "USB";
+            selected: root.transport == UpdateTransport.usb;
+            enabled: root.enabled;
+            clicked => { root.changed(UpdateTransport.usb); }
+        }
+        Segment {
+            text: "Wi-Fi";
+            selected: root.transport == UpdateTransport.wifi;
+            enabled: root.enabled;
+            clicked => { root.changed(UpdateTransport.wifi); }
+        }
+    }
+}
+
+export component SettingsModeSwitch inherits Rectangle {
+    in property <SettingsMode> mode;
+    in property <bool> enabled: true;
+    callback changed(SettingsMode);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Back up";
+            selected: root.mode == SettingsMode.backup;
+            enabled: root.enabled;
+            clicked => { root.changed(SettingsMode.backup); }
+        }
+        Segment {
+            text: "Restore";
+            selected: root.mode == SettingsMode.restore;
+            enabled: root.enabled;
+            clicked => { root.changed(SettingsMode.restore); }
+        }
+    }
+}
+
+export component DoctorCategorySwitch inherits Rectangle {
+    in property <DoctorCategory> category;
+    in property <bool> enabled: true;
+    callback changed(DoctorCategory);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "All";
+            selected: root.category == DoctorCategory.all;
+            enabled: root.enabled;
+            clicked => { root.changed(DoctorCategory.all); }
+        }
+        Segment {
+            text: "Covers";
+            selected: root.category == DoctorCategory.covers;
+            enabled: root.enabled;
+            clicked => { root.changed(DoctorCategory.covers); }
+        }
+        Segment {
+            text: "Tags";
+            selected: root.category == DoctorCategory.tags;
+            enabled: root.enabled;
+            clicked => { root.changed(DoctorCategory.tags); }
+        }
+        Segment {
+            text: "Dupes";
+            selected: root.category == DoctorCategory.duplicates;
+            enabled: root.enabled;
+            clicked => { root.changed(DoctorCategory.duplicates); }
+        }
+        Segment {
+            text: "Lyrics";
+            selected: root.category == DoctorCategory.lyrics;
+            enabled: root.enabled;
+            clicked => { root.changed(DoctorCategory.lyrics); }
+        }
+    }
+}
+
+export component WifiTargetBox inherits Rectangle {
+    in-out property <string> wifi-host;
+    in-out property <string> wifi-password;
+    in property <bool> wifi-scanning;
+    in property <string> wifi-scan-status;
+    in property <[DiscoveredWifiItem]> discovered-devices;
+    in property <bool> enabled: true;
+    in property <string> password-hint: "Used once to install this computer's Ed25519 key; subsequent connections use key auth.";
+    in property <bool> show-password: true;
+    callback host-changed(string);
+    callback password-changed(string);
+    callback scan-clicked();
+    callback device-selected(int);
+
+    vertical-stretch: 0;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: Theme.pad-card;
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "Disc address (IP or .local name)";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    accessible-label: "Disc Wi-Fi address";
+                    enabled: root.enabled;
+                    text <=> root.wifi-host;
+                    placeholder-text: "snowsky-disk-XXXX.local or 192.168.1.x";
+                    edited(text) => { root.host-changed(text); }
+                }
+
+                Btn {
+                    text: root.wifi-scanning ? "Scanning…" : "Scan";
+                    enabled: root.enabled && !root.wifi-scanning;
+                    clicked => { root.scan-clicked(); }
+                }
+            }
+
+            if root.wifi-scan-status != "": Text {
+                text: root.wifi-scan-status;
+                font-size: 12px;
+                wrap: word-wrap;
+                color: root.discovered-devices.length > 0 ? Theme.accent-text : Theme.muted;
+            }
+
+            if root.discovered-devices.length > 0: VerticalLayout {
+                spacing: 6px;
+                for dev[idx] in root.discovered-devices: Rectangle {
+                    property <bool> is-selected: root.wifi-host == dev.target;
+                    height: 30px;
+                    border-radius: 15px;
+                    border-width: chip-fs.has-focus ? 2px : 1px;
+                    background: is-selected ? Theme.accent-soft
+                        : (chip-ta.has-hover && root.enabled ? Theme.panel-hover : Theme.inset);
+                    border-color: chip-fs.has-focus ? Theme.focus
+                        : is-selected ? Theme.border-accent
+                        : Theme.border;
+                    accessible-role: button;
+                    accessible-label: dev.label;
+                    accessible-action-default => {
+                        if root.enabled { root.device-selected(idx); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: LayoutAlignment.center;
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 4px;
+                                background: is-selected ? Theme.accent-text : Theme.ok;
+                            }
+                        }
+                        Text {
+                            text: dev.label;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            color: is-selected ? Theme.accent-text : Theme.text;
+                        }
+                        if dev.version != "": Text {
+                            text: dev.version;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 0;
+                            color: Theme.muted;
+                        }
+                    }
+                    chip-fs := FocusScope {
+                        enabled: root.enabled;
+                        key-pressed(event) => {
+                            if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                                root.device-selected(idx);
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        chip-ta := TouchArea {
+                            mouse-cursor: root.enabled ? pointer : default;
+                            clicked => {
+                                if root.enabled { root.device-selected(idx); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: "Use Scan to find a Disc on Wi-Fi, or enter its .local name or IPv4 address (optional :port).";
+                font-size: 12px;
+                wrap: word-wrap;
+                color: Theme.muted;
+            }
+        }
+
+        if root.show-password: VerticalLayout {
+            spacing: 5px;
+            Text {
+                text: "SSH password (first time only)";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            LineEdit {
+                accessible-label: "SSH password";
+                enabled: root.enabled;
+                text <=> root.wifi-password;
+                input-type: InputType.password;
+                placeholder-text: "Leave blank after first SSH key setup";
+                edited(text) => { root.password-changed(text); }
+            }
+
+            Text {
+                text: root.password-hint;
+                font-size: 12px;
+                wrap: word-wrap;
+                color: Theme.muted;
+            }
+        }
+    }
+}
+
+export component Bar inherits Rectangle {
+    in property <float> value;
+    height: 10px;
+    border-radius: 5px;
+    background: Theme.inset;
+    border-width: 1px;
+    border-color: Theme.border;
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: 5px;
+        background: Theme.accent-text;
+    }
+}
+
+export component AlertBox inherits Rectangle {
+    in property <Tone> tone: Tone.warn;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    background: tone == Tone.danger ? Theme.danger-soft
+        : tone == Tone.ok ? Theme.ok-soft
+        : tone == Tone.warn ? Theme.warn-soft
+        : Theme.panel;
+    border-color: tone == Tone.danger ? Theme.border-danger
+        : tone == Tone.ok ? Theme.border-ok
+        : tone == Tone.warn ? Theme.border-warn
+        : Theme.border-subtle;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        @children
+    }
+}
+
+export component SafetyStrip inherits Rectangle {
+    vertical-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-ok;
+    background: Theme.ok-soft;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 10px;
+        Badge {
+            text: "Safety";
+            tone: Tone.ok;
+        }
+        Text {
+            text: "Writes mtd2 rootfs only · mtd6 & bootloaders never touched · Stock restore requires a verified offline ZIP";
+            font-size: 12px;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            color: Theme.text;
+        }
+    }
+}
+
+export component EmptyState inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.inset;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+        Text {
+            text: root.title;
+            font-size: 13px;
+            font-weight: 600;
+            wrap: word-wrap;
+            color: Theme.text;
+        }
+        Text {
+            text: root.description;
+            font-size: 12px;
+            wrap: word-wrap;
+            color: Theme.muted;
+        }
+    }
+}
+
+export component ImageCard inherits Rectangle {
+    in property <ImageInfo> info;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.inset;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        Text {
+            text: root.info.desc;
+            font-size: 13.5px;
+            font-weight: 600;
+            wrap: word-wrap;
+            color: Theme.text;
+        }
+        if root.info.release != "": Text {
+            text: root.info.release;
+            font-size: 12px;
+            wrap: word-wrap;
+            color: Theme.accent-text;
+        }
+        Text {
+            text: root.info.path;
+            font-size: 12px;
+            wrap: char-wrap;
+            color: Theme.muted;
+        }
+        Text {
+            text: root.info.sha;
+            font-size: 11.5px;
+            wrap: char-wrap;
+            color: Theme.dim;
+        }
+    }
+}
+
+export component ActionCard inherits Rectangle {
+    in property <string> heading;
+    in property <string> text;
+    in property <string> tag;
+    in property <bool> featured: false;
+    callback clicked();
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: heading;
+    accessible-action-default => { clicked(); }
+    border-radius: Theme.radius-lg;
+    border-width: fs.has-focus ? 2px : 1px;
+    background: ta.has-hover ? Theme.panel-hover : (root.featured ? Theme.panel-active : Theme.panel);
+    border-color: fs.has-focus ? Theme.focus
+        : ta.has-hover ? Theme.accent-text
+        : (root.featured ? Theme.border-accent : Theme.border-subtle);
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: LayoutAlignment.start;
+                Text {
+                    text: root.heading;
+                    font-size: 14px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    color: Theme.text;
+                }
+                if root.tag != "": Badge {
+                    text: root.tag;
+                    accent: root.featured;
+                }
+            }
+            Text {
+                text: root.text;
+                font-size: 12.5px;
+                wrap: word-wrap;
+                color: Theme.muted;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: LayoutAlignment.center;
+            Text {
+                text: "›";
+                font-size: 20px;
+                color: ta.has-hover ? Theme.accent-text : Theme.dim;
+            }
+        }
+    }
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component OptionBody inherits VerticalLayout {
+    padding-left: 44px;
+    padding-right: 14px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+    spacing: 10px;
+}
+
+export component OptionCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> badge;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback clicked();
+    vertical-stretch: 0;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    background: root.selected ? Theme.panel-active : (header-ta.has-hover && root.enabled ? Theme.panel-hover : Theme.panel);
+    border-color: header-fs.has-focus ? Theme.focus
+        : root.selected ? Theme.border-accent
+        : Theme.border-subtle;
+    VerticalLayout {
+        Rectangle {
+            accessible-role: radio-button;
+            accessible-label: root.title;
+            accessible-checked: root.selected;
+            accessible-action-default => {
+                if root.enabled { root.clicked(); }
+            }
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    padding-top: 2px;
+                    RadioDot { selected: root.selected; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: LayoutAlignment.start;
+                        Text {
+                            text: root.title;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            color: root.enabled ? Theme.text : Theme.muted;
+                        }
+                        if root.badge != "": Badge {
+                            text: root.badge;
+                            accent: root.selected;
+                        }
+                    }
+                    if root.subtitle != "": Text {
+                        text: root.subtitle;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                        color: Theme.muted;
+                    }
+                }
+            }
+            header-fs := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                        root.clicked();
+                        return accept;
+                    }
+                    return reject;
+                }
+                header-ta := TouchArea {
+                    mouse-cursor: root.enabled ? pointer : default;
+                    clicked => {
+                        if root.enabled { root.clicked(); }
+                    }
+                }
+            }
+        }
+        if root.selected: Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+        @children
+    }
+}
+
+export component StepsCard inherits Rectangle {
+    in property <[string]> lines;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        for line[i] in lines: HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: LayoutAlignment.start;
+                Rectangle {
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 11px;
+                    background: Theme.accent-soft;
+                    border-width: 1px;
+                    border-color: Theme.border-accent;
+                    Text {
+                        text: "\{i + 1}";
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: Theme.accent-text;
+                    }
+                }
+            }
+            Text {
+                text: line;
+                font-size: 13px;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.text;
+            }
+        }
+    }
+}
+
+export component StepNode inherits HorizontalLayout {
+    in property <int> number;
+    in property <string> label;
+    in property <bool> current;
+    in property <bool> done;
+    in property <bool> failed;
+    spacing: 6px;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        alignment: LayoutAlignment.center;
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            border-width: 1px;
+            background: root.failed ? Theme.danger-btn
+                : root.done ? Theme.ok-soft
+                : root.current ? Theme.accent
+                : Theme.inset;
+            border-color: root.failed ? Theme.danger
+                : root.done ? Theme.border-ok
+                : root.current ? Theme.accent-text
+                : Theme.border;
+            Text {
+                text: root.failed ? "!" : root.done ? "✓" : "\{root.number}";
+                font-size: 11px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: root.done ? Theme.ok : (root.current || root.failed ? Theme.on-accent : Theme.muted);
+            }
+        }
+    }
+    Text {
+        text: root.label;
+        font-size: 12px;
+        font-weight: root.current ? 600 : 400;
+        vertical-alignment: center;
+        color: root.failed ? Theme.danger
+            : root.current ? Theme.text
+            : root.done ? Theme.muted
+            : Theme.dim;
+    }
+}
+
+export component StepLine inherits VerticalLayout {
+    in property <bool> active;
+    horizontal-stretch: 1;
+    alignment: LayoutAlignment.center;
+    Rectangle {
+        height: 1px;
+        background: root.active ? Theme.ok : Theme.border-subtle;
+    }
+}
+
+export component FooterNav inherits HorizontalLayout {
+    in property <string> back-text: "Back";
+    in property <bool> back-enabled: true;
+    in property <string> next-text: "Next";
+    in property <bool> next-enabled: true;
+    in property <bool> next-primary: true;
+    callback back-clicked();
+    callback next-clicked();
+    padding-top: 4px;
+    Btn {
+        text: root.back-text;
+        ghost: true;
+        enabled: root.back-enabled;
+        clicked => { root.back-clicked(); }
+    }
+    Rectangle { horizontal-stretch: 1; }
+    Btn {
+        text: root.next-text;
+        primary: root.next-primary;
+        enabled: root.next-enabled;
+        clicked => { root.next-clicked(); }
+    }
+}
+
+export component LogPanel inherits Rectangle {
+    in property <[string]> lines;
+    in-out property <bool> expanded: false;
+    property <bool> pinned: true;
+    vertical-stretch: root.expanded ? 1 : 0;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.panel;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            spacing: 8px;
+            Text {
+                text: "Technical log";
+                font-size: 12.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                color: Theme.text;
+            }
+            Text {
+                text: root.lines.length == 0 ? "(empty)" : "(\{root.lines.length} lines)";
+                font-size: 11.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.dim;
+            }
+            Rectangle {
+                horizontal-stretch: 0;
+                height: 24px;
+                border-radius: 5px;
+                border-width: toggle-fs.has-focus ? 2px : 1px;
+                border-color: toggle-fs.has-focus ? Theme.focus : Theme.border;
+                background: toggle-ta.has-hover ? Theme.panel-hover : Theme.inset;
+                accessible-role: button;
+                accessible-label: root.expanded ? "Hide technical log" : "Show technical log";
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Text {
+                        text: root.expanded ? "Hide" : "Show";
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        color: Theme.muted;
+                    }
+                }
+                toggle-fs := FocusScope {
+                    key-pressed(event) => {
+                        if event.text == Key.Return || event.text == Key.Space {
+                            root.expanded = !root.expanded;
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    toggle-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.expanded = !root.expanded; }
+                    }
+                }
+            }
+        }
+        if root.expanded: Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+        if root.expanded: Rectangle {
+            min-height: 120px;
+            vertical-stretch: 1;
+            background: Theme.inset;
+            border-radius: Theme.radius-md;
+            if root.lines.length == 0: Text {
+                x: 12px;
+                y: 12px;
+                text: "No log messages recorded yet.";
+                font-size: 12px;
+                color: Theme.dim;
+            }
+            if root.lines.length > 0: ListView {
+                x: 10px;
+                y: 8px;
+                width: parent.width - 20px;
+                height: parent.height - 16px;
+                scrolled => {
+                    root.pinned = self.content-y <= self.visible-height - self.content-height + 4px;
+                }
+                changed content-height => {
+                    if root.pinned {
+                        self.content-y = min(0px, self.visible-height - self.content-height);
+                    }
+                }
+                for line in root.lines: Text {
+                    text: line;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    color: Theme.muted;
+                }
+            }
+        }
+    }
+}
+
+export component RecentHistoryCard inherits Rectangle {
+    in property <[HistoryItem]> items;
+    in property <int> total-count;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.panel;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Recent history";
+                font-size: 12.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                color: Theme.text;
+            }
+            Text {
+                text: "\{root.total-count} saved";
+                font-size: 11.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+                color: Theme.dim;
+            }
+        }
+        if root.items.length == 0: Text {
+            text: "No operations recorded on this computer yet.";
+            font-size: 12px;
+            color: Theme.muted;
+        }
+        for item in root.items: Rectangle {
+            border-radius: Theme.radius-sm;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            background: Theme.inset;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: LayoutAlignment.center;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 4px;
+                        background: item.ok ? Theme.ok : Theme.danger;
+                    }
+                }
+                Text {
+                    text: item.transport != "" ? "\{item.action} · \{item.transport}" : item.action;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                    color: Theme.text;
+                }
+                Text {
+                    text: item.sha-prefix != "" ? "\{item.image} (\{item.sha-prefix})" : item.image;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                    color: Theme.muted;
+                }
+                Text {
+                    text: item.timestamp;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                    color: Theme.dim;
+                }
+            }
+        }
+    }
+}
+
+export component StudioFieldRow inherits HorizontalLayout {
+    in property <StudioField> field;
+    in property <bool> enabled;
+    in property <bool> show-swatch;
+    callback changed(string);
+    spacing: 8px;
+    Label {
+        text: root.field.key;
+        tone: root.field.valid ? Tone.text : Tone.danger;
+        font-size: 12px;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    if root.show-swatch: VerticalLayout {
+        alignment: LayoutAlignment.center;
+        Rectangle {
+            width: 13px;
+            height: 13px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: root.field.swatch;
+        }
+    }
+    LineEdit {
+        min-width: root.show-swatch ? 106px : 140px;
+        max-width: self.min-width;
+        enabled: root.enabled;
+        accessible-label: root.field.key;
+        text: root.field.value;
+        edited(value) => { root.changed(value); }
+    }
+}
+
+export component ThemeDisc inherits Rectangle {
+    in property <StudioPreview> palette;
+    in property <length> diameter: 360px;
+    property <float> scale: root.diameter / 360px;
+    width: root.diameter;
+    height: root.diameter;
+    border-radius: root.diameter / 2;
+    border-width: 2px;
+    border-color: root.palette.accent;
+    background: @linear-gradient(180deg, root.palette.bg-grad-top, root.palette.bg);
+    clip: true;
+
+    Rectangle {
+        x: 10px * root.scale;
+        y: 10px * root.scale;
+        width: 340px * root.scale;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: root.palette.border;
+    }
+    Text {
+        text: "Home";
+        y: 45px * root.scale;
+        width: parent.width;
+        color: root.palette.text-primary;
+        font-size: 25px * root.scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    Rectangle {
+        x: 60px * root.scale;
+        y: 91px * root.scale;
+        width: 240px * root.scale;
+        height: 120px * root.scale;
+        border-radius: 20px * root.scale;
+        border-width: 1px;
+        border-color: root.palette.border;
+        background: root.palette.surface;
+        VerticalLayout {
+            padding: 15px * root.scale;
+            spacing: 4px * root.scale;
+            Text {
+                text: "Now Playing";
+                font-size: 13px * root.scale;
+                color: root.palette.text-faint;
+            }
+            Text {
+                text: "Blue Hour";
+                font-size: 23px * root.scale;
+                font-weight: 600;
+                color: root.palette.text-primary;
+            }
+            Text {
+                text: "June Coast";
+                font-size: 14px * root.scale;
+                color: root.palette.text-muted;
+            }
+            Rectangle {
+                height: 5px * root.scale;
+                border-radius: self.height / 2;
+                background: root.palette.surface-alt;
+                Rectangle {
+                    width: parent.width * 0.65;
+                    height: parent.height;
+                    border-radius: self.height / 2;
+                    background: root.palette.accent;
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 111px * root.scale;
+        y: 227px * root.scale;
+        width: 138px * root.scale;
+        height: 34px * root.scale;
+        border-radius: self.height / 2;
+        border-width: 2px;
+        border-color: root.palette.accent-soft;
+        background: root.palette.accent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "Playing";
+            color: root.palette.on-accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 15px * root.scale;
+            font-weight: 600;
+        }
+    }
+    HorizontalLayout {
+        x: 79px * root.scale;
+        y: 278px * root.scale;
+        width: 202px * root.scale;
+        spacing: 4px * root.scale;
+        for item in [
+            { label: "Ready", ink: root.palette.ok },
+            { label: "Low", ink: root.palette.warning },
+            { label: "Error", ink: root.palette.danger },
+        ]: Rectangle {
+            height: 23px * root.scale;
+            border-radius: self.height / 2;
+            background: root.palette.surface-alt;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: item.label;
+                color: item.ink;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 12px * root.scale;
+            }
+        }
+    }
+}
+
+export component GifFitSwitch inherits Rectangle {
+    in property <bool> cover: true;
+    in property <bool> enabled: true;
+    callback changed(bool);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Center Crop";
+            selected: root.cover;
+            enabled: root.enabled;
+            clicked => { root.changed(true); }
+        }
+        Segment {
+            text: "Contain Fit";
+            selected: !root.cover;
+            enabled: root.enabled;
+            clicked => { root.changed(false); }
+        }
+    }
+}
+
+export component GifSizeSwitch inherits Rectangle {
+    in property <int> size: 240;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for preset in [180, 240, 320, 360]: Segment {
+            text: "\{preset}";
+            selected: root.size == preset;
+            enabled: root.enabled;
+            clicked => { root.changed(preset); }
+        }
+    }
+}
+
+export component GifMaxFramesSwitch inherits Rectangle {
+    in property <int> max-frames: 36;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for cap in [12, 24, 36, 60, 120]: Segment {
+            text: "\{cap}";
+            selected: root.max-frames == cap;
+            enabled: root.enabled;
+            clicked => { root.changed(cap); }
+        }
+    }
+}
+
+export component GifColorsSwitch inherits Rectangle {
+    in property <int> colors: 96;
+    in property <bool> enabled: true;
+    callback changed(int);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for count in [48, 96, 128, 256]: Segment {
+            text: "\{count}";
+            selected: root.colors == count;
+            enabled: root.enabled;
+            clicked => { root.changed(count); }
+        }
+    }
+}
+
+export component GifDiscPreview inherits Rectangle {
+    in property <image> frame-image;
+    in property <bool> has-image;
+    in property <bool> show-clock;
+    in property <StudioPreview> palette;
+    in property <length> diameter: 360px;
+    property <float> scale: root.diameter / 360px;
+
+    width: root.diameter;
+    height: root.diameter;
+    border-radius: root.diameter / 2;
+    border-width: 2px;
+    border-color: root.palette.accent;
+    background: #000000;
+    clip: true;
+
+    if root.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.frame-image;
+        image-fit: ImageFit.contain;
+    }
+
+    if !root.has-image: VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        alignment: LayoutAlignment.center;
+        padding: 36px * root.scale;
+        spacing: 6px;
+        Text {
+            text: "360 × 360 Disc";
+            font-size: 16px * root.scale;
+            font-weight: 600;
+            horizontal-alignment: center;
+            color: Theme.text;
+        }
+        Text {
+            text: "Choose a GIF, PNG, or JPEG to preview inside the circular bezel.";
+            font-size: 12px * root.scale;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            color: Theme.muted;
+        }
+    }
+
+    // Subtle idle ring overlay matching active Theme Studio palette
+    if root.show-clock: Rectangle {
+        x: 8px * root.scale;
+        y: 8px * root.scale;
+        width: 344px * root.scale;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 3px * root.scale;
+        border-color: root.palette.accent;
+    }
+
+    // Mini idle clock pill at bottom-center matching src/discui/gif_saver.c
+    if root.show-clock: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 288px * root.scale;
+        width: 112px * root.scale;
+        height: 32px * root.scale;
+        border-radius: 16px * root.scale;
+        border-width: 1px;
+        border-color: root.palette.border;
+        background: root.palette.surface;
+        HorizontalLayout {
+            padding-left: 12px * root.scale;
+            padding-right: 12px * root.scale;
+            spacing: 7px * root.scale;
+            alignment: LayoutAlignment.center;
+            VerticalLayout {
+                alignment: LayoutAlignment.center;
+                Rectangle {
+                    width: 7px * root.scale;
+                    height: 7px * root.scale;
+                    border-radius: 4px * root.scale;
+                    background: root.palette.accent;
+                }
+            }
+            Text {
+                text: "12:34";
+                font-size: 15px * root.scale;
+                font-weight: 600;
+                vertical-alignment: center;
+                color: root.palette.text-primary;
+            }
+        }
+    }
+}

@@ -1,0 +1,390 @@
+// Left navigation rail and top header bar for Sorane Studio.
+// Uses tiny inline SVG vector paths (zero image assets, zero animations).
+
+import { Theme, Screen, NavSection, Action, ProfileSummary } from "./theme.slint";
+import { StepNode, StepLine } from "./components.slint";
+
+component NavIcon inherits Rectangle {
+    in property <string> path-data;
+    in property <color> stroke-color;
+    width: 18px;
+    height: 18px;
+    Path {
+        width: 18px;
+        height: 18px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.path-data;
+        stroke: root.stroke-color;
+        stroke-width: 1.8px;
+        fill: transparent;
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> path-data;
+    in property <bool> selected;
+    in property <bool> compact;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        if root.enabled { root.clicked(); }
+    }
+    height: 38px;
+    border-radius: Theme.radius-md;
+    border-width: fs.has-focus ? 2px : (root.selected ? 1px : 0px);
+    border-color: fs.has-focus ? Theme.focus : Theme.border-accent;
+    background: root.selected ? Theme.accent-soft
+        : (ta.has-hover && root.enabled ? Theme.panel-hover : transparent);
+
+    HorizontalLayout {
+        padding-left: root.compact ? 0px : 11px;
+        padding-right: root.compact ? 0px : 10px;
+        spacing: 10px;
+        alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.start;
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: LayoutAlignment.center;
+            NavIcon {
+                path-data: root.path-data;
+                stroke-color: !root.enabled ? Theme.dim
+                    : root.selected ? Theme.accent-text
+                    : (ta.has-hover ? Theme.text : Theme.muted);
+            }
+        }
+        if !root.compact: Text {
+            text: root.label;
+            font-size: 13px;
+            font-weight: root.selected ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            color: !root.enabled ? Theme.dim
+                : root.selected ? Theme.accent-text
+                : (ta.has-hover ? Theme.text : Theme.muted);
+        }
+    }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                if root.enabled { root.clicked(); }
+            }
+        }
+    }
+}
+
+export component NavRail inherits Rectangle {
+    in property <string> version;
+    in property <NavSection> active;
+    in property <bool> compact;
+    in property <bool> locked;
+    callback select(NavSection);
+    callback toggle-compact();
+
+    width: root.compact ? 60px : 196px;
+    horizontal-stretch: 0;
+    background: Theme.rail;
+
+    HorizontalLayout {
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-left: root.compact ? 8px : 12px;
+            padding-right: root.compact ? 8px : 12px;
+            padding-top: 14px;
+            padding-bottom: 12px;
+            spacing: 4px;
+
+            // Brand + compact toggle
+            HorizontalLayout {
+                height: 32px;
+                spacing: 8px;
+                alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.start;
+                if !root.compact: HorizontalLayout {
+                    spacing: 8px;
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: LayoutAlignment.center;
+                        Rectangle {
+                            width: 9px;
+                            height: 9px;
+                            border-radius: 5px;
+                            background: Theme.accent-text;
+                        }
+                    }
+                    Text {
+                        text: "Sorane Studio";
+                        font-size: 14.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                    }
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    border-width: tog-fs.has-focus ? 2px : 1px;
+                    border-color: tog-fs.has-focus ? Theme.focus : Theme.border-subtle;
+                    background: tog-ta.has-hover ? Theme.panel-hover : Theme.inset;
+                    accessible-role: button;
+                    accessible-label: root.compact ? "Expand navigation sidebar" : "Collapse navigation sidebar";
+                    Text {
+                        text: root.compact ? "»" : "«";
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: Theme.muted;
+                    }
+                    tog-fs := FocusScope {
+                        key-pressed(event) => {
+                            if event.text == Key.Return || event.text == Key.Space {
+                                root.toggle-compact();
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        tog-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-compact(); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 10px; }
+
+            NavItem {
+                label: "Install & Restore";
+                path-data: "M12 3 L12 15 M7 10 L12 15 L17 10 M5 19 L19 19";
+                selected: root.active == NavSection.flash;
+                compact: root.compact;
+                enabled: !root.locked;
+                clicked => { root.select(NavSection.flash); }
+            }
+
+            NavItem {
+                label: "Sync & Update";
+                path-data: "M4 12 A8 8 0 0 1 18.5 7.5 M20 12 A8 8 0 0 1 5.5 16.5 M18.5 3.5 L18.5 7.5 L14.5 7.5 M5.5 20.5 L5.5 16.5 L9.5 16.5";
+                selected: root.active == NavSection.sync-update;
+                compact: root.compact;
+                enabled: !root.locked;
+                clicked => { root.select(NavSection.sync-update); }
+            }
+
+            NavItem {
+                label: "Personalize";
+                path-data: "M12 3 L14.4 8.6 L20.5 9.2 L16 13.3 L17.3 19.3 L12 16.1 L6.7 19.3 L8 13.3 L3.5 9.2 L9.6 8.6 Z";
+                selected: root.active == NavSection.personalize;
+                compact: root.compact;
+                enabled: !root.locked;
+                clicked => { root.select(NavSection.personalize); }
+            }
+
+            NavItem {
+                label: "Library Tools";
+                path-data: "M4 6 L4 18 M8 4 L8 20 M12 7 L12 19 M16 9 L19 19";
+                selected: root.active == NavSection.library;
+                compact: root.compact;
+                enabled: !root.locked;
+                clicked => { root.select(NavSection.library); }
+            }
+
+            NavItem {
+                label: "Backup & Device";
+                path-data: "M6 4 L18 4 L18 20 L6 20 Z M12 15 A3 3 0 1 0 12 9 A3 3 0 1 0 12 15 Z";
+                selected: root.active == NavSection.device;
+                compact: root.compact;
+                enabled: !root.locked;
+                clicked => { root.select(NavSection.device); }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            if !root.compact: VerticalLayout {
+                padding-left: 8px;
+                padding-right: 4px;
+                Text {
+                    text: root.version;
+                    font-size: 11px;
+                    overflow: elide;
+                    color: Theme.muted;
+                }
+            }
+        }
+
+        // Right rail hairline divider
+        Rectangle {
+            width: 1px;
+            background: Theme.border-subtle;
+        }
+    }
+}
+
+export component HeaderBar inherits Rectangle {
+    in property <string> version;
+    in property <string> section-title;
+    in property <Screen> screen;
+    in property <Action> action;
+    in property <bool> done-ok;
+    in property <bool> companion-running;
+    in property <bool> companion-done;
+    in property <bool> doctor-running;
+    in property <bool> doctor-has-report;
+    in property <ProfileSummary> profile-summary;
+    in property <string> wifi-host;
+    in property <bool> nav-locked;
+    callback open-connection();
+
+    property <bool> is-flash-flow: root.screen == Screen.source || root.screen == Screen.connect || root.screen == Screen.run || root.screen == Screen.done;
+    property <bool> is-connected: root.wifi-host != "" || root.profile-summary.host != "";
+    property <string> disc-label: root.wifi-host != "" ? root.wifi-host
+        : root.profile-summary.device-title != "" ? root.profile-summary.device-title
+        : root.profile-summary.host != "" ? root.profile-summary.host
+        : "Offline / USB";
+    property <int> step-index: root.screen == Screen.source ? 0
+        : root.screen == Screen.connect ? 1
+        : root.screen == Screen.run ? 2
+        : root.screen == Screen.done ? 3
+        : -1;
+    property <string> step1-label: (root.action == Action.backup || root.action == Action.restore-backup) ? "Folder" : "Source";
+    property <string> step3-label: root.action == Action.install ? "Install"
+        : root.action == Action.update ? "Update"
+        : root.action == Action.backup ? "Backup"
+        : "Restore";
+
+    vertical-stretch: 0;
+    background: Theme.header;
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 12px;
+            padding-bottom: root.is-flash-flow ? 10px : 12px;
+            spacing: 12px;
+
+            Text {
+                text: root.section-title;
+                font-size: 14.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                color: Theme.text;
+            }
+
+            // Connected Disc status pill / quick connection switcher
+            Rectangle {
+                horizontal-stretch: 0;
+                height: 28px;
+                border-radius: 14px;
+                border-width: pill-fs.has-focus ? 2px : 1px;
+                border-color: pill-fs.has-focus ? Theme.focus
+                    : root.is-connected ? Theme.border-ok
+                    : Theme.border;
+                background: root.is-connected ? (pill-ta.has-hover ? #1a3529 : Theme.ok-soft)
+                    : (pill-ta.has-hover ? Theme.panel-hover : Theme.inset);
+                accessible-role: button;
+                accessible-label: root.is-connected ? "Connected Disc: \{root.disc-label}. Click to open connection settings." : "Offline / USB mode. Click to configure connection.";
+                HorizontalLayout {
+                    padding-left: 11px;
+                    padding-right: 11px;
+                    spacing: 7px;
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: LayoutAlignment.center;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 4px;
+                            background: root.is-connected ? Theme.ok : Theme.dim;
+                        }
+                    }
+                    Text {
+                        text: root.disc-label;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        max-width: 210px;
+                        overflow: elide;
+                        color: root.is-connected ? Theme.ok : Theme.muted;
+                    }
+                }
+                pill-fs := FocusScope {
+                    enabled: !root.nav-locked;
+                    key-pressed(event) => {
+                        if !root.nav-locked && (event.text == Key.Return || event.text == Key.Space) {
+                            root.open-connection();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    pill-ta := TouchArea {
+                        mouse-cursor: !root.nav-locked ? pointer : default;
+                        clicked => {
+                            if !root.nav-locked { root.open-connection(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Guided 4-step progress strip during Install / Update / Restore / Backup flows
+        if root.is-flash-flow: HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-bottom: 12px;
+            spacing: 8px;
+            StepNode {
+                number: 1;
+                label: root.step1-label;
+                current: root.step-index == 0;
+                done: root.step-index > 0;
+            }
+            StepLine { active: root.step-index > 0; }
+            StepNode {
+                number: 2;
+                label: "Connect";
+                current: root.step-index == 1;
+                done: root.step-index > 1;
+            }
+            StepLine { active: root.step-index > 1; }
+            StepNode {
+                number: 3;
+                label: root.step3-label;
+                current: root.step-index == 2;
+                done: root.step-index > 2;
+            }
+            StepLine { active: root.step-index > 2; }
+            StepNode {
+                number: 4;
+                label: "Done";
+                current: false;
+                done: root.step-index == 3 && root.done-ok;
+                failed: root.step-index == 3 && !root.done-ok;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+    }
+}

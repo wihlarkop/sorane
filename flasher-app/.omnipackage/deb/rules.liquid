@@ -15,7 +15,8 @@ override_dh_auto_build:
 override_dh_auto_test:
 
 override_dh_auto_install:
-	install -Dm755 target/release/{{ package_name }} $(DEST)/usr/bin/{{ package_name }}
+	install -Dm755 target/release/sorane-studio $(DEST)/usr/bin/sorane-studio
+	ln -s sorane-studio $(DEST)/usr/bin/{{ package_name }}
 	install -Dm644 udev/70-discfw.rules $(DEST)/lib/udev/rules.d/70-discfw.rules
 	install -Dm644 packaging/{{ package_name }}.desktop $(DEST)/usr/share/applications/{{ package_name }}.desktop
 	install -Dm644 packaging/icon.png $(DEST)/usr/share/icons/hicolor/256x256/apps/{{ package_name }}.png

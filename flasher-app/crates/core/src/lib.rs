@@ -4,7 +4,9 @@ pub mod backup;
 pub mod cache;
 pub mod discovery;
 pub mod eta;
+pub mod gif_studio;
 pub mod image;
+pub mod library_doctor;
 pub mod lzo;
 pub mod manifest;
 pub mod maskrom;
@@ -15,6 +17,7 @@ pub mod serial;
 pub mod squashfs;
 pub mod ssh;
 pub mod stock;
+pub mod tag_fixer;
 pub mod update;
 
 use std::sync::Arc;

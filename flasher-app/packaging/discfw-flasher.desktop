@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=discfw flasher
-Comment=Install, update or remove discfw on the FiiO Snowsky Disc
-Exec=discfw-flasher
+Name=Sorane Studio
+Comment=Manage firmware and companion tools for the FiiO SNOWSKY DISC
+Exec=sorane-studio
 Icon=discfw-flasher
 Terminal=false
 Categories=Utility;System;

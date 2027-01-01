@@ -1,6 +1,6 @@
 # Inherited from upstream discfw; automated publishing is disabled on Sorane Next
-# (see .github/workflows/flasher-packages.yml). package_name remains
-# "discfw-flasher" to match packaging/discfw-flasher.desktop and the Cargo binary.
+# (see .github/workflows/flasher-packages.yml). Keep the legacy package and
+# desktop IDs for upgrades. The launcher and primary CLI use sorane-studio.
 version_extractors:
   - name: nightly
     provider: shell
@@ -17,8 +17,8 @@ common: &common
   package_name: discfw-flasher
   maintainer: "Oleg Antonyan <oleg.b.antonyan@gmail.com>"
   homepage: https://github.com/wihlarkop/sorane
-  summary: Installs discfw on the FiiO Snowsky Disc
-  description: Installs discfw, an open firmware, on the FiiO Snowsky Disc, updates it, or restores the stock firmware. Window or command line.
+  summary: Sorane Studio companion app for the FiiO SNOWSKY DISC
+  description: Sorane Studio is built on discfw and manages firmware and companion tools for the FiiO SNOWSKY DISC from a window or the command line.
   COMMIT: "${GITHUB_SHA}"
 
 r2: &r2

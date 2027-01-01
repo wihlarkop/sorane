@@ -51,10 +51,10 @@ fn usb_err(what: &str, e: impl std::fmt::Display) -> Error {
 fn open_hint(e: &nusb::Error) -> String {
     match e.kind() {
         nusb::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
-            format!("{e}: no permission to use the Disc over USB; install the udev rule (discfw-flasher udev --install) or run as root")
+            format!("{e}: no permission to use the Disc over USB; install the udev rule (sorane-studio udev --install) or run as root")
         }
         nusb::ErrorKind::PermissionDenied | nusb::ErrorKind::NotFound if cfg!(windows) => {
-            format!("{e}: Windows has no WinUSB driver bound to the Disc in mask-ROM mode; install it from the flasher (needs administrator)")
+            format!("{e}: Windows has no WinUSB driver bound to the Disc in mask-ROM mode; install it from Sorane Studio (needs administrator)")
         }
         nusb::ErrorKind::Busy => format!("{e}: another program is using the Disc (diskOS installer, usbboot?)"),
         _ => e.to_string(),

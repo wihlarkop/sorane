@@ -1,0 +1,137 @@
+// Shared data types and Open Sky dark design tokens for Sorane Studio.
+// All foreground/surface pairs meet WCAG AA contrast (>= 4.5:1 normal text,
+// >= 3.0:1 interactive borders and focus rings). Zero runtime animations or images.
+
+export enum Screen {
+    home,
+    source,
+    connect,
+    run,
+    done,
+    sync,
+    settings-backup,
+    hotreload,
+    sky-presets,
+    preset-packs,
+    theme-studio,
+    gif-studio,
+    library-doctor,
+    tag-cover-fixer,
+    device,
+}
+
+export enum NavSection {
+    flash,
+    sync-update,
+    personalize,
+    library,
+    device,
+}
+
+export enum Action { install, update, restore, backup, restore-backup }
+export enum Tone { text, muted, ok, warn, danger }
+export enum Source { latest, file }
+export enum Channel { stable, nightly }
+export enum UpdateTransport { usb, wifi }
+export enum SettingsMode { backup, restore }
+export enum DoctorCategory { all, covers, tags, duplicates, lyrics }
+
+export struct FixerField { label: string, value: string, saved: string, suggestion: string }
+export struct SkyPresetItem { name: string, description: string, swatch-top: color, swatch-bottom: color }
+export struct PackDiffItem { key: string, label: string, current-value: string, new-value: string, unchanged: bool }
+export struct DoctorResultItem { category: string, tone: Tone, path: string, detail: string }
+
+export struct StudioField { key: string, value: string, swatch: color, valid: bool }
+export struct StudioContrast { pair: string, ratio: string, status: string, tone: Tone }
+export struct StudioPreview {
+    bg: color, bg-grad-top: color, surface: color, surface-alt: color, border: color,
+    text-primary: color, text-muted: color, text-faint: color,
+    accent: color, accent-soft: color, on-accent: color,
+    danger: color, warning: color, ok: color,
+}
+
+export struct ImageInfo {
+    desc: string,
+    release: string,
+    path: string,
+    sha: string,
+}
+
+export struct ProfileSummary {
+    has-profile: bool,
+    device-title: string,
+    host: string,
+    last-update: string,
+    last-backup: string,
+    last-sync: string,
+    last-settings-backup: string,
+    history-count: int,
+}
+
+export struct DiscoveredWifiItem {
+    name: string,
+    label: string,
+    target: string,
+    version: string,
+}
+
+export struct HistoryItem {
+    timestamp: string,
+    action: string,
+    transport: string,
+    image: string,
+    sha-prefix: string,
+    result: string,
+    ok: bool,
+}
+
+export global Theme {
+    // Open Sky calm dark surfaces
+    out property <color> bg: #0f141d;
+    out property <color> rail: #121824;
+    out property <color> header: #141b28;
+    out property <color> panel: #192231;
+    out property <color> panel-hover: #212d40;
+    out property <color> panel-active: #1b2a42;
+    out property <color> inset: #111722;
+
+    // Borders & focus (>= 3.0:1 for interactive borders & focus rings)
+    out property <color> border: #5d7294;
+    out property <color> border-subtle: #293548;
+    out property <color> border-accent: #4c7dd4;
+    out property <color> border-ok: #337a52;
+    out property <color> border-warn: #8c6a2b;
+    out property <color> border-danger: #99434f;
+    out property <color> focus: #78b4ff;
+
+    // Text hierarchy (all >= 5.8:1 on panel, >= 6.7:1 on bg)
+    out property <color> text: #ecf1f8;
+    out property <color> muted: #a9b7cc;
+    out property <color> dim: #8d9db5;
+
+    // Accent & button roles (on-accent #fff on accent #2465d8 = 5.35:1)
+    out property <color> accent: #2465d8;
+    out property <color> accent-hover: #2b6ee6;
+    out property <color> accent-soft: #192c4a;
+    out property <color> accent-text: #8fc0ff;
+    out property <color> on-accent: #ffffff;
+
+    // Semantic status (all >= 6.8:1 on matching soft surface & panel)
+    out property <color> ok: #55d187;
+    out property <color> ok-soft: #142920;
+    out property <color> warn: #f0be5b;
+    out property <color> warn-soft: #2c2313;
+    out property <color> danger: #ff8585;
+    out property <color> danger-soft: #311920;
+    out property <color> danger-btn: #b83543;
+    out property <color> danger-btn-hover: #c93f4d;
+
+    // Shared spacing & radii tokens
+    out property <length> radius-sm: 6px;
+    out property <length> radius-md: 8px;
+    out property <length> radius-lg: 10px;
+    out property <length> radius-pill: 12px;
+    out property <length> pad-card: 16px;
+    out property <length> gap-section: 16px;
+    out property <length> gap-item: 10px;
+}

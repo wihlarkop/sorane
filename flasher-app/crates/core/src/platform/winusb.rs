@@ -211,6 +211,6 @@ pub fn elevate_and_bind() -> Result<()> {
     if code == 0 {
         Ok(())
     } else {
-        Err(Error::Usb(format!("binding WinUSB failed (exit {code}); see `discfw-flasher bind-winusb` in an administrator terminal")))
+        Err(Error::Usb(format!("binding WinUSB failed (exit {code}); run the bind-winusb subcommand in an administrator terminal")))
     }
 }
