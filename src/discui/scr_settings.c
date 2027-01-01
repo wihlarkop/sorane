@@ -1709,6 +1709,7 @@ static void click(void *ctx, int idx)
 		break;
 	case A_FOCUS:
 		nav_push(&scr_focus, NULL);
+		break;
 	case A_SANCTUARY:
 		nav_push(&scr_sanctuary, NULL);
 		break;
