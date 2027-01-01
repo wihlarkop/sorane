@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import '../styles/opensky.css';
 import SeoHead from '../components/SeoHead.astro';
 import SiteNav from '../components/SiteNav.astro';
@@ -15,8 +16,8 @@ const firmwareShots = [
 ];
 
 const studioShots = [
-  { src: '/img/flasher-home.png', alt: 'Sorane Studio Home & Tools window', caption: 'Sorane Studio — Home & Tools' },
-  { src: '/img/flasher-hotreload.png', alt: 'Sorane Studio Hot-Reload discui tool', caption: 'Sorane Studio — Hot-Reload (discui)' },
+  { src: '/img/flasher-home.png', width: 680, height: 980, alt: 'Sorane Studio Home & Tools window', caption: 'Sorane Studio — Home & Tools' },
+  { src: '/img/flasher-hotreload.png', width: 680, height: 1340, alt: 'Sorane Studio Hot-Reload discui tool', caption: 'Sorane Studio — Hot-Reload (discui)' },
 ];
 ---
 
@@ -31,65 +32,205 @@ const studioShots = [
   <body>
     <SiteNav active="showcase" />
 
-    <main class="sky-container" style="padding-top: 2rem;">
-      <div class="sky-section-head">
-        <span class="sky-badge">360&times;360 Round Display &amp; Desktop Companion</span>
-        <h1 style="margin: 0.7rem 0 0.4rem;">Showcase Gallery</h1>
-        <p>
-          Current screenshots from the Open Sky firmware UI and <strong>Sorane Studio</strong>
-          desktop app. Promo GIF/WebM animations for upcoming themes can be assembled from Docker UI
-          harness captures using <code>sorane/site/scripts/make-showcase.sh</code>.
-        </p>
+    <main>
+      <div class="sky-container">
+        <header class="sky-page-head">
+          <h1>Showcase Gallery</h1>
+          <p>
+            Current screenshots from the Open Sky firmware UI and <strong>Sorane Studio</strong>
+            desktop app. Click any image to inspect it full-size.
+          </p>
+        </header>
       </div>
 
-      <section class="sky-section" style="padding-top: 0.75rem;">
-        <div class="sky-section-head">
-          <h2>Sorane (Firmware)</h2>
-          <p>360&times;360 round-screen Open Sky UI running on LVGL&nbsp;9.6.</p>
-        </div>
-        <div class="sky-shot-grid">
-          {firmwareShots.map((shot) => (
-            <figure class="sky-shot sky-shot-round">
-              <img src={shot.src} alt={shot.alt} loading="lazy" />
-              <figcaption>{shot.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
-
-      <section class="sky-section">
-        <div class="sky-section-head">
-          <h2>Sorane Studio (Desktop App)</h2>
-          <p>Cross-platform Rust + Slint desktop app for flashing, updates, backups, and developer hot-reload.</p>
-        </div>
-        <div class="sky-studio-grid">
-          {studioShots.map((shot) => (
-            <figure class="sky-shot sky-shot-studio">
-              <div class="sky-shot-media">
-                <img src={shot.src} alt={shot.alt} loading="lazy" />
-              </div>
-              <figcaption>{shot.caption}</figcaption>
-            </figure>
-          ))}
+      <section class="sky-section" style="padding-top: 0;">
+        <div class="sky-container">
+          <div class="sky-section-head">
+            <h2>Sorane (Firmware)</h2>
+            <p>360&times;360 round-screen Open Sky UI running on LVGL&nbsp;9.6.</p>
+          </div>
+          <div class="sky-shot-grid">
+            {firmwareShots.map((shot) => (
+              <figure class="sky-shot sky-shot-round">
+                <Image src={shot.src} width={360} height={360} alt={shot.alt} loading="eager" tabindex="0" role="button" aria-label={`Inspect ${shot.caption}`} />
+                <figcaption>{shot.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
       </section>
 
       <section class="sky-section">
-        <div class="sky-card">
-          <h3>Assemble Promo GIFs &amp; WebM Clips</h3>
-          <p style="margin-bottom: 0.75rem;">
-            Once the Docker UI test harness generates PNG frames, run the included
-            <code>ffmpeg</code> helper script to produce optimized GIF and WebM clips for the
-            showcase:
-          </p>
-          <pre class="sky-pre"><code>sh sorane/site/scripts/make-showcase.sh path/to/frames sorane/site/public/img/showcase-promo</code></pre>
-          <p style="margin-top: 0.75rem;">
-            Full instructions are in the <a href="/showcase-guide/">Showcase &amp; Capture Guide</a>.
-          </p>
+        <div class="sky-container">
+          <div class="sky-section-head">
+            <h2>Sorane Studio (Desktop App)</h2>
+            <p>Cross-platform Rust + Slint desktop app for flashing, updates, backups, and developer hot-reload.</p>
+          </div>
+          <div class="sky-studio-grid">
+            {studioShots.map((shot) => (
+              <figure class="sky-shot sky-shot-studio">
+                <div class="sky-shot-media">
+                  <Image src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} loading="lazy" tabindex="0" role="button" aria-label={`Inspect ${shot.caption}`} />
+                </div>
+                <figcaption>{shot.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="sky-section">
+        <div class="sky-container">
+          <div class="sky-card">
+            <h3 style="margin: 0 0 0.45rem; font-size: 1.05rem;">Assemble Promo GIFs &amp; WebM Clips</h3>
+            <p style="margin: 0 0 0.85rem; color: var(--sky-text-muted); font-size: 0.92rem; max-width: 64ch;">
+              Once the Docker UI test harness generates PNG frames, run the included
+              <code>ffmpeg</code> helper script to produce optimized GIF and WebM clips for the
+              showcase:
+            </p>
+            <pre class="sky-pre"><code>sh sorane/site/scripts/make-showcase.sh path/to/frames sorane/site/public/img/showcase-promo</code></pre>
+            <p style="margin: 0.85rem 0 0; font-size: 0.9rem; color: var(--sky-text-muted);">
+              Full instructions are in the <a href="/showcase-guide/">Showcase &amp; Capture Guide</a>.
+            </p>
+          </div>
         </div>
       </section>
     </main>
 
     <SiteFooter />
+
+    <dialog id="sky-lightbox" class="sky-lightbox" aria-label="Image preview">
+      <button type="button" class="sky-lightbox-close" aria-label="Close preview">&times;</button>
+      <img id="sky-lightbox-img" src="" alt="" />
+      <p id="sky-lightbox-cap" class="sky-lightbox-cap"></p>
+    </dialog>
+
+    <style>
+      .sky-lightbox {
+        padding: 1.25rem;
+        border: 1px solid var(--sky-border-strong);
+        border-radius: var(--sky-radius-lg);
+        background: var(--sky-surface-strong);
+        color: var(--sky-heading);
+        max-width: min(92vw, 960px);
+        max-height: 92vh;
+        box-shadow: 0 28px 72px rgba(0, 0, 0, 0.48);
+        text-align: center;
+        opacity: 0;
+        transform: scale(0.96);
+        transition:
+          opacity 200ms var(--ease-out),
+          transform 220ms var(--ease-out),
+          display 220ms allow-discrete,
+          overlay 220ms allow-discrete;
+      }
+
+      .sky-lightbox[open] {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      @starting-style {
+        .sky-lightbox[open] {
+          opacity: 0;
+          transform: scale(0.96);
+        }
+      }
+
+      .sky-lightbox::backdrop {
+        background: rgba(10, 10, 9, 0.72);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        transition: opacity 200ms var(--ease-out), display 200ms allow-discrete, overlay 200ms allow-discrete;
+      }
+
+      .sky-lightbox img {
+        display: block;
+        max-width: 100%;
+        max-height: 76vh;
+        width: auto;
+        height: auto;
+        margin: 0 auto;
+        border-radius: 8px;
+      }
+
+      .sky-lightbox-cap {
+        margin: 0.85rem 0 0;
+        font-size: 0.88rem;
+        color: var(--sky-text-muted);
+      }
+
+      .sky-lightbox-close {
+        position: absolute;
+        top: 0.65rem;
+        right: 0.75rem;
+        border: 1px solid var(--sky-border-strong);
+        background: var(--sky-surface);
+        color: var(--sky-heading);
+        width: 2rem;
+        height: 2rem;
+        border-radius: 999px;
+        font-size: 1.2rem;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .sky-lightbox-close:hover {
+        background: var(--sky-btn-hover-bg);
+      }
+
+      .sky-lightbox-close:active {
+        transform: scale(0.92);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .sky-lightbox {
+          transform: none;
+          transition: opacity 120ms ease;
+        }
+        @starting-style {
+          .sky-lightbox[open] {
+            transform: none;
+          }
+        }
+      }
+    </style>
+
+    <script is:inline>
+      (() => {
+        const dlg = document.getElementById('sky-lightbox');
+        const imgEl = document.getElementById('sky-lightbox-img');
+        const capEl = document.getElementById('sky-lightbox-cap');
+        const closeBtn = dlg?.querySelector('.sky-lightbox-close');
+        if (!dlg || !imgEl || !capEl) return;
+
+        const openPreview = (img) => {
+          imgEl.src = img.getAttribute('src') || '';
+          imgEl.alt = img.getAttribute('alt') || '';
+          const fig = img.closest('figure');
+          capEl.textContent = fig?.querySelector('figcaption')?.textContent?.trim() || '';
+          dlg.showModal();
+        };
+
+        document.querySelectorAll('.sky-shot img').forEach((img) => {
+          img.addEventListener('click', () => openPreview(img));
+          img.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openPreview(img);
+            }
+          });
+        });
+
+        closeBtn?.addEventListener('click', () => dlg.close());
+        dlg.addEventListener('click', (e) => {
+          if (e.target === dlg) dlg.close();
+        });
+      })();
+    </script>
   </body>
 </html>

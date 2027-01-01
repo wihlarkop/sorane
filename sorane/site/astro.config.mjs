@@ -33,6 +33,9 @@ export default defineConfig({
         },
       ],
       customCss: ['./src/styles/opensky.css'],
+      components: {
+        ThemeSelect: './src/components/ThemeToggle.astro',
+      },
       sidebar: [
         {
           label: 'Sorane (Firmware)',

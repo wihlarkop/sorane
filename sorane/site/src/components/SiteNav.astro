@@ -1,6 +1,8 @@
 ---
+import ThemeToggle from './ThemeToggle.astro';
+
 interface Props {
-  active?: 'home' | 'demo' | 'showcase';
+  active?: 'home' | 'demo' | 'showcase' | 'changelog';
 }
 const { active = 'home' } = Astro.props;
 ---
@@ -8,7 +10,11 @@ const { active = 'home' } = Astro.props;
 <header class="sky-nav">
   <div class="sky-container sky-nav-inner">
     <a class="sky-brand" href="/">
-      <span class="sky-brand-orb" aria-hidden="true"></span>
+      <svg class="sky-brand-mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+        <circle cx="12" cy="12" r="6" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      </svg>
       <span>Sorane</span>
     </a>
     <nav class="sky-nav-links" aria-label="Primary navigation">
@@ -16,8 +22,9 @@ const { active = 'home' } = Astro.props;
       <a href="/studio/overview/">Studio</a>
       <a href="/demo/" aria-current={active === 'demo' ? 'page' : undefined}>Live Demo</a>
       <a href="/showcase/" aria-current={active === 'showcase' ? 'page' : undefined}>Showcase</a>
-      <a href="/release-notes/">Changelog</a>
+      <a href="/changelog/" aria-current={active === 'changelog' ? 'page' : undefined}>Changelog</a>
       <a href="https://github.com/wihlarkop/sorane" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <ThemeToggle />
     </nav>
   </div>
 </header>

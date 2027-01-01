@@ -1,0 +1,60 @@
+<button
+  type="button"
+  class="sky-theme-btn"
+  data-sky-theme-toggle
+  aria-label="Toggle light/dark theme"
+  title="Toggle theme"
+>
+  <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"></circle>
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+  </svg>
+  <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+  </svg>
+</button>
+
+<style>
+  .sky-theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--sky-border, var(--sl-color-hairline, rgba(148, 163, 184, 0.25)));
+    background: transparent;
+    color: var(--sky-muted, var(--sl-color-gray-2, #94a3b8));
+    border-radius: 999px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .sky-theme-btn:hover {
+    color: var(--sky-text, var(--sl-color-white, #f8fafc));
+    border-color: var(--sky-accent, var(--sl-color-accent, #60a5fa));
+  }
+  :global(html[data-theme='light']) .sky-theme-btn .icon-sun { display: block; }
+  :global(html[data-theme='light']) .sky-theme-btn .icon-moon { display: none; }
+  :global(html:not([data-theme='light'])) .sky-theme-btn .icon-sun { display: none; }
+  :global(html:not([data-theme='light'])) .sky-theme-btn .icon-moon { display: block; }
+</style>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-sky-theme-toggle]').forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem('starlight-theme', next);
+        } catch {}
+        if (window.StarlightThemeProvider) {
+          window.StarlightThemeProvider.updatePickers(next);
+        }
+      });
+    });
+  })();
+</script>

@@ -48,3 +48,16 @@ const softwareJsonLd = includeJsonLd
 <meta name="twitter:image" content={ogImage} />
 
 {softwareJsonLd && <script type="application/ld+json" set:html={softwareJsonLd} />}
+
+<script is:inline>
+  (() => {
+    try {
+      const stored = localStorage.getItem('starlight-theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      const theme = stored === 'light' || stored === 'dark' ? stored : (prefersLight ? 'light' : 'dark');
+      document.documentElement.dataset.theme = theme;
+    } catch {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  })();
+</script>

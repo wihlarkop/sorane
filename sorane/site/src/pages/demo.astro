@@ -16,66 +16,69 @@ import SiteFooter from '../components/SiteFooter.astro';
   <body>
     <SiteNav active="demo" />
 
-    <main class="sky-container" style="padding-top: 2rem;">
-      <div class="sky-section-head">
-        <span class="sky-badge">Emscripten WebAssembly &middot; Single-Threaded</span>
-        <h1 style="margin: 0.7rem 0 0.4rem;">Interactive Firmware Demo</h1>
-        <p>
-          This page embeds the real <code>src/discui</code> + LVGL&nbsp;9.6 interface compiled to
-          WebAssembly by <code>sorane/webdemo/build.sh</code>. Zero tracking, zero external network
-          requests, and <code>localStorage</code> persistence for demo settings.
-        </p>
-      </div>
+    <main>
+      <div class="sky-container">
+        <header class="sky-page-head">
+          <h1>Interactive Firmware Demo</h1>
+          <p>
+            Embeds the real <code>src/discui</code> + LVGL&nbsp;9.6 interface compiled to
+            single-threaded WebAssembly by <code>sorane/webdemo/build.sh</code>. Zero tracking,
+            zero external network requests, and <code>localStorage</code> persistence for demo settings.
+          </p>
+        </header>
 
-      <div
-        id="demo-missing-banner"
-        class="sky-card"
-        style="display: none; margin-bottom: 1.25rem; border-color: var(--sky-badge-wip-border);"
-      >
-        <span class="sky-badge sky-badge-wip">WebAssembly Bundle Not Built Yet</span>
-        <h3>Build <code>public/demo/</code> to activate the live player</h3>
-        <p style="margin-bottom: 0.75rem;">
-          The compiled WebAssembly assets (<code>discui.wasm</code>, <code>discui.js</code>,
-          <code>discui.data</code>) are generated locally or in CI and are not committed to git.
-          Run the Emscripten build script from the repository root:
-        </p>
-        <pre class="sky-pre"><code>sh sorane/webdemo/build.sh --out sorane/site/public/demo</code></pre>
-        <p style="margin-top: 0.75rem;">
-          Then rebuild or refresh this site. See the <a href="/demo-guide/">Interactive Web Demo guide</a> for details.
-        </p>
-      </div>
-
-      <div id="demo-frame-container" class="demo-frame-wrap">
-        <iframe
-          id="demo-iframe"
-          class="demo-frame"
-          src="/demo/index.html"
-          title="Sorane Interactive Open Sky WebAssembly Demo"
-          loading="lazy"
-        ></iframe>
-      </div>
-
-      <section class="sky-section">
-        <div class="sky-grid-2">
-          <div class="sky-card">
-            <h3>Controls &amp; Shortcuts</h3>
-            <p>
-              Use mouse or touch on the 360&times;360 round screen, click the physical chassis
-              buttons, or use keyboard shortcuts: <kbd>Space</kbd> play/pause,
-              <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next,
-              <kbd>Esc</kbd> back, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver.
-            </p>
-          </div>
-          <div class="sky-card">
-            <h3>Privacy &amp; Offline Operation</h3>
-            <p>
-              All audio metadata, generated cover art, synced LRC lyrics, and weather moods are
-              simulated locally inside WebAssembly. Read more in the
-              <a href="/demo-guide/">Demo Guide</a>.
-            </p>
-          </div>
+        <div
+          id="demo-missing-banner"
+          class="sky-card"
+          style="display: none; margin-bottom: 1.5rem; border-color: var(--sky-badge-wip-border);"
+        >
+          <span class="sky-badge sky-badge-wip">WebAssembly Bundle Not Built Yet</span>
+          <h3 style="margin: 0.7rem 0 0.4rem; font-size: 1.05rem;">
+            Build <code>public/demo/</code> to activate the live player
+          </h3>
+          <p style="margin: 0 0 0.85rem; color: var(--sky-text-muted); font-size: 0.92rem; max-width: 64ch;">
+            The compiled WebAssembly assets (<code>discui.wasm</code>, <code>discui.js</code>,
+            <code>discui.data</code>) are generated locally or in CI and are not committed to git.
+            Run the Emscripten build script from the repository root:
+          </p>
+          <pre class="sky-pre"><code>sh sorane/webdemo/build.sh --out sorane/site/public/demo</code></pre>
+          <p style="margin: 0.85rem 0 0; font-size: 0.9rem; color: var(--sky-text-muted);">
+            Then rebuild or refresh this site. See the <a href="/demo-guide/">Interactive Web Demo guide</a> for details.
+          </p>
         </div>
-      </section>
+
+        <div id="demo-frame-container" class="demo-frame-wrap">
+          <iframe
+            id="demo-iframe"
+            class="demo-frame"
+            src="/demo/index.html"
+            title="Sorane Interactive Open Sky WebAssembly Demo"
+            loading="lazy"
+          ></iframe>
+        </div>
+
+        <section class="sky-section">
+          <div class="sky-grid-2">
+            <div class="sky-info-item">
+              <h3>Controls &amp; Shortcuts</h3>
+              <p>
+                Use mouse or touch on the 360&times;360 round screen, click the physical chassis
+                buttons, or use keyboard shortcuts: <kbd>Space</kbd> play/pause,
+                <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next,
+                <kbd>Esc</kbd> back, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver.
+              </p>
+            </div>
+            <div class="sky-info-item">
+              <h3>Privacy &amp; Offline Operation</h3>
+              <p>
+                All audio metadata, generated cover art, synced LRC lyrics, and weather moods are
+                simulated locally inside WebAssembly. Read more in the
+                <a href="/demo-guide/">Demo Guide</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <SiteFooter />

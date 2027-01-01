@@ -1,0 +1,221 @@
+---
+import '../styles/opensky.css';
+import SeoHead from '../components/SeoHead.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+interface ReleaseItem {
+  lead?: string;
+  text: string;
+}
+
+interface ReleaseGroup {
+  label: 'Added' | 'Fixed' | 'Credits';
+  items: ReleaseItem[];
+}
+
+interface Release {
+  version: string;
+  date: string;
+  latest?: boolean;
+  summary?: string;
+  groups: ReleaseGroup[];
+}
+
+const releases: Release[] = [
+  {
+    version: '1.3.0',
+    date: '2027-01-01',
+    latest: true,
+    groups: [
+      {
+        label: 'Added',
+        items: [
+          {
+            lead: 'On-device Check for Updates (Ed25519 Verified OTA)',
+            text: 'Enabled verified firmware updates over Wi-Fi directly from Settings \u2192 About \u2192 Version using <code>sorane-verify</code> (fail-closed Ed25519 against read-only <code>/usr/share/discfw/ota-keys/</code>, plain-HTTP override disabled in release builds).',
+          },
+          {
+            lead: 'Base Firmware Info in About',
+            text: 'Displays <code>Base firmware: discfw 1.0.2+ (ce6f658)</code> under the Sorane section.',
+          },
+          {
+            lead: 'Scrobbler',
+            text: 'Offline listening log and scrobble export.',
+          },
+          {
+            lead: 'Pocket Radio',
+            text: 'Internet radio player over Wi-Fi with favorites.',
+          },
+          {
+            lead: 'Golden Ears',
+            text: 'Built-in ear-training EQ quiz.',
+          },
+          {
+            lead: 'Web Remote, Lyric Studio & DiscWeb Drop',
+            text: 'Local Wi-Fi browser remote, lyrics editor, and wireless file drop uploader.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2027-01-01',
+    groups: [
+      {
+        label: 'Added',
+        items: [
+          { text: 'Crossfeed and Night Mode DSP options in Audio settings' },
+          { text: 'Focus / Study Timer with Keep/Auto screen modes' },
+          { text: 'On-device backup and <code>.m3u8</code> playlist export to SD card (up to 10 backups)' },
+          { text: 'Sorane Wrapped listening summary' },
+          { text: 'Smart Playlists generator' },
+          { text: 'System Diagnostics screen' },
+          { text: 'Sleep Sanctuary ambient sleep tools' },
+          { text: 'Desk Clock view' },
+          { text: 'Album Roulette dial for discovering albums' },
+          { text: 'Album Booklet reader from the Now Playing menu' },
+        ],
+      },
+      {
+        label: 'Fixed',
+        items: [
+          { text: 'Guarded <code>lv_image_cache_drop</code> calls for Buildroot LVGL configs with <code>LV_CACHE_DEF_SIZE == 0</code>' },
+          { text: 'Fixed Focus Timer routing inside Settings' },
+          { text: 'Updated About screen header, embedded version label, and Changelog to Sorane' },
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2027-01-01',
+    groups: [
+      {
+        label: 'Added',
+        items: [
+          { text: 'Living Open Sky adaptive sky gradients, personal accents, and A-B / Mark loop controls' },
+          { text: 'Vinyl Deck, Chrono Minimal, and Retro Cassette Deck themes' },
+          { text: 'Upgraded USB DAC audiophile view (auto-detects 3.5 mm and 4.4 mm balanced outputs)' },
+          { text: 'GIF idle screensaver (reads GIFs from <code>CustomCover</code> on SD card)' },
+          { text: 'Safe Volume Handoff when switching outputs and Bluetooth devices' },
+          { text: 'Audio Ring and Stereo VU visualizers' },
+        ],
+      },
+      {
+        label: 'Fixed',
+        items: [
+          { text: 'Hardened defaults with OTA disabled until detached firmware signing is ready' },
+          { text: 'Pure LVGL heart icons and clean focus rings across custom themes' },
+          { text: 'Adjusted A-B and Mark pill placement to avoid overlapping the status clock' },
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-31',
+    summary: 'Initial Sorane release for the FiiO SNOWSKY DISC.',
+    groups: [
+      {
+        label: 'Added',
+        items: [
+          { text: 'Open Sky UI with Bayer 8x8 dithered RGB565 sky gradients, frosted glass cards, and animated Concept A2 boot and shutdown splashes' },
+          { text: 'Straight single-column Library, Settings, Queue, Playlists, and Folders lists with Songs first and evenly spaced A-Z jump strip' },
+          { text: 'Reorganized 9-row Settings menu and 2-step first-run welcome' },
+          { text: '3-point Simple EQ (Bass / Vocal / Treble) with hold A/B compare' },
+          { text: 'Constellation Clock screensaver, Sunset sleep timer, and opt-in Weather on the sky (Wi-Fi only, off by default)' },
+        ],
+      },
+      {
+        label: 'Credits',
+        items: [
+          { text: 'Built on discfw (commit ce6f658, FiiO stock Linux 4.4.94 kernel) and inspired by diskOS' },
+          { text: 'Licensed under GNU GPL v3.0 or later' },
+        ],
+      },
+    ],
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <SeoHead
+      title="Changelog — Sorane"
+      description="Release history for Sorane firmware (1.3.0, 1.2.0, 1.1.0, and 1.0.0) built on discfw for the FiiO Snowsky Disc."
+    />
+  </head>
+  <body>
+    <SiteNav active="changelog" />
+
+    <main>
+      <div class="sky-container">
+        <header class="sky-page-head sky-changelog-head">
+          <div>
+            <h1>Changelog</h1>
+            <p>
+              Release history for Sorane firmware, built on <code>discfw 1.0.2+</code>
+              (commit <code>ce6f658</code>, FiiO stock Linux <code>4.4.94</code> kernel) and
+              licensed under <strong>GNU GPL-3.0-or-later</strong>.
+            </p>
+          </div>
+          <div class="sky-changelog-actions">
+            <a
+              class="sky-btn"
+              href="https://github.com/wihlarkop/sorane/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Releases &rarr;
+            </a>
+          </div>
+        </header>
+
+        <section class="sky-timeline" aria-label="Firmware release timeline">
+          {releases.map((release) => (
+            <article class="sky-release" id={`r-${release.version.replaceAll('.', '-')}`}>
+              <aside class="sky-release-rail" aria-label={`Version ${release.version}`}>
+                <div class="sky-release-marker" aria-hidden="true"></div>
+                <div class="sky-release-meta">
+                  <div class="sky-release-ver-row">
+                    <span class="sky-release-version">{release.version}</span>
+                    {release.latest && <span class="sky-badge sky-badge-ok">Latest</span>}
+                  </div>
+                  <time class="sky-release-date" datetime={release.date}>{release.date}</time>
+                </div>
+              </aside>
+
+              <div class="sky-release-body">
+                {release.summary && <p class="sky-release-summary">{release.summary}</p>}
+
+                {release.groups.map((group) => (
+                  <div class={`sky-release-group sky-release-group--${group.label.toLowerCase()}`}>
+                    <h2 class="sky-release-group-title">{group.label}</h2>
+                    <ul class="sky-release-list">
+                      {group.items.map((item) => (
+                        <li>
+                          {item.lead ? (
+                            <>
+                              <strong>{item.lead}</strong> &mdash; <span set:html={item.text} />
+                            </>
+                          ) : (
+                            <span set:html={item.text} />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
+        </section>
+      </div>
+    </main>
+
+    <SiteFooter />
+  </body>
+</html>

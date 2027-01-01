@@ -3,6 +3,10 @@ title: Changelog / Release Notes
 description: Official release history for Sorane firmware (1.3.0, 1.2.0, 1.1.0, and 1.0.0).
 ---
 
+:::tip[Standalone Changelog]
+For the dedicated release timeline view, see the **[Changelog](/changelog/)** page. This page remains available as the documentation companion and full text reference.
+:::
+
 All Sorane releases are built on top of `discfw` `1.0.2+` (commit `ce6f658`, FiiO stock Linux `4.4.94` kernel) and licensed under **GNU GPL-3.0-or-later**. Downloads are published on [GitHub Releases](https://github.com/wihlarkop/sorane/releases).
 
 ## [1.3.0] - 2027-01-01
