@@ -2311,3 +2311,167 @@ bool mpdc_stats(unsigned *songs, unsigned *albums, unsigned *artists, unsigned l
 	mpd_stats_free(s);
 	return true;
 }
+
+#define STREAM_HT_BITS 14
+#define STREAM_HT_CAP (1u << STREAM_HT_BITS)
+#define STREAM_HT_MASK (STREAM_HT_CAP - 1u)
+
+struct stream_ht_slot {
+	uint64_t hash;
+	uint16_t count;
+	int16_t year;
+	uint8_t used;
+};
+
+struct stream_db_ctx {
+	struct stream_ht_slot *ht;
+	mpdc_album_cb cb;
+	void *ctx;
+	int min_tracks;
+	int emitted;
+	unsigned seen;
+	bool cancelled;
+};
+
+static uint64_t fnv1a_album_key(const char *album, const char *artist)
+{
+	uint64_t h = 14695981039346656037ULL;
+
+	for (const unsigned char *p = (const unsigned char *)album; *p; p++)
+		h = (h ^ *p) * 1099511628211ULL;
+	h = (h ^ 0xffU) * 1099511628211ULL;
+	for (const unsigned char *p = (const unsigned char *)artist; *p; p++)
+		h = (h ^ *p) * 1099511628211ULL;
+	return h ? h : 1ULL;
+}
+
+static void stream_db_song(void *vctx, const struct mpddb_song *s)
+{
+	struct stream_db_ctx *sc = vctx;
+	const char *aa;
+	uint64_t h;
+	uint32_t idx;
+	int y;
+
+	if (sc->cancelled || !s->album || !s->album[0])
+		return;
+	if ((++sc->seen & 511u) == 0)
+		sysc_alive();
+	aa = s->albumartist ? s->albumartist : "";
+	h = fnv1a_album_key(s->album, aa);
+	idx = (uint32_t)h & STREAM_HT_MASK;
+	for (uint32_t probe = 0; probe < STREAM_HT_CAP; probe++) {
+		struct stream_ht_slot *slot = &sc->ht[(idx + probe) & STREAM_HT_MASK];
+		if (!slot->used) {
+			slot->used = 1;
+			slot->hash = h;
+			slot->count = 1;
+			y = s->date ? year_of(s->date) : 0;
+			slot->year = (y > 0 && y < 32767) ? (int16_t)y : 0;
+			if (sc->min_tracks <= 1) {
+				struct mpdc_album_entry e = { s->album, aa, slot->year, 1, s->uri };
+				sc->emitted++;
+				if (!sc->cb(&e, sc->ctx))
+					sc->cancelled = true;
+			}
+			return;
+		}
+		if (slot->hash == h) {
+			if (!slot->year && s->date) {
+				y = year_of(s->date);
+				if (y > 0 && y < 32767)
+					slot->year = (int16_t)y;
+			}
+			if (slot->count < UINT16_MAX)
+				slot->count++;
+			if ((int)slot->count == sc->min_tracks) {
+				struct mpdc_album_entry e = { s->album, aa, slot->year, slot->count, s->uri };
+				sc->emitted++;
+				if (!sc->cb(&e, sc->ctx))
+					sc->cancelled = true;
+			}
+			return;
+		}
+	}
+}
+
+static int stream_albums_from_db(int min_tracks, mpdc_album_cb cb, void *ctx)
+{
+	FILE *f = fopen(disc_data_path("mpd/database"), "r");
+	struct stream_ht_slot *ht;
+	struct stream_db_ctx sc;
+	int n;
+
+	if (!f)
+		return -1;
+	ht = calloc(STREAM_HT_CAP, sizeof(*ht));
+	if (!ht) {
+		fclose(f);
+		return -1;
+	}
+	sc = (struct stream_db_ctx){ .ht = ht, .cb = cb, .ctx = ctx, .min_tracks = min_tracks > 0 ? min_tracks : 1 };
+	n = mpddb_read(f, stream_db_song, &sc);
+	fclose(f);
+	free(ht);
+	return n < 0 ? -1 : sc.emitted;
+}
+
+int mpdc_stream_albums(const char *expr, int min_tracks, mpdc_album_cb cb, void *ctx)
+{
+	struct mpd_connection *c;
+	struct mpd_pair *p;
+	char artist[512] = "", prev_album[512] = "", prev_artist[512] = "";
+	int year = 0, emitted = 0;
+	unsigned pairs = 0;
+
+	if (!cb)
+		return -1;
+	if (!expr && min_tracks > 1) {
+		int r = stream_albums_from_db(min_tracks, cb, ctx);
+		if (r >= 0)
+			return r;
+	}
+	c = mpdc();
+	if (!c || !mpd_search_db_tags(c, MPD_TAG_ALBUM)) {
+		mpdc_check("list");
+		return -1;
+	}
+	if (expr && expr[0])
+		mpd_search_add_expression(c, expr);
+	mpd_search_add_group_tag(c, MPD_TAG_DATE);
+	mpd_search_add_group_tag(c, MPD_TAG_ALBUM_ARTIST);
+	if (!mpd_search_commit(c)) {
+		mpdc_check("list");
+		return -1;
+	}
+	while ((p = mpd_recv_pair(c))) {
+		if ((++pairs & 511u) == 0)
+			sysc_alive();
+		if (!strcasecmp(p->name, "AlbumArtist")) {
+			snprintf(artist, sizeof(artist), "%s", p->value);
+			year = 0;
+		} else if (!strcasecmp(p->name, "Date")) {
+			year = year_of(p->value);
+		} else if (!strcasecmp(p->name, "Album") && p->value[0]) {
+			if (strcmp(p->value, prev_album) || strcmp(artist, prev_artist)) {
+				struct mpdc_album_entry e = { p->value, artist, year, 0, NULL };
+				snprintf(prev_album, sizeof(prev_album), "%s", p->value);
+				snprintf(prev_artist, sizeof(prev_artist), "%s", artist);
+				emitted++;
+				if (!cb(&e, ctx)) {
+					mpd_return_pair(c, p);
+					/* Abort cleanly on early exit so we do not block draining a huge response. */
+					mpd_connection_free(c);
+					cmd = NULL;
+					return emitted;
+				}
+			}
+		}
+		mpd_return_pair(c, p);
+	}
+	if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS) {
+		mpdc_check("list");
+		return -1;
+	}
+	return emitted;
+}

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "ui.h"
+#include "scr_desk.h"
 #include "weather.h"
 
 #include <disc/conn.h>
@@ -186,6 +187,7 @@ static void reply_state(struct lconn *c)
 	kv_int(&b, "splash", opensky_splash_active());
 	kv_int(&b, "firstrun", opensky_firstrun_active());
 	kv_int(&b, "saver", opensky_saver_active());
+	kv_int(&b, "desk", desk_clock_active());
 	kv_int(&b, "locked", app.sys.locked);
 	kv_int(&b, "screen", app.sys.screen_on);
 	kv_int(&b, "mpd", app.mpd.connected);
@@ -724,6 +726,11 @@ static void handle(struct client *cl, char *line)
 			opensky_saver_idle_advance(v[1]);
 		else
 			opensky_saver_open();
+	} else if (!strcmp(cmd, "desk")) {
+		if (!strcmp(a[0], "close") || !strcmp(a[0], "off"))
+			desk_clock_close();
+		else
+			desk_clock_open(false);
 	} else if (!strcmp(cmd, "weather")) {
 		if (!strcmp(a[0], "off") || !a[0][0])
 			weather_clear_injected();

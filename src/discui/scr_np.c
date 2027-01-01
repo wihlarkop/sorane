@@ -469,17 +469,20 @@ static void menu_picked(int idx, void *ctx)
 	case 9:
 		nav_push(&scr_beam, NULL);
 		break;
+	case 10:
+		nav_push(&scr_booklet, NULL);
+		break;
 	}
 }
 
 static void open_menu(lv_event_t *e)
 {
 	const char *items[] = { "Play order", "Queue", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
-			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
+			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker", "Booklet" };
 	(void)e;
-	for (int i = 0; i < 10; i++)
+	for (int i = 0; i < 11; i++)
 		items[i] = tr(items[i]);
-	ui_menu(tr("Now playing"), items, 10, menu_picked, NULL);
+	ui_menu(tr("Now playing"), items, 11, menu_picked, NULL);
 }
 
 static void open_queue(lv_event_t *e)
@@ -496,11 +499,11 @@ static void opensky_menu_picked(int idx, void *ctx)
 void opensky_np_menu(lv_event_t *e)
 {
 	const char *items[] = { "Play order", "Add to playlist…", "Go to folder", "Lyrics", "Song info",
-			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker" };
+			"Cover style", "Sleep timer", favs_label(app.mpd.cur.uri), "Beam to speaker", "Booklet" };
 	(void)e;
-	for (int i = 0; i < 9; i++)
+	for (int i = 0; i < 10; i++)
 		items[i] = tr(items[i]);
-	ui_menu(tr("Now playing"), items, 9, opensky_menu_picked, NULL);
+	ui_menu(tr("Now playing"), items, 10, opensky_menu_picked, NULL);
 }
 void opensky_np_queue(lv_event_t *e) { open_queue(e); }
 void opensky_np_info(void) { coverview_open(0); }

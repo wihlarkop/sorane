@@ -567,3 +567,11 @@ bool volume_temporary(int pct)
 		volume_switch_toast();
 	return true;
 }
+
+void volume_fade(int gain)
+{
+	if (gain >= 100)
+		volume_temporary(-1);
+	else
+		volume_temporary((sys.volume * gain + 50) / 100);
+}

@@ -3,7 +3,9 @@
 #include "fsdir.h"
 #include "mpdc.h"
 #include "sleep_fade.h"
+#include "scr_sanctuary.h"
 #include "ui.h"
+#include "scr_desk.h"
 #include "weather.h"
 
 #include <disc/conn.h>
@@ -94,9 +96,15 @@ static void parse_screen(const char *line, const char *key)
 	app.sys.screen_on = strcmp(st, "off") != 0;
 	app.sys.dimmed = !strcmp(st, "dim");
 	app.sys.locked = kv_get_int(line, "locked", 0);
+	if (!app.sys.screen_on || app.sys.locked)
+		sanctuary_pause();
 	disp_set_active(app.sys.screen_on);
-	if (!app.sys.screen_on)
+	if (!app.sys.screen_on) {
 		opensky_saver_close();
+		desk_clock_close();
+	} else if (app.sys.locked) {
+		desk_clock_close();
+	}
 	lock_update();
 	if (app.sys.screen_on && !was_on) {
 		opensky_saver_touch();
@@ -248,7 +256,7 @@ static void parse_ota(const char *line)
 	ota_overlay_update();
 }
 
-static void parse_power(const char *line)
+static void parse_power(const char *line, bool initial)
 {
 	app.sys.powered = kv_get_int(line, "powered", 0);
 	kv_get(line, "profile", app.sys.profile, sizeof(app.sys.profile));
@@ -261,6 +269,7 @@ static void parse_power(const char *line)
 	}
 	lowbat_update();
 	app_notify(EV_SYS | EV_BAT);
+	desk_clock_on_power(initial);
 }
 
 static void update_sleep_left(int left)
@@ -311,7 +320,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		parse_rtp(line);
 		update_sleep_left(kv_get_int(line, "sleep", 0));
 		parse_ota(line);
-		parse_power(line);
+		parse_power(line, true);
 		if (app.sys.sleep_left == 0 && ui_theme_is_opensky() && !volume_fixed()) {
 			int saved = state_get_int("sleep.restore_vol", -1);
 			if (saved >= 0) {
@@ -321,6 +330,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 				state_save();
 			}
 		}
+
 	} else if (!strcmp(tag, "!wifi")) {
 		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "connected", 0);
@@ -372,7 +382,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		app.sys.uac_rate = kv_get_int(line, "rate", 0);
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!power")) {
-		parse_power(line);
+		parse_power(line, false);
 	} else if (!strcmp(tag, "!sleep")) {
 		update_sleep_left(kv_get_int(line, "left", 0));
 		app_notify(EV_SYS);
@@ -413,8 +423,12 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			ui_restart();
 		} else if (!strcmp(key, "ui.font") || !strcmp(key, "ui.accent") || !strcmp(key, "ui.theme"))
 			ui_restart();
-		else if (!strcmp(key, "ui.rotation"))
-			disp_set_rotation(set_get_int(key));
+		else if (!strcmp(key, "ui.rotation")) {
+			if (desk_clock_active())
+				disp_set_rotation((set_get_int(key) + desk_clock_rotation()) % 360);
+			else
+				disp_set_rotation(set_get_int(key));
+		}
 		else if (!strcmp(key, "lyrics.charset") || !strcmp(key, "lyrics.online"))
 			lyrics_invalidate();
 		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city") || !strcmp(key, "time.zone"))
@@ -437,7 +451,9 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			lc_flush(&conn);
 			state_set("sleep.restore_vol", NULL);
 		}
+		sanctuary_pause();
 		opensky_saver_close();
+		desk_clock_close();
 		state_save();
 		favs_save();
 		ui_shutdown_overlay(kv_get_int(line, "reboot", 0));
@@ -499,6 +515,7 @@ static void disconnect(void)
 	lc_close(&conn);
 	conn.fd = -1;
 	app.sys.connected = false;
+	sanctuary_pause();
 	app.sys.wifi_connected = false;
 	sleep_fade_init(&sleep_fade);
 	if (was_wifi) {

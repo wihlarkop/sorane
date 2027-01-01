@@ -192,6 +192,7 @@ int volume_fade_limit(int pct);
 bool volume_fading(void);
 void volume_fade_set(int pct);
 void volume_switch_toast(void);
+void volume_fade(int gain);
 void volume_abs_sync(void);
 void volume_abs_done(int err);
 void volume_on_headset(int level);
@@ -237,6 +238,12 @@ void eq_init(void);
 void eq_apply(void);
 bool eq_apply_active(void);
 const char *eq_active_name(void);
+void eq_fx_apply(void);
 void eq_flush(void);
 void eq_bt_changed(void);
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err, size_t errlen);
+
+int backup_command(const char *verb, const char *arg, struct kvbuf *out,
+		   char *status, size_t status_len, char *err, size_t err_len);
+void diag_log_record(int prio, const char *msg);
+int diag_command(const char *verb, struct kvbuf *out, char *outcome, size_t outcome_len, char *err, size_t errlen);

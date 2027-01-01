@@ -1125,11 +1125,357 @@ static int cmd_caps(const char *sock, int timeout_ms, bool as_json)
 	return rc;
 }
 
+static int cmd_backup(const char *sock, int timeout_ms, bool as_json,
+		      const char *verb, const char *arg)
+{
+	int fd = -1;
+	struct line_reader lr;
+	char err_msg[256] = "";
+	char req[256];
+	int rc;
+
+	if (!verb || !*verb) {
+		fprintf(stderr, "usage: soranectl backup <create|list|verify <ts>|restore <ts>|export> [--json]\n");
+		return EXIT_FAILED;
+	}
+	if ((!strcmp(verb, "verify") || !strcmp(verb, "restore")) && (!arg || !*arg)) {
+		fprintf(stderr, "soranectl backup %s: missing timestamp\n", verb);
+		return EXIT_FAILED;
+	}
+
+	rc = discsys_hello_snapshot(sock, timeout_ms, true, &fd, &lr,
+				    NULL, 0, err_msg, sizeof(err_msg));
+	if (rc != EXIT_DONE && rc != EXIT_PARTIAL) {
+		if (as_json) {
+			fputs("{\"schema\":\"soranectl.backup.v1\",\"status\":", stdout);
+			json_str(rc == EXIT_UNKNOWN ? "UNKNOWN" : "UNAVAILABLE");
+			printf(",\"exit_code\":%d,\"error\":", rc);
+			json_str(err_msg);
+			puts("}");
+		} else {
+			fprintf(stderr, "soranectl backup: %s (%s)\n", status_name(rc), err_msg);
+		}
+		return rc;
+	}
+
+	if (arg && *arg)
+		snprintf(req, sizeof(req), "backup %s %s\n", verb, arg);
+	else
+		snprintf(req, sizeof(req), "backup %s\n", verb);
+
+	int sr = send_all(fd, req, strlen(req), timeout_ms);
+	if (sr != EXIT_DONE) {
+		close(fd);
+		if (as_json) {
+			fputs("{\"schema\":\"soranectl.backup.v1\",\"status\":\"UNKNOWN\",\"exit_code\":2}\n", stdout);
+		} else {
+			fprintf(stderr, "soranectl backup: send failed\n");
+		}
+		return EXIT_UNKNOWN;
+	}
+
+	int64_t deadline = mono_ms() + timeout_ms;
+	char line[LINE_BUF_CAP];
+	char rows[64][LINE_BUF_CAP];
+	int n_rows = 0;
+	char outcome[32] = "UNKNOWN";
+	char reply_msg[256] = "";
+	int exit_rc = EXIT_UNKNOWN;
+
+	for (;;) {
+		int rr = lr_readline(&lr, line, sizeof(line), deadline);
+		if (rr <= 0) {
+			exit_rc = EXIT_UNKNOWN;
+			snprintf(outcome, sizeof(outcome), "UNKNOWN");
+			snprintf(reply_msg, sizeof(reply_msg), "timeout or disconnect");
+			break;
+		}
+		if (line[0] == '!')
+			continue;
+		if (line[0] == '=') {
+			if (n_rows < 64)
+				snprintf(rows[n_rows++], sizeof(rows[0]), "%s", line);
+			continue;
+		}
+		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
+			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "DONE"));
+			exit_rc = !strcmp(outcome, "PARTIAL") ? EXIT_PARTIAL : EXIT_DONE;
+			break;
+		}
+		if (!strncmp(line, "err", 3)) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(line, pairs, MAX_KV_PAIRS);
+			snprintf(outcome, sizeof(outcome), "%s", kv_find(pairs, np, "status", "FAILED"));
+			snprintf(reply_msg, sizeof(reply_msg), "%s", kv_find(pairs, np, "msg", line));
+			exit_rc = EXIT_FAILED;
+			break;
+		}
+	}
+	close(fd);
+
+	if (as_json) {
+		fputs("{\"schema\":\"soranectl.backup.v1\",\"command\":", stdout);
+		json_str(verb);
+		fputs(",\"status\":", stdout);
+		json_str(outcome);
+		printf(",\"exit_code\":%d", exit_rc);
+		if (reply_msg[0]) {
+			fputs(",\"error\":", stdout);
+			json_str(reply_msg);
+		}
+		fputs(",\"items\":[", stdout);
+		for (int i = 0; i < n_rows; i++) {
+			struct kv_pair pairs[MAX_KV_PAIRS];
+			int np = parse_kv_line(rows[i], pairs, MAX_KV_PAIRS);
+			if (i > 0)
+				putchar(',');
+			putchar('{');
+			for (int j = 0; j < np; j++) {
+				if (j > 0)
+					putchar(',');
+				json_str(pairs[j].key);
+				putchar(':');
+				json_str(pairs[j].val);
+			}
+			putchar('}');
+		}
+		puts("]}");
+		return exit_rc;
+	}
+
+	for (int i = 0; i < n_rows; i++)
+		puts(rows[i] + (rows[i][1] == ' ' ? 2 : 1));
+	if (exit_rc != EXIT_DONE && reply_msg[0])
+		fprintf(stderr, "soranectl backup %s: %s (%s)\n", verb, outcome, reply_msg);
+	else if (!n_rows)
+		printf("%s\n", outcome);
+	return exit_rc;
+}
+
+
+static int outcome_to_exit(const char *outcome)
+{
+	if (!outcome || !*outcome)
+		return EXIT_DONE;
+	if (!strcmp(outcome, "DONE"))
+		return EXIT_DONE;
+	if (!strcmp(outcome, "PARTIAL"))
+		return EXIT_PARTIAL;
+	return EXIT_FAILED;
+}
+
+static int cmd_diag(const char *sock, int timeout_ms, bool as_json, bool do_export)
+{
+	int fd = -1;
+	struct line_reader lr;
+	char state_line[LINE_BUF_CAP] = "";
+	char err_msg[256] = "";
+	const char *req = do_export ? "diag export\n" : "diag\n";
+	size_t req_len = strlen(req);
+
+	int rc = discsys_hello_snapshot(sock, timeout_ms, true, &fd, &lr,
+					state_line, sizeof(state_line),
+					err_msg, sizeof(err_msg));
+	if (rc == EXIT_FAILED || rc == EXIT_UNKNOWN || fd < 0) {
+		if (fd >= 0)
+			close(fd);
+		if (as_json) {
+			fputs("{\"schema\":\"soranectl.diag.v1\",\"exit_status\":", stdout);
+			json_str(status_name(rc));
+			printf(",\"exit_code\":%d,\"error\":", rc);
+			json_str(err_msg[0] ? err_msg : "discsys unavailable");
+			puts("}");
+		} else {
+			fprintf(stderr, "soranectl diag: %s (%s)\n",
+				status_name(rc), err_msg[0] ? err_msg : "discsys unavailable");
+		}
+		return rc == EXIT_UNKNOWN ? EXIT_UNKNOWN : EXIT_FAILED;
+	}
+
+	int sr = send_all(fd, req, req_len, timeout_ms);
+	if (sr != EXIT_DONE) {
+		close(fd);
+		if (as_json) {
+			fputs("{\"schema\":\"soranectl.diag.v1\",\"exit_status\":", stdout);
+			json_str(status_name(sr));
+			printf(",\"exit_code\":%d,\"error\":\"send diag failed\"}\n", sr);
+		} else {
+			fprintf(stderr, "soranectl diag: send failed\n");
+		}
+		return sr;
+	}
+
+	struct kv_pair fw[MAX_KV_PAIRS], mem[MAX_KV_PAIRS], rss[MAX_KV_PAIRS];
+	struct kv_pair storage[MAX_KV_PAIRS], bat[MAX_KV_PAIRS], svc[MAX_KV_PAIRS];
+	struct kv_pair exp_pairs[MAX_KV_PAIRS];
+	int n_fw = 0, n_mem = 0, n_rss = 0, n_storage = 0, n_bat = 0, n_svc = 0, n_exp = 0;
+	char warns[24][256];
+	int n_warns = 0;
+	char outcome[24] = "DONE";
+	char line[LINE_BUF_CAP];
+	int64_t deadline = mono_ms() + timeout_ms;
+	int out_rc = EXIT_DONE;
+
+	for (;;) {
+		int rr = lr_readline(&lr, line, sizeof(line), deadline);
+		if (rr == 0) {
+			out_rc = EXIT_UNKNOWN;
+			snprintf(err_msg, sizeof(err_msg), "timed out waiting for diag reply");
+			break;
+		}
+		if (rr < 0) {
+			out_rc = EXIT_UNKNOWN;
+			snprintf(err_msg, sizeof(err_msg), "connection closed during diag");
+			break;
+		}
+		if (line[0] == '!')
+			continue;
+		if (!strcmp(line, "ok") || !strncmp(line, "ok ", 3)) {
+			if (!kv_get(line, "outcome", outcome, sizeof(outcome)))
+				snprintf(outcome, sizeof(outcome), "DONE");
+			out_rc = outcome_to_exit(outcome);
+			break;
+		}
+		if (!strncmp(line, "err", 3)) {
+			if (!kv_get(line, "outcome", outcome, sizeof(outcome)))
+				snprintf(outcome, sizeof(outcome), "FAILED");
+			if (!kv_get(line, "msg", err_msg, sizeof(err_msg)))
+				snprintf(err_msg, sizeof(err_msg), "%s", line);
+			out_rc = outcome_to_exit(outcome);
+			break;
+		}
+		if (!strncmp(line, "= fw ", 5))
+			n_fw = parse_kv_line(line + 2, fw, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= mem ", 6))
+			n_mem = parse_kv_line(line + 2, mem, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= rss ", 6))
+			n_rss = parse_kv_line(line + 2, rss, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= storage ", 10))
+			n_storage = parse_kv_line(line + 2, storage, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= bat ", 6))
+			n_bat = parse_kv_line(line + 2, bat, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= svc ", 6))
+			n_svc = parse_kv_line(line + 2, svc, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= export ", 9))
+			n_exp = parse_kv_line(line + 2, exp_pairs, MAX_KV_PAIRS);
+		else if (!strncmp(line, "= warn_line ", 12) && n_warns < 24) {
+			if (!kv_get(line, "text", warns[n_warns], sizeof(warns[0])))
+				warns[n_warns][0] = '\0';
+			n_warns++;
+		}
+	}
+	close(fd);
+
+	if (as_json) {
+		fputs("{\"schema\":\"soranectl.diag.v1\",\"exit_status\":", stdout);
+		json_str(status_name(out_rc));
+		printf(",\"exit_code\":%d,\"outcome\":", out_rc);
+		json_str(outcome);
+		if (err_msg[0]) {
+			fputs(",\"error\":", stdout);
+			json_str(err_msg);
+		}
+		if (do_export) {
+			fputs(",\"export\":{", stdout);
+			for (int i = 0; i < n_exp; i++) {
+				if (i > 0)
+					putchar(',');
+				json_str(exp_pairs[i].key);
+				putchar(':');
+				json_str(exp_pairs[i].val);
+			}
+			putchar('}');
+		} else {
+			struct { const char *name; struct kv_pair *p; int n; } secs[] = {
+				{ "fw", fw, n_fw }, { "mem", mem, n_mem }, { "rss", rss, n_rss },
+				{ "storage", storage, n_storage }, { "bat", bat, n_bat }, { "svc", svc, n_svc }
+			};
+			for (size_t s = 0; s < sizeof(secs) / sizeof(secs[0]); s++) {
+				printf(",\"%s\":{", secs[s].name);
+				for (int i = 0; i < secs[s].n; i++) {
+					if (i > 0)
+						putchar(',');
+					json_str(secs[s].p[i].key);
+					putchar(':');
+					json_str(secs[s].p[i].val);
+				}
+				putchar('}');
+			}
+			fputs(",\"warnings\":[", stdout);
+			for (int i = 0; i < n_warns; i++) {
+				if (i > 0)
+					putchar(',');
+				json_str(warns[i]);
+			}
+			putchar(']');
+		}
+		puts("}");
+		return out_rc;
+	}
+
+	if (out_rc == EXIT_FAILED || out_rc == EXIT_UNKNOWN) {
+		fprintf(stderr, "soranectl diag: %s (%s)\n", outcome, err_msg[0] ? err_msg : "error");
+		return out_rc;
+	}
+	if (do_export) {
+		printf("export: %s (%s, %s bytes)\n",
+		       kv_find(exp_pairs, n_exp, "path", "?"),
+		       outcome,
+		       kv_find(exp_pairs, n_exp, "bytes", "0"));
+		return out_rc;
+	}
+
+	printf("outcome: %s\n", outcome);
+	printf("fw: version=%s kernel=%s mode=%s uptime=%ss\n",
+	       kv_find(fw, n_fw, "version", "?"),
+	       kv_find(fw, n_fw, "kernel", "?"),
+	       kv_find(fw, n_fw, "mode", "?"),
+	       kv_find(fw, n_fw, "uptime_s", "0"));
+	printf("battery: valid=%s cap=%s%% mv=%s ma=%s temp_01c=%s state=%s vbus=%s\n",
+	       kv_find(bat, n_bat, "valid", "0"),
+	       kv_find(bat, n_bat, "cap", "?"),
+	       kv_find(bat, n_bat, "mv", "0"),
+	       kv_find(bat, n_bat, "ma", "0"),
+	       kv_find(bat, n_bat, "temp", "0"),
+	       kv_find(bat, n_bat, "state", "?"),
+	       kv_find(bat, n_bat, "vbus", "?"));
+	printf("memory: total=%s KiB avail=%s KiB usable=%s KiB high_atomic=%s KiB\n",
+	       kv_find(mem, n_mem, "total_kb", "0"),
+	       kv_find(mem, n_mem, "avail_kb", "0"),
+	       kv_find(mem, n_mem, "usable_kb", "0"),
+	       kv_find(mem, n_mem, "high_atomic_kb", "0"));
+	printf("rss_kb: mpd=%s discd=%s discsys=%s discui=%s\n",
+	       kv_find(rss, n_rss, "mpd_kb", "-1"),
+	       kv_find(rss, n_rss, "discd_kb", "-1"),
+	       kv_find(rss, n_rss, "discsys_kb", "-1"),
+	       kv_find(rss, n_rss, "discui_kb", "-1"));
+	printf("storage: data=%s/%s KiB free/total  sd_mounted=%s sd=%s/%s KiB free/total\n",
+	       kv_find(storage, n_storage, "data_free_kb", "0"),
+	       kv_find(storage, n_storage, "data_total_kb", "0"),
+	       kv_find(storage, n_storage, "sd_mounted", "0"),
+	       kv_find(storage, n_storage, "sd_free_kb", "0"),
+	       kv_find(storage, n_storage, "sd_total_kb", "0"));
+	printf("services: mpd=%s discd=%s discsys=%s discui=%s wifi=%s bt_on=%s bt_conn=%s\n",
+	       kv_find(svc, n_svc, "mpd", "0"),
+	       kv_find(svc, n_svc, "discd", "0"),
+	       kv_find(svc, n_svc, "discsys", "0"),
+	       kv_find(svc, n_svc, "discui", "0"),
+	       kv_find(svc, n_svc, "wifi", "0"),
+	       kv_find(svc, n_svc, "bt_enabled", "0"),
+	       kv_find(svc, n_svc, "bt_connected", "0"));
+	printf("warnings: %d\n", n_warns);
+	for (int i = 0; i < n_warns; i++)
+		printf("  - %s\n", warns[i]);
+	return out_rc;
+}
+
 static void usage(void)
 {
-	fputs("usage: soranectl <status|doctor|watch|caps> [options]\n"
+	fputs("usage: soranectl <status|doctor|watch|caps|backup|diag> [options]\n"
 	      "\n"
-	      "Read-only diagnostic CLI for Sorane / discfw (always sends plain 'hello',\n"
+	      "Diagnostic and backup CLI for Sorane / discfw (always sends plain 'hello',\n"
 	      "never 'hello ui', so it cannot hijack the UI role or watchdog).\n"
 	      "\n"
 	      "Commands:\n"
@@ -1137,12 +1483,15 @@ static void usage(void)
 	      "  doctor            Check sockets, DISC_* overrides, paths, and memory headroom\n"
 	      "  watch             Stream '!' events from discsys with monotonic timestamps\n"
 	      "  caps [--json]     Print mode/feature capabilities and settings schema summary\n"
+	      "  backup <create|list|verify <ts>|restore <ts>|export> [--json]\n"
+	      "  diag [--json] [--export]  Show secret-free telemetry or export bug report to SD\n"
 	      "  listen month YYYY-MM | day YYYY-MM-DD | clear YYYY-MM|all\n"
 	      "\n"
 	      "Options:\n"
 	      "  --sock PATH       Override discsys socket path (default: $DISC_RUN_DIR/discsys.sock)\n"
 	      "  --timeout MS      Request timeout in milliseconds (default: 3000)\n"
-	      "  --json            Emit JSON output (status, caps)\n"
+	      "  --json            Emit JSON output (status, caps, backup, diag)\n"
+	      "  --export          Export secret-free bug report to SD card (diag)\n"
 	      "\n"
 	      "Exit codes: 0=DONE  1=FAILED  2=UNKNOWN  3=PARTIAL\n",
 	      stderr);
@@ -1154,6 +1503,9 @@ int main(int argc, char **argv)
 	const char *sock = DEFAULT_SYS_SOCK;
 	int timeout_ms = DEFAULT_TIMEOUT_MS;
 	bool as_json = false;
+	const char *pos[4] = { NULL, NULL, NULL, NULL };
+	int n_pos = 0;
+	bool do_export = false;
 
 	if (argc < 2) {
 		usage();
@@ -1170,6 +1522,8 @@ int main(int argc, char **argv)
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "--json")) {
 			as_json = true;
+		} else if (!strcmp(argv[i], "--export")) {
+			do_export = true;
 		} else if (!strcmp(argv[i], "--sock") && i + 1 < argc) {
 			sock = argv[++i];
 		} else if (!strcmp(argv[i], "--timeout") && i + 1 < argc) {
@@ -1179,6 +1533,8 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
 			usage();
 			return EXIT_DONE;
+		} else if (!strcmp(cmd, "backup") && argv[i][0] != '-' && n_pos < 4) {
+			pos[n_pos++] = argv[i];
 		} else {
 			fprintf(stderr, "soranectl: unknown option '%s'\n", argv[i]);
 			usage();
@@ -1194,6 +1550,10 @@ int main(int argc, char **argv)
 		return cmd_watch(sock, timeout_ms);
 	if (!strcmp(cmd, "caps"))
 		return cmd_caps(sock, timeout_ms, as_json);
+	if (!strcmp(cmd, "backup"))
+		return cmd_backup(sock, timeout_ms, as_json, pos[0], pos[1]);
+	if (!strcmp(cmd, "diag"))
+		return cmd_diag(sock, timeout_ms, as_json, do_export);
 
 	fprintf(stderr, "soranectl: unknown command '%s'\n", cmd);
 	usage();

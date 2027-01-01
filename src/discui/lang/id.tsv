@@ -100,3 +100,232 @@ Max volume on connect	Volume maksimum saat terhubung
 4.4 mm	4.4 mm
 Off	Mati
 %s · %d%% · EQ %s	%s · %d%% · EQ %s
+Crossfeed	Crossfeed
+Night mode	Night mode
+Subtle	Subtle
+Standard	Standard
+Strong	Strong
+Gentle	Gentle
+Focus timer	Pengatur waktu fokus
+READY	SIAP
+FOCUS	FOKUS
+BREAK	ISTIRAHAT
+PAUSED	JEDA
+DONE	SELESAI
+Done	Selesai
+Sessions	Sesi
+Auto	Otomatis
+Keep	Tetap
+Next	Berikutnya
+Pause music on break	Jeda musik saat istirahat
+Keep music playing	Tetap putar musik
+Focus complete — Break	Fokus selesai — Istirahat
+Break complete	Istirahat selesai
+Backup & restore	Cadangan & pulihkan
+Backup & restore…	Cadangan & pulihkan…
+Create backup on SD card	Buat cadangan di kartu SD
+Export playlists (.m3u8)	Ekspor daftar putar (.m3u8)
+Available backups	Cadangan tersedia
+Secret-free · up to 10 kept	Tanpa rahasia · simpan hingga 10
+%d of 10 kept (%s)	%d dari 10 tersimpan (%s)
+%d of 10 kept (%s · oldest pruned)	%d dari 10 tersimpan (%s · tertua dihapus)
+%d files · %s	%d berkas · %s
+Invalid manifest	Manifes tidak valid
+Creating backup…	Membuat cadangan…
+Backup saved to SD card	Cadangan disimpan ke kartu SD
+Restoring backup…	Memulihkan cadangan…
+Backup restored, restarting…	Cadangan dipulihkan, memulai ulang…
+Verifying backup…	Memeriksa cadangan…
+Backup verified (SHA-256 OK)	Cadangan terverifikasi (SHA-256 OK)
+Backup %s	Cadangan %s
+Restore settings, favorites, and playlists from "%s"?	Pulihkan pengaturan, favorit, dan daftar putar dari "%s"?
+Restore	Pulihkan
+Restore…	Pulihkan…
+Verify	Periksa
+Sorane Wrapped	Kilas Balik Sorane
+Offline listening recap	Rekap mendengarkan luring
+Wrapped	Kilas Balik
+Month	Bulan
+Year	Tahun
+All	Semua
+All Time	Sepanjang Waktu
+listening time	waktu mendengarkan
+Counted plays	Pemutaran tercatat
+Longest streak	Rekor harian
+Peak hour	Jam tersibuk
+1 day	1 hari
+%u days	%u hari
+Top Artists	Artis Teratas
+Top Albums	Album Teratas
+Top Tracks	Lagu Teratas
+No artist tags yet	Belum ada tag artis
+No album tags yet	Belum ada tag album
+No track tags yet	Belum ada tag lagu
+Your Vibe	Gaya Mendengarkan
+Top artist: %s	Artis teratas: %s
+Avg track: %s	Rata-rata lagu: %s
+Saves JSON & SVG to .discfw/wrapped/	Menyimpan JSON & SVG ke .discfw/wrapped/
+Export	Ekspor
+Clock not set	Jam belum diatur
+Set date & time, or switch to All	Atur tanggal & waktu, atau pilih Semua
+No listening history yet	Belum ada riwayat mendengarkan
+Play tracks for 30s+ to build your recap	Putar lagu 30d+ untuk membuat rekap
+Nothing to export yet	Belum ada yang diekspor
+Exported to .discfw/wrapped/	Diekspor ke .discfw/wrapped/
+Export failed	Ekspor gagal
+No SD card	Tidak ada kartu SD
+Exporting…	Mengekspor…
+Fresh Listener	Pendengar Baru
+Play tracks to discover your vibe	Putar lagu untuk temukan gayamu
+Night Owl	Burung Hantu
+Most active late at night	Paling aktif larut malam
+Early Bird	Si Pagi Cerah
+Up early with the music	Bangun pagi bersama musik
+Album Purist	Pencinta Album
+Loves full album journeys	Menikmati album secara utuh
+Loyal Fan	Penggemar Setia
+Dedicated to favorite artists	Setia pada artis favorit
+Deep Diver	Penyelam Musik
+Long sessions and steady streaks	Sesi panjang dan konsisten
+Explorer	Penjelajah
+Wide taste across artists	Selera luas di banyak artis
+Smart Playlists	Daftar Putar Pintar
+Recently Added	Baru Ditambahkan
+Newest tracks added	Lagu terbaru ditambahkan
+Favorites Unplayed	Favorit Belum Diputar
+Loved tracks unplayed 7d+	Favorit belum diputar 7h+
+Hi-Res Lossless	Lossless Hi-Res
+24-bit, >48 kHz, or lossless	24-bit, >48 kHz, atau lossless
+Quick Tracks	Lagu Singkat
+Under 3 minutes	Di bawah 3 menit
+90s Throwback	Nostalgia 90-an
+Released 1990–1999	Rilis 1990–1999
+Forgotten Gems	Lagu Terlupakan
+Not played in 30+ days	Belum diputar 30+ hari
+Building playlist…	Menyusun daftar putar…
+Scanning…	Memindai…
+Scanning %zu / %u (%d matched)	Memindai %zu / %u (%d cocok)
+Scanning %zu (%d matched)	Memindai %zu (%d cocok)
+Cancel	Batal
+Play all	Putar semua
+%d track	%d lagu
+%d tracks	%d lagu
+Shuffle	Acak
+Play in random order	Putar secara acak
+Save as playlist…	Simpan sebagai daftar putar…
+Save to Playlists	Simpan ke Daftar Putar
+Save as playlist	Simpan sebagai daftar putar
+No matching songs	Tidak ada lagu yang cocok
+Cancelled	Dibatalkan
+Music service not running	Layanan musik tidak berjalan
+Could not build smart playlist	Gagal menyusun daftar putar pintar
+Invalid name	Nama tidak valid
+Saved	Tersimpan
+Play from here	Putar dari sini
+Play next	Putar berikutnya
+Add to queue	Tambah ke antrean
+Diagnostics	Diagnostik
+Battery & Thermal	Baterai & Suhu
+Charge	Pengisian
+Thermal	Suhu
+Unavailable	Tidak tersedia
+Memory	Memori
+%s avail / %s (usable %s, HA %s)	%s tersedia / %s (pakai %s, HA %s)
+%s free of %s	%s bebas dari %s
+RAM	RAM
+Process RSS	RSS Proses
+Storage	Penyimpanan
+Internal (/usr/data)	Internal (/usr/data)
+No card	Tidak ada kartu
+SD card	Kartu SD
+Services & Uptime	Layanan & Waktu aktif
+Uptime	Waktu aktif
+Firmware	Firmware
+Services	Layanan
+up	aktif
+down	mati
+connected	terhubung
+on	nyala
+off	mati
+Recent warnings	Peringatan terbaru
+%d recent	%d terbaru
+No recent warnings	Tidak ada peringatan terbaru
+Bug Report	Laporan Bug
+Export bug report	Ekspor laporan bug
+Secret-free snapshot to SD	Cuplikan bebas rahasia ke SD
+System service not running	Layanan sistem tidak berjalan
+Saved: %s	Tersimpan: %s
+Tools	Alat
+Sleep Sanctuary	Suasana Tidur
+Rainfall	Rintik
+Shore	Pantai
+Hearth	Perapian
+Rain	Hujan
+Pink Noise	Derau Pink
+Brown Noise	Derau Cokelat
+Ocean Waves	Ombak Laut
+Campfire	Api Unggun
+Vinyl Crackle	Desis Vinil
+15 min	15 mnt
+30 min	30 mnt
+45 min	45 mnt
+60 min	60 mnt
+Play	Putar
+Stop	Hentikan
+Stop unconfirmed	Belum pasti berhenti
+Sanctuary stop could not be confirmed	Suara tidur belum dipastikan berhenti
+Sanctuary playback was interrupted	Pemutaran suara tidur terputus
+Raise at least one sound level	Naikkan setidaknya satu tingkat suara
+Sanctuary could not read MPD status	Status MPD tidak dapat dibaca
+Sanctuary needs RAM storage under /run	Suara tidur memerlukan penyimpanan RAM di /run
+Could not create the Sanctuary loop	Gagal membuat putaran suara tidur
+MPD rejected the Sanctuary WAV under /run/discfw/ambient	MPD menolak WAV suara tidur di /run/discfw/ambient
+Sanctuary playback result is unknown	Hasil pemutaran suara tidur belum diketahui
+MPD could not start the Sanctuary loop	MPD gagal memulai suara tidur
+Desk clock	Jam meja
+Manual	Manual
+When charging	Saat mengisi daya
+Dim desk clock at night	Redupkan jam meja saat malam
+Show seconds on desk clock	Tampilkan detik pada jam meja
+Open desk clock	Buka jam meja
+Standby clock & weather	Jam siaga & cuaca
+Weather offline	Cuaca luring
+Clear	Cerah
+Partly cloudy	Berawan sebagian
+Cloudy	Berawan
+Overcast	Mendung
+Fog	Berkabut
+Drizzle	Gerimis
+Heavy rain	Hujan lebat
+Thunderstorm	Badai petir
+Sleet	Hujan es
+Hail	Hujan batu es
+Snow	Salju
+Heavy snow	Salju lebat
+Album roulette	Rolet album
+80s	80-an
+90s	90-an
+00s	00-an
+10s	10-an
+20s	20-an
+Genre	Genre
+Full (4+)	Penuh (4+)
+Filter	Filter
+Unknown artist	Artis tidak dikenal
+track	trek
+tracks	trek
+No favorite albums	Belum ada album favorit
+No matching albums	Tidak ada album yang cocok
+Try another filter	Coba filter lain
+No genres tagged	Tidak ada genre bertag
+Could not load album	Tidak dapat memuat album
+Out of memory	Kehabisan memori
+Playing: %s	Memutar: %s
+Booklet	Buklet
+No notes	Tidak ada catatan
+Dim	Redup
+No track playing	Tidak ada lagu diputar
+No booklet or liner notes found	Buklet atau catatan album tidak ditemukan
+Place INFO.txt, booklet.txt, or notes.md in the album folder	Simpan INFO.txt, booklet.txt, atau notes.md di folder album
+Could not read booklet file	Tidak dapat membaca berkas buklet
+Showing first 64 KB	Menampilkan 64 KB pertama

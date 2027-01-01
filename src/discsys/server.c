@@ -152,6 +152,8 @@ static void handle(struct client *cl, char *line)
 	if (!strcmp(cmd, "hello")) {
 		cl->watch = true;
 		if (!strcmp(a1, "ui")) {
+			if (!cl->ui)
+				volume_fade(100);
 			for (int i = 0; i < MAX_CLIENTS; i++)
 				clients[i].ui = false;
 			cl->ui = true;
@@ -235,6 +237,15 @@ static void handle(struct client *cl, char *line)
 		else
 			volume_temporary(atoi(a1));
 		ok(cl);
+	} else if (!strcmp(cmd, "volfade")) {
+		char *end;
+		long gain = strtol(a1, &end, 10);
+		if (cl->ui && *a1 && !*end && gain >= 0 && gain <= 100) {
+			volume_fade((int)gain);
+			ok(cl);
+		} else {
+			err(cl, "volfade requires the UI and a gain from 0 to 100");
+		}
 	} else if (!strcmp(cmd, "sleep")) {
 		power_sleep_timer(atoi(a1));
 		ok(cl);
@@ -350,6 +361,40 @@ static void handle(struct client *cl, char *line)
 			ok(cl);
 		}
 		kv_free(&out);
+	} else if (!strcmp(cmd, "backup")) {
+		char e[160] = "", st[24] = "FAILED";
+		struct kvbuf out;
+		kv_init(&out);
+		if (backup_command(a1, a2, &out, st, sizeof(st), e, sizeof(e))) {
+			if (out.s)
+				lc_puts(&cl->c, out.s);
+			kv_raw(&b, "err");
+			kv_str(&b, "status", st);
+			kv_str(&b, "msg", e);
+			reply(cl, &b);
+		} else {
+			if (out.s)
+				lc_puts(&cl->c, out.s);
+			kv_raw(&b, "ok");
+			kv_str(&b, "status", st);
+			reply(cl, &b);
+		}
+	} else if (!strcmp(cmd, "diag")) {
+		char e[96] = "", outcome[16] = "FAILED";
+		struct kvbuf out;
+		kv_init(&out);
+		if (diag_command(a1, &out, outcome, sizeof(outcome), e, sizeof(e))) {
+			kv_raw(&b, "err");
+			kv_str(&b, "msg", e[0] ? e : "diagnostics failed");
+			kv_str(&b, "outcome", outcome);
+			reply(cl, &b);
+		} else {
+			lc_puts(&cl->c, out.s ? out.s : "");
+			kv_raw(&b, "ok");
+			kv_str(&b, "outcome", outcome);
+			reply(cl, &b);
+		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
 		hw_fake_bat(rest_of_line(line, 2));
 		ok(cl);
@@ -374,8 +419,10 @@ static void drop(struct client *cl)
 		g_source_remove(cl->src);
 	cl->src = 0;
 	lc_close(&cl->c);
-	if (cl->ui)
+	if (cl->ui) {
+		volume_fade(100);
 		screen_hold(false);
+	}
 	cl->used = cl->watch = cl->ui = false;
 }
 
@@ -390,10 +437,7 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 		lc_flush(&cl->c);
 	if (cl->c.dead || (cl->c.eof && !lc_pending(&cl->c))) {
 		cl->src = 0;
-		lc_close(&cl->c);
-		if (cl->ui)
-			screen_hold(false);
-		cl->used = cl->watch = cl->ui = false;
+		drop(cl);
 		return G_SOURCE_REMOVE;
 	}
 	return G_SOURCE_CONTINUE;
