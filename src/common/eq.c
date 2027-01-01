@@ -445,11 +445,13 @@ void eq_dsp_init(struct eq_dsp *d, int nch, double fs)
 	d->xf_len = fs * XF_MS / 1000 > 1 ? (unsigned)(fs * XF_MS / 1000) : 1;
 	d->rng = 0x9E3779B9u;
 	d->pre.cur = d->pre.target = 1;
+	for (int c = 0; c < EQ_MAX_CH; c++)
+		d->trim[c].cur = d->trim[c].target = 1;
 	d->fresh = true;
 	eq_dsp_set(d, f, nf, pre);
 }
 
-void eq_dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db)
+static void dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db, bool fade)
 {
 	if (n > EQ_MAX_FILTERS)
 		n = EQ_MAX_FILTERS;
@@ -468,10 +470,15 @@ void eq_dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double pream
 		if (d->xf_dir > 0) {
 			d->xf_dir = -1;
 			d->xf_left = d->xf_len - d->xf_left;
+			if (!d->xf_left) {
+				apply_pending(d);
+				d->xf_dir = 1;
+				d->xf_left = d->xf_len;
+			}
 		}
 		return;
 	}
-	if (n == d->nf) {
+	if (n == d->nf && !fade) {
 		memcpy(d->f, d->pend_f, sizeof(f[0]) * n);
 		d->pre_db = preamp_db;
 		design_all(d);
@@ -483,6 +490,16 @@ void eq_dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double pream
 	d->xf_left = d->xf_len;
 }
 
+void eq_dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db)
+{
+	dsp_set(d, f, n, preamp_db, false);
+}
+
+void eq_dsp_set_faded(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db)
+{
+	dsp_set(d, f, n, preamp_db, true);
+}
+
 void eq_dsp_reset(struct eq_dsp *d)
 {
 	if (d->pending)
@@ -490,22 +507,40 @@ void eq_dsp_reset(struct eq_dsp *d)
 	memset(d->z, 0, sizeof(d->z));
 	d->xf_left = 0;
 	ramp_to(&d->pre, d->pre.target, 0);
+	for (int c = 0; c < d->nch; c++)
+		ramp_to(&d->trim[c], d->trim[c].target, 0);
 	d->fresh = true;
+}
+
+void eq_dsp_trim(struct eq_dsp *d, int left_cdb, int right_cdb)
+{
+	int cdb[] = { left_cdb, right_cdb };
+
+	for (int c = 0; c < d->nch; c++) {
+		int amount = cdb[c] < 0 ? 0 : cdb[c] > EQ_QUIZ_MAX_TRIM ? EQ_QUIZ_MAX_TRIM : cdb[c];
+		double target = db_lin(-amount / 100.0);
+
+		if (target != d->trim[c].target)
+			ramp_to(&d->trim[c], target, d->fresh ? 0 : d->fs * PRE_MS / 1000);
+	}
 }
 
 bool eq_dsp_bypass(const struct eq_dsp *d)
 {
+	for (int c = 0; c < d->nch; c++)
+		if (d->trim[c].left || d->trim[c].cur != 1)
+			return false;
 	return !d->nf && !d->pending && !d->xf_left && !d->pre.left && d->pre.cur == 1.0;
 }
 
-static inline double next_pre(struct eq_dsp *d)
+static inline double next_gain(struct eq_ramp *r)
 {
-	double g = d->pre.cur;
+	double g = r->cur;
 
-	if (d->pre.left && !--d->pre.left)
-		d->pre.cur = d->pre.target;
-	else if (d->pre.left)
-		d->pre.cur += d->pre.step;
+	if (r->left && !--r->left)
+		r->cur = r->target;
+	else if (r->left)
+		r->cur += r->step;
 	return g;
 }
 
@@ -628,7 +663,7 @@ static inline double ld_s32(const char *p)
 
 #define LOAD(LD)                                           \
 	for (size_t i = 0; i < n; i++) {                   \
-		double g = next_pre(d);                    \
+		double g = next_gain(&d->pre);              \
 		for (int c = 0; c < nch; c++) {            \
 			x[c][i] = LD(sp[c]) * g;           \
 			sp[c] += sstep[c];                 \
@@ -707,6 +742,13 @@ void eq_dsp_run(struct eq_dsp *d, enum eq_fmt fmt, const char *const *src, const
 			break;
 		}
 		filter_block(d, x, n);
+		for (int c = 0; c < nch; c++) {
+			struct eq_ramp *trim = &d->trim[c];
+
+			if (trim->left || trim->cur != 1)
+				for (size_t i = 0; i < n; i++)
+					x[c][i] *= next_gain(trim);
+		}
 		switch (fmt) {
 		case EQ_S16:
 			STORE(ST_S16);

@@ -149,7 +149,7 @@ uipid=
 kill "$syspid"
 wait "$syspid" 2>/dev/null || true
 start_sys
-check "vol.rtp kept across restarts" "$(vol)" 33
+check "vol.rtp kept across restarts (safe cap)" "$(vol)" 30
 
 d set net.rtp_name "Desk Disc" > /dev/null
 i=0

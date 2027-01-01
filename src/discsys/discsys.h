@@ -54,6 +54,7 @@ struct sys {
 	enum screen_state screen;
 	bool locked;
 	enum play_state play;
+	int song_id;
 	int volume;
 	enum output output;
 	int jack;
@@ -232,6 +233,12 @@ bool ota_installing(void);
 void ota_ui_hello(void);
 void ota_channel_changed(void);
 
+void scrobble_init(void);
+void scrobble_shutdown(void);
+void scrobble_on_wifi(bool connected);
+void scrobble_settings_changed(void);
+int scrobble_command(const char *verb, struct kvbuf *out, char *err, size_t errlen);
+
 void hw_fake_bat(const char *fields);
 
 void eq_init(void);
@@ -241,6 +248,9 @@ const char *eq_active_name(void);
 void eq_fx_apply(void);
 void eq_flush(void);
 void eq_bt_changed(void);
+const char *eq_quiz_command(const char *verb, const char *line);
+void eq_quiz_tick(void);
+void eq_quiz_cancel(void);
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err, size_t errlen);
 
 int backup_command(const char *verb, const char *arg, struct kvbuf *out,

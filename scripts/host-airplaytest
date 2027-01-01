@@ -127,7 +127,7 @@ check "screen: Wi-Fi line" "$(screen_has 'Wi-Fi: Home')" 1
 kill "$syspid"
 wait "$syspid" 2>/dev/null || true
 start_sys
-check "vol.airplay kept across restarts" "$(vol)" 33
+check "vol.airplay kept across restarts (safe cap)" "$(vol)" 30
 
 # The D-Bus path: a stand-in for shairport-sync's org.gnome.ShairportSync on a private bus.
 kill "$syspid" "$uipid"
@@ -218,7 +218,7 @@ check "D-Bus: client" "$(field airplay apclient)" MacBook
 sps Set "'RemoteControl'" "'AirplayVolume'" "<-6.0>"
 sps Set "'RemoteControl'" "'AirplayVolume'" "<-144.0>"
 sleep 0.3
-check "D-Bus: sender volume leaves the player's alone" "$(vol)" 33
+check "D-Bus: sender volume leaves the player's alone" "$(vol)" 30
 sps Set "'RemoteControl'" "'Metadata'" "<{'xesam:title': <'Song'>, 'xesam:artist': <['Band']>, 'xesam:album': <'Disc'>}>"
 sleep 0.3
 check "D-Bus: metadata" "$(field airplay aptitle)/$(field airplay apartist)/$(field airplay apalbum)" "Song/Band/Disc"
@@ -246,7 +246,7 @@ until_eq apstate idle "D-Bus: shairport-sync gone = idle"
 sps_start
 until_eq name Snowsky%20Disc%20TEST "D-Bus: shairport-sync back"
 sleep 0.5
-check "D-Bus: restart keeps the player volume" "$(vol)" 33
+check "D-Bus: restart keeps the player volume" "$(vol)" 30
 kill "$spspid" "$buspid"
 
 check "no sanitizer errors" "$(grep -c 'ERROR: AddressSanitizer\|runtime error' "$W/discsys.log" "$W/discui.log" | awk -F: '{s += $2} END {print s}')" 0

@@ -6,6 +6,8 @@ config BR2_PACKAGE_DISCSYS
 	select BR2_PACKAGE_LIBDISC
 	select BR2_PACKAGE_LIBGLIB2
 	select BR2_PACKAGE_LIBMPDCLIENT
+	select BR2_PACKAGE_LIBCURL
+	select BR2_PACKAGE_CA_CERTIFICATES
 	help
 	  System daemon: keys, screen power, power profiles, settings,
 	  output policy, Bluetooth/Wi-Fi management, modes. CLI discfw.

@@ -4,10 +4,13 @@
 #include <disc/kv.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
+#include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
+#include <unistd.h>
 
 #define SAVE_DELAY_MS 2000
 #define TEXT_MAX 8192
@@ -22,6 +25,52 @@ static char written_fx[64];
 static struct eq_preset dirty;
 static char dirty_name[EQ_NAME_MAX];
 static guint save_src;
+
+/* Snapshot the live baseline. The normal output file, balance and mixer
+ * remain the source of truth when the separate audition lease ends. */
+static struct {
+	gint64 expires;
+	int song, jack, balance, volume;
+	struct eq_preset base;
+	double preamp;
+	bool has_eq;
+} quiz;
+
+static bool quiz_remove(void)
+{
+	if (!unlink(disc_run_path(EQ_QUIZ_FILE)) || errno == ENOENT)
+		return true;
+	logmsg(LOG_ERR, "eq: cannot remove quiz preview: %m");
+	return false;
+}
+
+void eq_quiz_cancel(void)
+{
+	if (!quiz.expires)
+		return;
+	quiz.expires = 0;
+	quiz_remove();
+	ev_send("!quiz status=ended\n");
+}
+
+static bool quiz_playing(void)
+{
+	return mpdc_connected() && sys.play == PS_PLAY && sys.song_id >= 0;
+}
+
+static bool quiz_output(void)
+{
+	return sys.mode == MODE_PLAYER && sys.output == OUT_DAC && sys.outputs_enabled == 1 &&
+	       !set_get_bool("audio.spdif") && !sys.locked && sys.screen != SCR_OFF && !sys.shutting_down;
+}
+
+void eq_quiz_tick(void)
+{
+	if (quiz.expires && (now_ms() >= quiz.expires || !quiz_playing() || !quiz_output() ||
+			     quiz.song != sys.song_id || quiz.jack != sys.jack || quiz.volume != sys.volume ||
+			     quiz.balance != set_get_int("audio.balance")))
+		eq_quiz_cancel();
+}
 
 static void bt_key(char *key, size_t len)
 {
@@ -113,8 +162,113 @@ const char *eq_active_name(void)
 	return written_names[active_output()];
 }
 
+static const char *quiz_begin(const char *line)
+{
+	const char *id = resolve("dac");
+	struct eq_filter filters[EQ_MAX_FILTERS];
+	int n;
+
+	if (!quiz_playing() || kv_get_int(line, "song", -1) != sys.song_id)
+		return "track";
+	if (!quiz_output())
+		return "output";
+	eq_preset_init(&quiz.base);
+	if (id && id[0] && load(id, &quiz.base)) {
+		/* Missing profiles already resolve to flat in eq_apply. */
+		eq_preset_init(&quiz.base);
+	}
+	n = eq_flatten(&quiz.base, true, true, filters);
+	quiz.has_eq = n > 0;
+	quiz.preamp = fmin(eq_preamp_db(&quiz.base), eq_auto_preamp(filters, n));
+	if (kv_get_int(line, "ab", 0) && !quiz.has_eq)
+		return "profile";
+	/* The preset format cannot represent more attenuation safely. */
+	if (quiz.preamp < EQ_PREAMP_MIN)
+		return "headroom";
+	quiz.jack = sys.jack;
+	quiz.song = sys.song_id;
+	quiz.balance = set_get_int("audio.balance");
+	quiz.volume = sys.volume;
+	quiz.expires = now_ms() + EQ_QUIZ_LEASE_MS;
+	return "ok";
+}
+
+static bool quiz_preview(const char *line)
+{
+	char kind[16], text[EQ_QUIZ_BUFFER];
+	long gain = kv_get_int(line, "gain", 0), band = kv_get_int(line, "band", -1);
+	static const unsigned bands[] = { 125, 1000, 8000 };
+	struct eq_preset p;
+	double preamp = quiz.preamp;
+	int left = 0, right = 0, header;
+
+	if (!kv_get(line, "kind", kind, sizeof(kind)))
+		return false;
+	eq_preset_init(&p);
+	if (!strcmp(kind, "active") || !strcmp(kind, "center") || !strcmp(kind, "tilt")) {
+		p = quiz.base;
+		if (!strcmp(kind, "active") && !quiz.has_eq)
+			return false;
+		if (!strcmp(kind, "tilt")) {
+			if (gain != 300 && gain != -300 && gain != 150 && gain != -150 && gain != 75 && gain != -75)
+				return false;
+			left = gain > 0 ? (int)gain : 0;
+			right = gain < 0 ? (int)-gain : 0;
+		}
+	} else if (!strcmp(kind, "boost") || !strcmp(kind, "reference")) {
+		if ((gain != 600 && gain != -600 && gain != 300 && gain != -300 && gain != 150 && gain != -150) ||
+		    band < 0 || band >= (long)G_N_ELEMENTS(bands))
+			return false;
+		/* Both clips use the same preamp so level is not the answer. */
+		preamp -= fabs(gain / 100.0) + 1;
+		if (!strcmp(kind, "boost")) {
+			p.nparam = 1;
+			p.param[0] = (struct eq_filter){ .type = EQ_PK, .on = true, .fc = bands[band],
+							.gain = gain / 100.0, .q = 1.0 };
+		}
+	} else if (strcmp(kind, "flat")) {
+		return false;
+	}
+	if (preamp < EQ_PREAMP_MIN)
+		return false;
+	p.auto_preamp = false;
+	p.preamp = preamp;
+	quiz.expires = now_ms() + EQ_QUIZ_LEASE_MS;
+	header = snprintf(text, sizeof(text), EQ_QUIZ_HEADER "%lld %d %d\n", (long long)quiz.expires, left, right);
+	return header > 0 && header < (int)sizeof(text) &&
+	       eq_format(&p, text + header, sizeof(text) - header) >= 0 &&
+	       !eq_write_atomic(disc_run_path(EQ_QUIZ_FILE), text);
+}
+
+const char *eq_quiz_command(const char *verb, const char *line)
+{
+	if (!strcmp(verb, "clear")) {
+		quiz.expires = 0;
+		return quiz_remove() ? "ok" : "error";
+	}
+	eq_quiz_tick();
+	if (!strcmp(verb, "begin")) {
+		quiz.expires = 0;
+		if (!quiz_remove())
+			return "error";
+		return quiz_begin(line);
+	}
+	if (!quiz.expires)
+		return "ended";
+	if (!strcmp(verb, "play") && quiz_preview(line))
+		return "ok";
+	if (!strcmp(verb, "neutral") && quiz_remove()) {
+		quiz.expires = now_ms() + EQ_QUIZ_LEASE_MS;
+		return "ok";
+	}
+	quiz.expires = 0;
+	quiz_remove();
+	return "error";
+}
+
 void eq_apply(void)
 {
+	eq_quiz_cancel();
 	for (size_t i = 0; i < G_N_ELEMENTS(outputs); i++)
 		apply_output(i);
 }
@@ -271,6 +425,47 @@ static int btdev(const char *line, char *e, size_t elen)
 	return 0;
 }
 
+static const char *active_output_name(void)
+{
+	if (sys.output == OUT_BT)
+		return "bt";
+	if (sys.output == OUT_USB)
+		return "usb";
+	return set_get_bool("audio.spdif") ? "spdif" : "dac";
+}
+
+static int select_active(const char *line, char *e, size_t elen)
+{
+	char id[EQ_ID_MAX] = "";
+	const char *out_name = active_output_name();
+
+	if (!kv_get(line, "id", id, sizeof(id))) {
+		snprintf(e, elen, "missing id");
+		return -1;
+	}
+	if (id[0] && (strncmp(id, "my:", 3) || !eq_name_valid(id + 3) || !exists(id + 3))) {
+		snprintf(e, elen, "invalid preset");
+		return -1;
+	}
+	if (!strcmp(out_name, "bt") && bt_device_active()) {
+		char key[256];
+		bt_key(key, sizeof(key));
+		state_set_str(key, id);
+		eq_apply();
+		announce();
+		return 0;
+	}
+	const char *key = !strcmp(out_name, "dac") ? (sys.jack == 44 ? "eq.jack44" : "eq.jack35")
+			: !strcmp(out_name, "spdif") ? "eq.spdif"
+			: !strcmp(out_name, "usb") ? "eq.usb" : "eq.bt";
+	if (cfg_set(key, id)) {
+		snprintf(e, elen, "cannot select preset");
+		return -1;
+	}
+	announce();
+	return 0;
+}
+
 int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, size_t elen)
 {
 	if (!strcmp(verb, "status")) {
@@ -282,6 +477,17 @@ int eq_command(const char *verb, const char *line, struct kvbuf *out, char *e, s
 		kv_end(out);
 		return 0;
 	}
+	if (!strcmp(verb, "active")) {
+		const char *out_name = active_output_name();
+		const char *id = resolve(out_name);
+		kv_raw(out, "=eq");
+		kv_str(out, "output", out_name);
+		kv_str(out, "id", id ? id : "");
+		kv_end(out);
+		return 0;
+	}
+	if (!strcmp(verb, "select"))
+		return select_active(line, e, elen);
 	if (!strcmp(verb, "put"))
 		return put(line, e, elen);
 	if (!strcmp(verb, "delete"))
@@ -316,6 +522,7 @@ void eq_fx_apply(void)
 
 void eq_init(void)
 {
+	quiz_remove();
 	eq_apply();
 	eq_fx_apply();
 }

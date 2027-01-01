@@ -1,10 +1,12 @@
 #include "mpdc.h"
 #include "gif_saver.h"
 #include "scr_focus.h"
+#include "scr_radio.h"
 #include "scr_sanctuary.h"
 #include "ui.h"
 #include "lang.h"
 #include "scr_desk.h"
+#include "scr_ear_quiz.h"
 #include "weather.h"
 
 #include <disc/conn.h>
@@ -126,9 +128,9 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
-	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
+	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_GOLDEN_EARS, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
 	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WRAPPED, A_WEATHER_NOTE, A_GIF_PICKER,
-	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK, A_ROULETTE
+	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK, A_ROULETTE, A_RADIO, A_WEB_REMOTE
 };
 
 struct srow {
@@ -642,6 +644,7 @@ static void about_rows(struct spage *p)
 	} else {
 		snprintf(r->sub, sizeof(r->sub), "%s", line);
 	}
+	add_kv(p, "Base firmware", "discfw 1.0.2+ (ce6f658)");
 	r = add_action(p, A_SOURCE, "Source code", NULL);
 	snprintf(r->sub, sizeof(r->sub), "%s", DISCFW_REPO);
 	r = add_action(p, A_LICENSE, "License", NULL);
@@ -808,6 +811,66 @@ static void backup_rows(struct spage *p)
 
 }
 
+static bool web_remote_read(char *url, size_t ulen, char *pin, size_t plen)
+{
+	char line[256];
+	FILE *f = fopen(disc_run_path("discweb.info"), "r");
+
+	url[0] = pin[0] = 0;
+	if (!f)
+		return false;
+	while (fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strncmp(line, "url=", 4))
+			snprintf(url, ulen, "%s", line + 4);
+		else if (!strncmp(line, "pin=", 4))
+			snprintf(pin, plen, "%s", line + 4);
+	}
+	fclose(f);
+	return url[0] && pin[0];
+}
+
+static void web_remote_modal(void)
+{
+	char url[128], pin[16], pin_text[40];
+	lv_obj_t *root, *card, *qr, *url_lbl, *pin_lbl;
+
+	if (!web_remote_read(url, sizeof(url), pin, sizeof(pin))) {
+		ui_info(tr("Web remote pairing"), tr("Connect to Wi-Fi and wait a moment for the web remote to start."));
+		return;
+	}
+	root = ui_modal(NULL, NULL);
+	card = lv_obj_create(root);
+	lv_obj_remove_style_all(card);
+	lv_obj_set_size(card, 152, 152);
+	lv_obj_align(card, LV_ALIGN_CENTER, 0, -40);
+	lv_obj_set_style_radius(card, 16, 0);
+	lv_obj_set_style_bg_color(card, lv_color_white(), 0);
+	lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+	lv_obj_set_scrollable(card, false);
+	lv_obj_set_clickable(card, false);
+
+	qr = lv_qrcode_create(card);
+	lv_qrcode_set_size(qr, 132);
+	lv_qrcode_set_dark_color(qr, lv_color_black());
+	lv_qrcode_set_light_color(qr, lv_color_white());
+	lv_qrcode_set_quiet_zone(qr, true);
+	lv_qrcode_update(qr, url, strlen(url));
+	lv_obj_center(qr);
+
+	url_lbl = ui_label(root, app.font.s, url);
+	lv_obj_set_width(url_lbl, 240);
+	lv_label_set_long_mode(url_lbl, LV_LABEL_LONG_MODE_WRAP);
+	lv_obj_set_style_text_align(url_lbl, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(url_lbl, ui_color_text(), 0);
+	lv_obj_align(url_lbl, LV_ALIGN_CENTER, 0, 56);
+
+	snprintf(pin_text, sizeof(pin_text), "%s: %s", tr("PIN"), pin);
+	pin_lbl = ui_label(root, app.font.l, pin_text);
+	lv_obj_set_style_text_color(pin_lbl, ui_color_accent(), 0);
+	lv_obj_align(pin_lbl, LV_ALIGN_CENTER, 0, 92);
+}
+
 static void build(struct spage *p)
 {
 	static const char *const profiles[] = { "saver", "balanced", "performance", "custom" };
@@ -841,12 +904,14 @@ static void build(struct spage *p)
 		add_action(p, A_SLEEP, app.sys.sleep_left ? "Sleep timer (running)" : "Sleep timer", NULL);
 		add_action(p, A_FOCUS, "Focus timer", NULL);
 		focus_status_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
+		add_action(p, A_RADIO, "Pocket Radio", NULL);
 	}
 	if (!strcmp(p->id, "tools"))
 		add_action(p, A_SANCTUARY, "Sleep Sanctuary", NULL);
 	if (!strcmp(p->id, "audio")) {
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
+		add_action(p, A_GOLDEN_EARS, "Golden Ears", NULL);
 	}
 	if (ui_theme_is_opensky() && !strcmp(p->id, "display"))
 		add_page(p, "lock");
@@ -857,6 +922,14 @@ static void build(struct spage *p)
 		add_header(p, "Power");
 	}
 	add_settings(p, p->id);
+	if (!strcmp(p->id, "wifi") && set_get_bool("net.web_remote")) {
+		char url[128], pin[16];
+		struct srow *r = add_action(p, A_WEB_REMOTE, "Web remote pairing", NULL);
+		if (web_remote_read(url, sizeof(url), pin, sizeof(pin)))
+			snprintf(r->sub, sizeof(r->sub), "%s", url);
+		else
+			snprintf(r->sub, sizeof(r->sub), "%s", tr("Waiting for Wi-Fi…"));
+	}
 	if (!strcmp(p->id, "display")) {
 		struct srow *r = add_action(p, A_DESK_CLOCK, "Open desk clock", NULL);
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Standby clock & weather"));
@@ -1716,11 +1789,17 @@ static void click(void *ctx, int idx)
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);
 		break;
+	case A_RADIO:
+		nav_push(&scr_radio, NULL);
+		break;
 	case A_BT:
 		nav_push(&scr_bt, NULL);
 		break;
 	case A_EQ:
 		nav_push(&scr_eq, NULL);
+		break;
+	case A_GOLDEN_EARS:
+		nav_push(&scr_ear_quiz, NULL);
 		break;
 	case A_SETTIME:
 		set_time();
@@ -1786,6 +1865,9 @@ static void click(void *ctx, int idx)
 	case A_DIAG:
 		nav_push(&scr_diag, NULL);
 		break;
+	case A_WEB_REMOTE:
+		web_remote_modal();
+		break;
 	}
 }
 
@@ -1845,7 +1927,7 @@ static lv_obj_t *page_create(void *arg)
 		fetch_bt_addr(p);
 		p->packages = about_entries("packages");
 	}
-	if (!strcmp(p->id, "battery") || !strcmp(p->id, "about") || (ui_theme_is_opensky() && !strcmp(p->id, "power")))
+	if (!strcmp(p->id, "battery") || !strcmp(p->id, "about") || !strcmp(p->id, "wifi") || (ui_theme_is_opensky() && !strcmp(p->id, "power")))
 		p->timer = lv_timer_create(timer_cb, 3000, p);
 	else if (!strcmp(p->id, "library"))
 		p->timer = lv_timer_create(timer_cb, 2000, p);

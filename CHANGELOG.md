@@ -1,3 +1,14 @@
+## [1.3.0] - 2027-01-01
+
+### Added
+
+- **On-device Check for Updates (Ed25519 Verified OTA)** — Enabled verified firmware updates over Wi-Fi directly from Settings → About → Version using `sorane-verify` (fail-closed Ed25519 against read-only `/usr/share/discfw/ota-keys/`, plain-HTTP override disabled in release builds).
+- **Base Firmware Info in About** — Displays `Base firmware: discfw 1.0.2+ (ce6f658)` under the Sorane section.
+- **Scrobbler** — Offline listening log and scrobble export.
+- **Pocket Radio** — Internet radio player over Wi-Fi with favorites.
+- **Golden Ears** — Built-in ear-training EQ quiz.
+- **Web Remote, Lyric Studio & DiscWeb Drop** — Local Wi-Fi browser remote, lyrics editor, and wireless file drop uploader.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added

@@ -32,6 +32,7 @@ void logmsg(int prio, const char *fmt, ...)
 static gboolean on_term(gpointer data)
 {
 	(void)data;
+	eq_quiz_cancel();
 	listen_update(NULL, NULL, NULL, NULL, 0, false, false);
 	cfg_flush();
 	g_main_loop_quit(sys.loop);
@@ -69,7 +70,10 @@ int main(int argc, char **argv)
 	airplay_init();
 	rtp_init();
 	eq_init();
+	if (sys.fake_hw && sys.mode != MODE_PLAYER)
+		volume_route_finish(false, false);
 	ota_init();
+	scrobble_init();
 	mpdc_init();
 	g_unix_signal_add(SIGTERM, on_term, NULL);
 	g_unix_signal_add(SIGINT, on_term, NULL);
@@ -77,5 +81,6 @@ int main(int argc, char **argv)
 	logmsg(LOG_INFO, "ready%s", sys.fake_hw ? " (fake hardware)" : "");
 	g_main_loop_run(sys.loop);
 	cfg_flush();
+	scrobble_shutdown();
 	return 0;
 }

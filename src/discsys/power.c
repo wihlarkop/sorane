@@ -158,7 +158,7 @@ static gboolean idle_check(gpointer data)
 
 static bool tcp_session(void)
 {
-	bool mpd = set_get_bool("net.mpd"), found = false;
+	bool mpd = set_get_bool("net.mpd"), web = set_get_bool("net.web_remote"), found = false;
 	char line[256];
 	unsigned port, st;
 	FILE *f;
@@ -166,7 +166,8 @@ static bool tcp_session(void)
 	if (sys.fake_hw || !(f = fopen("/proc/net/tcp", "r")))
 		return false;
 	while (!found && fgets(line, sizeof(line), f))
-		found = sscanf(line, " %*d: %*x:%x %*x:%*x %x", &port, &st) == 2 && st == 1 && (port == 22 || (mpd && port == 6600));
+		found = sscanf(line, " %*d: %*x:%x %*x:%*x %x", &port, &st) == 2 && st == 1 &&
+			(port == 22 || (mpd && port == 6600) || (web && port == 8080));
 	fclose(f);
 	return found;
 }
@@ -307,6 +308,7 @@ void power_off(bool reboot)
 		return;
 	}
 	sys.shutting_down = true;
+	eq_quiz_cancel();
 	pending_reboot = reboot;
 	logmsg(LOG_INFO, "%s requested", reboot ? "reboot" : "power-off");
 	kv_init(&b);

@@ -93,6 +93,7 @@ static void snapshot(struct client *cl, const char *tag)
 	kv_str(&b, "screen", sys.screen == SCR_ON ? "on" : sys.screen == SCR_DIM ? "dim" : "off");
 	kv_int(&b, "locked", sys.locked);
 	kv_int(&b, "vol", sys.volume);
+	kv_int(&b, "volmax", set_get_int("audio.vol_max"));
 	kv_str(&b, "out", output_name(sys.output));
 	kv_int(&b, "jack", sys.jack);
 	kv_int(&b, "mpd", mpdc_connected());
@@ -154,6 +155,7 @@ static void handle(struct client *cl, char *line)
 		if (!strcmp(a1, "ui")) {
 			if (!cl->ui)
 				volume_fade(100);
+			eq_quiz_cancel();
 			for (int i = 0; i < MAX_CLIENTS; i++)
 				clients[i].ui = false;
 			cl->ui = true;
@@ -226,11 +228,23 @@ static void handle(struct client *cl, char *line)
 		else
 			err(cl, "unknown action");
 	} else if (!strcmp(cmd, "vol")) {
-		if (a1[0] == '+' || a1[0] == '-')
+		if (!strcmp(a1, "remote")) {
+			char *end = NULL;
+			long val = (a2[0] >= '0' && a2[0] <= '9') ? strtol(a2, &end, 10) : -1;
+			int max = set_get_int("audio.vol_max");
+			if (!end || *end || val < 0 || val > max)
+				err(cl, val > max ? "volume above maximum limit" : "invalid volume");
+			else {
+				volume_set((int)val);
+				ok(cl);
+			}
+		} else if (a1[0] == '+' || a1[0] == '-') {
 			volume_step(atoi(a1));
-		else
+			ok(cl);
+		} else {
 			volume_set(atoi(a1));
-		ok(cl);
+			ok(cl);
+		}
 	} else if (!strcmp(cmd, "voltemp")) {
 		if (!strcmp(a1, "off") || !a1[0] || atoi(a1) < 0)
 			volume_temporary(-1);
@@ -294,6 +308,17 @@ static void handle(struct client *cl, char *line)
 			err(cl, e);
 		else
 			ok(cl);
+	} else if (!strcmp(cmd, "eq") && !strcmp(a1, "quiz")) {
+		if (!cl->ui) {
+			err(cl, "quiz requires the discui connection");
+			return;
+		}
+
+		kv_raw(&b, "!quiz");
+		kv_int(&b, "id", kv_get_int(line, "id", 0));
+		kv_str(&b, "status", eq_quiz_command(a2, line));
+		reply(cl, &b);
+		ok(cl);
 	} else if (!strcmp(cmd, "eq")) {
 		char e[96] = "";
 		struct kvbuf out;
@@ -379,6 +404,7 @@ static void handle(struct client *cl, char *line)
 			kv_str(&b, "status", st);
 			reply(cl, &b);
 		}
+		kv_free(&out);
 	} else if (!strcmp(cmd, "diag")) {
 		char e[96] = "", outcome[16] = "FAILED";
 		struct kvbuf out;
@@ -393,6 +419,17 @@ static void handle(struct client *cl, char *line)
 			kv_raw(&b, "ok");
 			kv_str(&b, "outcome", outcome);
 			reply(cl, &b);
+		}
+		kv_free(&out);
+	} else if (!strcmp(cmd, "scrobble")) {
+		char e[128] = "";
+		struct kvbuf out;
+		kv_init(&out);
+		if (scrobble_command(a1, &out, e, sizeof(e))) {
+			err(cl, e);
+		} else {
+			lc_puts(&cl->c, out.s ? out.s : "");
+			ok(cl);
 		}
 		kv_free(&out);
 	} else if (!strcmp(cmd, "bat") && !strcmp(a1, "fake") && sys.fake_hw) {
@@ -421,6 +458,7 @@ static void drop(struct client *cl)
 	lc_close(&cl->c);
 	if (cl->ui) {
 		volume_fade(100);
+		eq_quiz_cancel();
 		screen_hold(false);
 	}
 	cl->used = cl->watch = cl->ui = false;
@@ -433,6 +471,8 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 	(void)fd;
 	if (cond & (G_IO_IN | G_IO_HUP | G_IO_ERR))
 		lc_read(&cl->c, on_line, cl);
+	if (cl->ui && cl->c.eof)
+		eq_quiz_cancel();
 	if (cond & G_IO_OUT)
 		lc_flush(&cl->c);
 	if (cl->c.dead || (cl->c.eof && !lc_pending(&cl->c))) {
@@ -446,6 +486,7 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 static gboolean flush_all(gpointer data)
 {
 	(void)data;
+	eq_quiz_tick();
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		struct client *cl = &clients[i];
 		if (!cl->used)
@@ -517,6 +558,7 @@ static gboolean wifi_status_poll(gpointer data)
 	connected = ip[0] != 0;
 	if (connected != previous) {
 		previous = connected;
+		scrobble_on_wifi(connected);
 		kv_init(&b);
 		kv_raw(&b, "!wifi");
 		kv_int(&b, "connected", connected);

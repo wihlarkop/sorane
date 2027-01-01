@@ -39,7 +39,8 @@ static void finish(void)
 	struct tm current;
 	unsigned seconds = heard / G_USEC_PER_SEC;
 	bool enabled = set_get_bool("play.listen_recording");
-	bool counted = enabled && duration > 30 && seconds >= MIN(duration / 2, 240u);
+	bool scrobble = set_get_bool("scrobble.enabled");
+	bool counted = (enabled || scrobble) && duration > 30 && seconds >= MIN(duration / 2, 240u);
 	char *dir, *path;
 	FILE *f;
 

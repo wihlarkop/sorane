@@ -8,7 +8,7 @@ DISCSYS_VERSION = 0.1
 DISCSYS_SITE = $(BR2_EXTERNAL_DISC_PATH)/src/discsys
 DISCSYS_SITE_METHOD = local
 DISCSYS_LICENSE = GPL-3.0+
-DISCSYS_DEPENDENCIES = host-pkgconf libdisc libglib2 libmpdclient
+DISCSYS_DEPENDENCIES = host-pkgconf libdisc libglib2 libmpdclient libcurl ca-certificates
 
 define DISCSYS_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) $(TARGET_CONFIGURE_OPTS) -C $(@D) clean
