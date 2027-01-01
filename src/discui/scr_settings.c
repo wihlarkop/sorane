@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "lang.h"
 #include "scr_desk.h"
+#include "scr_ear_quiz.h"
 #include "weather.h"
 
 #include <disc/conn.h>
@@ -127,7 +128,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
-	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
+	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_GOLDEN_EARS, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
 	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WRAPPED, A_WEATHER_NOTE, A_GIF_PICKER,
 	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK, A_ROULETTE, A_RADIO
 };
@@ -850,6 +851,7 @@ static void build(struct spage *p)
 	if (!strcmp(p->id, "audio")) {
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
+		add_action(p, A_GOLDEN_EARS, "Golden Ears", NULL);
 	}
 	if (ui_theme_is_opensky() && !strcmp(p->id, "display"))
 		add_page(p, "lock");
@@ -1727,6 +1729,9 @@ static void click(void *ctx, int idx)
 		break;
 	case A_EQ:
 		nav_push(&scr_eq, NULL);
+		break;
+	case A_GOLDEN_EARS:
+		nav_push(&scr_ear_quiz, NULL);
 		break;
 	case A_SETTIME:
 		set_time();

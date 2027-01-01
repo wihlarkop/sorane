@@ -1,5 +1,6 @@
 #include "app.h"
 #include "lang.h"
+#include "scr_ear_quiz.h"
 #include "fsdir.h"
 #include "mpdc.h"
 #include "sleep_fade.h"
@@ -438,6 +439,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {
 		app_notify(EV_EQ);
+	} else if (!strcmp(tag, "!quiz")) {
+		ear_quiz_reply(line);
 	} else if (!strcmp(tag, "!mount")) {
 		fsdir_invalidate();
 		lyrics_invalidate();

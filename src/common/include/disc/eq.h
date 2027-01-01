@@ -13,6 +13,11 @@
 #define EQ_REF_FS 48000.0
 #define EQ_NAME_MAX 64
 #define EQ_ID_MAX 384
+#define EQ_QUIZ_FILE "eq.quiz"
+#define EQ_QUIZ_LEASE_MS 30000
+#define EQ_QUIZ_MAX_TRIM 300
+#define EQ_QUIZ_BUFFER 4096
+#define EQ_QUIZ_HEADER "# discfw: quiz "
 
 enum eq_type { EQ_PK, EQ_LSC, EQ_HSC, EQ_LPQ, EQ_HPQ, EQ_NTYPES };
 
@@ -67,6 +72,7 @@ struct eq_dsp {
 	double z[EQ_MAX_CH][EQ_MAX_FILTERS][2];
 	double pre_db;
 	struct eq_ramp pre;
+	struct eq_ramp trim[EQ_MAX_CH];
 	int pend_nf;
 	struct eq_filter pend_f[EQ_MAX_FILTERS];
 	double pend_db;
@@ -78,7 +84,9 @@ struct eq_dsp {
 
 void eq_dsp_init(struct eq_dsp *d, int nch, double fs);
 void eq_dsp_set(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db);
+void eq_dsp_set_faded(struct eq_dsp *d, const struct eq_filter *f, int n, double preamp_db);
 void eq_dsp_reset(struct eq_dsp *d);
+void eq_dsp_trim(struct eq_dsp *d, int left_cdb, int right_cdb);
 bool eq_dsp_bypass(const struct eq_dsp *d);
 void eq_dsp_run(struct eq_dsp *d, enum eq_fmt fmt, const char *const *src, const int *sstep, char *const *dst, const int *dstep,
 		size_t frames);

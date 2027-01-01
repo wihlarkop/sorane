@@ -350,3 +350,46 @@ Example FM	Contoh FM
 Music service does not support radio streams	Layanan musik tidak mendukung siaran radio
 Invalid radio station URL	URL stasiun radio tidak valid
 stop the radio	menghentikan radio
+Golden Ears	Golden Ears
+EQ Boost/Cut	Naik/Turun EQ
+Stereo Balance	Imbang Stereo
+Blind A/B	A/B Tersamar
+Easy	Mudah
+Medium	Sedang
+Hard	Sulit
+Play a track first	Putar lagu dulu
+Use wired headphones	Gunakan headphone kabel
+Choose a quiz	Pilih kuis
+Start round	Mulai ronde
+Round %u/%u  ·  Streak %u	Ronde %u/%u  ·  Rentetan %u
+Switching audio…	Mengganti audio…
+Listen to A and B	Dengarkan A dan B
+Which band was boosted or cut?	Pita mana yang berubah?
+Which way did B shift?	Ke mana B bergeser?
+Which clip uses your EQ?	Mana yang memakai EQ Anda?
+Restoring audio…	Memulihkan audio…
+Correct!	Benar!
+Incorrect	Salah
+Answer: %s  ·  Streak %u	Jawaban: %s  ·  Rentetan %u
+See score	Lihat skor
+Next round	Ronde berikutnya
+Score %u/%u	Skor %u/%u
+Personal best %u/%u  ·  Longest streak %u	Skor terbaik %u/%u  ·  Rentetan terbaik %u
+Play again	Main lagi
+Exit	Keluar
+A	A
+B	B
+Left	Kiri
+Right	Kanan
++125 Hz	+125 Hz
++1 kHz	+1 kHz
++8 kHz	+8 kHz
+-125 Hz	-125 Hz
+-1 kHz	-1 kHz
+-8 kHz	-8 kHz
+Enable an EQ preset for Blind A/B	Aktifkan preset EQ untuk A/B
+Play a stereo track	Putar lagu stereo
+Audio preview unavailable	Pratinjau audio tidak tersedia
+Audio preview timed out	Pratinjau audio kehabisan waktu
+Round ended	Ronde berakhir
+Could not save best score	Skor terbaik gagal disimpan

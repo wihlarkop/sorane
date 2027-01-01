@@ -187,6 +187,18 @@ static void test_dsp(void)
 	eq_dsp_set(&d, NULL, 0, 0);
 	eq_dsp_reset(&d);
 	CHECK(eq_dsp_bypass(&d));
+
+	sine(in, FRAMES, 1000, 0.5);
+	eq_dsp_trim(&d, 300, 0);
+	CHECK(!eq_dsp_bypass(&d));
+	run_s32(&d, in, out, FRAMES);
+	CHECK(NEAR(peak(out, 0, FRAMES), 0.5 * pow(10, -3 / 20.0), 0.005));
+	for (size_t i = 0; i < FRAMES; i++)
+		CHECK(out[2 * i + 1] == in[2 * i + 1]);
+	eq_dsp_trim(&d, 0, 0);
+	run_s32(&d, in, out, FRAMES);
+	CHECK(eq_dsp_bypass(&d));
+	CHECK(!memcmp(in + FRAMES, out + FRAMES, sizeof(in) / 2));
 }
 
 static void test_formats(void)

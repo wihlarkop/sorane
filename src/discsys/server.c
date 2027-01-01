@@ -154,6 +154,7 @@ static void handle(struct client *cl, char *line)
 		if (!strcmp(a1, "ui")) {
 			if (!cl->ui)
 				volume_fade(100);
+			eq_quiz_cancel();
 			for (int i = 0; i < MAX_CLIENTS; i++)
 				clients[i].ui = false;
 			cl->ui = true;
@@ -294,6 +295,17 @@ static void handle(struct client *cl, char *line)
 			err(cl, e);
 		else
 			ok(cl);
+	} else if (!strcmp(cmd, "eq") && !strcmp(a1, "quiz")) {
+		if (!cl->ui) {
+			err(cl, "quiz requires the discui connection");
+			return;
+		}
+
+		kv_raw(&b, "!quiz");
+		kv_int(&b, "id", kv_get_int(line, "id", 0));
+		kv_str(&b, "status", eq_quiz_command(a2, line));
+		reply(cl, &b);
+		ok(cl);
 	} else if (!strcmp(cmd, "eq")) {
 		char e[96] = "";
 		struct kvbuf out;
@@ -433,6 +445,7 @@ static void drop(struct client *cl)
 	lc_close(&cl->c);
 	if (cl->ui) {
 		volume_fade(100);
+		eq_quiz_cancel();
 		screen_hold(false);
 	}
 	cl->used = cl->watch = cl->ui = false;
@@ -445,6 +458,8 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 	(void)fd;
 	if (cond & (G_IO_IN | G_IO_HUP | G_IO_ERR))
 		lc_read(&cl->c, on_line, cl);
+	if (cl->ui && cl->c.eof)
+		eq_quiz_cancel();
 	if (cond & G_IO_OUT)
 		lc_flush(&cl->c);
 	if (cl->c.dead || (cl->c.eof && !lc_pending(&cl->c))) {
@@ -458,6 +473,7 @@ static gboolean on_client(gint fd, GIOCondition cond, gpointer data)
 static gboolean flush_all(gpointer data)
 {
 	(void)data;
+	eq_quiz_tick();
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		struct client *cl = &clients[i];
 		if (!cl->used)
