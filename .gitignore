@@ -23,3 +23,6 @@ __pycache__/
 /src/soranectl/soranectl
 /src/ota/verify/sorane-verify
 *.key.pem
+/sorane/site/node_modules/
+/sorane/site/.astro/
+/sorane/site/dist/
