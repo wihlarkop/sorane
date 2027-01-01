@@ -16,6 +16,7 @@
 static const char *const outputs[] = { "dac", "spdif", "bt", "usb" };
 static const char *const keys[] = { "eq.jack35", "eq.jack44", "eq.spdif", "eq.bt", "eq.usb" };
 static char *written[G_N_ELEMENTS(outputs)];
+static char written_names[G_N_ELEMENTS(outputs)][EQ_NAME_MAX];
 
 static struct eq_preset dirty;
 static char dirty_name[EQ_NAME_MAX];
@@ -72,25 +73,49 @@ static int load(const char *id, struct eq_preset *p)
 	return eq_store_load(id, p);
 }
 
-void eq_apply(void)
+static bool apply_output(size_t i)
 {
-	for (int i = 0; i < (int)G_N_ELEMENTS(outputs); i++) {
-		const char *id = resolve(outputs[i]);
-		char file[16], text[4096] = "";
-		struct eq_preset p;
+	const char *id = resolve(outputs[i]);
+	char file[16], text[4096] = "";
+	struct eq_preset p;
+	bool loaded = id && id[0] && !load(id, &p);
 
-		if (id && id[0] && !load(id, &p) && eq_format(&p, text, sizeof(text)) < 0)
-			text[0] = 0;
-		if (written[i] && !strcmp(written[i], text))
-			continue;
+	if (loaded && eq_format(&p, text, sizeof(text)) < 0)
+		return false;
+	if (!written[i] || strcmp(written[i], text)) {
 		snprintf(file, sizeof(file), "eq.%s", outputs[i]);
 		if (eq_write_atomic(disc_run_path(file), text)) {
 			logmsg(LOG_ERR, "eq: writing %s failed", file);
-			continue;
+			return false;
 		}
 		free(written[i]);
 		written[i] = strdup(text);
 	}
+	written_names[i][0] = 0;
+	if (loaded)
+		eq_id_name(id, written_names[i], sizeof(written_names[i]));
+	return true;
+}
+
+static size_t active_output(void)
+{
+	return sys.output == OUT_USB ? 3 : sys.output == OUT_BT ? 2 : volume_spdif() ? 1 : 0;
+}
+
+bool eq_apply_active(void)
+{
+	return apply_output(active_output());
+}
+
+const char *eq_active_name(void)
+{
+	return written_names[active_output()];
+}
+
+void eq_apply(void)
+{
+	for (size_t i = 0; i < G_N_ELEMENTS(outputs); i++)
+		apply_output(i);
 }
 
 static void announce(void)

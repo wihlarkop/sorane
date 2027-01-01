@@ -5,6 +5,7 @@
  * pixel shift to protect OLED/LCD panels from image retention.
  */
 #include "ui.h"
+#include "gif_saver.h"
 
 #include <disc/settings.h>
 #include <stdio.h>
@@ -326,13 +327,17 @@ static void on_delete(lv_event_t *e)
 void opensky_saver_open(void)
 {
 	struct saver *s;
+	const struct ui_theme *theme = ui_theme_current();
 
-	if (!ui_theme_is_opensky() || app.sys.shutting_down || !app.sys.screen_on)
+	if (!(theme->caps & UI_THEME_SKY) && !theme->saver_content && !gif_saver_selected())
+		return;
+	if (app.sys.shutting_down || !app.sys.screen_on)
 		return;
 	if (cur_saver) {
 		lv_obj_move_foreground(cur_saver->root);
 		status_set_visible(false);
-		refresh(cur_saver);
+		if (!theme->saver_content)
+			refresh(cur_saver);
 		return;
 	}
 
@@ -355,6 +360,14 @@ void opensky_saver_open(void)
 	lv_obj_add_event_cb(s->root, on_touch, LV_EVENT_PRESSED, s);
 	lv_obj_add_event_cb(s->root, on_touch, LV_EVENT_RELEASED, s);
 	lv_obj_add_event_cb(s->root, on_delete, LV_EVENT_DELETE, s);
+
+	if (theme->saver_content) {
+		theme->saver_content(s->root);
+		cur_saver = s;
+		status_set_visible(false);
+		lv_obj_move_foreground(s->root);
+		return;
+	}
 
 	s->sky_group = make_layer_obj(s->root, 0, 0, SCR_W, SCR_H);
 	build_constellation(s->sky_group);
@@ -412,6 +425,8 @@ void opensky_saver_open(void)
 	lv_obj_move_foreground(s->root);
 	refresh(s);
 	app_listen(s->root, EV_SECOND | EV_SONG | EV_SETTINGS, on_event, s);
+	if (gif_saver_selected())
+		gif_saver_start(s->root);
 }
 
 void opensky_saver_close(void)
@@ -442,7 +457,7 @@ void opensky_saver_tick(void)
 		last_activity_ms = now;
 		return;
 	}
-	if (!ui_theme_is_opensky() || cur_saver || !app.sys.screen_on ||
+	if ((!ui_theme_is_opensky() && !ui_theme_current()->saver_content && !gif_saver_selected()) || cur_saver || !app.sys.screen_on ||
 	    app.sys.shutting_down || opensky_splash_active() || opensky_firstrun_active() || input_busy()) {
 		last_activity_ms = now;
 		return;

@@ -1,6 +1,8 @@
 #include "mpdc.h"
 #include "ui.h"
 #include "lang.h"
+#include "opensky_smartmix.h"
+#include "opensky_stats.h"
 
 #include <disc/mpddb.h>
 #include <disc/settings.h>
@@ -21,7 +23,8 @@
 
 enum view { V_ROOT, V_SEARCH, V_COVERFLOW, V_ARTISTS, V_ALBUMS, V_SONGS, V_GENRES, V_COMPOSERS, V_YEARS, V_RECENT, V_HIRES, V_TRACKS,
 	    V_FAVS, V_PLAYED, V_MOST, V_BOOKS };
-enum kind { K_ROOT, K_GAP, K_SCAN, K_SURPRISE, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE };
+enum kind { K_ROOT, K_GAP, K_SCAN, K_SURPRISE, K_SECTION, K_DISC, K_NAME, K_ALBUM, K_YEAR, K_SONG, K_SHUFFLE,
+	    K_STATS, K_SMARTMIX };
 
 struct frame {
 	enum view v;
@@ -396,8 +399,11 @@ static void load(struct lib *l)
 		for (int i = 0; i < (int)(sizeof(roots) / sizeof(roots[0])); i++)
 			if (roots[i].v != V_BOOKS || favs_books())
 				add_row(l, K_ROOT, i);
-		if (ui_theme_is_opensky())
+		if (ui_theme_is_opensky()) {
 			add_row(l, K_SURPRISE, 0);
+			add_row(l, K_STATS, 0);
+			add_row(l, K_SMARTMIX, 0);
+		}
 		add_row(l, K_GAP, 0);
 		add_row(l, K_SCAN, 0);
 		if (!mpdc_stats(&l->songs, &albums, &artists, &upd, &play))
@@ -524,6 +530,11 @@ static void row(void *ctx, int idx, struct vrow *r)
 		r->accent_tint = true;
 		snprintf(r->text, sizeof(r->text), "%s", tr("Surprise me"));
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Random album"));
+		break;
+	case K_STATS:
+	case K_SMARTMIX:
+		r->icon = LV_SYMBOL_RIGHT;
+		snprintf(r->text, sizeof(r->text), "%s", tr(w->k == K_STATS ? "Stats" : "Smart Mix"));
 		break;
 	case K_SECTION:
 		r->header = true;
@@ -818,6 +829,12 @@ static void click(void *ctx, int idx)
 		break;
 	case K_SURPRISE:
 		surprise_me();
+		break;
+	case K_STATS:
+		opensky_stats_show();
+		break;
+	case K_SMARTMIX:
+		opensky_smartmix_show();
 		break;
 	case K_ROOT:
 		n.v = roots[w->i].v;

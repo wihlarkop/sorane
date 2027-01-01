@@ -26,6 +26,25 @@ This page shows how to use the UI, the buttons, the settings, the network, Bluet
 - **Accent color:** `ui.accent` sets the accent color: teal, cyan, blue, purple, pink, red, orange, amber or green. A change of `ui.accent` or `ui.font` restarts the UI.
 - If the UI crashes 2 times in 10 s, it starts in safe mode.
 
+### GIF screensaver
+
+1. Put your animated GIFs in `CustomCover` at the root of the SD card. This is the same folder used by the stock FiiO lock screen. Files already there can stay in place. [FiiO DISC product guide](https://fiio.jp/products/snowsky-disc)
+2. Under **Settings → Display**, set **Clock screensaver** to an idle delay and **Screensaver style** to **My GIF**. GIF playback works in both Open Sky and discFW. **Constellation** is the default style, and the idle delay starts at **Off**.
+3. Open **Choose GIF** and tap a filename. Turn on **Rotate GIFs** to play through the list in order, starting from the selected GIF when it is in the list. Rotation advances after one playthrough and skips unplayable files. With rotation off, an animated GIF repeats and a single-frame GIF stays displayed without re-decoding.
+4. **GIF sizing** defaults to **Center crop** to fill the round panel. Select **Fit** to show the entire rectangular image, with black padding as needed. Turn on **GIF clock overlay** for a small clock. The overlay defaults to off.
+
+Tap the screen or press a player button to dismiss the saver. It also stops when the screen turns off or the card is removed. The saver keeps the active power profile's screen-off timer, so choose an idle delay shorter than that timer. A missing or unplayable GIF falls back to Constellation when playback cannot continue.
+
+Use regular `.gif` files directly in `CustomCover`, up to **360 × 360 pixels** and **2 MB (2,000,000 bytes)**. Names can be up to 255 bytes. Dotfiles, names with leading spaces or control characters, links and subfolders are skipped. The picker scans at most 2,048 directory entries and lists up to 128 GIFs. The decoder streams the file and processes up to 256 KiB of GIF data per frame, including extensions. Frame delays below 67 ms, including zero, are played at 67 ms (about 15 fps). Transparent areas are shown over the GIF background or black.
+
+For example, prepare a short 360 × 360 animation at 12 fps from your own video. Check the resulting size and shorten the clip or reduce the palette if it exceeds 2 MB.
+
+```sh
+ffmpeg -i input.mp4 -t 5 -filter_complex \
+  "fps=12,scale=360:360:force_original_aspect_ratio=increase,crop=360:360,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" \
+  -an -loop 0 my-saver.gif
+```
+
 ### Folders
 
 - The letter strip on the side scrolls the list to a first letter. Each folder keeps its scroll position.
@@ -314,7 +333,7 @@ You can also update over Wi-Fi from a PC with `discfw-flasher update IMAGE --hos
 
 ## MPD
 
-- MPD listens on `/run/mpd.sock` locally, and optionally on TCP port 6600. `net.mpd` controls the TCP port and **defaults to off (`0`)** in Sorane Next (local Unix socket only until enabled). `net.mpd_password` sets an optional password.
+- MPD listens on `/run/mpd.sock` locally, and optionally on TCP port 6600. `net.mpd` controls the TCP port and **defaults to off (`0`)** in Sorane Next (local Unix socket only until enabled). `net.mpd_password` sets the password (required when `net.mpd=1`; if empty, network binding is refused and logged to syslog).
 - Any MPD client can control the player.
 - The volume is the MPD volume, and all clients control it. `audio.dac_range` (dB) and `audio.vol_max` map it to the DAC.
 - The player keeps a separate volume for each output, each set of Bluetooth headphones and each external USB DAC.

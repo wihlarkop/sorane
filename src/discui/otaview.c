@@ -216,7 +216,7 @@ static void open_view(void)
 	lv_obj_set_width(v.title, LV_PCT(100));
 	lv_obj_set_style_text_align(v.title, LV_TEXT_ALIGN_CENTER, 0);
 	warn = ui_label(text, app.font.s, tr("Don't turn off the player"));
-	lv_obj_set_style_text_color(warn, lv_color_hex(0x9a9a9a), 0);
+	lv_obj_set_style_text_color(warn, ui_color_or(0x9a9a9a, ui_color_muted()), 0);
 	v.timer = lv_timer_create(on_tick, TICK_MS, NULL);
 }
 

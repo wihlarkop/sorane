@@ -102,6 +102,26 @@ const char *weather_mood_name(enum weather_mood mood)
 	}
 }
 
+const char *weather_mood_label(enum weather_mood mood)
+{
+	switch (mood) {
+	case WX_CLEAR:         return "Clear";
+	case WX_PARTLY_CLOUDY: return "Partly cloudy";
+	case WX_CLOUDY:        return "Cloudy";
+	case WX_OVERCAST:      return "Overcast";
+	case WX_FOG:           return "Fog";
+	case WX_DRIZZLE:       return "Drizzle";
+	case WX_RAIN:          return "Rain";
+	case WX_HEAVY_RAIN:    return "Heavy rain";
+	case WX_THUNDER:       return "Thunderstorm";
+	case WX_SLEET:         return "Sleet";
+	case WX_ICE_PELLETS:   return "Ice pellets";
+	case WX_SNOW:          return "Snow";
+	case WX_HEAVY_SNOW:    return "Heavy snow";
+	default:               return "Unavailable";
+	}
+}
+
 static size_t trim_city(const char *city, const char **start_out)
 {
 	const char *s = city, *e;
@@ -386,4 +406,31 @@ void weather_format_temp(const struct weather_data *w, char *out, size_t cap)
 		return;
 	}
 	snprintf(out, cap, "%d\xc2\xb0", w->temp_c);
+}
+
+void weather_format_age(int64_t age_ms, char *out, size_t cap)
+{
+	int64_t mins, hrs;
+
+	if (!out || !cap)
+		return;
+	if (age_ms < 0) {
+		out[0] = 0;
+		return;
+	}
+	if (age_ms < 60000) {
+		snprintf(out, cap, "Just now");
+		return;
+	}
+	mins = age_ms / 60000;
+	if (mins < 60) {
+		snprintf(out, cap, "%lldm ago", (long long)mins);
+		return;
+	}
+	hrs = mins / 60;
+	if (hrs < 24) {
+		snprintf(out, cap, "%lldh ago", (long long)hrs);
+		return;
+	}
+	snprintf(out, cap, "%lldd ago", (long long)(hrs / 24));
 }

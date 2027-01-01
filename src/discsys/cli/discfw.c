@@ -10,7 +10,7 @@ static void usage(void)
 {
 	fputs("usage: discfw get KEY | set KEY VALUE | reset KEY | list [PREFIX] | schema [PREFIX] | state | watch | cfg KEY\n"
 	      "              screen on|off|lock|unlock|toggle | key KEY [short|double|long] | action NAME\n"
-	      "              vol PCT|+N|-N | sleep MIN | charge full|limit | toast TEXT | poweroff | reboot | library reset\n"
+	      "              vol PCT|+N|-N | voltemp PCT|off | sleep MIN | charge full|limit | toast TEXT | poweroff | reboot | library reset\n"
 	      "              mode player|storage|usbdac|btrx|airplay|rtp [once|always] (restarts into that mode) | time set EPOCH\n"
 	      "              usb (external USB DAC; with --fake-hw also usb attach [hw] | usb detach)\n"
 	      "              jack (active headphone jack; with --fake-hw also jack plug|unplug 35|44)\n"

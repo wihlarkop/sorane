@@ -1,4 +1,5 @@
 #include "mpdc.h"
+#include "gif_saver.h"
 #include "ui.h"
 #include "lang.h"
 #include "weather.h"
@@ -122,7 +123,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
-	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE
+	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_GIF_PICKER
 };
 
 struct srow {
@@ -192,7 +193,7 @@ static void root_row(void *ctx, int idx, struct vrow *r)
 
 	(void)ctx;
 	r->icon = p[idx].icon;
-	if (ui_theme_is_opensky()) {
+	if (ui_theme_is_opensky() || ui_theme_has(UI_THEME_MINIMAL_CHROME) || ui_theme_has(UI_THEME_SMOKED_CARDS)) {
 		r->icon_tint = true;
 		r->icon_color = app.accent;
 	}
@@ -343,10 +344,24 @@ static void add_settings(struct spage *p, const char *page)
 {
 	for (int i = 0; i < set_ndefs; i++)
 		if (!strcmp(set_defs[i].page, page) && set_available(&set_defs[i])) {
+			const char *key = set_defs[i].key;
+
+			if ((!ui_theme_has(UI_THEME_WEATHER_SETTINGS) && !strncmp(key, "weather.", 8)) ||
+			    (ui_theme_has(UI_THEME_FIXED_ARTWORK) && !strcmp(key, "ui.cover_mode")) ||
+			    (!strcmp(key, "ui.meter") && !ui_theme_is_opensky()) ||
+			    (!discui_opensky_tokens()->allow_accent_override && !strcmp(key, "ui.accent") &&
+			     ui_theme_has(UI_THEME_SOLID_CHROME)))
+				continue;
 			struct srow *r = add(p, R_SET);
 			r->def = i;
-			if (!strcmp(set_defs[i].key, "play.replaygain"))
+			if (!strcmp(key, "play.replaygain"))
 				add_page(p, "crossfade");
+			if (!strcmp(key, "saver.style") && gif_saver_selected()) {
+				r = add_action(p, A_GIF_PICKER, "Choose GIF", NULL);
+				const char *name = set_get("saver.gif_file");
+
+				snprintf(r->sub, sizeof(r->sub), "%s", *name ? name : tr("CustomCover on SD card"));
+			}
 		}
 }
 
@@ -759,7 +774,7 @@ static void build(struct spage *p)
 		add_header(p, "Power");
 	}
 	add_settings(p, p->id);
-	if (!strcmp(p->id, "display")) {
+	if (!strcmp(p->id, "display") && ui_theme_has(UI_THEME_WEATHER_SETTINGS)) {
 		struct srow *r = add_action(p, A_WEATHER_NOTE, "Weather privacy", NULL);
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Service sees request IP"));
 	}
@@ -821,7 +836,7 @@ static void row(void *ctx, int idx, struct vrow *r)
 		snprintf(r->text, sizeof(r->text), "%s", tr(s->text));
 		snprintf(r->sub, sizeof(r->sub), "%s", s->sub);
 		r->icon = LV_SYMBOL_RIGHT;
-		if (ui_theme_is_opensky()) {
+		if (ui_theme_is_opensky() || ui_theme_has(UI_THEME_MINIMAL_CHROME) || ui_theme_has(UI_THEME_SMOKED_CARDS)) {
 			r->icon_tint = true;
 			r->icon_color = app.accent;
 		}
@@ -1232,7 +1247,7 @@ static const struct screen_ops scr_weather_cities = {
 };
 
 #define MAX_SD_THEMES 64
-#define BUILTIN_THEMES 4
+#define BUILTIN_THEMES UI_THEME_BUILTIN_COUNT
 static char theme_ids[MAX_SD_THEMES + BUILTIN_THEMES][36];
 static char theme_labels[MAX_SD_THEMES + BUILTIN_THEMES][96];
 static const char *theme_items[MAX_SD_THEMES + BUILTIN_THEMES];
@@ -1250,20 +1265,12 @@ static void pick_theme(const struct set_def *d)
 	struct sor_theme_tokens tokens;
 	struct dirent *entry;
 	DIR *dp;
-	int n = set_choice_count(d), cur = -1;
+	int n = BUILTIN_THEMES, cur = -1;
 
 	memset(theme_ids, 0, sizeof(theme_ids));
-	if (n > BUILTIN_THEMES)
-		n = BUILTIN_THEMES;
 	for (int i = 0; i < n; i++) {
-		set_choice(d, i, theme_ids[i], sizeof(theme_ids[i]));
-		set_choice_label(d, i, theme_labels[i], sizeof(theme_labels[i]));
-		const char *label = tr(theme_labels[i]);
-		if (label != theme_labels[i]) {
-			char translated[96];
-			snprintf(translated, sizeof(translated), "%s", label);
-			memcpy(theme_labels[i], translated, strlen(translated) + 1);
-		}
+		snprintf(theme_ids[i], sizeof(theme_ids[i]), "%s", ui_theme_builtins[i].id);
+		snprintf(theme_labels[i], sizeof(theme_labels[i]), "%s", tr(ui_theme_builtins[i].name));
 	}
 	if (snprintf(dir, sizeof(dir), "%s/.discfw/themes", disc_music_root()) < (int)sizeof(dir) && (dp = opendir(dir))) {
 		while (n < MAX_SD_THEMES + BUILTIN_THEMES && (entry = readdir(dp))) {
@@ -1593,6 +1600,9 @@ static void click(void *ctx, int idx)
 		ui_info(tr("Weather privacy"),
 			tr("Weather on sky fetches forecasts for your typed city over Wi-Fi. "
 			   "The weather service still sees the request's IP address, as any internet request does."));
+		break;
+	case A_GIF_PICKER:
+		nav_push(&scr_gif_picker, NULL);
 		break;
 	}
 }

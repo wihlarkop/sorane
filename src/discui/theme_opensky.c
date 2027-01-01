@@ -5,6 +5,8 @@
  */
 #include "theme_opensky.h"
 #include "ui.h"
+#include "opensky_adaptive.h"
+#include "opensky_stats.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -51,11 +53,12 @@ static lv_color_t best_on_color(uint32_t bg_rgb24)
 bool discui_theme_apply_id(const char *id, int accent_idx)
 {
 	const struct sor_theme_tokens *base;
+	const struct ui_theme *theme = ui_theme_find(id);
 	struct sor_theme_tokens file_tokens;
 	char path[1024], err[128], norm[64];
 	bool ok = true;
-	bool automatic = id && !strcmp(id, "opensky");
-	bool sky = automatic || (id && (!strcmp(id, "opensky-light") || !strcmp(id, "opensky-dark")));
+	bool sky = theme && (theme->caps & UI_THEME_SKY);
+	bool automatic = sky && !theme->preset;
 	int sky_hour = 12;
 
 	base = NULL;
@@ -68,6 +71,7 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	if (automatic) {
 		id = (sky_hour < 6 || sky_hour >= 18) ?
 			"opensky-dark" : "opensky-light";
+		theme = ui_theme_find(id);
 	}
 	if (id && !strncmp(id, "sd:", 3)) {
 		if (set_normalize(set_lookup("ui.theme"), id, norm, sizeof(norm)))
@@ -81,7 +85,7 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 		if (!base)
 			fprintf(stderr, "Theme %s: %s; using discFW Dark\n", id, err);
 	} else
-		base = (id && id[0]) ? sor_theme_preset_find(id) : NULL;
+		base = theme ? sor_theme_preset_find(theme->preset) : NULL;
 	if (!base) {
 		if (id && id[0])
 			ok = false;
@@ -113,6 +117,8 @@ bool discui_theme_apply_id(const char *id, int accent_idx)
 	}
 	preset_native_accent = active_tokens.accent;
 	active_ready = true;
+	if (ui_theme_is_opensky())
+		opensky_stats_init();
 
 	if (accent_idx >= 0) {
 		if (!active_tokens.allow_accent_override ||
@@ -271,8 +277,7 @@ bool ui_theme_has_grad(void)
 
 bool ui_theme_is_opensky(void)
 {
-	const struct sor_theme_tokens *t = discui_opensky_tokens();
-	return t->id && strncmp(t->id, "opensky-", 8) == 0;
+	return ui_theme_has(UI_THEME_SKY);
 }
 
 bool discui_opensky_restart_needed(void)
@@ -300,6 +305,20 @@ void ui_apply_bg(lv_obj_t *obj)
 		return;
 	t = discui_opensky_tokens();
 	lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+	if (ui_theme_is_opensky() && t->bg_grad_top != t->bg) {
+		lv_color_t top = lv_color_hex(t->bg_grad_top), bot = lv_color_hex(t->bg);
+
+		opensky_adaptive_apply(&top, NULL, &bot);
+		if ((lv_color_to_u32(top) & 0xffffffu) != t->bg_grad_top ||
+		    (lv_color_to_u32(bot) & 0xffffffu) != t->bg) {
+			lv_obj_set_style_bg_image_src(obj, NULL, 0);
+			lv_obj_set_style_bg_color(obj, top, 0);
+			lv_obj_set_style_bg_grad_color(obj, bot, 0);
+			lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
+			lv_obj_set_style_text_color(obj, lv_color_hex(t->text_primary), 0);
+			return;
+		}
+	}
 	if (t->bg_grad_top != t->bg) {
 		const lv_image_dsc_t *grad = opensky_grad_image(t->bg_grad_top, t->bg);
 

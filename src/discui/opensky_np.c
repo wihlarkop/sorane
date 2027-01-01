@@ -1,6 +1,8 @@
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
+#include "opensky_ab.h"
+#include "opensky_meter.h"
 
 #include <disc/settings.h>
 #include <math.h>
@@ -14,8 +16,9 @@ void opensky_np_info(void);
 
 struct sky_np {
 	struct sky *sky;
+	struct opensky_meter *meter;
 	lv_obj_t *scr, *halo, *cover, *image, *note, *frame, *disc, *title, *artist, *play;
-	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart;
+	lv_obj_t *pill, *elapsed, *elapsed_bold, *duration, *heart, *ab_label;
 	lv_obj_t *fav_on, *fav_off, *order_icons[5];
 	lv_obj_t *wings[2], *ctl[3];
 	lv_timer_t *anim, *tap_timer, *heart_timer;
@@ -64,6 +67,7 @@ static void update_pill(struct sky_np *n)
 	lv_point_t left_size, right_size;
 	const lv_font_t *font = app.font.s;
 
+	opensky_ab_scrubbing(n->scrubbing);
 	fmt_time(a, sizeof(a), elapsed);
 	snprintf(right, sizeof(right), " / %s", total ? fmt_time(b, sizeof(b), total) : "--:--");
 	lv_text_get_size(&left_size, a, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -573,6 +577,8 @@ static void update(uint32_t evs, void *ctx)
 			n->scrubbing = false;
 		}
 	}
+	opensky_ab_refresh(n->ab_label);
+	opensky_ab_scrubbing(n->scrubbing);
 	if (evs && (!app.sys.screen_on || lv_screen_active() != n->scr)) {
 		update_anim(n);
 		n->pending_evs |= evs & ~EV_SECOND;
@@ -653,6 +659,7 @@ static void deleted(lv_event_t *e)
 {
 	struct sky_np *n = lv_event_get_user_data(e);
 	if (orb_capture == n) orb_capture = NULL;
+	opensky_ab_scrubbing(false);
 	if (n->anim)
 		lv_timer_delete(n->anim);
 	if (n->tap_timer)
@@ -672,8 +679,10 @@ void opensky_np_refresh_fav(lv_obj_t *scr)
 void opensky_np_shown(lv_obj_t *scr)
 {
 	struct sky_np *n = scr ? lv_obj_get_user_data(scr) : NULL;
-	if (n)
+	if (n) {
 		update(0, n);
+		opensky_meter_sync(n->meter);
+	}
 }
 
 lv_obj_t *opensky_np_create(void)
@@ -689,7 +698,9 @@ lv_obj_t *opensky_np_create(void)
 	n->scr = ui_screen("", NULL);
 	lv_obj_set_user_data(n->scr, n);
 	n->sky = opensky_sky_player_create(n->scr);
+	opensky_ab_controls(n->scr, &n->ab_label);
 	wings_create(n);
+	n->meter = opensky_meter_create(n->scr, true);
 	n->halo = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->halo);
 	lv_obj_set_size(n->halo, 196, 196);

@@ -17,4 +17,86 @@ Font size	Ukuran huruf
 Theme	Tema
 Accent color	Warna aksen
 Cover	Sampul
+Audio meter	Pengukur audio
+Ring	Cincin
+VU	VU
 Start screen	Layar awal
+Vinyl Deck	Dek Vinil
+Cassette Deck	Dek Kaset
+Home	Beranda
+Playing	Memutar
+Albums	Album
+Favorites	Favorit
+Playlists	Daftar putar
+Folders	Folder
+Queue	Antrean
+Connect	Sambungkan
+Audio source	Sumber audio
+Nothing playing	Tidak ada yang diputar
+Music service starting…	Layanan musik dimulai…
+Chrono Minimal	Krono Minimal
+Browse	Jelajahi
+Paused	Dijeda
+Tap to play	Ketuk untuk memutar
+Resume last	Lanjutkan terakhir
+Shuffle all	Acak semua
+No previous queue	Tidak ada antrean sebelumnya
+No music here	Tidak ada musik di sini
+Bluetooth	Bluetooth
+Beam	Beam
+Wi-Fi	Wi-Fi
+swipe up	usap ke atas
+Deck ready	Dek siap
+USB DAC	USB DAC
+USB Audio	Audio USB
+Standby	Siaga
+Waiting for host	Menunggu host
+Waiting	Menunggu
+No USB	Tanpa USB
+Plug in	Hubungkan
+Plug into a computer	Hubungkan ke komputer
+Always on	Selalu aktif
+S/PDIF	S/PDIF
+S/PDIF · Fixed level	S/PDIF · Level tetap
+Filter · %s	Filter · %s
+DAC filter: %s	Filter DAC: %s
+Fast LL	Fast LL
+Slow LL	Slow LL
+Slow PC	Slow PC
+Fast PC	Fast PC
+NOS	NOS
+Wideband	Wideband
+Bypassed	Dilewati
+Unknown	Tidak diketahui
+Fast, low latency	Cepat, latensi rendah
+Slow, low latency	Lambat, latensi rendah
+Slow, phase comp.	Lambat, komp. fase
+Fast, phase comp.	Cepat, komp. fase
+Non-oversampling	Non-oversampling
+Wideband flat	Pita lebar datar
+Back to player	Kembali ke pemutar
+Clock screensaver	Penghemat layar jam
+Screensaver style	Gaya penghemat layar
+Constellation	Rasi bintang
+My GIF	GIF saya
+Choose GIF	Pilih GIF
+GIF file	Berkas GIF
+Rotate GIFs	Putar GIF bergiliran
+GIF sizing	Ukuran tampilan GIF
+Center crop	Pangkas dari tengah
+Fit	Paskan
+GIF clock overlay	Jam di atas GIF
+CustomCover on SD card	CustomCover di kartu SD
+Put GIFs in CustomCover on the SD card	Simpan GIF di CustomCover pada kartu SD
+Can't read CustomCover	CustomCover tidak dapat dibaca
+GIF list limit reached	Batas daftar GIF tercapai
+GIF exceeds 360 × 360 or 2 MB	GIF melebihi 360 × 360 atau 2 MB
+GIF is damaged or unsupported	GIF rusak atau tidak didukung
+Not enough memory to play GIF	Memori tidak cukup untuk memutar GIF
+GIF unavailable on SD card	GIF tidak tersedia di kartu SD
+Safe volume on connect	Volume aman saat terhubung
+Max volume on connect	Volume maksimum saat terhubung
+3.5 mm	3.5 mm
+4.4 mm	4.4 mm
+Off	Mati
+%s · %d%% · EQ %s	%s · %d%% · EQ %s

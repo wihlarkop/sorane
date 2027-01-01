@@ -1,6 +1,8 @@
 #include "app.h"
 #include "lang.h"
 #include "fsdir.h"
+#include "mpdc.h"
+#include "sleep_fade.h"
 #include "ui.h"
 #include "weather.h"
 
@@ -17,6 +19,7 @@
 
 static struct lconn conn = { .fd = -1 };
 static lv_timer_t *retry;
+static struct sleep_fade_state sleep_fade;
 
 static void update_events(void)
 {
@@ -108,9 +111,50 @@ static void parse_screen(const char *line, const char *key)
 		ui_restart();
 }
 
+static bool volume_fixed(void)
+{
+	const char *m = disc_boot_mode();
+
+	return set_get_bool("audio.spdif") && (!strcmp(m, "usbdac") || !strcmp(m, "airplay") || !strcmp(m, "rtp"));
+}
+
+static void sleep_fade_run(void)
+{
+	int target_vol = -1;
+	enum sleep_fade_action act;
+
+	if (!app.sys.connected || conn.fd < 0 || app.sys.shutting_down)
+		return;
+	if (sleep_fade.sync_left_s > 0)
+		app.sys.sleep_left = sleep_fade_effective_left(&sleep_fade, mono_ms());
+	act = sleep_fade_step(&sleep_fade, ui_theme_is_opensky() && !app.safe_mode,
+			      app.mpd.state == PS_PLAY, volume_fixed(), app.sys.volume,
+			      (int)app.sys.out, !strcmp(set_get("play.sleep_action"), "poweroff"),
+			      mono_ms(), &target_vol);
+	if (act == SLEEP_FADE_SET_VOL) {
+		state_set_int("sleep.restore_vol", sleep_fade.orig_vol);
+		sysc_send("vol %d", target_vol);
+	} else if (act == SLEEP_FADE_RESTORE_VOL) {
+		sysc_send("vol %d", target_vol);
+		state_set("sleep.restore_vol", NULL);
+	} else if (act == SLEEP_FADE_PRE_POWEROFF) {
+		if (app.mpd.state == PS_PLAY)
+			mpdc_toggle();
+		sysc_send("vol %d", target_vol);
+		lc_flush(&conn);
+		state_set("sleep.restore_vol", NULL);
+	}
+}
+
+void sysc_sleep_fade_sync_playback(void)
+{
+	sleep_fade_run();
+}
+
 static void theme_tick(lv_timer_t *timer)
 {
 	(void)timer;
+	sleep_fade_run();
 	if (!app.sys.screen_on && discui_opensky_restart_needed())
 		ui_restart();
 }
@@ -221,18 +265,18 @@ static void parse_power(const char *line)
 
 static void update_sleep_left(int left)
 {
+	int restore_vol = -1;
+
+	if (sleep_fade_sync_timer(&sleep_fade, left, mono_ms(), &restore_vol) == SLEEP_FADE_RESTORE_VOL &&
+	    app.sys.connected && conn.fd >= 0) {
+		sysc_send("vol %d", restore_vol);
+		state_set("sleep.restore_vol", NULL);
+	}
 	app.sys.sleep_left = left;
 	if (left <= 0)
 		app.sys.sleep_total = 0;
 	else if (left > app.sys.sleep_total)
 		app.sys.sleep_total = left;
-}
-
-static bool volume_fixed(void)
-{
-	const char *m = disc_boot_mode();
-
-	return set_get_bool("audio.spdif") && (!strcmp(m, "usbdac") || !strcmp(m, "airplay") || !strcmp(m, "rtp"));
 }
 
 static void on_line(struct lconn *c, char *line, void *arg)
@@ -268,6 +312,15 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		update_sleep_left(kv_get_int(line, "sleep", 0));
 		parse_ota(line);
 		parse_power(line);
+		if (app.sys.sleep_left == 0 && ui_theme_is_opensky() && !volume_fixed()) {
+			int saved = state_get_int("sleep.restore_vol", -1);
+			if (saved >= 0) {
+				if (saved > 0 && app.sys.volume < saved)
+					sysc_send("vol %d", saved);
+				state_set("sleep.restore_vol", NULL);
+				state_save();
+			}
+		}
 	} else if (!strcmp(tag, "!wifi")) {
 		bool was_wifi = app.sys.wifi_connected;
 		app.sys.wifi_connected = kv_get_int(line, "connected", 0);
@@ -283,8 +336,11 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		parse_screen(line, "state");
 	} else if (!strcmp(tag, "!vol")) {
 		app.sys.volume = kv_get_int(line, "pct", 0);
-		app_notify(EV_VOLUME);
 		kv_get(line, "src", v, sizeof(v));
+		if (sleep_fade_on_external_vol(&sleep_fade, app.sys.volume,
+					       !strcmp(v, "headset") || !strcmp(v, "phone")))
+			state_set("sleep.restore_vol", NULL);
+		app_notify(EV_VOLUME);
 		if (!strcmp(v, "headset") || !strcmp(v, "phone"))
 			ui_volume_overlay();
 	} else if (!strcmp(tag, "!bat")) {
@@ -321,8 +377,32 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		update_sleep_left(kv_get_int(line, "left", 0));
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!toast")) {
-		kv_get(line, "text", v, sizeof(v));
-		ui_toast(v);
+		char kind[24];
+		if (kv_get(line, "kind", kind, sizeof(kind)) && !strcmp(kind, "output")) {
+			char out[16], eq[64], msg[192];
+			const char *label;
+			int pct = kv_get_int(line, "pct", 0);
+
+			kv_get(line, "out", out, sizeof(out));
+			kv_get(line, "eq", eq, sizeof(eq));
+			if (!strcmp(out, "jack44"))
+				label = tr("4.4 mm");
+			else if (!strcmp(out, "jack35"))
+				label = tr("3.5 mm");
+			else if (!strcmp(out, "spdif"))
+				label = tr("S/PDIF");
+			else if (!strcmp(out, "bt"))
+				label = app.sys.bt_name[0] ? app.sys.bt_name : tr("Bluetooth");
+			else if (!strcmp(out, "usb"))
+				label = app.sys.usb_name[0] ? app.sys.usb_name : tr("USB DAC");
+			else
+				label = out;
+			snprintf(msg, sizeof(msg), tr("%s · %d%% · EQ %s"), label, pct, eq[0] ? eq : tr("Off"));
+			ui_toast(msg);
+		} else {
+			kv_get(line, "text", v, sizeof(v));
+			ui_toast(v);
+		}
 	} else if (!strcmp(tag, "!set")) {
 		char key[64];
 		kv_get(line, "key", key, sizeof(key));
@@ -339,8 +419,8 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			lyrics_invalidate();
 		else if (!strcmp(key, "weather.enabled") || !strcmp(key, "weather.city") || !strcmp(key, "time.zone"))
 			weather_settings_changed();
-		else if (!strcmp(key, "saver.idle"))
-			opensky_saver_touch();
+		else if (!strncmp(key, "saver.", 6))
+			opensky_saver_close();
 		app_notify(EV_SETTINGS);
 	} else if (!strcmp(tag, "!eq")) {
 		app_notify(EV_EQ);
@@ -349,7 +429,14 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		lyrics_invalidate();
 		app_notify(EV_MOUNT);
 	} else if (!strcmp(tag, "!shutdown")) {
+		int restore_vol = -1;
 		app.sys.shutting_down = true;
+		if (sleep_fade_on_shutdown(&sleep_fade, &restore_vol) == SLEEP_FADE_RESTORE_VOL &&
+		    conn.fd >= 0 && !volume_fixed()) {
+			sysc_send("vol %d", restore_vol);
+			lc_flush(&conn);
+			state_set("sleep.restore_vol", NULL);
+		}
 		opensky_saver_close();
 		state_save();
 		favs_save();
@@ -361,8 +448,12 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			return;
 		}
 		kv_get(line, "action", v, sizeof(v));
-		if (!strncmp(v, "vol_", 4) && !volume_fixed())
-			ui_volume_overlay();
+		if (!strncmp(v, "vol_", 4)) {
+			if (sleep_fade_on_external_vol(&sleep_fade, app.sys.volume, true))
+				state_set("sleep.restore_vol", NULL);
+			if (!volume_fixed())
+				ui_volume_overlay();
+		}
 	} else if (!strcmp(tag, "err")) {
 		kv_get(line, "msg", v, sizeof(v));
 		if (!scan_handle_error(v))
@@ -409,6 +500,7 @@ static void disconnect(void)
 	conn.fd = -1;
 	app.sys.connected = false;
 	app.sys.wifi_connected = false;
+	sleep_fade_init(&sleep_fade);
 	if (was_wifi) {
 		lyrics_wifi_changed(false);
 		weather_wifi_changed(false);
@@ -425,6 +517,7 @@ static void disconnect(void)
 
 void sysc_init(void)
 {
+	sleep_fade_init(&sleep_fade);
 	app.sys.screen_on = true;
 	app.sys.bt_bat = -1;
 	retry = lv_timer_create(try_connect, 2000, NULL);

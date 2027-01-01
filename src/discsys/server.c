@@ -229,6 +229,12 @@ static void handle(struct client *cl, char *line)
 		else
 			volume_set(atoi(a1));
 		ok(cl);
+	} else if (!strcmp(cmd, "voltemp")) {
+		if (!strcmp(a1, "off") || !a1[0] || atoi(a1) < 0)
+			volume_temporary(-1);
+		else
+			volume_temporary(atoi(a1));
+		ok(cl);
 	} else if (!strcmp(cmd, "sleep")) {
 		power_sleep_timer(atoi(a1));
 		ok(cl);

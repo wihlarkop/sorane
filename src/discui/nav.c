@@ -30,7 +30,9 @@ static void remember(void)
 static void show(struct entry *e)
 {
 	if (status)
-		lv_obj_align(status, LV_ALIGN_TOP_MID, 0, ui_theme_is_opensky() && e->ops == &scr_home ? 32 :
+		lv_obj_align(status, LV_ALIGN_TOP_MID, 0,
+			     ui_theme_is_opensky() && e->ops == &scr_home ? 32 :
+			     ui_theme_has(UI_THEME_MINIMAL_CHROME) && (e->ops == &scr_home || e->ops == &scr_np) ? 28 :
 			     e->ops == &scr_np ? (ui_theme_is_opensky() ? 24 : 18) : STATUS_Y);
 	lv_screen_load(e->scr);
 	if (ui_theme_is_opensky())
@@ -215,6 +217,20 @@ static void status_update(uint32_t evs, void *ctx)
 			bat[0] && (app.sys.wifi_connected || app.sys.bt_dev[0] || app.sys.out == OUT_BT) ? "  " : "", bat);
 		goto color;
 	}
+	if (ui_theme_has(UI_THEME_MINIMAL_CHROME) && nav_top() == &scr_home) {
+		char bat[32] = "";
+		const char *pre = !strcmp(app.bat.state, "charging") ? LV_SYMBOL_CHARGE : powered ? LV_SYMBOL_USB : "";
+		bool has_radio = app.sys.wifi_connected || app.sys.bt_dev[0] || app.sys.out == OUT_BT;
+
+		if (app.bat.valid)
+			snprintf(bat, sizeof(bat), "%s%d%%", pre, app.bat.cap);
+		lv_label_set_text_fmt(status, "%s%s%s%s%s",
+				      app.sys.wifi_connected ? LV_SYMBOL_WIFI : "",
+				      app.sys.wifi_connected && (app.sys.bt_dev[0] || app.sys.out == OUT_BT) ? " " : "",
+				      app.sys.bt_dev[0] || app.sys.out == OUT_BT ? LV_SYMBOL_BLUETOOTH : "",
+				      bat[0] && has_radio ? "  " : "", bat);
+		goto color;
+	}
 	localtime_r(&now, &tm);
 	if (tm.tm_year >= 125 && (time_synced() || strcmp(set_get("lock.unsynced"), "hide")))
 		strftime(clock, sizeof(clock), set_get_bool("time.24h") ? "%H:%M" : "%I:%M", &tm);
@@ -281,5 +297,6 @@ void nav_start(void)
 	}
 	status_update(0, NULL);
 	opensky_firstrun_boot(reopen[0] != 0);
-	opensky_splash_boot(reopen[0] != 0);
+	if (ui_theme_current()->boot_splash)
+		ui_theme_current()->boot_splash(reopen[0] != 0);
 }

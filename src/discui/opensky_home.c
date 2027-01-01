@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
+#include "opensky_meter.h"
 #include "weather.h"
 
 #include <disc/settings.h>
@@ -10,10 +11,11 @@
 #include <string.h>
 
 struct home {
-	lv_obj_t *scr, *clock, *date, *temp, *carousel, *player;
+	lv_obj_t *scr, *clock, *date, *temp_btn, *temp_icon, *temp, *carousel, *player;
 	lv_obj_t *sleep_chip, *sleep_icon, *sleep_lbl;
 	lv_obj_t *icons[3], *labels[3], *dots[7];
 	lv_obj_t *cover, *note, *title, *artist, *format, *progress, *play;
+	struct opensky_meter *meter;
 	int selected, press_x, press_y;
 	bool moved, held;
 };
@@ -212,6 +214,13 @@ static void update_clock(uint32_t evs, void *ctx)
 	lv_label_set_text(h->date, buf);
 }
 
+static void weather_pill_click(lv_event_t *e)
+{
+	(void)e;
+	if (set_get_bool("weather.enabled"))
+		opensky_weather_card_open();
+}
+
 static void update_weather_sleep(uint32_t evs, void *ctx)
 {
 	struct home *h = ctx;
@@ -222,18 +231,25 @@ static void update_weather_sleep(uint32_t evs, void *ctx)
 	if (evs && (!app.sys.screen_on || lv_screen_active() != h->scr))
 		return;
 	has_wx = weather_current(&w);
+	dark = ui_sky_is_dark();
 	if (has_wx) {
 		weather_format_temp(&w, buf, sizeof(buf));
+		lv_image_set_src(h->temp_icon, opensky_weather_pill_icon(w.mood, dark));
+		lv_obj_set_style_image_recolor(h->temp_icon, ui_color_sky_text(), 0);
 		lv_label_set_text(h->temp, buf);
 		lv_obj_set_style_text_color(h->temp, ui_color_sky_text(), 0);
-		lv_obj_set_hidden(h->temp, false);
+		lv_obj_set_style_bg_color(h->temp_btn, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+		lv_obj_set_style_bg_opa(h->temp_btn, dark ? 24 : 56, 0);
+		lv_obj_set_style_border_color(h->temp_btn, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+		lv_obj_set_style_border_opa(h->temp_btn, dark ? 38 : 48, 0);
+		lv_obj_set_hidden(h->temp_btn, false);
 		lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 48);
 		lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 103);
-		lv_obj_align(h->temp, LV_ALIGN_TOP_MID, 0, 123);
+		lv_obj_align(h->temp_btn, LV_ALIGN_TOP_MID, 0, 122);
 		lv_obj_align(h->carousel, LV_ALIGN_TOP_MID, 0, 143);
 		lv_obj_align(h->player, LV_ALIGN_TOP_MID, 0, 239);
 	} else {
-		lv_obj_set_hidden(h->temp, true);
+		lv_obj_set_hidden(h->temp_btn, true);
 		lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 		lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 111);
 		lv_obj_align(h->carousel, LV_ALIGN_TOP_MID, 0, 133);
@@ -243,7 +259,6 @@ static void update_weather_sleep(uint32_t evs, void *ctx)
 	show_sleep = app.sys.sleep_left > 0;
 	lv_obj_set_hidden(h->sleep_chip, !show_sleep);
 	if (show_sleep) {
-		dark = ui_sky_is_dark();
 		snprintf(buf, sizeof(buf), "%dm", (app.sys.sleep_left + 59) / 60);
 		lv_label_set_text(h->sleep_lbl, buf);
 		lv_obj_set_style_bg_color(h->sleep_chip, lv_color_hex(dark ? 0x24162E : 0xFFF4E6), 0);
@@ -270,6 +285,7 @@ void opensky_home_shown(lv_obj_t *scr)
 	player_update(0, h);
 	update_clock(0, h);
 	update_weather_sleep(0, h);
+	opensky_meter_sync(h->meter);
 }
 
 lv_obj_t *opensky_home_create(void)
@@ -282,14 +298,32 @@ lv_obj_t *opensky_home_create(void)
 	lv_obj_set_user_data(scr, h);
 
 	opensky_sky_create(scr);
+	h->meter = opensky_meter_create(scr, false);
 	h->clock = ui_label(scr, app.font.big, "");
 	lv_obj_align(h->clock, LV_ALIGN_TOP_MID, 0, 52);
 	h->date = ui_label(scr, app.font.s, "");
 	lv_obj_align(h->date, LV_ALIGN_TOP_MID, 0, 111);
-	h->temp = ui_label(scr, app.font.s, "");
+	h->temp_btn = lv_obj_create(scr);
+	lv_obj_remove_style_all(h->temp_btn);
+	lv_obj_set_size(h->temp_btn, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+	lv_obj_set_style_radius(h->temp_btn, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_border_width(h->temp_btn, 1, 0);
+	lv_obj_set_style_pad_hor(h->temp_btn, 9, 0);
+	lv_obj_set_style_pad_ver(h->temp_btn, 1, 0);
+	lv_obj_set_flex_flow(h->temp_btn, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(h->temp_btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_column(h->temp_btn, 4, 0);
+	lv_obj_set_clickable(h->temp_btn, true);
+	lv_obj_set_scrollable(h->temp_btn, false);
+	lv_obj_set_ext_click_area(h->temp_btn, 8);
+	lv_obj_add_event_cb(h->temp_btn, weather_pill_click, LV_EVENT_CLICKED, NULL);
+	h->temp_icon = lv_image_create(h->temp_btn);
+	lv_obj_set_style_image_recolor_opa(h->temp_icon, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(h->temp_icon, false);
+	h->temp = ui_label(h->temp_btn, app.font.s, "");
 	lv_obj_set_style_text_opa(h->temp, LV_OPA_90, 0);
 	lv_obj_set_clickable(h->temp, false);
-	lv_obj_set_hidden(h->temp, true);
+	lv_obj_set_hidden(h->temp_btn, true);
 	carousel = lv_obj_create(scr);
 	h->carousel = carousel;
 	lv_obj_remove_style_all(carousel);

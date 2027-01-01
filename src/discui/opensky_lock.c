@@ -6,6 +6,7 @@
 #include <disc/paths.h>
 #include <disc/settings.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -22,7 +23,7 @@
 #define HINT_LINE_Y 304
 #define HINT_TEXT_Y 318
 
-static lv_obj_t *lock, *bat_lbl, *clock_lbl, *date_lbl, *temp_lbl;
+static lv_obj_t *lock, *bat_lbl, *clock_lbl, *date_lbl, *temp_btn, *temp_icon, *temp_lbl;
 static lv_obj_t *sleep_chip, *sleep_icon, *sleep_lbl;
 static lv_obj_t *song_card, *badge, *pause_bars[2], *badge_play, *badge_cov_img, *song_lbl, *artist_lbl;
 static lv_obj_t *cover_solo, *cover_solo_img;
@@ -55,6 +56,11 @@ static void apply_colors(void)
 	lv_obj_set_style_text_color(clock_lbl, fg, 0);
 	lv_obj_set_style_text_color(date_lbl, fg, 0);
 	lv_obj_set_style_text_opa(date_lbl, LV_OPA_90, 0);
+	lv_obj_set_style_bg_color(temp_btn, dark ? ui_color_sky_frame() : ui_color_surface(), 0);
+	lv_obj_set_style_bg_opa(temp_btn, dark ? 24 : 56, 0);
+	lv_obj_set_style_border_color(temp_btn, dark ? ui_color_sky_frame() : ui_color_border(), 0);
+	lv_obj_set_style_border_opa(temp_btn, dark ? 38 : 48, 0);
+	lv_obj_set_style_image_recolor(temp_icon, fg, 0);
 	lv_obj_set_style_text_color(temp_lbl, fg, 0);
 	lv_obj_set_style_text_opa(temp_lbl, LV_OPA_90, 0);
 	lv_obj_set_style_bg_color(sleep_chip, lv_color_hex(dark ? 0x24162E : 0xFFF4E6), 0);
@@ -142,11 +148,12 @@ static void refresh(void)
 	temp_y = shown(date_lbl) ? date_y + line_h(date_lbl) + 2 :
 		 (shown(clock_lbl) ? CLOCK_Y + line_h(clock_lbl) + 2 :
 		  (shown(bat_lbl) ? BAT_Y + line_h(bat_lbl) + 8 : BAT_Y));
-	lv_obj_set_hidden(temp_lbl, !show_temp);
+	lv_obj_set_hidden(temp_btn, !show_temp);
 	if (show_temp) {
 		weather_format_temp(&w, buf, sizeof(buf));
+		lv_image_set_src(temp_icon, opensky_weather_pill_icon(w.mood, ui_sky_is_dark()));
 		lv_label_set_text(temp_lbl, buf);
-		lv_obj_align(temp_lbl, LV_ALIGN_TOP_MID, 0, temp_y);
+		lv_obj_align(temp_btn, LV_ALIGN_TOP_MID, 0, temp_y);
 	}
 
 	show_sleep = app.sys.sleep_left > 0;
@@ -253,6 +260,26 @@ static void touch(lv_event_t *e)
 	}
 }
 
+static void weather_pill_touch(lv_event_t *e)
+{
+	lv_point_t p;
+	lv_event_code_t c = lv_event_get_code(e);
+
+	if (!lv_indev_active())
+		return;
+	lv_indev_get_point(lv_indev_active(), &p);
+	if (c == LV_EVENT_PRESSED) {
+		press_y = p.y;
+		sysc_send("screen activity");
+	} else if (c == LV_EVENT_RELEASED && press_y - p.y >= UNLOCK_PX) {
+		app.sys.locked = false;
+		opensky_lock_update();
+		sysc_send("screen unlock");
+	} else if (c == LV_EVENT_SHORT_CLICKED && abs(p.y - press_y) < 16 && set_get_bool("weather.enabled")) {
+		opensky_weather_card_open();
+	}
+}
+
 static lv_obj_t *non_click_obj(lv_obj_t *parent)
 {
 	lv_obj_t *o = lv_obj_create(parent);
@@ -289,9 +316,28 @@ void opensky_lock_init(void)
 	date_lbl = ui_label(lock, app.font.m, "");
 	lv_obj_set_clickable(date_lbl, false);
 
-	temp_lbl = ui_label(lock, app.font.s, "");
+	temp_btn = lv_obj_create(lock);
+	lv_obj_remove_style_all(temp_btn);
+	lv_obj_set_size(temp_btn, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+	lv_obj_set_style_radius(temp_btn, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_border_width(temp_btn, 1, 0);
+	lv_obj_set_style_pad_hor(temp_btn, 9, 0);
+	lv_obj_set_style_pad_ver(temp_btn, 1, 0);
+	lv_obj_set_flex_flow(temp_btn, LV_FLEX_FLOW_ROW);
+	lv_obj_set_flex_align(temp_btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+	lv_obj_set_style_pad_column(temp_btn, 4, 0);
+	lv_obj_set_clickable(temp_btn, true);
+	lv_obj_set_scrollable(temp_btn, false);
+	lv_obj_set_ext_click_area(temp_btn, 8);
+	lv_obj_add_event_cb(temp_btn, weather_pill_touch, LV_EVENT_PRESSED, NULL);
+	lv_obj_add_event_cb(temp_btn, weather_pill_touch, LV_EVENT_RELEASED, NULL);
+	lv_obj_add_event_cb(temp_btn, weather_pill_touch, LV_EVENT_SHORT_CLICKED, NULL);
+	temp_icon = lv_image_create(temp_btn);
+	lv_obj_set_style_image_recolor_opa(temp_icon, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(temp_icon, false);
+	temp_lbl = ui_label(temp_btn, app.font.s, "");
 	lv_obj_set_clickable(temp_lbl, false);
-	lv_obj_set_hidden(temp_lbl, true);
+	lv_obj_set_hidden(temp_btn, true);
 
 	sleep_chip = non_click_obj(lock);
 	lv_obj_set_size(sleep_chip, LV_SIZE_CONTENT, 22);

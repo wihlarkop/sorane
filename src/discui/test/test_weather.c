@@ -177,5 +177,28 @@ int main(void)
 	CHECK(!weather_resolve_city("", "UTC", city, sizeof(city), &is_auto));
 	CHECK(!is_auto && city[0] == 0);
 
+	/* Human-readable weather mood labels & age formatting */
+	CHECK(!strcmp(weather_mood_label(WX_NONE), "Unavailable"));
+	CHECK(!strcmp(weather_mood_label(WX_CLEAR), "Clear"));
+	CHECK(!strcmp(weather_mood_label(WX_PARTLY_CLOUDY), "Partly cloudy"));
+	CHECK(!strcmp(weather_mood_label(WX_THUNDER), "Thunderstorm"));
+	CHECK(!strcmp(weather_mood_label(WX_HEAVY_SNOW), "Heavy snow"));
+
+	char age[32];
+	weather_format_age(-1, age, sizeof(age));
+	CHECK(age[0] == 0);
+	weather_format_age(0, age, sizeof(age));
+	CHECK(!strcmp(age, "Just now"));
+	weather_format_age(59999, age, sizeof(age));
+	CHECK(!strcmp(age, "Just now"));
+	weather_format_age(60000, age, sizeof(age));
+	CHECK(!strcmp(age, "1m ago"));
+	weather_format_age(3540000, age, sizeof(age));
+	CHECK(!strcmp(age, "59m ago"));
+	weather_format_age(3600000, age, sizeof(age));
+	CHECK(!strcmp(age, "1h ago"));
+	weather_format_age(86400000, age, sizeof(age));
+	CHECK(!strcmp(age, "1d ago"));
+
 	CHECK_DONE();
 }
