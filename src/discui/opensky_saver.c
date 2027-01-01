@@ -6,6 +6,7 @@
  */
 #include "ui.h"
 #include "gif_saver.h"
+#include "scr_desk.h"
 
 #include <disc/settings.h>
 #include <stdio.h>
@@ -457,7 +458,7 @@ void opensky_saver_tick(void)
 		last_activity_ms = now;
 		return;
 	}
-	if ((!ui_theme_is_opensky() && !ui_theme_current()->saver_content && !gif_saver_selected()) || cur_saver || !app.sys.screen_on ||
+	if ((!ui_theme_is_opensky() && !ui_theme_current()->saver_content && !gif_saver_selected()) || cur_saver || desk_clock_active() || !app.sys.screen_on ||
 	    app.sys.shutting_down || opensky_splash_active() || opensky_firstrun_active() || input_busy()) {
 		last_activity_ms = now;
 		return;

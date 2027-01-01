@@ -4,6 +4,7 @@
 #include "scr_sanctuary.h"
 #include "ui.h"
 #include "lang.h"
+#include "scr_desk.h"
 #include "weather.h"
 
 #include <disc/conn.h>
@@ -127,7 +128,7 @@ enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
 	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
 	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WRAPPED, A_WEATHER_NOTE, A_GIF_PICKER,
-	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY
+	A_BACKUP, A_BACKUP_CREATE, A_BACKUP_EXPORT, A_BACKUP_ITEM, A_DIAG, A_SANCTUARY, A_DESK_CLOCK
 };
 
 struct srow {
@@ -854,6 +855,10 @@ static void build(struct spage *p)
 		add_header(p, "Power");
 	}
 	add_settings(p, p->id);
+	if (!strcmp(p->id, "display")) {
+		struct srow *r = add_action(p, A_DESK_CLOCK, "Open desk clock", NULL);
+		snprintf(r->sub, sizeof(r->sub), "%s", tr("Standby clock & weather"));
+	}
 	if (!strcmp(p->id, "display") && ui_theme_has(UI_THEME_WEATHER_SETTINGS)) {
 		struct srow *r = add_action(p, A_WEATHER_NOTE, "Weather privacy", NULL);
 		snprintf(r->sub, sizeof(r->sub), "%s", tr("Service sees request IP"));
@@ -1737,6 +1742,9 @@ static void click(void *ctx, int idx)
 		break;
 	case A_NOTES:
 		nav_push(&scr_changelog, "update");
+		break;
+	case A_DESK_CLOCK:
+		desk_clock_open(false);
 		break;
 	case A_WEATHER_NOTE:
 		ui_info(tr("Weather privacy"),

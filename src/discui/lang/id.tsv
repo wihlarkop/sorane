@@ -282,3 +282,23 @@ Could not create the Sanctuary loop	Gagal membuat putaran suara tidur
 MPD rejected the Sanctuary WAV under /run/discfw/ambient	MPD menolak WAV suara tidur di /run/discfw/ambient
 Sanctuary playback result is unknown	Hasil pemutaran suara tidur belum diketahui
 MPD could not start the Sanctuary loop	MPD gagal memulai suara tidur
+Desk clock	Jam meja
+Manual	Manual
+When charging	Saat mengisi daya
+Dim desk clock at night	Redupkan jam meja saat malam
+Show seconds on desk clock	Tampilkan detik pada jam meja
+Open desk clock	Buka jam meja
+Standby clock & weather	Jam siaga & cuaca
+Weather offline	Cuaca luring
+Clear	Cerah
+Partly cloudy	Berawan sebagian
+Cloudy	Berawan
+Overcast	Mendung
+Fog	Berkabut
+Drizzle	Gerimis
+Heavy rain	Hujan lebat
+Thunderstorm	Badai petir
+Sleet	Hujan es
+Hail	Hujan batu es
+Snow	Salju
+Heavy snow	Salju lebat

@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "scr_sanctuary.h"
+#include "scr_desk.h"
 
 #include <disc/paths.h>
 #include <disc/settings.h>
@@ -20,11 +21,11 @@ static int depth;
 static lv_obj_t *status;
 static void status_update(uint32_t evs, void *ctx);
 
-static const struct screen_ops *const all[] = { &scr_home, &scr_folders, &scr_np, &scr_queue, &scr_playlists, &scr_smart_pl, &scr_library, &scr_settings, &scr_wifi, &scr_bt, &scr_beam, &scr_eq, &scr_focus, &scr_wrapped };
+static const struct screen_ops *const all[] = { &scr_home, &scr_folders, &scr_np, &scr_queue, &scr_playlists, &scr_smart_pl, &scr_library, &scr_settings, &scr_wifi, &scr_bt, &scr_beam, &scr_eq, &scr_focus, &scr_wrapped, &scr_desk };
 
 static void remember(void)
 {
-	if (depth)
+	if (depth && stack[depth - 1].ops != &scr_desk)
 		state_set("screen", stack[depth - 1].ops->name);
 }
 
@@ -257,7 +258,7 @@ color:
 void status_set_visible(bool on)
 {
 	if (status)
-		lv_obj_set_hidden(status, !on);
+		lv_obj_set_hidden(status, !on || desk_clock_active());
 }
 
 static const struct screen_ops *by_name(const char *name)
