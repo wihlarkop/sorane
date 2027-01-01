@@ -263,6 +263,12 @@ void json_string(struct json *j, const char *value, size_t limit)
 	for (size_t i = 0; i < n; i++) {
 		if (s[i] == '"' || s[i] == '\\')
 			json_add(j, "\\%c", s[i]);
+		else if (s[i] == '\n')
+			json_add(j, "\\n");
+		else if (s[i] == '\r')
+			json_add(j, "\\r");
+		else if (s[i] == '\t')
+			json_add(j, "\\t");
 		else if (s[i] < 0x20)
 			json_add(j, "\\u%04x", (unsigned)s[i]);
 		else
@@ -445,6 +451,7 @@ static const struct asset {
 	{ "/", "web/index.html", "text/html; charset=utf-8" },
 	{ "/app.css", "web/app.css", "text/css; charset=utf-8" },
 	{ "/app.js", "web/app.js", "text/javascript; charset=utf-8" },
+	{ "/studio.js", "web/studio.js", "text/javascript; charset=utf-8" },
 };
 
 static const struct asset *find_asset(const char *path)
@@ -526,8 +533,12 @@ static void handle_request(struct client *c)
 		}
 		return;
 	} else if (!strcmp(q->path, "/api/lyrics")) {
-		q->replacement = &c->session->replacement;
-		upload_lyrics(q, &c->res);
+		if (q->post) {
+			q->replacement = &c->session->replacement;
+			upload_lyrics(q, &c->res);
+		} else {
+			read_lyrics(q, &c->res);
+		}
 	} else {
 		player_request(q, &c->res, revision, library_revision);
 	}
@@ -634,7 +645,7 @@ static int check_route(struct client *c)
 		{ "/api/pair", true, 32 }, { "/api/state", false, 0 }, { "/api/events", false, 0 },
 		{ "/api/queue", false, 0 }, { "/api/library", false, 0 }, { "/api/art", false, 0 },
 		{ "/api/action", true, URI_MAX }, { "/api/eq", false, 0 }, { "/api/eq", true, 128 },
-		{ "/api/lyrics", true, LRC_MAX }
+		{ "/api/lyrics", false, 0 }, { "/api/lyrics", true, LRC_MAX }
 	};
 	struct request *q = &c->req;
 	const struct route *route = NULL;
