@@ -8,17 +8,6 @@
 
 Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Open Sky** theme (original **discFW** themes remain available), and keeps **on-device OTA disabled** (`BR2_PACKAGE_DISCFW_OTA` off) until detached firmware signing (`#75`) and public-release gates are complete.
 
-## Release Waves
-
-| Tag | Branch | Status | Summary |
-|---|---|---|---|
-| `v1.0.0` | `main` | Published (`Latest`) | Base Open Sky UI, A2 boot/shutdown splashes, 3-point Simple EQ, Weather, Constellation screensaver |
-| `studio-v1.0.0` | `wihlarkop/v137-sorane-studio-rebrand` | Draft Pre-release | Unified **Sorane Studio** desktop app (`cargo test` 95/95, Theme Studio, GIF Studio, Library Doctor, Tag & Cover Fixer, UX revamp) |
-| `v1.1.0` | `sorane/v1.1.0` | Draft Pre-release (CI building) | Hardening (`v1.19`), Living Open Sky (`v1.1`+`v1.2`), **Vinyl Deck**, **Chrono Minimal**, **Cassette Deck**, **USB DAC Screen**, GIF Idle Saver, Safe Volume Handoff, Audio Ring / VU |
-| `v1.2.0` | `sorane/v1.2.0` | Tagged (ready after `v1.1.0`) | Crossfeed & Night Mode DSP, Focus Timer, On-Device Backup, Sorane Wrapped, Smart Playlists, Diagnostics, Sleep Sanctuary, Desk Clock, Album Roulette, Album Booklet |
-
-> **Safety notice:** Pre-release waves (`studio-v1.0.0`, `v1.1.0`, `v1.2.0`) are for owner hardware verification on stock **V2.73** (with **V2.57** fallback). Public binary release remains gated on detached signing (`#75`), `battery.temp_max` thermal measurement, codec license review (`fdk-aac` / `libfreeaptx`), `spl.bin` review, and mid-write power-cut mitigation.
-
 ## Screenshots
 
 ### Open Sky UI

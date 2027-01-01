@@ -3,7 +3,7 @@
 # Actions-minute discipline:
 # - No automatic push/PR builds (full Buildroot builds take ~20-60+ min).
 # - Heavy/multiplied jobs are opt-in via workflow_dispatch inputs:
-#   - build_flasher (default false): macOS-15 (10x) and windows-2025 (2x)
+#   - build_studio (default false): macOS-15 (10x) and windows-2025 (2x)
 #   - build_mainline (default false): Sorane Next pins MAINLINE=0
 #   - publish_nightly (default false): never delete/recreate releases on push
 # - Release publishing also requires repository variable ENABLE_RELEASE == 'true'
@@ -14,8 +14,8 @@ name: build
 on:
   workflow_dispatch:
     inputs:
-      build_flasher:
-        description: "Build macOS (10x min) and Windows (2x min) flasher binaries"
+      build_studio:
+        description: "Build macOS (10x min) and Windows (2x min) Sorane Studio binaries"
         type: boolean
         default: false
       build_mainline:
@@ -38,8 +38,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
-  flasher-reuse:
-    if: (github.event_name == 'release' && vars.ENABLE_RELEASE == 'true') || (github.event_name == 'workflow_dispatch' && inputs.build_flasher == true)
+  studio-reuse:
+    if: (github.event_name == 'release' && vars.ENABLE_RELEASE == 'true') || (github.event_name == 'workflow_dispatch' && inputs.build_studio == true)
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
@@ -67,7 +67,7 @@ jobs:
           echo "key=$key build=$build commit=$commit"
           printf 'key=%s\nbuild=%s\ncommit=%s\n' "$key" "$build" "$commit" >> "$GITHUB_OUTPUT"
 
-  flasher-check:
+  studio-check:
     if: github.event_name != 'release' || vars.ENABLE_RELEASE == 'true'
     runs-on: ubuntu-latest
     outputs:
@@ -85,7 +85,7 @@ jobs:
           if [ "${{ github.event_name }}" != "push" ] || [ -z "${{ github.event.before }}" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           elif git diff --quiet "${{ github.event.before }}" "${{ github.sha }}" -- flasher-app; then
-            echo "No changes in flasher-app/; skipping flasher-check."
+            echo "No changes in flasher-app/; skipping studio-check."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -97,12 +97,12 @@ jobs:
       - if: steps.changes.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: flasher-check
+          name: studio-check
           path: flasher-app/target/release/discfw-flasher
 
-  flasher-macos:
-    needs: flasher-reuse
-    if: needs.flasher-reuse.outputs.build == 'true'
+  studio-macos:
+    needs: studio-reuse
+    if: needs.studio-reuse.outputs.build == 'true'
     runs-on: macos-15
     defaults:
       run:
@@ -128,9 +128,9 @@ jobs:
           name: discfw-flasher-macos
           path: flasher-app/target/dist/discfw-flasher-macos.zip
 
-  flasher-windows:
-    needs: flasher-reuse
-    if: needs.flasher-reuse.outputs.build == 'true'
+  studio-windows:
+    needs: studio-reuse
+    if: needs.studio-reuse.outputs.build == 'true'
     runs-on: windows-2025
     defaults:
       run:
@@ -182,7 +182,7 @@ jobs:
           read -r _ stamp commit release _ < output/target/etc/discfw-release
           [ "$commit" = "${SHA::7}" ] || { echo "image commit '$commit', expected ${SHA::7}"; exit 1; }
           day=${stamp%%T*}
-          name="discfw-${release:-${day//-/}-$commit}.squashfs"
+          name="sorane-${release:-${day//-/}-$commit}.squashfs"
           mkdir -p dist
           cp output/images/rootfs.squashfs "dist/$name"
           sha256sum "dist/$name" > dist/sha256sums.txt
@@ -273,8 +273,8 @@ jobs:
           done
 
   release:
-    needs: [flasher-reuse, flasher-check, flasher-macos, flasher-windows, firmware]
-    if: ${{ always() && !cancelled() && needs.firmware.result == 'success' && needs.flasher-check.result == 'success' && needs.flasher-macos.result != 'failure' && needs.flasher-windows.result != 'failure' }}
+    needs: [studio-reuse, studio-check, studio-macos, studio-windows, firmware]
+    if: ${{ always() && !cancelled() && needs.firmware.result == 'success' && needs.studio-check.result == 'success' && needs.studio-macos.result != 'failure' && needs.studio-windows.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -284,22 +284,22 @@ jobs:
           path: dist
           pattern: discfw-*
           merge-multiple: true
-      - if: needs.flasher-check.outputs.ran == 'true'
+      - if: needs.studio-check.outputs.ran == 'true'
         uses: actions/download-artifact@v8
         with:
-          name: flasher-check
+          name: studio-check
           path: flasher
       - name: reuse the flasher apps of the nightly release
-        if: needs.flasher-reuse.outputs.build == 'false' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/next' && inputs.publish_nightly == true && vars.ENABLE_RELEASE == 'true'
+        if: needs.studio-reuse.outputs.build == 'false' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/next' && inputs.publish_nightly == true && vars.ENABLE_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release download nightly --dir dist --pattern 'discfw-flasher-*'
       - name: check the image with the flasher
-        if: needs.flasher-check.outputs.ran == 'true'
+        if: needs.studio-check.outputs.ran == 'true'
         run: |
           chmod +x flasher/discfw-flasher
-          flasher/discfw-flasher check dist/discfw-*.squashfs
+          flasher/discfw-flasher check dist/sorane-*.squashfs
       - name: upload to the release
         if: github.event_name == 'release' && vars.ENABLE_RELEASE == 'true'
         env:
@@ -321,11 +321,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          FLASHER_KEY: ${{ needs.flasher-reuse.outputs.key }}
-          FLASHER_COMMIT: ${{ needs.flasher-reuse.outputs.commit }}
+          FLASHER_KEY: ${{ needs.studio-reuse.outputs.key }}
+          FLASHER_COMMIT: ${{ needs.studio-reuse.outputs.commit }}
         run: |
           cd dist
-          image=$(ls discfw-*.squashfs)
+          image=$(ls sorane-*.squashfs)
           assets=("$image")
           for f in discfw-flasher-*; do
             [ -e "$f" ] && assets+=("$f")
