@@ -13,8 +13,9 @@ RUN if [ -f bun.lock ] || [ -f bun.lockb ]; then \
 COPY . .
 RUN bun run build
 
-FROM nginx:alpine AS runtime
+FROM nginx:alpine-slim AS runtime
 COPY nginx.conf /etc/nginx/nginx.conf
+RUN rm -rf /usr/share/nginx/html/*
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
