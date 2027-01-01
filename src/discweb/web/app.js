@@ -108,6 +108,7 @@
     if (name === "queue") loadQueue(false);
     else if (name === "library") loadLibrary(false);
     else if (name === "eq") loadEq();
+    else if (name === "drop") refreshDropInfo();
     if (studio && studio.onViewChange) studio.onViewChange(name);
   }
 
@@ -488,6 +489,210 @@
     $("lrc-confirm").hidden = true;
     showLrcStatus(await errorText(res), true);
   }
+
+  const dropTypes = {
+    gif: { accept: ".gif", rule: "One .gif up to 4 MiB · CustomCover" },
+    theme: { accept: ".theme", rule: "One .theme up to 4 KiB · Themes" },
+    track: { accept: ".flac,.mp3,.m4a,.ogg,.opus,.wav", rule: "Up to 5 audio tracks · 32 MiB each, 96 MiB total · Inbox" },
+  };
+  let dropFiles = [];
+  let dropBusy = false;
+
+  function showDropStatus(message, error = false) {
+    const status = $("drop-status");
+    status.textContent = message;
+    status.classList.toggle("error", error);
+    status.hidden = !message;
+  }
+
+  async function refreshDropInfo() {
+    try {
+      const res = await api("/api/drop-info");
+      if (!res.ok) throw new Error("SD card information unavailable");
+      const info = await res.json();
+      const details = [];
+      if (info.freeBytes !== null) details.push(`${Math.floor(info.freeBytes / 1048576).toLocaleString()} MiB free`);
+      if (info.gifs !== null) details.push(`${info.gifs} GIFs`);
+      if (info.themes !== null) details.push(`${info.themes} themes`);
+      $("drop-storage").textContent = details.join(" · ") || "SD card unavailable";
+      return info;
+    } catch (err) {
+      $("drop-storage").textContent = err.message;
+      return null;
+    }
+  }
+
+  function setDropBusy(busy) {
+    dropBusy = busy;
+    $("drop-kind").disabled = busy;
+    $("drop-pick").disabled = busy;
+    $("drop-upload").disabled = busy || dropFiles.length === 0;
+    $("drop-rescan").disabled = busy;
+  }
+
+  function selectDropFiles(files) {
+    dropFiles = Array.from(files);
+    const list = $("drop-files");
+    list.replaceChildren();
+    for (const file of dropFiles.slice(0, 5)) {
+      list.appendChild(el("li", "", `${file.name} · ${(file.size / 1024).toFixed(1)} KiB`));
+    }
+    if (dropFiles.length > 5) list.appendChild(el("li", "", `+${dropFiles.length - 5} more`));
+    list.hidden = !dropFiles.length;
+    $("drop-upload").disabled = dropBusy || !dropFiles.length;
+  }
+
+  function changeDropKind() {
+    const kind = $("drop-kind").value;
+    const input = $("drop-file");
+    input.value = "";
+    input.accept = dropTypes[kind].accept;
+    input.multiple = kind === "track";
+    $("drop-pick").textContent = kind === "track" ? "Choose tracks" : "Choose file";
+    $("drop-rules").textContent = dropTypes[kind].rule;
+    $("drop-rescan").hidden = kind !== "track";
+    selectDropFiles([]);
+    showDropStatus("");
+  }
+
+  function validateDrop(kind, files, info) {
+    const limit = info[`${kind}Max`];
+    const exts = dropTypes[kind].accept.split(",");
+    if (!files.length || files.length > (kind === "track" ? info.batchFiles : 1))
+      throw new Error(kind === "track" ? "Choose one to five tracks." : "Choose one file.");
+    for (const file of files) {
+      const name = file.name;
+      if (!exts.some((ext) => name.toLowerCase().endsWith(ext)) ||
+          /^[. ]/.test(name) || name.includes("..") || /[\\/:*?"<>|\x00-\x1f\x7f-\x9f]/.test(name) ||
+          new TextEncoder().encode(name).length > 120)
+        throw new Error(`Unsupported filename: ${name}`);
+      if (kind === "theme" && !/^[a-zA-Z0-9_-]{1,32}\.theme$/.test(name))
+        throw new Error("Use 1–32 letters, numbers, hyphens or underscores before .theme.");
+      if (!file.size || file.size > limit) throw new Error(`File size outside the allowed limit: ${name}`);
+    }
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    if (kind === "track" && total > info.batchMax) throw new Error("Audio selections are limited to 96 MiB.");
+    return total;
+  }
+
+  function sendDrop(info, kind, file, batch, confirm, onProgress) {
+    return new Promise((resolve, reject) => {
+      const qs = new URLSearchParams({ kind, name: file.name });
+      if (batch) qs.set("batch", batch);
+      if (confirm) qs.set("confirm", "1");
+      const xhr = new XMLHttpRequest();
+      xhr.upload.addEventListener("progress", (e) => onProgress(Math.min(file.size, e.loaded)));
+      xhr.addEventListener("load", () => {
+        if (xhr.status === 401) setPaired(false);
+        resolve(xhr.response || { message: `Upload failed (${xhr.status})` });
+      });
+      const lost = () => reject(new Error("Upload result unavailable. Check the SD card before retrying."));
+      xhr.addEventListener("error", lost);
+      xhr.addEventListener("timeout", lost);
+      xhr.addEventListener("abort", lost);
+      xhr.open("POST", `/api/upload?${qs}`);
+      xhr.responseType = "json";
+      xhr.timeout = 135000;
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.setRequestHeader("X-Discweb-CSRF", info.csrf);
+      xhr.send(file);
+    });
+  }
+
+  $("drop-kind").addEventListener("change", changeDropKind);
+  $("drop-pick").addEventListener("click", () => $("drop-file").click());
+  $("drop-file").addEventListener("change", () => {
+    if (!dropBusy && $("drop-file").files.length) {
+      selectDropFiles($("drop-file").files);
+      showDropStatus("");
+    }
+    $("drop-file").value = "";
+  });
+  $("drop-zone").addEventListener("dragover", (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dropBusy ? "none" : "copy";
+    $("drop-zone").classList.toggle("dragging", !dropBusy);
+  });
+  $("drop-zone").addEventListener("dragleave", (e) => {
+    if (!$("drop-zone").contains(e.relatedTarget)) $("drop-zone").classList.remove("dragging");
+  });
+  $("drop-zone").addEventListener("drop", (e) => {
+    e.preventDefault();
+    $("drop-zone").classList.remove("dragging");
+    if (!dropBusy && e.dataTransfer.files.length) {
+      selectDropFiles(e.dataTransfer.files);
+      showDropStatus("");
+    }
+  });
+
+  $("drop-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (dropBusy || !dropFiles.length) return;
+    setDropBusy(true);
+    const kind = $("drop-kind").value;
+    const files = dropFiles;
+    const progress = $("drop-progress");
+    let saved = 0;
+    let bytes = 0;
+    let batch = "";
+    let next = 0;
+    try {
+      const info = await refreshDropInfo();
+      if (!info) throw new Error("Could not prepare Quick Drop. Check the connection and try again.");
+      progress.max = validateDrop(kind, files, info);
+      progress.value = 0;
+      progress.hidden = false;
+      for (; next < files.length; next++) {
+        const file = files[next];
+        showDropStatus(`Uploading ${next + 1} of ${files.length} · ${file.name}`);
+        const onProgress = (loaded) => { progress.value = bytes + loaded; };
+        let result = await sendDrop(info, kind, file, batch, false, onProgress);
+        if (result.outcome === "conflict" && result.canReplace) {
+          if (!window.confirm(`${result.message}. Allow this upload to replace any existing file named “${file.name}”?`))
+            throw new Error(`Upload cancelled for ${file.name}.`);
+          progress.value = bytes;
+          result = await sendDrop(info, kind, file, batch, true, onProgress);
+        }
+        if (result.saved) saved++;
+        if (result.outcome !== "done") {
+          if (result.saved) next++;
+          throw new Error(result.message || "Upload failed.");
+        }
+        bytes += file.size;
+        progress.value = bytes;
+        batch = result.batch;
+      }
+      showDropStatus(saved === 1 ? "File saved to SD card." : `${saved} tracks saved to Inbox.`);
+    } catch (err) {
+      showDropStatus(saved ? `${saved} of ${files.length} saved. ${err.message}` : err.message, true);
+    } finally {
+      selectDropFiles(files.slice(next));
+      progress.hidden = next !== files.length;
+      setDropBusy(false);
+      if (state.paired && saved) refreshDropInfo();
+    }
+  });
+
+  $("drop-rescan").addEventListener("click", async () => {
+    if (dropBusy) return;
+    setDropBusy(true);
+    try {
+      const info = await refreshDropInfo();
+      if (!info) throw new Error("Could not contact the Disc.");
+      const res = await api("/api/drop-rescan", {
+        method: "POST",
+        headers: { "X-Discweb-CSRF": info.csrf },
+        body: new Uint8Array(0),
+      });
+      const data = await res.json();
+      showDropStatus(data.message, !res.ok);
+    } catch (err) {
+      showDropStatus(err.message, true);
+    } finally {
+      setDropBusy(false);
+    }
+  });
+  changeDropKind();
 
   $("pair-form").addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -21,6 +21,7 @@
         <button type="button" class="nav-btn" data-view="library">Library</button>
         <button type="button" class="nav-btn" data-view="eq">EQ</button>
         <button type="button" class="nav-btn" data-view="lyrics">Lyrics</button>
+        <button type="button" class="nav-btn" data-view="drop">Quick Drop</button>
       </nav>
       <span id="conn-pill" class="pill pill-muted">Connecting</span>
     </header>
@@ -262,6 +263,33 @@
           </details>
         </div>
       </section>
+      <section id="view-drop" class="view" aria-labelledby="drop-heading" hidden>
+        <div class="glass card drop-card">
+          <div class="section-head">
+            <h2 id="drop-heading">Quick Drop</h2>
+          </div>
+          <p id="drop-storage" class="muted drop-storage">Checking SD card…</p>
+          <form id="drop-form" class="drop-form">
+            <label class="field-label" for="drop-kind">Send to Disc</label>
+            <select id="drop-kind" class="input" aria-describedby="drop-rules">
+              <option value="gif">Idle GIF</option>
+              <option value="theme">Color theme</option>
+              <option value="track">Audio tracks</option>
+            </select>
+            <p id="drop-rules" class="muted drop-rules">One .gif up to 4 MiB</p>
+            <div id="drop-zone" class="drop-zone">
+              <button id="drop-pick" type="button" class="btn">Choose files</button>
+              <span class="muted">or drag them here</span>
+              <input id="drop-file" type="file" accept=".gif" hidden>
+              <ul id="drop-files" class="drop-files" hidden></ul>
+            </div>
+            <button id="drop-upload" type="submit" class="btn btn-primary" disabled>Upload to SD card</button>
+            <progress id="drop-progress" class="drop-progress" aria-label="Upload progress" max="1" value="0" hidden></progress>
+          </form>
+          <p id="drop-status" class="msg-status drop-status" role="status" hidden></p>
+          <button id="drop-rescan" type="button" class="btn drop-rescan" hidden>Scan Inbox for tracks</button>
+        </div>
+      </section>
     </main>
 
     <nav id="mobile-nav" class="nav mobile-nav glass" aria-label="Views" hidden>
@@ -270,6 +298,7 @@
       <button type="button" class="nav-btn" data-view="library">Library</button>
       <button type="button" class="nav-btn" data-view="eq">EQ</button>
       <button type="button" class="nav-btn" data-view="lyrics">Lyrics</button>
+      <button type="button" class="nav-btn" data-view="drop" aria-label="Quick Drop">Drop</button>
     </nav>
   </div>
   <script src="/studio.js"></script>

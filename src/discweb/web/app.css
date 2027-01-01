@@ -181,7 +181,7 @@ body {
   right: 12px;
   bottom: max(12px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
   padding: 5px;
   border-radius: 999px;
@@ -952,6 +952,72 @@ body {
   background: var(--accent);
   color: var(--on-accent);
   border-color: transparent;
+}
+
+.drop-card {
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.drop-storage,
+.drop-rules {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.drop-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.drop-zone {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 12px;
+  border: 1px dashed var(--accent);
+  border-radius: 18px;
+  background: var(--accent-soft);
+  font-size: 0.86rem;
+}
+
+.drop-zone.dragging {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--glass-strong);
+}
+
+.drop-files {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drop-files li {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.drop-progress {
+  width: 100%;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.drop-status {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--glass-strong);
+  overflow-wrap: anywhere;
+}
+
+.drop-rescan {
+  margin-top: 12px;
 }
 
 [hidden] {
