@@ -10,6 +10,7 @@ enum ui_theme_capability {
 	UI_THEME_FIXED_ARTWORK = 1 << 2,
 	UI_THEME_SOLID_CHROME = 1 << 3,
 	UI_THEME_MINIMAL_CHROME = 1 << 4,
+	UI_THEME_SMOKED_CARDS = 1 << 5,
 };
 
 struct ui_theme_screen {
@@ -32,7 +33,7 @@ struct ui_theme {
 	void (*np_fav_changed)(lv_obj_t *scr);
 };
 
-#define UI_THEME_BUILTIN_COUNT 6
+#define UI_THEME_BUILTIN_COUNT 7
 
 extern const struct ui_theme ui_theme_builtins[UI_THEME_BUILTIN_COUNT];
 const struct ui_theme *ui_theme_find(const char *id);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui_theme.h"
 #include "chrono_minimal.h"
+#include "cassette_deck.h"
 #include "theme_opensky.h"
 #include "vinyl_deck.h"
 
@@ -45,6 +46,15 @@ const struct ui_theme ui_theme_builtins[UI_THEME_BUILTIN_COUNT] = {
 		.lock_cover_px = chrono_lock_cover_px,
 		.saver_content = chrono_saver_content,
 		.np_fav_changed = chrono_np_favorite_changed,
+	},
+	{
+		.id = "cassette-deck", .name = "Cassette Deck", .preset = "cassette-deck",
+		.caps = UI_THEME_FIXED_ARTWORK | UI_THEME_SOLID_CHROME | UI_THEME_SMOKED_CARDS,
+		.now_playing = { cassette_np_create, cassette_np_shown },
+		.home = { cassette_home_create, cassette_home_shown },
+		.lock_background = cassette_lock_background,
+		.saver_content = cassette_saver_content,
+		.np_fav_changed = cassette_np_favorite_changed,
 	},
 };
 

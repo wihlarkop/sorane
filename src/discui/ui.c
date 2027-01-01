@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "cassette_deck.h"
 #include "lang.h"
 #include "chrono_minimal.h"
 
@@ -99,6 +100,8 @@ lv_obj_t *ui_round_button(lv_obj_t *parent, const char *sym, int size, lv_event_
 	}
 	if (ui_theme_has(UI_THEME_MINIMAL_CHROME))
 		chrono_style_focus(b, 2);
+	else if (ui_theme_has(UI_THEME_SMOKED_CARDS))
+		cassette_style_focus_ring(b, 2);
 	lv_label_set_text(l, sym);
 	lv_obj_set_style_text_font(l, size >= 70 ? app.font.icon_big : app.font.icon, 0);
 	lv_obj_center(l);
@@ -119,6 +122,8 @@ lv_obj_t *ui_text_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, v
 	}
 	if (ui_theme_has(UI_THEME_MINIMAL_CHROME))
 		chrono_style_focus(b, 2);
+	else if (ui_theme_has(UI_THEME_SMOKED_CARDS))
+		cassette_style_focus_ring(b, 2);
 	lv_obj_set_style_text_font(l, app.font.m, 0);
 	lv_label_set_text(l, tr(text));
 	lv_obj_center(l);
@@ -528,6 +533,10 @@ static void dialog_button(struct modal *m, const char *text, int result, int w, 
 		discui_opensky_style_dialog_btn(b, !grey);
 		return;
 	}
+	if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+		cassette_style_dialog_btn(b, !grey);
+		return;
+	}
 	if (grey) {
 		lv_obj_set_style_bg_color(b, ui_color_or(0x404040, ui_color_raised()), 0);
 		if (ui_theme_has(UI_THEME_MINIMAL_CHROME))
@@ -589,7 +598,7 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 	int top = width > 260 ? 70 : 60, avail = btn_top - top - 8;
 	int lh = lv_font_get_line_height(app.font.l), h;
 
-	if (sky || ui_theme_has(UI_THEME_MINIMAL_CHROME)) {
+	if (sky || ui_theme_has(UI_THEME_MINIMAL_CHROME) || ui_theme_has(UI_THEME_SMOKED_CARDS)) {
 		int card_top = btn_top < 210 ? 76 : 84;
 		int card_bot = btn_top + 48 + (btn_top < 210 ? 8 : 14);
 		lv_obj_t *card = lv_obj_create(m->root);
@@ -601,6 +610,8 @@ static struct modal *question(const char *kind, const char *text, int btn_top, i
 		lv_obj_set_scrollable(card, false);
 		if (sky) {
 			discui_opensky_style_glass_card(card, 24);
+		} else if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+			cassette_style_card(card, 18);
 		} else {
 			lv_obj_set_style_bg_color(card, ui_color_surface(), 0);
 			lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
@@ -674,7 +685,19 @@ lv_obj_t *ui_text_box(lv_obj_t *parent)
 void ui_info(const char *title, const char *text)
 {
 	struct modal *m = modal_new("info", title);
-	lv_obj_t *l = ui_label(ui_text_box(m->root), app.font.s, text);
+	lv_obj_t *l;
+
+	if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+		lv_obj_t *card = lv_obj_create(m->root);
+
+		lv_obj_remove_style_all(card);
+		lv_obj_set_pos(card, 56, 60);
+		lv_obj_set_size(card, 248, 244);
+		lv_obj_set_clickable(card, false);
+		lv_obj_set_scrollable(card, false);
+		cassette_style_card(card, 16);
+	}
+	l = ui_label(ui_text_box(m->root), app.font.s, text);
 
 	lv_obj_set_width(l, 240);
 	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
@@ -763,6 +786,8 @@ void ui_text_input(const char *title, const char *initial, bool secret, void (*c
 	lv_obj_set_style_pad_gap(kb, 4, 0);
 	if (ui_theme_is_opensky()) {
 		discui_opensky_style_text_input(m->ta, kb);
+	} else if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+		cassette_style_text_input(m->ta, kb);
 	} else if (!ui_theme_is_default()) {
 		lv_obj_set_style_bg_color(m->ta, ui_color_surface(), 0);
 		lv_obj_set_style_text_color(m->ta, ui_color_text(), 0);
@@ -913,6 +938,8 @@ void ui_number_input(const char *title, int val, int min, int max, int step, con
 	lv_obj_set_width(m->slider, 240);
 	lv_slider_set_range(m->slider, min, max);
 	lv_obj_align(m->slider, LV_ALIGN_CENTER, 0, 20);
+	if (ui_theme_has(UI_THEME_SMOKED_CARDS))
+		cassette_style_focus_ring(m->slider, 3);
 	lv_obj_add_event_cb(m->slider, number_slide, LV_EVENT_VALUE_CHANGED, m);
 	number_show(m);
 	two_buttons(m, "Cancel", "OK", 90, true);
@@ -968,6 +995,11 @@ static lv_obj_t *spin_arrow(lv_obj_t *col, struct spin *s, const char *sym, int 
 	lv_obj_set_style_shadow_width(b, 0, 0);
 	lv_obj_set_style_bg_color(b, ui_color_or(0x303030, ui_color_raised()), 0);
 	lv_obj_set_style_bg_color(b, app.accent, LV_STATE_PRESSED);
+	if (ui_theme_has(UI_THEME_SMOKED_CARDS)) {
+		lv_obj_set_style_border_width(b, 1, 0);
+		lv_obj_set_style_border_color(b, ui_color_border(), 0);
+		cassette_style_focus_ring(b, 1);
+	}
 	lv_obj_set_style_text_color(l, ui_color_text(), 0);
 	lv_obj_set_style_text_color(l, ui_color_on_accent(), LV_STATE_PRESSED);
 	if (ui_theme_has(UI_THEME_MINIMAL_CHROME))

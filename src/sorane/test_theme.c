@@ -17,6 +17,7 @@ static void test_presets_and_accents(void)
 	const struct sor_theme_tokens *osl;
 	const struct sor_theme_tokens *osd;
 	const struct sor_theme_tokens *cm;
+	const struct sor_theme_tokens *cas;
 	struct sor_theme_tokens copy;
 
 	assert(sor_theme_preset_count() == 5);
@@ -29,11 +30,15 @@ static void test_presets_and_accents(void)
 	osl = sor_theme_preset_find("opensky-light");
 	osd = sor_theme_preset_find("opensky-dark");
 	cm = sor_theme_preset_find("chrono-minimal");
+	cas = sor_theme_preset_find("cassette-deck");
 	assert(dfw && dfw->is_dark && dfw->bg == 0x000000 && dfw->bg_grad_top == 0x000000);
 	assert(osl && !osl->is_dark && osl->bg_grad_top != osl->bg);
 	assert(osd && osd->is_dark && osd->bg_grad_top != osd->bg);
 	assert(cm && cm->is_dark && cm->bg == 0x080A0D && cm->bg_grad_top == cm->bg);
 	assert(cm->screen_w == 360 && cm->screen_h == 360);
+	assert(cas && cas->is_dark && !cas->allow_accent_override && cas->bg_grad_top == cas->bg);
+	assert(sor_color_contrast(cas->accent, cas->accent_soft) >= 4.5);
+	assert(sor_color_contrast(cas->text_primary, cas->accent_soft) >= 4.5);
 
 
 	/* Only Open Sky presets carry a vertical gradient. */
