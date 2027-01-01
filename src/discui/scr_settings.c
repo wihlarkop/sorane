@@ -642,6 +642,7 @@ static void about_rows(struct spage *p)
 	} else {
 		snprintf(r->sub, sizeof(r->sub), "%s", line);
 	}
+	add_kv(p, "Base firmware", "discfw 1.0.2+ (ce6f658)");
 	r = add_action(p, A_SOURCE, "Source code", NULL);
 	snprintf(r->sub, sizeof(r->sub), "%s", DISCFW_REPO);
 	r = add_action(p, A_LICENSE, "License", NULL);
