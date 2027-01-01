@@ -15,7 +15,7 @@ static const char *const labels[] = { [OUT_DAC] = "dac", [OUT_BT] = "bt", [OUT_U
 
 static guint run_src, later_src;
 static gint64 started_at, bt_lost_at, err_pause_at;
-static bool bt_had;
+static bool bt_had, pending = true, awaiting_mpd;
 
 const char *output_name(enum output o)
 {
@@ -80,16 +80,14 @@ static void run_later(gint64 ms)
 	later_src = g_timeout_add(ms < 1 ? 1 : (guint)ms, later_due, NULL);
 }
 
-static void switch_to(struct mpd_connection *c, enum output want, const int ids[3], const bool on[3])
+static bool switch_to(struct mpd_connection *c, enum output want, const int ids[3], const bool on[3])
 {
-	mpd_command_list_begin(c, false);
-	mpd_send_enable_output(c, ids[want]);
+	if (ids[want] < 0 || !mpd_command_list_begin(c, false) || !mpd_send_enable_output(c, ids[want]))
+		return false;
 	for (int i = 0; i < 3; i++)
-		if (i != (int)want && on[i])
-			mpd_send_disable_output(c, ids[i]);
-	mpd_command_list_end(c);
-	if (!mpd_response_finish(c))
-		mpdc_report("outputs");
+		if (i != (int)want && on[i] && !mpd_send_disable_output(c, ids[i]))
+			return false;
+	return mpd_command_list_end(c) && mpd_response_finish(c);
 }
 
 static void announce_loss(enum output from, bool paused)
@@ -105,62 +103,127 @@ static void announce_loss(enum output from, bool paused)
 static gboolean run(gpointer data)
 {
 	struct mpd_connection *c;
+	struct mpd_status *s;
 	int ids[3];
-	bool on[3], playing, lost, resume, bt = bt_sink_ready();
+	bool on[3], playing, lost, resume, switching, reconnect, bt = bt_sink_ready();
 	gint64 now = now_ms();
 	enum output want, have = sys.output;
 	int enabled = 0;
 
 	(void)data;
 	run_src = 0;
-	if (bt_had && !bt)
+	if (bt_had && !bt) {
 		bt_lost_at = now;
+		pending |= have == OUT_BT;
+	}
 	bt_had = bt;
-	if (sys.mode != MODE_PLAYER || !(c = mpdc()) || read_outputs(c, ids, on)) {
+	if (sys.mode != MODE_PLAYER || awaiting_mpd || sys.shutting_down || !(c = mpdc()))
+		return G_SOURCE_REMOVE;
+	if (read_outputs(c, ids, on)) {
 		mpdc_report("outputs");
+		volume_route_abort();
 		return G_SOURCE_REMOVE;
 	}
 	want = wanted(ids, now);
 	for (int i = 0; i < 3; i++)
 		enabled += on[i];
-	if (bt_held(now) && !bt && !bt_switching())
-		run_later(bt_lost_at + BT_HOLD_MS - now);
-	if (on[want] && enabled == 1) {
-		if (want == OUT_BT && bt && err_pause_at && now - err_pause_at < ERR_PAUSE_MS && now - bt_lost_at < BT_HOLD_MS + ERR_PAUSE_MS) {
-			err_pause_at = 0;
-			logmsg(LOG_INFO, "bluetooth back, resuming");
-			mpd_run_clearerror(c);
-			if (!mpd_run_play(c))
-				mpdc_report("play");
-		}
+	switching = !on[want] || enabled != 1;
+	sys.outputs_enabled = enabled;
+	if (want == OUT_BT && !bt) {
+		if (pending)
+			volume_route_begin();
+		if (!bt_switching())
+			run_later(bt_lost_at + BT_HOLD_MS - now);
 		return G_SOURCE_REMOVE;
 	}
-	if (want < have && now - started_at < START_MS) {
+	if (!switching && !pending && want == have)
+		return G_SOURCE_REMOVE;
+	if (want < have && now - started_at < START_MS && !volume_fading()) {
+		volume_route_begin();
 		run_later(started_at + START_MS - now);
 		return G_SOURCE_REMOVE;
 	}
-	playing = sys.play == PS_PLAY;
+	pending = false;
+	s = mpd_run_status(c);
+	if (!s)
+		goto failed;
+	playing = mpd_status_get_state(s) == MPD_STATE_PLAY;
+	mpd_status_free(s);
 	lost = want < have;
-	resume = lost ? !pause_on_loss(have) && (playing || (err_pause_at && now - err_pause_at < ERR_PAUSE_MS)) : playing;
-	if (playing && !mpd_run_pause(c, true))
-		mpdc_report("pause");
-	switch_to(c, want, ids, on);
-	if (lost && !mpd_run_clearerror(c))
-		mpdc_report("clearerror");
+	reconnect = want == OUT_BT && bt && err_pause_at && now - err_pause_at < ERR_PAUSE_MS &&
+		    bt_lost_at && now - bt_lost_at < BT_HOLD_MS + ERR_PAUSE_MS;
+	resume = lost ? !pause_on_loss(have) && (playing || (err_pause_at && now - err_pause_at < ERR_PAUSE_MS)) : playing || reconnect;
+	if (!volume_route_begin() || (playing && !mpd_run_pause(c, true)))
+		goto failed;
+	if (switching) {
+		sys.outputs_enabled = 0;
+		if (!switch_to(c, want, ids, on) || read_outputs(c, ids, on) || !on[want])
+			goto failed;
+		for (int i = 0; i < 3; i++)
+			sys.outputs_enabled += on[i];
+		if (sys.outputs_enabled != 1)
+			goto failed;
+	}
+	sys.output = want;
+	if ((lost || reconnect) && !mpd_run_clearerror(c))
+		goto failed;
 	err_pause_at = 0;
-	volume_output_changed();
+	if (!volume_route_finish(true, true))
+		return G_SOURCE_REMOVE;
 	if (resume && !mpd_run_play(c))
-		mpdc_report("play");
+		goto failed;
 	logmsg(LOG_INFO, "output -> %s%s", mpd_names[want], lost ? resume ? " (resumed)" : " (paused)" : "");
 	if (lost)
 		announce_loss(have, !resume);
+	return G_SOURCE_REMOVE;
+failed:
+	mpdc_report("output handoff");
+	volume_route_abort();
 	return G_SOURCE_REMOVE;
 }
 
 void output_update(void)
 {
 	if (!run_src)
-		run_src = g_idle_add(run, NULL);
+		run_src = g_idle_add_full(G_PRIORITY_DEFAULT, run, NULL, NULL);
+}
+
+void output_on_mpd_connect(void)
+{
+	if (run_src)
+		g_source_remove(run_src);
+	awaiting_mpd = false;
+	pending = true;
+	run(NULL);
+}
+
+void output_device_changed(enum output o)
+{
+	if (sys.output != o || sys.shutting_down)
+		return;
+	if (sys.mode != MODE_PLAYER) {
+		if (volume_route_begin())
+			volume_route_finish(true, true);
+		return;
+	}
+	pending = true;
+	if (mpdc_connected())
+		volume_route_begin();
+	output_update();
+}
+
+void output_spdif_changed(void)
+{
+	if (sys.output != OUT_DAC)
+		return;
+	/* Keep the analog attenuation quiet across the existing service restart. */
+	hw_volpct(0);
+	if (!sys.fake_hw && sys.mode == MODE_PLAYER) {
+		awaiting_mpd = true;
+		volume_route_begin();
+		return;
+	}
+	output_device_changed(OUT_DAC);
 }
 
 void output_on_play(enum play_state prev, bool err)
@@ -186,20 +249,15 @@ void output_usb_event(const char *line)
 {
 	struct usbdac was = sys.usbdac;
 	struct kvbuf b;
-	char msg[96];
 
 	usb_parse(line, &sys.usbdac);
 	if (!strcmp(was.state, sys.usbdac.state) && !strcmp(was.id, sys.usbdac.id) && was.hw == sys.usbdac.hw)
 		return;
 	logmsg(LOG_INFO, "USB DAC %s %s%s", sys.usbdac.state, sys.usbdac.name, sys.usbdac.hw ? " (hardware volume)" : "");
-	if (!strcmp(sys.usbdac.state, "ready") && strcmp(was.state, "ready")) {
-		snprintf(msg, sizeof(msg), "USB DAC: %s%s", sys.usbdac.name, sys.usbdac.hw ? "" : " (software volume)");
-		ev_toast(msg);
-	} else if (!strcmp(sys.usbdac.state, "unsupported") && strcmp(was.state, "unsupported")) {
+	if (!strcmp(sys.usbdac.state, "unsupported") && strcmp(was.state, "unsupported")) {
 		ev_toast("USB device not supported");
 	}
-	if (!strcmp(sys.usbdac.state, "ready") && (strcmp(was.id, sys.usbdac.id) || was.hw != sys.usbdac.hw))
-		volume_device_changed(OUT_USB);
+	output_device_changed(OUT_USB);
 	kv_init(&b);
 	kv_raw(&b, "!usbdac");
 	output_usb_fields(&b);

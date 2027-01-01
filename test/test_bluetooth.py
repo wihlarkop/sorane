@@ -230,7 +230,7 @@ def test_usb_dac_wins_over_bluetooth(stack, ui, dsys, mpd):
     wait_output(mpd, "USB")
     assert dsys.state()["out"] == "usb"
     st = ui.wait(lambda s: s["out"] == 2, what="UI output USB")
-    assert ui.wait_toast(n)["toast"] == "USB DAC: Fake USB DAC (software volume)"
+    assert ui.wait_toast(n)["toast"] == "Fake USB DAC · 15% · EQ Off"
     assert st["out"] == 2
     dsys.cmd("usb", "detach")
     wait_output(mpd, "BT")

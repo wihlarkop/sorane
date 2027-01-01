@@ -89,6 +89,8 @@ const struct set_def set_defs[] = {
 
 	I("audio.vol_step", "2", 1, 10, 1, "audio", "Volume step", "%"),
 	I("audio.vol_max", "100", 10, 100, 1, "audio", "Maximum volume", "%"),
+	B("audio.safe_volume", "1", "audio", "Safe volume on connect"),
+	I("audio.safe_volume_max", "30", 0, 100, 1, "audio", "Max volume on connect", "%", .needs = "audio.safe_volume"),
 	I("audio.dac_range", "80", 30, 120, 5, "audio", "Volume range", "dB"),
 	I("audio.balance", "0", -20, 20, 1, "audio", "Balance (+ = right louder)", "0.5 dB"),
 	E("audio.filter", "fast_ll",

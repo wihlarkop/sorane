@@ -126,12 +126,19 @@ d usb detach
 until_eq enabled BT "USB unplugged: back on BT"
 until_eq state paused "USB loss pauses (audio.pause_usb_loss=1)"
 kill "$watchpid"
-check "no volume event for the gone DAC" "$(grep -c '^!vol .*out=usb' "$W/watch.log")" 0
+check "no non-zero volume event for the gone DAC" "$(grep -c '^!vol pct=[1-9].*out=usb' "$W/watch.log" || true)" 0
 
 d set audio.pause_usb_loss 0
 d usb attach
 until_eq enabled USB "USB DAC (software volume) attached"
+until_eq mvol 30 "safe volume caps stored 37 to default max 30"
+d set audio.safe_volume 0
+d usb detach
+until_eq enabled BT "USB unplugged before uncapped reattach"
+d usb attach
+until_eq enabled USB "USB DAC reattached with safe volume off"
 until_eq mvol 37 "software volume uses the stored level"
+d set audio.safe_volume 1
 m play
 until_eq state playing "playing on USB"
 d usb detach
@@ -149,6 +156,42 @@ until_eq state playing "playing on BT"
 d bt disconnect
 until_eq enabled DAC "headset gone again: DAC"
 until_eq state playing "BT loss keeps playing (audio.pause_bt_loss=0)"
+
+# Scripted handoff sequence trace (logs every !vol and !toast line)
+"$B/discfw" watch > "$W/handoff.log" 2>&1 &
+tracepid=$!
+sleep 0.2
+d jack plug 35
+sleep 0.7
+d vol 42
+sleep 0.2
+d jack plug 44
+sleep 0.7
+d jack unplug 35
+sleep 0.7
+d jack unplug 44
+sleep 0.3
+d jack plug 44
+sleep 0.7
+d set audio.spdif 1
+sleep 0.4
+d set audio.spdif 0
+sleep 0.7
+d voltemp 12
+sleep 0.2
+d bt connect
+sleep 0.7
+d voltemp off
+sleep 0.7
+d bt disconnect
+sleep 0.7
+kill "$tracepid" 2>/dev/null || true
+wait "$tracepid" 2>/dev/null || true
+echo "--- handoff event trace ---"
+grep -E '^!(vol|toast|jack) ' "$W/handoff.log" || true
+echo "--- end handoff event trace ---"
+[ "$(grep -c '^!toast kind=output ' "$W/handoff.log" || true)" -gt 0 ] && check "at least one output toast emitted" 1 1 || check "at least one output toast emitted" 0 1
+[ "$(grep -c '^!vol pct=0 out=dac src=quiet' "$W/handoff.log" || true)" -gt 0 ] && check "quiet mute event emitted on handoff" 1 1 || check "quiet mute event emitted on handoff" 0 1
 
 d usb attach hw
 until_eq enabled USB "USB over DAC"

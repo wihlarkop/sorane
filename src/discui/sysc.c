@@ -377,8 +377,32 @@ static void on_line(struct lconn *c, char *line, void *arg)
 		update_sleep_left(kv_get_int(line, "left", 0));
 		app_notify(EV_SYS);
 	} else if (!strcmp(tag, "!toast")) {
-		kv_get(line, "text", v, sizeof(v));
-		ui_toast(v);
+		char kind[24];
+		if (kv_get(line, "kind", kind, sizeof(kind)) && !strcmp(kind, "output")) {
+			char out[16], eq[64], msg[192];
+			const char *label;
+			int pct = kv_get_int(line, "pct", 0);
+
+			kv_get(line, "out", out, sizeof(out));
+			kv_get(line, "eq", eq, sizeof(eq));
+			if (!strcmp(out, "jack44"))
+				label = tr("4.4 mm");
+			else if (!strcmp(out, "jack35"))
+				label = tr("3.5 mm");
+			else if (!strcmp(out, "spdif"))
+				label = tr("S/PDIF");
+			else if (!strcmp(out, "bt"))
+				label = app.sys.bt_name[0] ? app.sys.bt_name : tr("Bluetooth");
+			else if (!strcmp(out, "usb"))
+				label = app.sys.usb_name[0] ? app.sys.usb_name : tr("USB DAC");
+			else
+				label = out;
+			snprintf(msg, sizeof(msg), tr("%s · %d%% · EQ %s"), label, pct, eq[0] ? eq : tr("Off"));
+			ui_toast(msg);
+		} else {
+			kv_get(line, "text", v, sizeof(v));
+			ui_toast(v);
+		}
 	} else if (!strcmp(tag, "!set")) {
 		char key[64];
 		kv_get(line, "key", key, sizeof(key));

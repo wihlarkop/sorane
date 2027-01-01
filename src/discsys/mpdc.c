@@ -268,10 +268,8 @@ static gboolean on_idle(gint fd, GIOCondition cond, gpointer data)
 	ev = mpd_recv_idle(idle, false);
 	if (!ev && mpd_connection_get_error(idle) != MPD_ERROR_SUCCESS)
 		goto lost;
-	if (ev & MPD_IDLE_OUTPUT) {
-		volume_output_changed();
+	if (ev & MPD_IDLE_OUTPUT)
 		output_update();
-	}
 	if (ev & (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS | MPD_IDLE_QUEUE))
 		mpdc_refresh((ev & MPD_IDLE_PLAYER) != 0);
 	if (!mpd_send_idle_mask(idle, IDLE_MASK))
@@ -281,6 +279,7 @@ lost:
 	logmsg(LOG_WARNING, "mpd idle connection lost");
 	idle_src = 0;
 	idle_close();
+	volume_mpd_lost();
 	if (cmd)
 		mpd_connection_free(cmd);
 	cmd = NULL;
@@ -303,10 +302,8 @@ static gboolean try_connect(gpointer data)
 	resume_policy();
 	mpdc_apply_crossfade();
 	library_on_mpd();
-	volume_output_changed();
-	volume_on_mpd_connect();
 	mpdc_refresh(true);
-	output_update();
+	output_on_mpd_connect();
 	return G_SOURCE_REMOVE;
 }
 

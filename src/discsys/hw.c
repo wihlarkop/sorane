@@ -12,7 +12,7 @@
 
 static struct lconn watch;
 static guint watch_src, retry_src;
-static bool in35, in44;
+static bool in35, in44, jack_known;
 
 int hw_request(const char *cmd, char *reply, size_t len)
 {
@@ -26,26 +26,42 @@ int hw_request(const char *cmd, char *reply, size_t len)
 	return reply && strncmp(reply, "ok", 2) ? -1 : 0;
 }
 
-void hw_volpct(int pct)
+bool hw_volpct(int pct)
 {
 	char cmd[32];
 
 	if (sys.fake_hw)
-		return;
+		return true;
 	snprintf(cmd, sizeof(cmd), "volpct %d", pct);
-	if (hw_request(cmd, NULL, 0))
+	if (hw_request(cmd, NULL, 0)) {
 		logmsg(LOG_WARNING, "discd volpct failed");
+		return false;
+	}
+	return true;
 }
 
-void hw_usbvol(int pct)
+bool hw_usbvol(int pct)
 {
 	char cmd[32];
 
 	if (sys.fake_hw)
-		return;
+		return true;
 	snprintf(cmd, sizeof(cmd), "usbvol %d", pct);
-	if (hw_request(cmd, NULL, 0))
+	if (hw_request(cmd, NULL, 0)) {
 		logmsg(LOG_WARNING, "discd usbvol failed");
+		return false;
+	}
+	return true;
+}
+
+bool hw_jack_unplugged(void)
+{
+	return jack_known && !in35 && !in44;
+}
+
+bool hw_jack_overlap(void)
+{
+	return in35 && in44;
 }
 
 static void parse_bat(const char *line)
@@ -108,25 +124,46 @@ static void on_jack(bool plugged)
 		mpdc_report("pause");
 }
 
-static void jack_update(bool now35, bool now44)
+static bool jack_update(int raw35, int raw44)
 {
-	bool new35 = now35 && !in35, new44 = now44 && !in44;
-	int was = sys.jack;
+	bool now35, now44, new35, new44;
+	bool was_known = jack_known, was_plugged = in35 || in44, was_overlap = in35 && in44;
+	bool now_plugged, now_overlap, jack_changed, audio_changed;
+	int was = sys.jack, next = sys.jack;
 	char line[32];
 
+	if (raw35 < 0 && raw44 < 0)
+		return false;
+	now35 = raw35 >= 0 ? raw35 > 0 : in35;
+	now44 = raw44 >= 0 ? raw44 > 0 : in44;
+	new35 = now35 && !in35;
+	new44 = now44 && !in44;
+	if (new35 != new44)
+		next = new44 ? 44 : 35;
+	else if (now35 != now44)
+		next = now44 ? 44 : 35;
+	now_plugged = now35 || now44;
+	now_overlap = now35 && now44;
+	jack_changed = next != was;
+	audio_changed = sys.output == OUT_DAC && !volume_spdif() &&
+			(!was_known || was_plugged != now_plugged || jack_changed || was_overlap != now_overlap);
+	if (audio_changed && (sys.mode != MODE_PLAYER || mpdc_connected()))
+		volume_route_begin();
+	jack_known = true;
 	in35 = now35;
 	in44 = now44;
-	if (new35 != new44)
-		sys.jack = new44 ? 44 : 35;
-	else if (now35 != now44)
-		sys.jack = now44 ? 44 : 35;
-	if (sys.jack == was)
-		return;
-	logmsg(LOG_INFO, "headphones: %s mm jack active", sys.jack == 44 ? "4.4" : "3.5");
-	state_set_int("audio.jack", sys.jack);
-	eq_apply();
-	snprintf(line, sizeof(line), "!jack jack=%d\n", sys.jack);
-	ev_send(line);
+	sys.jack = next;
+	if (jack_changed) {
+		logmsg(LOG_INFO, "headphones: %s mm jack active", sys.jack == 44 ? "4.4" : "3.5");
+		state_set_int("audio.jack", sys.jack);
+		if (!audio_changed)
+			eq_apply();
+		snprintf(line, sizeof(line), "!jack jack=%d\n", sys.jack);
+		ev_send(line);
+	}
+	if (audio_changed)
+		output_device_changed(OUT_DAC);
+	return audio_changed;
 }
 
 int hw_jack_command(const char *verb, const char *arg, struct kvbuf *out, char *err, size_t errlen)
@@ -136,8 +173,8 @@ int hw_jack_command(const char *verb, const char *arg, struct kvbuf *out, char *
 
 	if (sys.fake_hw && (plug || !strcmp(verb, "unplug")) && (!strcmp(arg, "35") || !strcmp(arg, "44"))) {
 		bool j35 = arg[0] == '3' ? plug : in35, j44 = arg[0] == '4' ? plug : in44;
-		if (j35 != in35 || j44 != in44) {
-			jack_update(j35, j44);
+		if (!jack_known || j35 != in35 || j44 != in44) {
+			jack_update(j35 ? 1 : 0, j44 ? 1 : 0);
 			on_jack(j35 || j44);
 		}
 	} else if (verb[0]) {
@@ -160,7 +197,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 	(void)c;
 	(void)arg;
 	if (!strncmp(line, "!jack", 5)) {
-		jack_update(kv_get_int(line, "jack35", 0) > 0, kv_get_int(line, "jack44", 0) > 0);
+		jack_update(kv_get_int(line, "jack35", -1), kv_get_int(line, "jack44", -1));
 		on_jack(kv_get_int(line, "plugged", 1));
 	} else if (!strncmp(line, "!bat ", 5)) {
 		bat_event(line + 5);
@@ -204,10 +241,13 @@ static gboolean connect_watch(gpointer data)
 	lc_init(&watch, fd, 4096);
 	lc_puts(&watch, "watch\n");
 	watch_src = g_unix_fd_add(fd, G_IO_IN | G_IO_HUP | G_IO_ERR, on_watch, NULL);
+	bool refreshed = false;
+
 	hw_request("reload", NULL, 0);
-	volume_reapply();
 	if (hw_request("status", reply, sizeof(reply)) == 0)
-		jack_update(kv_get_int(reply, "jack35", 0) > 0, kv_get_int(reply, "jack44", 0) > 0);
+		refreshed = jack_update(kv_get_int(reply, "jack35", -1), kv_get_int(reply, "jack44", -1));
+	if (!refreshed)
+		output_device_changed(sys.output);
 	if (hw_request("battery", reply, sizeof(reply)) == 0 && reply[2] == ' ') {
 		reply[strcspn(reply, "\n")] = 0;
 		bat_event(reply + 3);
