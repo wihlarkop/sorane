@@ -9,6 +9,7 @@
 - Retried missing current-song and thumbnail cover art after an SD card mount or MPD database update completes.
 - Reduced the boot wait for an absent SD card while preserving the retry window when its block device is present.
 - Suppressed UI toasts while the boot splash is active.
+- Replaced Open Sky Now Playing A-B and bookmark text pills with larger icon controls and saved bookmark feedback.
 
 ## [1.3.0] - 2027-01-01
 

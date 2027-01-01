@@ -131,14 +131,51 @@ void opensky_ab_scrubbing(bool active)
 	scrubbing = active;
 }
 
-void opensky_ab_refresh(lv_obj_t *label)
-{
-	static const char *const titles[] = { "A–B", "A set", "A–B on" };
+static bool bookmark_cached;
+static bool bookmark_matches;
+static lv_obj_t *bookmark_button;
+static char bookmark_uri[sizeof(((struct opensky_bookmark *)0)->uri)];
 
+static lv_obj_t *shape(lv_obj_t *parent, int x, int y, int w, int h, int radius, lv_color_t color)
+{
+	lv_obj_t *o = lv_obj_create(parent);
+	lv_obj_remove_style_all(o);
+	lv_obj_set_size(o, w, h);
+	lv_obj_align(o, LV_ALIGN_CENTER, x, y);
+	lv_obj_set_style_radius(o, radius, 0);
+	lv_obj_set_style_bg_color(o, color, 0);
+	lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+	lv_obj_set_clickable(o, false);
+	return o;
+}
+
+void opensky_ab_refresh(lv_obj_t *button)
+{
+	lv_obj_t *state = lv_obj_get_child(button, 0);
 	opensky_ab_track(&loop, active_track(), app.mpd.song_id);
-	const char *text = tr(titles[loop.mode]);
-	if (strcmp(lv_label_get_text(label), text))
-		lv_label_set_text(label, text);
+	bool active = loop.mode != AB_OFF;
+	lv_color_t ink = active ? ui_color_sky_ink() : lv_color_white();
+	lv_obj_set_style_bg_color(button, active ? lv_color_white() : ui_color_sky_frame(), 0);
+	lv_obj_set_style_bg_opa(button, active ? LV_OPA_COVER : LV_OPA_70, 0);
+	lv_label_set_text(state, loop.mode == AB_A_SET ? "A-" : "A-B");
+	lv_obj_set_style_text_color(state, ink, 0);
+	if (!active_track() || strcmp(bookmark_uri, app.mpd.cur.uri)) {
+		bookmark_matches = false; bookmark_uri[0] = 0;
+		if (active_track()) {
+			struct opensky_bookmark mark;
+			snprintf(bookmark_uri, sizeof(bookmark_uri), "%s", app.mpd.cur.uri);
+			bookmark_matches = opensky_bookmark_read(disc_data_path("track.bookmark"), &mark) && !strcmp(mark.uri, bookmark_uri);
+		}
+	}
+	if (bookmark_button) {
+		bool saved = bookmark_matches;
+		lv_obj_set_style_bg_color(bookmark_button, saved ? lv_color_white() : ui_color_sky_frame(), 0);
+		lv_obj_set_style_bg_opa(bookmark_button, saved ? LV_OPA_COVER : LV_OPA_70, 0);
+		lv_obj_t *glyph = lv_obj_get_child(bookmark_button, 0);
+		lv_color_t mark_ink = saved ? ui_color_sky_ink() : lv_color_white();
+		lv_obj_set_style_bg_color(glyph, mark_ink, 0);
+		lv_obj_set_style_bg_color(lv_obj_get_child(glyph, 0), mark_ink, 0);
+	}
 }
 
 static void toggle_loop(lv_event_t *e)
@@ -156,7 +193,7 @@ static void toggle_loop(lv_event_t *e)
 		timer = lv_timer_create(poll_loop, LOOP_POLL_MS, NULL);
 		if (!timer) {
 			loop = (struct opensky_ab){0};
-			ui_toast(tr("Could not start A–B loop"));
+			ui_toast(tr("Could not start Aâ€“B loop"));
 		}
 	}
 	opensky_ab_refresh(label);
@@ -174,8 +211,9 @@ static void bookmark_picked(int picked, void *ctx)
 	path = disc_data_path("track.bookmark");
 	if (picked == 0) {
 		if (total && elapsed >= total) elapsed = total - 1;
-		ui_toast(tr(opensky_bookmark_write(path, app.mpd.cur.uri, elapsed) ?
-		            "Bookmark saved" : "Could not save bookmark"));
+		bool saved = opensky_bookmark_write(path, app.mpd.cur.uri, elapsed);
+		if (saved) { snprintf(bookmark_uri, sizeof(bookmark_uri), "%s", app.mpd.cur.uri); bookmark_matches = true; }
+		ui_toast(tr(saved ? "Bookmark saved" : "Could not save bookmark"));
 	} else if (picked == 1) {
 		if (!opensky_bookmark_read(path, &mark)) {
 			ui_toast(tr("No track bookmark saved"));
@@ -199,26 +237,39 @@ static void bookmark_menu(lv_event_t *e)
 		ui_menu(tr("Track bookmark"), items, 2, bookmark_picked, NULL);
 }
 
-static lv_obj_t *pill(lv_obj_t *screen, int x, int width, const char *text)
+static lv_obj_t *pill(lv_obj_t *screen, int x, bool bookmark)
 {
 	lv_obj_t *button = lv_button_create(screen);
-	lv_obj_t *label = ui_label(button, app.font.s, text);
-
-	lv_obj_set_size(button, width, 22);
-	lv_obj_align(button, LV_ALIGN_TOP_MID, x, 46);
+	lv_obj_set_size(button, 34, 34);
+	lv_obj_align(button, LV_ALIGN_TOP_MID, x, 40);
 	discui_opensky_style_pill(button, false);
+	lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
 	lv_obj_set_style_pad_all(button, 0, 0);
-	lv_obj_center(label);
+	lv_obj_set_ext_click_area(button, 10);
+	if (bookmark) {
+		lv_obj_t *glyph = lv_obj_create(button);
+		lv_obj_remove_style_all(glyph);
+		lv_obj_set_size(glyph, 14, 20);
+		lv_obj_center(glyph);
+		lv_obj_set_style_bg_color(glyph, lv_color_white(), 0);
+		lv_obj_set_style_bg_opa(glyph, LV_OPA_COVER, 0);
+		lv_obj_set_style_radius(glyph, 3, 0);
+		lv_obj_set_clickable(glyph, false);
+	} else {
+		lv_obj_t *label = ui_label(button, app.font.s, "A-B");
+		lv_obj_center(label);
+	}
 	return button;
 }
 
 void opensky_ab_controls(lv_obj_t *screen, lv_obj_t **label)
 {
-	lv_obj_t *ab = pill(screen, -82, 54, tr("A–B"));
-	lv_obj_t *mark = pill(screen, 82, 58, tr("Mark"));
-
-	*label = lv_obj_get_child(ab, 0);
-	lv_obj_add_event_cb(ab, toggle_loop, LV_EVENT_CLICKED, *label);
+	lv_obj_t *ab = pill(screen, -82, false);
+	lv_obj_t *mark = pill(screen, 82, true);
+	bookmark_button = mark;
+	*label = ab;
+	lv_obj_add_event_cb(ab, toggle_loop, LV_EVENT_CLICKED, ab);
 	lv_obj_add_event_cb(mark, bookmark_menu, LV_EVENT_CLICKED, NULL);
 }
+
 #endif
