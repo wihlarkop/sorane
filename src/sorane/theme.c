@@ -102,9 +102,7 @@ static const struct sor_theme_tokens PRESETS[] = {
 		.text_primary = 0xF2F5F8, .text_muted = 0xA6B0BD, .text_faint = 0x838E9E,
 		.accent = 0x6EC6FF, .accent_soft = 0x1B3142, .on_accent = 0x080A0D,
 		.danger = 0xFF7A70, .warning = 0xF5C257, .ok = 0x6FE3A1,
-		.screen_w = 360, .screen_h = 360, .corner_radius = 180,
-		.space_xs = 4, .space_sm = 8, .space_md = 12, .space_lg = 18,
-		.font_sm = 14, .font_md = 16, .font_lg = 20, .font_title = 24,
+		SOR_GEOM_FLAT,
 	},
 	{
 		.id = "cassette-deck",
