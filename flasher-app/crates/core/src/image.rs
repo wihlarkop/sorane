@@ -58,7 +58,7 @@ impl Image {
 
     pub fn describe(&self) -> String {
         match &self.flavor {
-            Flavor::Discfw { version } => format!("{version} ({} blocks)", self.blocks()),
+            Flavor::Discfw { version } => format!("Compatible firmware {} ({} blocks)", version.strip_prefix("discfw ").unwrap_or(version), self.blocks()),
             Flavor::Stock(v) => format!("FiiO stock {} rootfs ({} blocks)", v.name, self.blocks()),
         }
     }
@@ -148,7 +148,7 @@ pub fn open(path: &Path) -> Result<Image> {
         .unwrap_or_default();
     let line = String::from_utf8_lossy(&release).lines().next().unwrap_or("").trim().to_string();
     if !line.starts_with("discfw ") {
-        return Err(Error::Image(format!("{} is not a discfw image (/etc/discfw-release: {line:?})", path.display())));
+        return Err(Error::Image(format!("{} is not a compatible firmware image (/etc/discfw-release: {line:?})", path.display())));
     }
     let seq = release_seq(&String::from_utf8_lossy(&release))?;
     let has_discflash = UPDATE_PATHS.iter().all(|p| matches!(fs.kind(p), Ok(Some(Kind::File))));

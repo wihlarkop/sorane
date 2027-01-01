@@ -1476,7 +1476,7 @@ static void usage(void)
 {
 	fputs("usage: soranectl <status|doctor|watch|caps|backup|diag> [options]\n"
 	      "\n"
-	      "Diagnostic and backup CLI for Sorane / discfw (always sends plain 'hello',\n"
+	      "Diagnostic and backup CLI for Sorane (always sends plain 'hello',\n"
 	      "never 'hello ui', so it cannot hijack the UI role or watchdog).\n"
 	      "\n"
 	      "Commands:\n"

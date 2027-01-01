@@ -1256,7 +1256,7 @@ impl Flasher {
             Channel::Stable => release::Channel::Stable,
             Channel::Nightly => release::Channel::Nightly,
         };
-        self.stage = format!("Looking up the newest {} discfw image", channel.name());
+        self.stage = format!("Looking up the newest {} Sorane image", channel.name());
         self.progress = None;
         std::thread::spawn(move || {
             let r = (|| {
@@ -1504,7 +1504,7 @@ impl Flasher {
                 return (format!("Ready to connect to {h}."), Tone::Ok, true);
             }
             return match self.ports.len() {
-                0 => ("Waiting for discfw's USB console…".into(), Tone::Muted, false),
+                0 => ("Waiting for the Sorane USB console…".into(), Tone::Muted, false),
                 1 => (format!("Found the player on {}", self.ports[0]), Tone::Ok, true),
                 n => (format!("{n} players connected; connect only one"), Tone::Danger, false),
             };
@@ -2143,7 +2143,7 @@ impl Flasher {
             if self.udev == udev::State::Missing {
                 "Linux needs a udev rule before this program may talk to the Disc without root."
             } else {
-                "The installed rule covers mask-ROM only; Update also needs access to discfw's serial console."
+                "The installed rule covers mask-ROM only; Update also needs access to the Sorane serial console."
             }
             .into(),
         );
@@ -2853,7 +2853,7 @@ fn pick_file(ui: &AppWindow, app: &App, zip: bool) -> impl Fn() + 'static {
         let dialog = if zip {
             rfd::AsyncFileDialog::new().set_title("Choose FiiO's update for the Disc's stock version").add_filter("FiiO update (zip)", &["zip"])
         } else {
-            rfd::AsyncFileDialog::new().set_title("Choose a discfw image").add_filter("discfw image (*.squashfs)", &["squashfs"])
+            rfd::AsyncFileDialog::new().set_title("Choose a Sorane image").add_filter("Firmware image (*.squashfs)", &["squashfs"])
         };
         let (weak, app) = (weak.clone(), app.clone());
         let _ = slint::spawn_local(async move {

@@ -85,7 +85,7 @@ python3 tools/sorane-sign.py keygen --out-dir /secure/offline/sorane-keys
 # Sign a built squashfs image and write ota.txt
 python3 tools/sorane-sign.py sign \
     --key /secure/offline/sorane-keys/sorane-ota.key.pem \
-    --image output/images/discfw-1.3.0.squashfs \
+    --image output/images/sorane-1.3.0.squashfs \
     --commit deadbeef1234 \
     --version v1.3.0 \
     --seq 1 \
@@ -95,7 +95,7 @@ python3 tools/sorane-sign.py sign \
 python3 tools/sorane-sign.py verify \
     --pubkey sorane-ota.pub.pem \
     --manifest output/images/ota.txt \
-    --image output/images/discfw-1.3.0.squashfs \
+    --image output/images/sorane-1.3.0.squashfs \
     --require-clean
 ```
 

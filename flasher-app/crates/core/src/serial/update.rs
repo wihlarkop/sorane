@@ -32,11 +32,11 @@ pub fn port(explicit: Option<&str>) -> Result<String> {
     let ports = find_ports();
     match ports.len() {
         0 => Err(Error::Serial(
-            "no discfw player on USB: connect it while it runs discfw in Player mode (USB DAC mode has no console)".into(),
+            "no compatible player on USB: connect it while it runs Sorane in Player mode (USB DAC mode has no console)".into(),
         )),
         1 => Ok(ports[0].name.clone()),
         _ => Err(Error::Serial(format!(
-            "several discfw players connected ({}); pick one",
+            "several compatible players connected ({}); pick one",
             ports.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")
         ))),
     }

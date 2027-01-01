@@ -1,5 +1,9 @@
 ## [1.3.1] - 2027-01-01
 
+### Changed
+
+- Updated user-facing firmware and Studio naming to Sorane.
+
 ### Fixed
 
 - Reduced the boot wait for an absent SD card while preserving the retry window when its block device is present.

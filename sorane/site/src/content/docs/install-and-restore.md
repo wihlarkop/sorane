@@ -57,7 +57,7 @@ If a third-party app modified `mtd4`, Sorane Studio refuses the player before to
 1. Open **[Sorane Studio](/studio/overview/)** (`1.2.0`).
 2. Run **Probe** and verify the X2000 chip, supported FiiO kernel (`mtd1`), and unmodified Recovery 18 (`mtd3`/`mtd4`).
 3. Create a read-only **`mtd2` backup** (`mtd2.bin` + SHA-256 `manifest.json`) before making any changes.
-4. Select **Install / Flash**, choose the Sorane firmware image (`discfw-VERSION.squashfs`), and confirm by typing `flash` when prompted. Only **`mtd2`** is written (~1–2 minutes).
+4. Select **Install / Flash**, choose the Sorane firmware image (`sorane-VERSION.squashfs`), and confirm by typing `flash` when prompted. Only **`mtd2`** is written (~1–2 minutes).
 5. Unplug USB and hold **Power** for ~6 seconds to boot into Sorane.
 
 See [Updates & Recovery](/updates-and-recovery/) for ongoing updates and restoring stock firmware.

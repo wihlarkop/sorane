@@ -1,4 +1,4 @@
-# How to use discfw
+# How to use Sorane
 
 This page shows how to use the UI, the buttons, the settings, the network, Bluetooth and the command-line tools. The "On the player" commands run in the shell of the player: `scripts/disc-sh` over USB, or SSH. The `scripts/...` commands run on the PC, in this repository. For these commands, the player must have a USB connection to the PC.
 
@@ -158,7 +158,7 @@ Settings → About shows:
 - The license.
 - The kernel, the host name, the IP address, the Wi-Fi MAC address and the Bluetooth address.
 - The uptime, the free memory and the storage.
-- The FiiO parts that discfw uses, with their licenses.
+- The FiiO parts that Sorane uses, with their licenses.
 - All open-source packages in the image, with their versions and licenses.
 
 ## Music and library

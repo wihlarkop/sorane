@@ -16,7 +16,7 @@ pub trait Target {
 
 pub fn validate_image(img: &Image) -> Result<Vec<u8>> {
     if !matches!(img.flavor, Flavor::Discfw { .. }) {
-        return Err(Error::Image("update installs discfw images only; use a full write for the stock firmware".into()));
+        return Err(Error::Image("update installs compatible firmware images only; use a full write for the stock firmware".into()));
     }
     if !img.has_discflash {
         return Err(Error::Image("this image has no /usr/sbin/discflash; use a full write".into()));
@@ -28,7 +28,7 @@ pub fn check_release(t: &mut impl Target, candidate: Option<u64>, target_name: &
     let running = t.ok("cat /etc/discfw-release", SHORT)?;
     let first = running.lines().next().unwrap_or("");
     if !first.starts_with("discfw ") {
-        return Err(t.err(format!("{target_name} is not a discfw player ({})", running.trim())));
+        return Err(t.err(format!("{target_name} is not a compatible firmware player ({})", running.trim())));
     }
     let installed = crate::image::release_seq(&running)?
         .ok_or_else(|| t.err("player release has no sequence; cannot verify rollback protection".into()))?;

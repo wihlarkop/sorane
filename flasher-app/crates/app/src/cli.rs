@@ -189,7 +189,7 @@ fn resolve(src: Source, rep: &Reporter) -> Result<(Image, Option<release::Releas
     let (path, release) = match (src.image, channel) {
         (Some(p), _) => (p, None),
         (None, Some(ch)) => {
-            rep.stage(format!("Looking up the newest {} discfw image", ch.name()));
+            rep.stage(format!("Looking up the newest {} Sorane image", ch.name()));
             let r = release::latest(ch)?;
             rep.log(format!("{}: {}", r.name, r.asset));
             (release::download(&r, rep)?, Some(r))

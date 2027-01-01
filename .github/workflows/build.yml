@@ -204,7 +204,7 @@ jobs:
           df -h /
       - uses: actions/upload-artifact@v7
         with:
-          name: discfw-image
+          name: sorane-image
           path: |
             dist/*.squashfs
             dist/sha256sums.txt
@@ -290,8 +290,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
-          pattern: discfw-*
+          pattern: discfw-flasher-*
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: sorane-image
+          path: dist
       - if: needs.studio-check.outputs.ran == 'true'
         uses: actions/download-artifact@v8
         with:

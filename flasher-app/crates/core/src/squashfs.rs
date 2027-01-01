@@ -128,7 +128,7 @@ impl Squashfs {
         file.read_exact(&mut b).map_err(|_| Error::NotSquashfs)?;
         let sb = Superblock::parse(&b)?;
         if sb.compression != COMP_LZO {
-            return Err(Error::Unsupported(format!("compression {} (discfw uses LZO)", sb.compression)));
+            return Err(Error::Unsupported(format!("compression {} (Sorane uses LZO)", sb.compression)));
         }
         if file.metadata()?.len() < sb.bytes_used {
             return Err(Error::Corrupt("file shorter than bytes_used"));

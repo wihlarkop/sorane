@@ -36,7 +36,7 @@ impl Channel {
 
     fn missing(self) -> &'static str {
         match self {
-            Channel::Stable => "No stable discfw release yet. Choose Nightly, or an image file.",
+            Channel::Stable => "No stable Sorane release yet. Choose Nightly, or an image file.",
             Channel::Nightly => "The nightly release is being rebuilt. Try again in a minute.",
         }
     }

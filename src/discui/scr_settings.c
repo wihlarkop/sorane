@@ -1654,7 +1654,7 @@ static void ota_follow(struct spage *p)
 static const int sleep_mins[] = { 0, 15, 30, 45, 60, 90, 120 };
 
 static const char gpl_notice[] =
-	"discfw is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as "
+	"Sorane is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as "
 	"published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\n"
 	"It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of "
 	"MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"

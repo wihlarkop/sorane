@@ -135,7 +135,7 @@ pub fn error_text(e: u32, detail: u32) -> String {
         E_IMAGE_SHA => "the image arrived corrupted over USB (sha256 differs); try another cable or port".into(),
         E_BASE_HEADER => format!("{} has no valid header", base_name(detail)),
         E_BASE_MISMATCH => format!(
-            "{} is not FiiO's; discfw installs only on a Disc with stock firmware {} (update the stock firmware to {} first)",
+            "{} is not FiiO's; Sorane installs only on a Disc with stock firmware {} (update the stock firmware to {} first)",
             base_name(detail),
             stock::names(),
             stock::newest().name

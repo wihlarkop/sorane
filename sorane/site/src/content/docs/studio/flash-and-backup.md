@@ -12,7 +12,7 @@ Use **Flash / Install** when migrating from StockOS (V2.57 / V2.73), `diskOS` / 
 1. Power off the Disc, hold **Volume Down**, and connect USB-C for ~3 seconds to enter Mask-ROM mode (black screen).
 2. Run **Probe** to verify the X2000 chip, supported kernel (`mtd1`), and unmodified Recovery 18 (`mtd3`/`mtd4`).
 3. Create an **`mtd2` backup** before making changes.
-4. Select your Sorane firmware image (`discfw-VERSION.squashfs`) and type `flash` to confirm. Writing takes ~1–2 minutes.
+4. Select your Sorane firmware image (`sorane-VERSION.squashfs`) and type `flash` to confirm. Writing takes ~1–2 minutes.
 5. Disconnect USB and hold **Power** for ~6 seconds to boot.
 
 CLI equivalent:
@@ -20,7 +20,7 @@ CLI equivalent:
 ```sh
 discfw-flasher probe
 discfw-flasher backup ./backups/disc-mtd2
-discfw-flasher install --allow-unverified discfw-VERSION.squashfs
+discfw-flasher install --allow-unverified sorane-VERSION.squashfs
 ```
 
 ## Update (Three Supported Paths)

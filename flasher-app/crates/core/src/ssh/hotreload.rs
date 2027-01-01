@@ -256,7 +256,7 @@ pub fn hotreload_with_shell(
     let (out, rc) = shell.run(&check_cmd, CMD_TIMEOUT)?;
     if rc != 0 || out.contains("__NO_DISCUI__") {
         return Err(Error::Device {
-            msg: format!("{REMOTE_DISCUI_PATH} does not exist on target; is this a Disc running discfw?"),
+            msg: format!("{REMOTE_DISCUI_PATH} does not exist on target; is this a Disc running Sorane?"),
             written: false,
         });
     }
@@ -362,7 +362,7 @@ pub fn revert_with_shell(
     let (out, rc) = shell.run(&check_cmd, CMD_TIMEOUT)?;
     if rc != 0 || out.contains("__NO_DISCUI__") {
         return Err(Error::Device {
-            msg: format!("{REMOTE_DISCUI_PATH} does not exist on target; is this a Disc running discfw?"),
+            msg: format!("{REMOTE_DISCUI_PATH} does not exist on target; is this a Disc running Sorane?"),
             written: false,
         });
     }

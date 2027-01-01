@@ -1,6 +1,6 @@
 # Development
 
-This page tells how to build discfw and how to change it. To install a ready image with the flasher app, refer to the [README](../README.md#install).
+This page tells how to build Sorane and how to change it. To install a ready image with the flasher app, refer to the [README](../README.md#install).
 
 ## Source layout
 
@@ -155,7 +155,7 @@ A PC build and a container build cannot use the same `output/` (or `output-mainl
 - It does a check of the image with a command-line build of the flasher for Linux.
 - It builds the Linux 7.4 image (`MAINLINE=1`), except for a release. That image stays in the artifacts of the run.
 
-On each manual dispatch with `publish_nightly` enabled (and `vars.ENABLE_RELEASE == 'true'`), the result replaces the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly). The release contains the image `discfw-DATE-COMMIT.squashfs`, the flasher files and `sha256sums.txt`. The image is the `rootfs.squashfs` of the build. Its date and commit come from its `/etc/discfw-release`.
+On each manual dispatch with `publish_nightly` enabled (and `vars.ENABLE_RELEASE == 'true'`), the result replaces the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly). The release contains the image `sorane-DATE-COMMIT.squashfs`, the flasher files and `sha256sums.txt`. The image is the `rootfs.squashfs` of the build. Its date and commit come from its `/etc/discfw-release`.
 
 The workflow also runs manually on any branch: Actions → build → Run workflow, or `gh workflow run build.yml --ref BRANCH`. For these runs, the files stay in the artifacts of the run, and the release does not change. GitHub keeps `dl/` and ccache in its cache between runs.
 
@@ -177,7 +177,7 @@ Only a build with `DISCFW_RELEASE=1` reads `VERSION`. `build.yml` sets this vari
 | `/etc/discfw-release`, line 1 | `discfw 2026-12-10T12:00:00Z abc1234 1.0.0` | `discfw 2026-12-06T16:00:02Z 0bfd510` |
 | Settings → About → Version | `1.0.0 · abc1234` | `2026-12-06 16:00 UTC · 0bfd510` |
 | `/etc/os-release` `VERSION`, mDNS TXT `version` | `1.0.0` | The build time |
-| Image file | `discfw-1.0.0.squashfs` | `discfw-20261206-0bfd510.squashfs` |
+| Image file | `sorane-1.0.0.squashfs` | `sorane-20261206-0bfd510.squashfs` |
 
 The flasher app has a different version: `version` in `flasher-app/Cargo.toml`. It does not use `VERSION`.
 
@@ -186,7 +186,7 @@ After a release, set `VERSION` to the next version at once. Nightly builds compa
 Each release and the nightly release also get `ota.txt`, the file that the update over Wi-Fi reads. `build.yml` uploads it after all other files, so the player never sees a release without its image:
 
 ```
-name=discfw-1.0.1.squashfs sha256=… size=25862144 built=2026-12-10T10:02:11Z commit=def5678 version=1.0.1
+name=sorane-1.0.1.squashfs sha256=… size=25862144 built=2026-12-10T10:02:11Z commit=def5678 version=1.0.1
 ```
 
 `built`, `commit` and `version` are line 1 of `/etc/discfw-release` in the image. Stable: the player installs a newer `version` (semver). Nightly: a newer `built` with a different `commit`. Releases without `ota.txt` (1.0.0 and older nightly builds) are not offered: they cannot complete an update over Wi-Fi.
@@ -197,7 +197,7 @@ A version that you release must read the data in `/usr/data/discfw` of the previ
 
 In Sorane Next, nightly builds are produced only when triggered manually on `next` (with `publish_nightly` enabled and `vars.ENABLE_RELEASE == 'true'`).
 
-- The image `discfw-DATE-COMMIT.squashfs` and the flasher app for macOS and Windows are in the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly) (when published).
+- The image `sorane-DATE-COMMIT.squashfs` and the flasher app for macOS and Windows are in the [nightly release](https://github.com/wihlarkop/sorane/releases/tag/nightly) (when published).
 - Upstream `discfw` Linux packages (not Sorane Next builds) remain at the upstream OmniPackage repositories.
 - To download the newest nightly image in the flasher app, select **Download the newest image from GitHub**, select **Nightly** and click **Download**.
 - In a terminal, use `--nightly` in place of the image file: `discfw-flasher install --nightly` or `discfw-flasher update --nightly`.
