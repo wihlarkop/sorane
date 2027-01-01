@@ -291,7 +291,7 @@ The player can download and install new versions from GitHub. It sends no reques
 2. Go to Settings → About and tap **Version**.
 3. Select the **Channel**:
    - **Stable**: releases. The player shows a release only if its version is newer than the installed version.
-   - **Nightly**: the newest build of `next`. The player shows it only if it is newer than the installed build. (In Sorane Next, OTA is currently disabled pending `#75` signing.)
+   - **Nightly**: the newest build of the development branch. The player shows it only if it is newer than the installed build. (Sorane publishes Stable releases only.)
 4. Tap **Check for updates**. If there is a newer version, the player asks you to install it. After a check, the Version row on the About page shows "Update available" until you change the channel or restart the player.
    - **What's new** (in that question and on the Version page) shows the changelog of the new version, as it is on GitHub. If GitHub has no changelog for that version, the button is not shown.
 5. Tap **Install**. The battery must be at more than 40 %, or USB must be connected.

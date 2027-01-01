@@ -6,7 +6,7 @@
 [![Test status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/test.yml?branch=main&label=tests)](https://github.com/wihlarkop/sorane/actions/workflows/test.yml?query=branch%3Amain)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Open Sky** theme (original **discFW** themes remain available), and keeps **on-device OTA disabled** (`BR2_PACKAGE_DISCFW_OTA` off) until detached firmware signing (`#75`) and public-release gates are complete.
+Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Open Sky** theme (original **discFW** themes remain available), and offers **on-device updates over Wi-Fi verified with Ed25519 signatures** (since 1.3.0).
 
 | Base component | Supported / pinned version |
 |:---|:---|
@@ -36,29 +36,19 @@ See all screenshots, live documentation, and guides at **[sorane.wihlarkop.com](
 
 ## Quick start
 
-**Install** (requires stock FiiO **V2.57** or **V2.73**):
-1. Download **Sorane Studio** (`sorane-studio`) and the firmware image from [Releases](https://github.com/wihlarkop/sorane/releases).
-2. Back up `mtd2` first (mask-ROM mode: power off → hold **Volume Down** → plug USB):
-   ```sh
-   sorane-studio backup ./backup-mtd2
-   ```
-3. Flash the image in mask-ROM mode via the GUI (**Install**), or CLI:
-   ```sh
-   sorane-studio install --allow-unverified sorane-VERSION.squashfs
-   ```
-4. Unplug USB and hold **Power** for ~6 s to boot.
+1. Download **Sorane Studio** and the firmware image from [Releases](https://github.com/wihlarkop/sorane/releases).
+2. Follow **[Install & Restore](https://sorane.wihlarkop.com/install-and-restore/)**: supported stock versions (V2.57 / V2.73), backup, flashing and going back to stock.
+3. Later updates: **[Updates & Recovery](https://sorane.wihlarkop.com/updates-and-recovery/)** (signed on-device OTA, or Sorane Studio).
 
-**Update:**
-- **Over Wi-Fi or USB (PC):** open **Sorane Studio** → **Update** (CLI: `sorane-studio update --host <IP>` or `--port <PORT>`).
-- **On-device OTA:** intentionally **disabled** (`BR2_PACKAGE_DISCFW_OTA` off) until `#75` detached signing and a Sorane-owned release channel are ready.
+> Sorane only writes `mtd2` (rootfs) and `/usr/data/discfw` (`mtd7`). Bootloader, kernel, recovery, OTA flag and unit data are never modified. Keep the battery above 40% while flashing; losing power during a flash has not been tested.
 
-**Restore stock / backup:**
-- GUI: **Restore from backup** or **Restore stock firmware**.
-- CLI: `sorane-studio restore-backup ./backup-mtd2` or `sorane-studio restore-stock --zip <FIIO_ZIP>`.
+## Disclaimer
 
-> Sorane only writes `mtd2` (rootfs) and `/usr/data/discfw` (`mtd7`). Bootloader (`mtd0`), kernel (`mtd1`), recovery (`mtd3`/`mtd4`), OTA flag (`mtd5`), and unit data (`mtd6`) are never modified.
+Sorane is an unofficial community project. It is not affiliated with or endorsed by FiiO. FiiO and Snowsky are trademarks of their owner. Flashing custom firmware is at your own risk; keep a copy of the stock firmware ZIP so you can restore it.
 
 ## Credits & Upstream
+
+The device, its stock Linux kernel and drivers come from **[FiiO](https://www.fiio.com/disc)** (Snowsky Disc).
 
 Sorane is a downstream fork of **[discfw](https://github.com/olegantonyan/discfw)** by Oleg Antonyan, which provides the Buildroot base, MPD/discd/discsys architecture, `discui` foundation, `discflash` updater, and companion app core. Both projects build on early hardware research, SPL, and mask-ROM documentation from **[diskOS](https://github.com/b0hemia/diskOS)**.
 
