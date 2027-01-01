@@ -42,6 +42,66 @@ impl Channel {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudioUpdate {
+    pub version: String,
+    pub url: String,
+    pub is_newer: bool,
+}
+
+fn parse_semver(s: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = s.trim().split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch = parts.next()?.parse::<u64>().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+fn pick_studio_update(releases: &[Value], current_version: &str) -> Option<StudioUpdate> {
+    let current = parse_semver(current_version)?;
+    let (best_ver, best_url) = releases
+        .iter()
+        .filter(|r| !r["draft"].as_bool().unwrap_or(false))
+        .filter(|r| !r["prerelease"].as_bool().unwrap_or(false))
+        .filter_map(|r| {
+            let tag = r["tag_name"].as_str()?;
+            let ver_str = tag.strip_prefix("studio-v")?;
+            let ver = parse_semver(ver_str)?;
+            let url = r["html_url"].as_str().filter(|u| !u.is_empty())?.to_string();
+            Some((ver, url))
+        })
+        .max_by_key(|(ver, _)| *ver)?;
+    let (maj, min, pat) = best_ver;
+    Some(StudioUpdate {
+        version: format!("{maj}.{min}.{pat}"),
+        url: best_url,
+        is_newer: best_ver > current,
+    })
+}
+
+/// Checks GitHub Releases for the newest non-draft, non-prerelease `studio-v*` release.
+pub fn check_studio_update(current_version: &str) -> Result<Option<StudioUpdate>> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
+    let mut resp = cache::agent()
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|e| Error::Net(format!("Could not check for updates: {e}")))?;
+    let body = resp
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| Error::Net(format!("Could not read update response: {e}")))?;
+    let value: Value = serde_json::from_str(&body)
+        .map_err(|e| Error::Net(format!("Invalid update response: {e}")))?;
+    let list = value
+        .as_array()
+        .ok_or_else(|| Error::Net("Invalid update response: expected release list".into()))?;
+    Ok(pick_studio_update(list, current_version))
+}
+
 #[derive(Debug, Clone)]
 pub struct Release {
     pub channel: Channel,
@@ -246,5 +306,53 @@ mod tests {
         left.sort();
         fs::remove_dir_all(&dir).unwrap();
         assert_eq!(left, ["discfw-1.0.0.squashfs", "discfw-flasher.zip", "stock.bin"]);
+    }
+
+    #[test]
+    fn finds_newer_studio_release_and_skips_others() {
+        let releases = serde_json::json!([
+            {"tag_name": "v1.2.0", "draft": false, "prerelease": false, "html_url": "https://x/fw-1.2.0"},
+            {"tag_name": "studio-v1.3.0", "draft": true, "prerelease": false, "html_url": "https://x/studio-1.3.0"},
+            {"tag_name": "studio-v1.4.0", "draft": false, "prerelease": true, "html_url": "https://x/studio-1.4.0"},
+            {"tag_name": "studio-v1.2.0", "draft": false, "prerelease": false, "html_url": "https://x/studio-1.2.0"}
+        ]);
+        let upd = pick_studio_update(releases.as_array().unwrap(), "1.1.0").unwrap();
+        assert_eq!(upd, StudioUpdate {
+            version: "1.2.0".into(),
+            url: "https://x/studio-1.2.0".into(),
+            is_newer: true,
+        });
+    }
+
+    #[test]
+    fn studio_update_equal_version_is_not_newer() {
+        let releases = serde_json::json!([
+            {"tag_name": "studio-v1.1.0", "draft": false, "prerelease": false, "html_url": "https://x/studio-1.1.0"}
+        ]);
+        let upd = pick_studio_update(releases.as_array().unwrap(), "1.1.0").unwrap();
+        assert!(!upd.is_newer);
+        assert_eq!(upd.version, "1.1.0");
+    }
+
+    #[test]
+    fn studio_update_older_version_is_not_newer() {
+        let releases = serde_json::json!([
+            {"tag_name": "studio-v1.0.0", "draft": false, "prerelease": false, "html_url": "https://x/studio-1.0.0"}
+        ]);
+        let upd = pick_studio_update(releases.as_array().unwrap(), "1.1.0").unwrap();
+        assert!(!upd.is_newer);
+        assert_eq!(upd.version, "1.0.0");
+    }
+
+    #[test]
+    fn studio_update_skips_invalid_tags() {
+        let releases = serde_json::json!([
+            {"tag_name": "studio-v1.2", "draft": false, "prerelease": false, "html_url": "https://x/a"},
+            {"tag_name": "studio-v1.2.3.4", "draft": false, "prerelease": false, "html_url": "https://x/b"},
+            {"tag_name": "studio-vfoo", "draft": false, "prerelease": false, "html_url": "https://x/c"},
+            {"tag_name": "studio-v1.2.0-beta.1", "draft": false, "prerelease": false, "html_url": "https://x/d"},
+            {"tag_name": "v2.0.0", "draft": false, "prerelease": false, "html_url": "https://x/e"}
+        ]);
+        assert!(pick_studio_update(releases.as_array().unwrap(), "1.1.0").is_none());
     }
 }

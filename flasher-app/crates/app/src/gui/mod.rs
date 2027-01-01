@@ -17,7 +17,7 @@ use discfw_flasher_core::library_doctor::{
 use discfw_flasher_core::maskrom::{session, usb};
 use discfw_flasher_core::platform::udev;
 use discfw_flasher_core::profile::{self, Profile};
-use discfw_flasher_core::release::{self, Release};
+use discfw_flasher_core::release::{self, Release, StudioUpdate};
 use discfw_flasher_core::serial::{console, update as usb_update};
 use discfw_flasher_core::ssh::client::PasswordSource;
 use discfw_flasher_core::ssh::hotreload::{self, DiscuiBinaryInfo};
@@ -91,6 +91,7 @@ struct Shared {
     #[cfg(windows)]
     driver: Option<Result<(), String>>,
     wifi_scan: Option<std::io::Result<Vec<DiscoveredDevice>>>,
+    studio_update: Option<Result<Option<StudioUpdate>, Error>>,
     doctor_scan: Option<Result<DoctorReport, Error>>,
     doctor_resize: Option<Result<CoverResizeOutcome, Error>>,
 }
@@ -218,6 +219,10 @@ struct Flasher {
     profile_dirty: bool,
     wifi_scanning: bool,
     wifi_scan_status: String,
+    update_checking: bool,
+    update_status: String,
+    update_tone: Tone,
+    update_release_url: Option<String>,
     discovered_devices: Vec<DiscoveredDevice>,
     discovered_dirty: bool,
     log_copied: bool,
@@ -322,6 +327,10 @@ impl Flasher {
             profile_dirty: true,
             wifi_scanning: false,
             wifi_scan_status: String::new(),
+            update_checking: false,
+            update_status: String::new(),
+            update_tone: Tone::Muted,
+            update_release_url: None,
             discovered_devices: Vec::new(),
             discovered_dirty: true,
             log_copied: false,
@@ -575,6 +584,27 @@ impl Flasher {
                     }
                     Err(e) => {
                         self.wifi_scan_status = format!("Scan failed ({e}); enter IP or .local manually.");
+                    }
+                }
+                changed = true;
+            }
+            if let Some(res) = sh.studio_update.take() {
+                self.update_checking = false;
+                match res {
+                    Ok(Some(upd)) if upd.is_newer => {
+                        self.update_status = format!("Update available: Sorane Studio {}", upd.version);
+                        self.update_tone = Tone::Warn;
+                        self.update_release_url = Some(upd.url);
+                    }
+                    Ok(_) => {
+                        self.update_status = format!("Sorane Studio {} is up to date", env!("CARGO_PKG_VERSION"));
+                        self.update_tone = Tone::Ok;
+                        self.update_release_url = None;
+                    }
+                    Err(e) => {
+                        self.update_status = e.to_string();
+                        self.update_tone = Tone::Danger;
+                        self.update_release_url = None;
                     }
                 }
                 changed = true;
@@ -1100,6 +1130,21 @@ impl Flasher {
                 self.wifi_host = saved.clone();
             }
         }
+    }
+
+    fn check_studio_update(&mut self) {
+        if self.update_checking {
+            return;
+        }
+        self.update_checking = true;
+        self.update_status = "Checking for updates…".into();
+        self.update_tone = Tone::Muted;
+        self.update_release_url = None;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let res = release::check_studio_update(env!("CARGO_PKG_VERSION"));
+            shared.lock().unwrap().studio_update = Some(res);
+        });
     }
 
     fn scan_wifi(&mut self) {
@@ -2253,6 +2298,10 @@ impl Flasher {
         ui.set_progress_text(eta::format_progress_line(self.progress, self.started.elapsed(), self.last_eta).into());
         ui.set_wifi_scanning(self.wifi_scanning);
         ui.set_wifi_scan_status(self.wifi_scan_status.as_str().into());
+        ui.set_update_checking(self.update_checking);
+        ui.set_update_status(self.update_status.as_str().into());
+        ui.set_update_tone(self.update_tone);
+        ui.set_update_release_url(self.update_release_url.as_deref().unwrap_or("").into());
         if self.discovered_dirty {
             self.discovered_dirty = false;
             ui.set_discovered_devices(discovered_model(&self.discovered_devices));
@@ -3312,6 +3361,15 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     }));
     ui.on_open_repo(|| {
         let _ = open::that_detached(format!("https://github.com/{}", release::REPO));
+    });
+    ui.on_check_studio_update(handler(&ui, &app, Flasher::check_studio_update));
+    ui.on_open_studio_update({
+        let app = app.clone();
+        move || {
+            if let Some(url) = app.borrow().update_release_url.clone() {
+                let _ = open::that_detached(url);
+            }
+        }
     });
 
     app.borrow_mut().sync(&ui);

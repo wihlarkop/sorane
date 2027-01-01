@@ -92,6 +92,10 @@ export component AppWindow inherits Window {
     in property <Screen> screen;
     in property <Action> action;
     in property <string> repo;
+    in property <bool> update-checking;
+    in property <string> update-status;
+    in property <Tone> update-tone: Tone.muted;
+    in property <string> update-release-url;
     in property <ProfileSummary> profile-summary;
     in property <[DiscoveredWifiItem]> discovered-devices;
     in property <bool> wifi-scanning;
@@ -362,6 +366,8 @@ export component AppWindow inherits Window {
     callback again();
     callback copy-log();
     callback open-repo();
+    callback check-studio-update();
+    callback open-studio-update();
 
     title: "Sorane Studio \{version}";
     icon: @image-url("../../../packaging/icon.svg");
@@ -728,6 +734,32 @@ export component AppWindow inherits Window {
                                     mouse-cursor: pointer;
                                     clicked => { root.open-repo(); }
                                 }
+                            }
+                            HorizontalLayout {
+                                padding-top: 6px;
+                                spacing: 10px;
+                                alignment: LayoutAlignment.center;
+                                Btn {
+                                    text: root.update-checking ? "Checking…" : "Check for updates";
+                                    ghost: true;
+                                    enabled: !root.update-checking;
+                                    clicked => { root.check-studio-update(); }
+                                }
+                                if root.update-release-url != "": Btn {
+                                    text: "Open Release";
+                                    primary: true;
+                                    clicked => { root.open-studio-update(); }
+                                }
+                            }
+                            if root.update-status != "": Text {
+                                text: root.update-status;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                color: root.update-tone == Tone.ok ? Theme.ok
+                                    : root.update-tone == Tone.warn ? Theme.warn
+                                    : root.update-tone == Tone.danger ? Theme.danger
+                                    : Theme.muted;
                             }
                         }
 
