@@ -12,11 +12,11 @@ const { active = 'home' } = Astro.props;
       <span>Sorane</span>
     </a>
     <nav class="sky-nav-links" aria-label="Primary navigation">
-      <a href="/overview/">Firmware Docs</a>
-      <a href="/studio/overview/">Sorane Studio</a>
-      <a href="/install-and-restore/">Install &amp; Migrate</a>
+      <a href="/overview/">Docs</a>
+      <a href="/studio/overview/">Studio</a>
       <a href="/demo/" aria-current={active === 'demo' ? 'page' : undefined}>Live Demo</a>
       <a href="/showcase/" aria-current={active === 'showcase' ? 'page' : undefined}>Showcase</a>
+      <a href="/release-notes/">Changelog</a>
       <a href="https://github.com/wihlarkop/sorane" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
   </div>

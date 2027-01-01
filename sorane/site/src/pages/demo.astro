@@ -30,7 +30,7 @@ import SiteFooter from '../components/SiteFooter.astro';
       <div
         id="demo-missing-banner"
         class="sky-card"
-        style="display: none; margin-bottom: 1.25rem; border-color: rgba(245, 195, 100, 0.45);"
+        style="display: none; margin-bottom: 1.25rem; border-color: var(--sky-badge-wip-border);"
       >
         <span class="sky-badge sky-badge-wip">WebAssembly Bundle Not Built Yet</span>
         <h3>Build <code>public/demo/</code> to activate the live player</h3>
@@ -39,7 +39,7 @@ import SiteFooter from '../components/SiteFooter.astro';
           <code>discui.data</code>) are generated locally or in CI and are not committed to git.
           Run the Emscripten build script from the repository root:
         </p>
-        <pre style="margin: 0; padding: 0.85rem; border-radius: 10px; background: rgba(6, 10, 18, 0.85); overflow-x: auto;"><code>sh sorane/webdemo/build.sh --out sorane/site/public/demo</code></pre>
+        <pre class="sky-pre"><code>sh sorane/webdemo/build.sh --out sorane/site/public/demo</code></pre>
         <p style="margin-top: 0.75rem;">
           Then rebuild or refresh this site. See the <a href="/demo-guide/">Interactive Web Demo guide</a> for details.
         </p>

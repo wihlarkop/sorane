@@ -4,7 +4,7 @@ import SeoHead from '../components/SeoHead.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 
-const shots = [
+const firmwareShots = [
   { src: '/img/home-day.png', alt: 'Open Sky Home — clear day', caption: 'Open Sky Home — clear day' },
   { src: '/img/home-snow.png', alt: 'Open Sky Home — snowy night', caption: 'Open Sky Home — snowy night' },
   { src: '/img/lock-sunset.png', alt: 'Lock screen — sunset sleep timer', caption: 'Lock screen — sunset sleep' },
@@ -12,8 +12,11 @@ const shots = [
   { src: '/img/eq3.png', alt: 'Simple 3-point EQ with A/B compare', caption: 'Simple 3-point EQ + A/B compare' },
   { src: '/img/settings.png', alt: '9-row Open Sky Settings', caption: '9-row Settings' },
   { src: '/img/saver.png', alt: 'Constellation Clock Screensaver', caption: 'Constellation Clock Screensaver' },
-  { src: '/img/flasher-home.png', alt: 'Companion Flasher home screen', caption: 'Companion Flasher — Home' },
-  { src: '/img/flasher-hotreload.png', alt: 'Developer Hot-Reload discui', caption: 'Companion Flasher — Hot-Reload' },
+];
+
+const studioShots = [
+  { src: '/img/flasher-home.png', alt: 'Sorane Studio Home & Tools window', caption: 'Sorane Studio — Home & Tools' },
+  { src: '/img/flasher-hotreload.png', alt: 'Sorane Studio Hot-Reload discui tool', caption: 'Sorane Studio — Hot-Reload (discui)' },
 ];
 ---
 
@@ -22,7 +25,7 @@ const shots = [
   <head>
     <SeoHead
       title="Showcase Gallery — Sorane"
-      description="Screenshots and capture workflow for Sorane Open Sky UI and Companion Flasher."
+      description="Screenshots and capture workflow for Sorane Open Sky UI and Sorane Studio."
     />
   </head>
   <body>
@@ -30,23 +33,46 @@ const shots = [
 
     <main class="sky-container" style="padding-top: 2rem;">
       <div class="sky-section-head">
-        <span class="sky-badge">360&times;360 Round Display &amp; Companion Flasher</span>
+        <span class="sky-badge">360&times;360 Round Display &amp; Desktop Companion</span>
         <h1 style="margin: 0.7rem 0 0.4rem;">Showcase Gallery</h1>
         <p>
-          Current screenshots from the Open Sky UI and Rust + Slint companion flasher. Promo
-          GIF/WebM animations for upcoming themes can be assembled from Docker UI harness captures
-          using <code>sorane/site/scripts/make-showcase.sh</code>.
+          Current screenshots from the Open Sky firmware UI and <strong>Sorane Studio</strong>
+          desktop app. Promo GIF/WebM animations for upcoming themes can be assembled from Docker UI
+          harness captures using <code>sorane/site/scripts/make-showcase.sh</code>.
         </p>
       </div>
 
-      <div class="sky-shot-grid">
-        {shots.map((shot) => (
-          <figure class="sky-shot">
-            <img src={shot.src} alt={shot.alt} loading="lazy" />
-            <figcaption>{shot.caption}</figcaption>
-          </figure>
-        ))}
-      </div>
+      <section class="sky-section" style="padding-top: 0.75rem;">
+        <div class="sky-section-head">
+          <h2>Sorane (Firmware)</h2>
+          <p>360&times;360 round-screen Open Sky UI running on LVGL&nbsp;9.6.</p>
+        </div>
+        <div class="sky-shot-grid">
+          {firmwareShots.map((shot) => (
+            <figure class="sky-shot sky-shot-round">
+              <img src={shot.src} alt={shot.alt} loading="lazy" />
+              <figcaption>{shot.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section class="sky-section">
+        <div class="sky-section-head">
+          <h2>Sorane Studio (Desktop App)</h2>
+          <p>Cross-platform Rust + Slint desktop app for flashing, updates, backups, and developer hot-reload.</p>
+        </div>
+        <div class="sky-studio-grid">
+          {studioShots.map((shot) => (
+            <figure class="sky-shot sky-shot-studio">
+              <div class="sky-shot-media">
+                <img src={shot.src} alt={shot.alt} loading="lazy" />
+              </div>
+              <figcaption>{shot.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
 
       <section class="sky-section">
         <div class="sky-card">
@@ -56,7 +82,7 @@ const shots = [
             <code>ffmpeg</code> helper script to produce optimized GIF and WebM clips for the
             showcase:
           </p>
-          <pre style="margin: 0; padding: 0.85rem; border-radius: 10px; background: rgba(6, 10, 18, 0.85); overflow-x: auto;"><code>sh sorane/site/scripts/make-showcase.sh path/to/frames sorane/site/public/img/showcase-promo</code></pre>
+          <pre class="sky-pre"><code>sh sorane/site/scripts/make-showcase.sh path/to/frames sorane/site/public/img/showcase-promo</code></pre>
           <p style="margin-top: 0.75rem;">
             Full instructions are in the <a href="/showcase-guide/">Showcase &amp; Capture Guide</a>.
           </p>
