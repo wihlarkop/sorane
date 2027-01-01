@@ -4,7 +4,7 @@
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/build.yml?branch=main&label=build)](https://github.com/wihlarkop/sorane/actions/workflows/build.yml?query=branch%3Amain)
 [![Test status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/test.yml?branch=main&label=tests)](https://github.com/wihlarkop/sorane/actions/workflows/test.yml?query=branch%3Amain)
-[![License](https://img.shields.io/github/license/wihlarkop/sorane)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Open Sky** theme (original **discFW** themes remain available), and keeps **on-device OTA disabled** (`BR2_PACKAGE_DISCFW_OTA` off) until detached firmware signing (`#75`) and public-release gates are complete.
 
