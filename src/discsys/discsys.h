@@ -244,3 +244,5 @@ int eq_command(const char *verb, const char *line, struct kvbuf *out, char *err,
 
 int backup_command(const char *verb, const char *arg, struct kvbuf *out,
 		   char *status, size_t status_len, char *err, size_t err_len);
+void diag_log_record(int prio, const char *msg);
+int diag_command(const char *verb, struct kvbuf *out, char *outcome, size_t outcome_len, char *err, size_t errlen);
