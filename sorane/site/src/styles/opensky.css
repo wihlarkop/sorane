@@ -1130,9 +1130,9 @@ starlight-toc a[aria-current="true"] {
 
 .disc-mark {
   position: absolute;
-  top: 5%;
+  top: 4.5%;
   left: 6%;
-  width: 9%;
+  width: 10.7%;
   color: var(--disc-mark);
 }
 
