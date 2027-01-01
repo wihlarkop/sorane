@@ -1,5 +1,6 @@
 #include "mpdc.h"
 #include "gif_saver.h"
+#include "scr_focus.h"
 #include "ui.h"
 #include "lang.h"
 #include "weather.h"
@@ -122,7 +123,7 @@ enum kind { R_SET, R_ACTION, R_INFO, R_PAGE, R_KV, R_HEADER };
 
 enum action {
 	A_SCAN, A_RESCAN, A_LIB_RESET, A_STORAGE, A_USBDAC, A_REBOOT, A_POWEROFF, A_RESET_UI, A_RESET_SETTINGS, A_ZONE, A_PROFILE,
-	A_SLEEP, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
+	A_SLEEP, A_FOCUS, A_WIFI, A_BT, A_EQ, A_SETTIME, A_BTRX, A_AIRPLAY, A_RTP, A_SOURCE, A_LICENSE, A_BLOBS, A_OSS, A_UPDATE, A_OTA,
 	A_CHANGELOG, A_NOTES, A_CLEAR_HISTORY, A_WEATHER_NOTE, A_GIF_PICKER
 };
 
@@ -759,8 +760,11 @@ static void build(struct spage *p)
 		add_action(p, A_BT, "Devices", NULL);
 	if (!strcmp(p->id, "time"))
 		add_action(p, A_SETTIME, "Set date and time…", NULL);
-	if (!strcmp(p->id, "playback"))
+	if (!strcmp(p->id, "playback")) {
 		add_action(p, A_SLEEP, app.sys.sleep_left ? "Sleep timer (running)" : "Sleep timer", NULL);
+		add_action(p, A_FOCUS, "Focus timer", NULL);
+		focus_status_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
+	}
 	if (!strcmp(p->id, "audio")) {
 		add_action(p, A_EQ, "Equalizer", NULL);
 		eq_active_summary(p->rows[p->n - 1].sub, sizeof(p->rows[0].sub));
@@ -1559,6 +1563,9 @@ static void click(void *ctx, int idx)
 	case A_SLEEP:
 		for (int i = 0; i < 7; i++) translated[i] = tr(sleep_labels[i]);
 		ui_pick(tr("Sleep timer"), translated, 7, -1, sleep_picked, NULL);
+		break;
+	case A_FOCUS:
+		nav_push(&scr_focus, NULL);
 		break;
 	case A_WIFI:
 		nav_push(&scr_wifi, NULL);
