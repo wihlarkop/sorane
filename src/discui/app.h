@@ -49,6 +49,7 @@ void sysc_alive(void);
 void sysc_set(const char *key, const char *val);
 void sysc_set_int(const char *key, int val);
 void sysc_send_line(const char *line);
+void sysc_sleep_fade_sync_playback(void);
 
 void dbg_init(void);
 

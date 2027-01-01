@@ -363,6 +363,7 @@ void mpdc_refresh(void)
 	    prev_opts[3] != app.mpd.consume)
 		ev |= EV_OPTIONS;
 	app_notify(ev);
+	sysc_sleep_fade_sync_playback();
 	if (app.mpd.song_id != prev_id || app.mpd.queue_version != prev_qv || next_pos != prev_next)
 		dtsguard_watch(app.mpd.song_pos, next_pos);
 }

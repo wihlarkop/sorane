@@ -30,15 +30,25 @@
 
 struct sky {
 	lv_obj_t *root, *orb, *progress, *stars[N_STARS], *clouds[2], *hills[2];
-	lv_obj_t *wx_glow, *wx_clouds[N_WX_CLOUDS], *wx_fog[N_WX_FOG];
+	lv_obj_t *wx_glow, *wx_flash, *meteor, *wx_clouds[N_WX_CLOUDS], *wx_fog[N_WX_FOG];
 	lv_obj_t *wx_drops[N_WX_DROPS], *wx_flakes[N_WX_FLAKES], *wx_ice[N_WX_FLAKES], *wx_bolts[N_WX_BOLTS];
 	lv_point_precise_t drop_pts[N_WX_DROPS][2];
-	lv_timer_t *timer;
-	bool player, scenery, night_dark;
+	lv_point_precise_t meteor_pts[2];
+	lv_timer_t *timer, *anim_timer;
+	bool player, scenery, night_dark, was_visible;
 	unsigned elapsed, total;
 	unsigned cover_rgb, top_rgb, bot_rgb;
 	int phase, dark, sleep_step;
 	enum weather_mood mood;
+	int n_drops, n_flakes, n_ice, n_fog, n_bolts;
+	float drop_x[N_WX_DROPS], drop_y[N_WX_DROPS], drop_len[N_WX_DROPS], drop_vy[N_WX_DROPS];
+	float flake_x[N_WX_FLAKES], flake_y[N_WX_FLAKES], flake_vy[N_WX_FLAKES], flake_phase[N_WX_FLAKES];
+	float fog_base_x[N_WX_FOG], fog_base_y[N_WX_FOG];
+	float particle_speed, fog_phase;
+	int64_t next_flash_ms, flash_start_ms;
+	int64_t next_meteor_ms, meteor_start_ms;
+	int meteor_x0, meteor_y0, meteor_dx, meteor_dy;
+	uint32_t rng;
 	struct sky *next;
 };
 
@@ -453,6 +463,232 @@ static void sky_orb(struct sky *s, int hour, int minute)
 	lv_obj_set_pos(s->orb, 173 + (int)(168 * sin(angle)), 173 - (int)(168 * cos(angle)));
 }
 
+static uint32_t sky_rand(struct sky *s)
+{
+	uint32_t x = s->rng ? s->rng : 0x6D2B79F5u;
+
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	s->rng = x;
+	return x;
+}
+
+static bool sky_is_visible(const struct sky *s)
+{
+	lv_obj_t *parent, *scr;
+
+	if (!s || !s->root || !app.sys.screen_on)
+		return false;
+	parent = lv_obj_get_parent(s->root);
+	if (!parent || lv_obj_is_hidden(parent))
+		return false;
+	scr = lv_obj_get_screen(s->root);
+	if (scr == lv_layer_top())
+		return true;
+	return scr == lv_screen_active();
+}
+
+static void sky_anim_tick(lv_timer_t *timer);
+
+static void sky_sync_timers(struct sky *s)
+{
+	bool vis = sky_is_visible(s);
+	bool playing = app.mpd.state == PS_PLAY;
+	bool has_particles = s->n_drops > 0 || s->n_flakes > 0 || s->n_ice > 0;
+	bool need_anim = vis && ((has_particles && (playing || s->particle_speed > 0.001f)) ||
+				 s->n_fog > 0 || s->flash_start_ms > 0 || s->meteor_start_ms > 0);
+
+	s->was_visible = vis;
+
+	if (s->timer) {
+		if (vis)
+			lv_timer_resume(s->timer);
+		else
+			lv_timer_pause(s->timer);
+	}
+	if (need_anim) {
+		if (!s->anim_timer)
+			s->anim_timer = lv_timer_create(sky_anim_tick, 100, s);
+		else
+			lv_timer_resume(s->anim_timer);
+	} else if (s->anim_timer) {
+		lv_timer_pause(s->anim_timer);
+	}
+}
+
+static void sky_schedule_events(struct sky *s, int64_t t_ms)
+{
+	bool vis = sky_is_visible(s);
+	bool playing = app.mpd.state == PS_PLAY;
+
+	if (!vis) {
+		if (s->flash_start_ms) {
+			s->flash_start_ms = 0;
+			lv_obj_set_hidden(s->wx_flash, true);
+		}
+		if (s->meteor_start_ms) {
+			s->meteor_start_ms = 0;
+			lv_obj_set_hidden(s->meteor, true);
+		}
+		return;
+	}
+
+	if (s->mood == WX_THUNDER) {
+		if (!s->next_flash_ms)
+			s->next_flash_ms = t_ms + 8000 + (int64_t)(sky_rand(s) % 6001);
+		if (s->flash_start_ms == 0 && t_ms >= s->next_flash_ms) {
+			s->flash_start_ms = t_ms;
+			s->next_flash_ms = t_ms + 8000 + (int64_t)(sky_rand(s) % 6001);
+		}
+	} else {
+		s->next_flash_ms = 0;
+		if (s->flash_start_ms) {
+			s->flash_start_ms = 0;
+			lv_obj_set_hidden(s->wx_flash, true);
+		}
+	}
+
+	if (s->phase == 3 && s->mood == WX_CLEAR && playing) {
+		if (!s->next_meteor_ms)
+			s->next_meteor_ms = t_ms + 14000 + (int64_t)(sky_rand(s) % 12001);
+		if (s->meteor_start_ms == 0 && t_ms >= s->next_meteor_ms) {
+			bool ltr = (sky_rand(s) & 1u) == 0;
+			s->meteor_start_ms = t_ms;
+			s->next_meteor_ms = t_ms + 16000 + (int64_t)(sky_rand(s) % 12001);
+			s->meteor_x0 = ltr ? (64 + (int)(sky_rand(s) % 52)) : (296 - (int)(sky_rand(s) % 52));
+			s->meteor_y0 = 44 + (int)(sky_rand(s) % 34);
+			s->meteor_dx = ltr ? 64 : -64;
+			s->meteor_dy = 26;
+		}
+	} else {
+		s->next_meteor_ms = 0;
+		if (s->meteor_start_ms) {
+			s->meteor_start_ms = 0;
+			lv_obj_set_hidden(s->meteor, true);
+		}
+	}
+}
+
+static void sky_anim_tick(lv_timer_t *timer)
+{
+	struct sky *s = lv_timer_get_user_data(timer);
+	int64_t t_ms = mono_ms();
+	bool playing = app.mpd.state == PS_PLAY;
+	float target_spd = playing ? 1.0f : 0.0f;
+
+	if (!sky_is_visible(s)) {
+		sky_sync_timers(s);
+		return;
+	}
+
+	if (s->particle_speed < target_spd) {
+		s->particle_speed += 0.12f;
+		if (s->particle_speed > 1.0f)
+			s->particle_speed = 1.0f;
+	} else if (s->particle_speed > target_spd) {
+		s->particle_speed -= 0.10f;
+		if (s->particle_speed < 0.0f)
+			s->particle_speed = 0.0f;
+	}
+
+	if (s->particle_speed > 0.001f) {
+		float rain_mult = (s->mood == WX_DRIZZLE || s->mood == WX_SLEET) ? 0.65f :
+				  (s->mood == WX_HEAVY_RAIN || s->mood == WX_THUNDER) ? 1.35f : 1.0f;
+		float snow_mult = s->mood == WX_HEAVY_SNOW ? 1.25f : 0.85f;
+
+		for (int i = 0; i < s->n_drops; i++) {
+			float dy = s->drop_vy[i] * rain_mult * s->particle_speed;
+			s->drop_y[i] += dy;
+			s->drop_x[i] -= dy * 0.25f;
+			if (s->drop_y[i] > 286.0f) {
+				s->drop_y[i] = 74.0f + (float)(sky_rand(s) % 24);
+				s->drop_x[i] = (i % 2 == 0) ? (30.0f + (float)(sky_rand(s) % 34)) :
+							      (296.0f + (float)(sky_rand(s) % 34));
+			}
+			s->drop_pts[i][0] = (lv_point_precise_t){ (lv_value_precise_t)s->drop_x[i],
+								  (lv_value_precise_t)s->drop_y[i] };
+			s->drop_pts[i][1] = (lv_point_precise_t){ (lv_value_precise_t)(s->drop_x[i] - 4.0f),
+								  (lv_value_precise_t)(s->drop_y[i] + s->drop_len[i]) };
+			lv_line_set_points(s->wx_drops[i], s->drop_pts[i], 2);
+		}
+		for (int i = 0; i < s->n_flakes; i++) {
+			s->flake_phase[i] += 0.16f * s->particle_speed;
+			s->flake_y[i] += s->flake_vy[i] * snow_mult * s->particle_speed;
+			s->flake_x[i] += sinf(s->flake_phase[i]) * 0.75f * s->particle_speed;
+			if (s->flake_y[i] > 282.0f) {
+				s->flake_y[i] = 78.0f + (float)(sky_rand(s) % 26);
+				s->flake_x[i] = (i % 2 == 0) ? (28.0f + (float)(sky_rand(s) % 34)) :
+							       (294.0f + (float)(sky_rand(s) % 34));
+			}
+			lv_obj_set_pos(s->wx_flakes[i], (int32_t)s->flake_x[i], (int32_t)s->flake_y[i]);
+		}
+		for (int i = 0; i < s->n_ice; i++) {
+			s->flake_y[i] += s->flake_vy[i] * 1.45f * s->particle_speed;
+			if (s->flake_y[i] > 282.0f) {
+				s->flake_y[i] = 78.0f + (float)(sky_rand(s) % 26);
+				s->flake_x[i] = (i % 2 == 0) ? (28.0f + (float)(sky_rand(s) % 34)) :
+							       (294.0f + (float)(sky_rand(s) % 34));
+			}
+			lv_obj_set_pos(s->wx_ice[i], (int32_t)s->flake_x[i] - 2, (int32_t)s->flake_y[i] - 2);
+		}
+	}
+
+	if (s->n_fog > 0) {
+		s->fog_phase += 0.035f;
+		for (int i = 0; i < s->n_fog; i++) {
+			float dir = (i % 2 == 0) ? 1.0f : -1.0f;
+			float fx = s->fog_base_x[i] + dir * 24.0f * sinf(s->fog_phase + (float)i * 1.9f);
+			lv_obj_set_pos(s->wx_fog[i], (int32_t)fx, (int32_t)s->fog_base_y[i]);
+		}
+	}
+
+	if (s->flash_start_ms > 0) {
+		int64_t dt = t_ms - s->flash_start_ms;
+		if (s->mood != WX_THUNDER || dt >= 480) {
+			s->flash_start_ms = 0;
+			lv_obj_set_hidden(s->wx_flash, true);
+			for (int i = 0; i < s->n_bolts; i++)
+				lv_obj_set_style_image_opa(s->wx_bolts[i], 38, 0);
+		} else {
+			float env = sinf(((float)dt / 480.0f) * 3.14159265f);
+			lv_opa_t f_opa = (lv_opa_t)(env * (s->dark ? 28.0f : 20.0f));
+			lv_opa_t b_opa = (lv_opa_t)(38.0f + env * 125.0f);
+			lv_obj_set_hidden(s->wx_flash, f_opa == 0);
+			lv_obj_set_style_bg_opa(s->wx_flash, f_opa, 0);
+			for (int i = 0; i < s->n_bolts; i++)
+				lv_obj_set_style_image_opa(s->wx_bolts[i], b_opa, 0);
+		}
+	}
+
+	if (s->meteor_start_ms > 0) {
+		int64_t dt = t_ms - s->meteor_start_ms;
+		if (s->phase != 3 || s->mood != WX_CLEAR || !playing || dt >= 850) {
+			s->meteor_start_ms = 0;
+			lv_obj_set_hidden(s->meteor, true);
+		} else {
+			float p = (float)dt / 850.0f;
+			float tp = p - 0.28f;
+			lv_opa_t m_opa = (lv_opa_t)(sinf(p * 3.14159265f) * 210.0f);
+			if (tp < 0.0f)
+				tp = 0.0f;
+			s->meteor_pts[0] = (lv_point_precise_t){
+				(lv_value_precise_t)(s->meteor_x0 + s->meteor_dx * tp),
+				(lv_value_precise_t)(s->meteor_y0 + s->meteor_dy * tp)
+			};
+			s->meteor_pts[1] = (lv_point_precise_t){
+				(lv_value_precise_t)(s->meteor_x0 + s->meteor_dx * p),
+				(lv_value_precise_t)(s->meteor_y0 + s->meteor_dy * p)
+			};
+			lv_line_set_points(s->meteor, s->meteor_pts, 2);
+			lv_obj_set_style_line_opa(s->meteor, m_opa, 0);
+			lv_obj_set_hidden(s->meteor, m_opa == 0);
+		}
+	}
+
+	sky_sync_timers(s);
+}
+
 static void apply_weather_overlay(struct sky *s, enum weather_mood mood, int dark, int phase)
 {
 	int n_clouds = 0, n_fog = 0, n_drops = 0, n_flakes = 0, n_ice = 0, n_bolts = 0;
@@ -560,6 +796,15 @@ static void apply_weather_overlay(struct sky *s, enum weather_mood mood, int dar
 		break;
 	}
 
+	s->n_drops = n_drops;
+	s->n_flakes = n_flakes;
+	s->n_ice = n_ice;
+	s->n_fog = n_fog;
+	s->n_bolts = n_bolts;
+	if (!n_bolts) {
+		s->flash_start_ms = 0;
+		lv_obj_set_hidden(s->wx_flash, true);
+	}
 	if (s->scenery) {
 		lv_opa_t sc_opa = dark ? 64 : (phase == 2 ? 76 : 96);
 		for (int i = 0; i < 2; i++) {
@@ -597,8 +842,11 @@ static void apply_weather_overlay(struct sky *s, enum weather_mood mood, int dar
 		lv_obj_set_hidden(s->wx_ice[i], i >= n_ice);
 		lv_obj_set_style_image_opa(s->wx_ice[i], dark ? 185 : 220, 0);
 	}
-	for (int i = 0; i < N_WX_BOLTS; i++)
+	for (int i = 0; i < N_WX_BOLTS; i++) {
 		lv_obj_set_hidden(s->wx_bolts[i], i >= n_bolts);
+		if (i < n_bolts)
+			lv_obj_set_style_image_opa(s->wx_bolts[i], 38, 0);
+	}
 }
 
 static void sky_update(struct sky *s)
@@ -610,7 +858,7 @@ static void sky_update(struct sky *s)
 	struct weather_data w;
 	enum weather_mood mood = weather_current(&w) ? w.mood : WX_NONE;
 	int sleep_step = -1;
-	double sleep_prog = 0.0;
+	double sleep_prog = 0.0, fade_frac = 0.0;
 
 	if (!s->player && app.sys.sleep_left > 0) {
 		int total = app.sys.sleep_total > app.sys.sleep_left ? app.sys.sleep_total : app.sys.sleep_left;
@@ -620,6 +868,14 @@ static void sky_update(struct sky *s)
 		if (sleep_prog > 1.0)
 			sleep_prog = 1.0;
 		sleep_step = (int)(sleep_prog * 20.0 + 0.5);
+		if (app.sys.sleep_left <= 20) {
+			fade_frac = 1.0 - (double)(app.sys.sleep_left - 1) / 19.0;
+			if (fade_frac < 0.0)
+				fade_frac = 0.0;
+			if (fade_frac > 1.0)
+				fade_frac = 1.0;
+			sleep_step = 100 + (20 - app.sys.sleep_left);
+		}
 	}
 
 	if (phase != s->phase || dark != s->dark || mood != s->mood || sleep_step != s->sleep_step) {
@@ -628,6 +884,7 @@ static void sky_update(struct sky *s)
 		const lv_image_dsc_t *grad;
 		unsigned orb_rgb = phase == 3 ? 0xF3F4E9 : 0xFFD678;
 		unsigned orb_shadow = 0xFFDFA2;
+		lv_opa_t orb_opa = LV_OPA_COVER;
 		lv_opa_t orb_shadow_opa = LV_OPA_50;
 
 		if (mood != WX_NONE && (phase == 0 || phase == 2)) {
@@ -638,11 +895,23 @@ static void sky_update(struct sky *s)
 			unsigned bias = (unsigned)(140.0 + sleep_prog * 95.0);
 			unsigned sun_top = dark ? 0x4A2242 : 0xE89B78;
 			unsigned sun_bot = dark ? 0x8C3D42 : 0xFFE0B8;
-			top = clamp_sky_contrast(dark, mix_rgb(top, sun_top, bias));
-			bot = clamp_sky_contrast(dark, mix_rgb(bot, sun_bot, bias));
+			top = mix_rgb(top, sun_top, bias);
+			bot = mix_rgb(bot, sun_bot, bias);
 			orb_rgb = mix_rgb(orb_rgb, 0xFF7B47, (unsigned)(150.0 + sleep_prog * 105.0));
 			orb_shadow = 0xFF9F5A;
 			orb_shadow_opa = LV_OPA_80;
+			if (fade_frac > 0.0) {
+				unsigned dim_top = dark ? 0x091932 : 0x5E4764;
+				unsigned dim_bot = dark ? 0x162238 : 0x8A5D6E;
+				unsigned dim_bias = (unsigned)(fade_frac * (dark ? 185.0 : 120.0));
+				top = mix_rgb(top, dim_top, dim_bias);
+				bot = mix_rgb(bot, dim_bot, dim_bias);
+				orb_rgb = mix_rgb(orb_rgb, 0xB84A39, (unsigned)(fade_frac * 150.0));
+				orb_opa = (lv_opa_t)(255.0 - fade_frac * 145.0);
+				orb_shadow_opa = (lv_opa_t)(orb_shadow_opa * (1.0 - fade_frac * 0.7));
+			}
+			top = clamp_sky_contrast(dark, top);
+			bot = clamp_sky_contrast(dark, bot);
 		}
 		s->top_rgb = top;
 		s->bot_rgb = bot;
@@ -661,22 +930,39 @@ static void sky_update(struct sky *s)
 		if (s->player)
 			lv_obj_set_style_arc_color(s->progress, phase == 3 && !ui_theme_is_dark() ? ui_color_sky_frame() : ui_color_accent(), LV_PART_INDICATOR);
 		lv_obj_set_style_bg_color(s->orb, ui_color_sky(orb_rgb), 0);
+		lv_obj_set_style_bg_opa(s->orb, orb_opa, 0);
 		lv_obj_set_style_shadow_color(s->orb, ui_color_sky(orb_shadow), 0);
 		lv_obj_set_style_shadow_opa(s->orb, orb_shadow_opa, 0);
 	}
 	if (!s->player)
 		sky_orb(s, hour, minute);
+	sky_schedule_events(s, mono_ms());
+	sky_sync_timers(s);
 }
 
 static void sky_tick(lv_timer_t *timer)
 {
-	sky_update(lv_timer_get_user_data(timer));
+	struct sky *s = lv_timer_get_user_data(timer);
+
+	if (!sky_is_visible(s)) {
+		sky_sync_timers(s);
+		return;
+	}
+	sky_update(s);
 }
 
 static void sky_event(uint32_t evs, void *ctx)
 {
-	(void)evs;
-	sky_update(ctx);
+	struct sky *s = ctx;
+	bool vis = sky_is_visible(s);
+
+	if ((evs & (EV_WEATHER | EV_SYS | EV_STATUS)) || (vis && !s->was_visible) ||
+	    ((evs & EV_SECOND) && vis &&
+	     ((!s->player && app.sys.sleep_left > 0 && app.sys.sleep_left <= 20) ||
+	      s->mood == WX_THUNDER || (s->phase == 3 && s->mood == WX_CLEAR && app.mpd.state == PS_PLAY))))
+		sky_update(s);
+	else
+		sky_sync_timers(s);
 }
 
 static void sky_delete(lv_event_t *event)
@@ -687,6 +973,8 @@ static void sky_delete(lv_event_t *event)
 		while (*link && *link != s) link = &(*link)->next;
 		if (*link) *link = s->next;
 	}
+	if (s->anim_timer)
+		lv_timer_delete(s->anim_timer);
 	if (s->timer)
 		lv_timer_delete(s->timer);
 	free(s);
@@ -720,9 +1008,18 @@ static void create_weather_layers(struct sky *s)
 	lv_obj_set_clickable(s->wx_glow, false);
 	lv_obj_set_hidden(s->wx_glow, true);
 
+	s->meteor = lv_line_create(s->root);
+	lv_obj_set_style_line_color(s->meteor, ui_color_sky(0xEBF6FF), 0);
+	lv_obj_set_style_line_width(s->meteor, 2, 0);
+	lv_obj_set_style_line_rounded(s->meteor, true, 0);
+	lv_obj_set_clickable(s->meteor, false);
+	lv_obj_set_hidden(s->meteor, true);
+
 	for (int i = 0; i < N_WX_FOG; i++) {
 		lv_obj_t *img = lv_image_create(s->root);
 		lv_image_set_src(img, fog_band_image());
+		s->fog_base_x[i] = (float)fog_pos[i][0];
+		s->fog_base_y[i] = (float)fog_pos[i][1];
 		lv_obj_set_pos(img, fog_pos[i][0], fog_pos[i][1]);
 		lv_obj_set_clickable(img, false);
 		lv_obj_set_hidden(img, true);
@@ -730,6 +1027,10 @@ static void create_weather_layers(struct sky *s)
 	}
 	for (int i = 0; i < N_WX_DROPS; i++) {
 		lv_obj_t *line = lv_line_create(s->root);
+		s->drop_x[i] = (float)drop_pos[i][0];
+		s->drop_y[i] = (float)drop_pos[i][1];
+		s->drop_len[i] = (float)drop_pos[i][2];
+		s->drop_vy[i] = 5.5f + (float)(i % 3) * 1.4f;
 		s->drop_pts[i][0] = (lv_point_precise_t){ drop_pos[i][0], drop_pos[i][1] };
 		s->drop_pts[i][1] = (lv_point_precise_t){ drop_pos[i][0] - 4, drop_pos[i][1] + drop_pos[i][2] };
 		lv_line_set_points(line, s->drop_pts[i], 2);
@@ -742,6 +1043,10 @@ static void create_weather_layers(struct sky *s)
 	for (int i = 0; i < N_WX_FLAKES; i++) {
 		lv_obj_t *f = sky_shape(s->root, flake_pos[i][0], flake_pos[i][1], flake_pos[i][2], 0xFFFFFF);
 		lv_obj_t *ice = lv_image_create(s->root);
+		s->flake_x[i] = (float)flake_pos[i][0];
+		s->flake_y[i] = (float)flake_pos[i][1];
+		s->flake_vy[i] = 1.4f + (float)(i % 3) * 0.45f;
+		s->flake_phase[i] = (float)i * 0.8f;
 		lv_obj_set_hidden(f, true);
 		s->wx_flakes[i] = f;
 		lv_image_set_src(ice, ice_image());
@@ -766,6 +1071,9 @@ static void create_weather_layers(struct sky *s)
 		lv_obj_set_hidden(c, true);
 		s->wx_clouds[i] = c;
 	}
+	s->wx_flash = sky_shape(s->root, 0, 0, SCR_W, 0xDCE8FF);
+	lv_obj_set_style_bg_opa(s->wx_flash, LV_OPA_TRANSP, 0);
+	lv_obj_set_hidden(s->wx_flash, true);
 }
 
 static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool night_dark)
@@ -789,6 +1097,8 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 	s->dark = -1;
 	s->mood = WX_NONE;
 	s->sleep_step = -2;
+	s->particle_speed = app.mpd.state == PS_PLAY ? 1.0f : 0.0f;
+	s->rng = (uint32_t)(mono_ms() ^ (uintptr_t)s);
 	s->cover_rgb = lv_color_to_u32(ui_color_accent());
 	s->root = lv_obj_create(screen);
 	lv_obj_remove_style_all(s->root);
@@ -838,9 +1148,9 @@ static struct sky *sky_create(lv_obj_t *screen, bool player, bool scenery, bool 
 	lv_obj_set_style_shadow_spread(s->orb, 0, 0);
 	lv_obj_set_style_shadow_color(s->orb, ui_color_sky(0xFFDFA2), 0);
 	lv_obj_set_style_shadow_opa(s->orb, LV_OPA_50, 0);
-	sky_update(s);
 	s->timer = lv_timer_create(sky_tick, player ? 1000 : 60000, s);
-	app_listen(s->root, EV_WEATHER | EV_SYS, sky_event, s);
+	sky_update(s);
+	app_listen(s->root, EV_WEATHER | EV_SYS | EV_STATUS | EV_SECOND, sky_event, s);
 	lv_obj_add_event_cb(s->root, sky_delete, LV_EVENT_DELETE, s);
 	return s;
 }

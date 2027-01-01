@@ -241,3 +241,74 @@ def test_weather_auto_city_from_timezone_and_picker(make_stack):
         until(lambda: "/Buenos%20Aires?format=j1" in srv.requests, "tz change weather fetch")
     finally:
         srv.close()
+
+
+@pytest.mark.stack(settings={"ui.theme": "opensky-light", "weather.enabled": "1", "lock.enabled": "1", "lock.unsynced": "show"})
+def test_weather_minicard_home_and_lock(stack, ui, dsys):
+    # Home Day weather mini-card opens on temp pill tap and dismisses on outside tap & Back
+    ui.cmd("skyhour", "13")
+    ui.cmd("weather", "113", "26")
+    ui.wait(lambda s: s["wxcode"] == 113 and s["wxtemp"] == 26, what="clear day weather")
+    ui.tapt("26°")
+    st = ui.wait(lambda s: s["modal"] == 1, what="weather card opened on home")
+    assert st["modalk"] == "custom"
+    texts = ui.texts("top")
+    assert "Clear" in texts
+    assert "26°" in texts
+    assert "Refresh" in texts
+    maybe_shot(ui, "08-weather-card-day-home")
+
+    # Outside tap dismisses cleanly
+    ui.tap(20, 180)
+    assert ui.wait(lambda s: s["modal"] == 0, what="dismissed by outside tap")["nav"] == "home"
+
+    # Re-open and dismiss with Back
+    ui.tapt("26°")
+    ui.wait(lambda s: s["modal"] == 1, what="weather card reopened")
+    ui.back()
+    assert ui.state()["modal"] == 0
+
+    # Lock screen Night weather mini-card
+    ui.cmd("skyhour", "23")
+    ui.cmd("weather", "200", "14")
+    ui.wait(lambda s: s["wxcode"] == 200 and s["wxtemp"] == 14, what="thunder night weather")
+    lock_now(stack, ui, dsys)
+    ui.tapt("14°")
+    st = ui.wait(lambda s: s["modal"] == 1, what="weather card opened on lock")
+    assert st["locked"] == 1
+    texts = ui.texts("top")
+    assert "Thunderstorm" in texts
+    assert "14°" in texts
+    maybe_shot(ui, "09-weather-card-night-lock")
+
+    ui.back()
+    st = ui.wait(lambda s: s["modal"] == 0, what="lock weather card dismissed")
+    assert st["locked"] == 1
+
+
+def test_weather_minicard_manual_refresh(make_stack):
+    payload = {"current_condition": [{"temp_C": "20", "weatherCode": "113"}]}
+    srv = WeatherServer(payload)
+    try:
+        s = make_stack(
+            settings={"ui.theme": "opensky-light", "weather.enabled": "1", "weather.city": "Kyoto"},
+            files={"run/dhcp.wlan0.ssid": "TestNet\n"},
+            env={"DISCUI_WEATHER_URL": srv.url_fmt},
+        )
+        s.ui.wait(lambda st: st["wxcode"] == 113 and st["wxtemp"] == 20, what="initial weather")
+        s.ui.tapt("20°")
+        s.ui.wait(lambda st: st["modal"] == 1, what="weather card open")
+        texts = s.ui.texts("top")
+        assert "Kyoto" in texts
+        assert "Clear" in texts
+        assert any("Updated" in t for t in texts)
+
+        srv.payload = {"current_condition": [{"temp_C": "24", "weatherCode": "302"}]}
+        s.ui.tapt("Refresh")
+        s.ui.wait(lambda st: st["wxcode"] == 302 and st["wxtemp"] == 24, what="manual refresh updated")
+        texts = s.ui.texts("top")
+        assert "24°" in texts
+        assert "Rain" in texts
+        assert len(srv.requests) >= 2
+    finally:
+        srv.close()
