@@ -204,8 +204,8 @@ static lv_obj_t *pill(lv_obj_t *screen, int x, int width, const char *text)
 	lv_obj_t *button = lv_button_create(screen);
 	lv_obj_t *label = ui_label(button, app.font.s, text);
 
-	lv_obj_set_size(button, width, 24);
-	lv_obj_align(button, LV_ALIGN_TOP_MID, x, 27);
+	lv_obj_set_size(button, width, 22);
+	lv_obj_align(button, LV_ALIGN_TOP_MID, x, 46);
 	discui_opensky_style_pill(button, false);
 	lv_obj_set_style_pad_all(button, 0, 0);
 	lv_obj_center(label);
@@ -214,8 +214,8 @@ static lv_obj_t *pill(lv_obj_t *screen, int x, int width, const char *text)
 
 void opensky_ab_controls(lv_obj_t *screen, lv_obj_t **label)
 {
-	lv_obj_t *ab = pill(screen, -42, 70, tr("A–B"));
-	lv_obj_t *mark = pill(screen, 39, 78, tr("Bookmark"));
+	lv_obj_t *ab = pill(screen, -82, 54, tr("A–B"));
+	lv_obj_t *mark = pill(screen, 82, 58, tr("Mark"));
 
 	*label = lv_obj_get_child(ab, 0);
 	lv_obj_add_event_cb(ab, toggle_loop, LV_EVENT_CLICKED, *label);
