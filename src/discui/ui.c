@@ -148,6 +148,8 @@ void ui_busy(const char *text)
 
 void ui_toast(const char *text)
 {
+	if (opensky_splash_active())
+		return;
 	if (!toast) {
 		toast = lv_label_create(lv_layer_top());
 		lv_obj_set_style_text_font(toast, app.font.m, 0);

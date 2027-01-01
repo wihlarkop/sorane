@@ -7,6 +7,7 @@ for i in $(seq 1 50); do
 	for d in /dev/mmcblk0p1 /dev/mmcblk0; do
 		[ -b $d ] && mount -o ro,iocharset=utf8 $d $M 2>/dev/null && exec /usr/libexec/discfw/ssh-import
 	done
+	[ -b /dev/mmcblk0 ] || [ "$i" -lt 15 ] || break
 	sleep 0.1
 done
 echo "sdcard: no card mounted" >&2

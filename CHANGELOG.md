@@ -1,3 +1,10 @@
+## [1.3.1] - 2027-01-01
+
+### Fixed
+
+- Reduced the boot wait for an absent SD card while preserving the retry window when its block device is present.
+- Suppressed UI toasts while the boot splash is active.
+
 ## [1.3.0] - 2027-01-01
 
 ### Added
