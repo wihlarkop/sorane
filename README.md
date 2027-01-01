@@ -1,12 +1,18 @@
 # Sorane
 
-**Open Sky firmware & Sorane Studio companion app for the [FiiO Snowsky Disc](https://www.fiio.com/disc)**, built on [discfw](https://github.com/olegantonyan/discfw) (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) and crediting [diskOS](https://github.com/b0hemia/diskOS).
+**Open Sky firmware & Sorane Studio companion app for the [FiiO Snowsky Disc](https://www.fiio.com/disc)**, built on [discfw](https://github.com/olegantonyan/discfw) **1.0.2+** (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) and crediting [diskOS](https://github.com/b0hemia/diskOS).
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/build.yml?branch=main&label=build)](https://github.com/wihlarkop/sorane/actions/workflows/build.yml?query=branch%3Amain)
 [![Test status](https://img.shields.io/github/actions/workflow/status/wihlarkop/sorane/test.yml?branch=main&label=tests)](https://github.com/wihlarkop/sorane/actions/workflows/test.yml?query=branch%3Amain)
 [![License](https://img.shields.io/github/license/wihlarkop/sorane)](LICENSE)
 
 Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Open Sky** theme (original **discFW** themes remain available), and keeps **on-device OTA disabled** (`BR2_PACKAGE_DISCFW_OTA` off) until detached firmware signing (`#75`) and public-release gates are complete.
+
+| Base component | Supported / pinned version |
+|:---|:---|
+| Upstream `discfw` | `1.0.2+` (commit `ce6f658`, includes DAC filter fix `1efa0e9`) |
+| FiiO stock firmware | **V2.73** (recommended) · **V2.57** (fallback) |
+| Kernel | Stock FiiO Linux `4.4.94` (`MAINLINE=0`) |
 
 ## Screenshots
 
@@ -52,7 +58,7 @@ Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Ope
    ```
 3. Flash the image in mask-ROM mode via the GUI (**Install**), or CLI:
    ```sh
-   sorane-studio install --allow-unverified discfw-VERSION.squashfs
+   sorane-studio install --allow-unverified sorane-VERSION.squashfs
    ```
 4. Unplug USB and hold **Power** for ~6 s to boot.
 
