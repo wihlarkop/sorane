@@ -164,23 +164,17 @@ static void bookmark_glyph(lv_obj_t *parent, bool saved)
 		lv_obj_set_clickable(icon, false);
 	}
 	if (saved) {
-		/* Short ink strokes make the ribbon fill while preserving its V notch. */
-		for (int y = 4; y <= 12; y += 3) {
-			lv_obj_t *piece = lv_obj_create(icon);
-			lv_obj_remove_style_all(piece);
-			lv_obj_set_size(piece, 10, 2);
-			lv_obj_align(piece, LV_ALIGN_TOP_MID, 0, y);
-			lv_obj_set_style_bg_color(piece, ui_color_sky_ink(), 0);
-			lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, 0);
-			lv_obj_set_clickable(piece, false);
+		/* Fill each row inside the outline, leaving the V notch open. */
+		for (int y = 3; y < 20; y++) {
+			int left_end = y < 15 ? 17 : 10 - (y - 15) * 6 / 5;
+			lv_obj_t *piece = shape(icon, 0, 0, left_end - 4, 1, 0, ui_color_sky_ink());
+			lv_obj_align(piece, LV_ALIGN_TOP_LEFT, 4, y);
+			if (y >= 15) {
+				int right_start = 10 + (y - 15) * 7 / 5;
+				piece = shape(icon, 0, 0, 17 - right_start, 1, 0, ui_color_sky_ink());
+				lv_obj_align(piece, LV_ALIGN_TOP_LEFT, right_start, y);
+			}
 		}
-		lv_obj_t *left = lv_obj_create(icon), *right = lv_obj_create(icon);
-		lv_obj_remove_style_all(left); lv_obj_remove_style_all(right);
-		lv_obj_set_size(left, 2, 6); lv_obj_set_size(right, 2, 6);
-		lv_obj_align(left, LV_ALIGN_BOTTOM_MID, -3, -1); lv_obj_align(right, LV_ALIGN_BOTTOM_MID, 3, -1);
-		lv_obj_set_style_bg_color(left, ui_color_sky_ink(), 0); lv_obj_set_style_bg_color(right, ui_color_sky_ink(), 0);
-		lv_obj_set_style_bg_opa(left, LV_OPA_COVER, 0); lv_obj_set_style_bg_opa(right, LV_OPA_COVER, 0);
-		lv_obj_set_clickable(left, false); lv_obj_set_clickable(right, false);
 	}
 	lv_obj_t *line = lv_line_create(icon);
 	lv_line_set_points(line, outline, sizeof(outline) / sizeof(outline[0]));
@@ -192,14 +186,14 @@ static void bookmark_glyph(lv_obj_t *parent, bool saved)
 
 void opensky_ab_refresh(lv_obj_t *button)
 {
-	lv_obj_t *state = lv_obj_get_child(button, 0);
+	lv_obj_t *state = lv_obj_get_child(button, 1);
 	opensky_ab_track(&loop, active_track(), app.mpd.song_id);
 	bool marked = loop.mode != AB_OFF;
-	lv_obj_t *badge = lv_obj_get_child(button, 1);
+	lv_obj_t *badge = lv_obj_get_child(button, 0);
 	lv_obj_set_style_bg_color(badge, ui_color_sky_ink(), 0);
 	lv_obj_set_style_bg_opa(badge, marked ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 	lv_label_set_text(state, loop.mode == AB_A_SET ? "A-" : "A-B");
-	lv_obj_set_style_text_color(state, marked ? ui_color_on_accent() : ui_color_sky_ink(), 0);
+	lv_obj_set_style_text_color(state, marked ? ui_color_sky_frame() : ui_color_sky_ink(), 0);
 	if (!active_track() || strcmp(bookmark_uri, app.mpd.cur.uri)) {
 		bookmark_matches = false; bookmark_uri[0] = 0;
 		if (active_track()) {
@@ -284,9 +278,6 @@ static lv_obj_t *pill(lv_obj_t *screen, int x, bool bookmark)
 	if (bookmark) {
 		bookmark_glyph(button, false);
 	} else {
-		lv_obj_t *label = ui_label(button, app.font.s, "A-B");
-		lv_obj_center(label);
-		lv_obj_set_style_text_color(label, ui_color_sky_ink(), 0);
 		lv_obj_t *badge = lv_obj_create(button);
 		lv_obj_remove_style_all(badge);
 		lv_obj_set_size(badge, 30, 22);
@@ -294,6 +285,9 @@ static lv_obj_t *pill(lv_obj_t *screen, int x, bool bookmark)
 		lv_obj_set_style_radius(badge, 4, 0);
 		lv_obj_set_style_bg_opa(badge, LV_OPA_TRANSP, 0);
 		lv_obj_set_clickable(badge, false);
+		lv_obj_t *label = ui_label(button, app.font.s, "A-B");
+		lv_obj_center(label);
+		lv_obj_set_style_text_color(label, ui_color_sky_ink(), 0);
 	}
 	return button;
 }

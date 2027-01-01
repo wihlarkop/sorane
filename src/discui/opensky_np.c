@@ -698,8 +698,9 @@ lv_obj_t *opensky_np_create(void)
 	n->scr = ui_screen("", NULL);
 	lv_obj_set_user_data(n->scr, n);
 	n->sky = opensky_sky_player_create(n->scr);
-	opensky_ab_controls(n->scr, &n->ab_label);
 	wings_create(n);
+	/* The side controls must paint above the translucent wing arcs. */
+	opensky_ab_controls(n->scr, &n->ab_label);
 	n->meter = opensky_meter_create(n->scr, true);
 	n->halo = lv_obj_create(n->scr);
 	lv_obj_remove_style_all(n->halo);
