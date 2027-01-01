@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- Retried missing current-song and thumbnail cover art after an SD card mount or MPD database update completes.
 - Reduced the boot wait for an absent SD card while preserving the retry window when its block device is present.
 - Suppressed UI toasts while the boot splash is active.
 

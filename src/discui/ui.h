@@ -153,6 +153,7 @@ int plimport_busy(void);
 void cover_poll(void);
 void cover_request(const char *uri);
 void cover_thumbs_clear(void);
+void cover_thumbs_retry(void);
 void cover_thumb_clear(int slot);
 bool cover_thumb_request(int slot, const char *uri);
 const lv_image_dsc_t *cover_thumb(int slot);

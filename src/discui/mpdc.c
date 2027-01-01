@@ -477,6 +477,16 @@ static void radio_wifi_changed(uint32_t evs, void *ctx)
 		mpdc_refresh();
 }
 
+static void cover_availability_changed(uint32_t evs, void *ctx)
+{
+	(void)ctx;
+	if ((evs & EV_MOUNT) || ((evs & EV_UPDATE) && !app.mpd.updating)) {
+		cover_thumbs_retry();
+		if (!cover_current() && app.mpd.cur.uri[0])
+			cover_request(app.mpd.cur.uri);
+	}
+}
+
 void mpdc_init(void)
 {
 	const char *link = disc_run_path("sdfile");
@@ -488,6 +498,7 @@ void mpdc_init(void)
 	app.mpd.song_id = -2;
 	dtsguard_init();
 	app_listen(lv_layer_top(), EV_SYS, radio_wifi_changed, NULL);
+	app_listen(lv_layer_top(), EV_MOUNT | EV_UPDATE, cover_availability_changed, NULL);
 	retry = lv_timer_create(try_connect, 1000, NULL);
 	try_connect(NULL);
 }

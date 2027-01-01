@@ -535,6 +535,25 @@ void cover_thumbs_clear(void)
 		cover_thumb_clear(i);
 }
 
+void cover_thumbs_retry(void)
+{
+	bool retry = false;
+
+	pthread_mutex_lock(&mu);
+	for (int i = 0; i < THUMBS; i++) {
+		struct thumb *t = &thumbs[i];
+		if (t->uri && t->ready && !t->buf) {
+			t->ready = false;
+			t->pending = true;
+			t->generation = ++thumb_generation;
+			retry = true;
+		}
+	}
+	if (retry)
+		pthread_cond_signal(&cv);
+	pthread_mutex_unlock(&mu);
+}
+
 bool cover_thumb_request(int slot, const char *uri)
 {
 	char *u, *dir, *slash;
