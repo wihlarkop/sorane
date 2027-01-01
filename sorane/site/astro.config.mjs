@@ -7,6 +7,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Sorane',
+      favicon: '/favicon.svg',
       description:
         'Open-source firmware and Open Sky UI for the FiiO Snowsky Disc, built on discfw.',
       head: [
