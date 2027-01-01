@@ -323,6 +323,7 @@ int main(int argc, char **argv)
 			pfd[i] = (struct pollfd){ .fd = watches[i].fd, .events = watches[i].events };
 		int r = poll(pfd, n, timeout);
 		if (terminate) {
+			opensky_saver_close();
 			state_save();
 			favs_save();
 			return 0;

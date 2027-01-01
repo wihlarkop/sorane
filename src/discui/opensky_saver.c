@@ -5,6 +5,7 @@
  * pixel shift to protect OLED/LCD panels from image retention.
  */
 #include "ui.h"
+#include "gif_saver.h"
 
 #include <disc/settings.h>
 #include <stdio.h>
@@ -328,7 +329,7 @@ void opensky_saver_open(void)
 	struct saver *s;
 	const struct ui_theme *theme = ui_theme_current();
 
-	if (!(theme->caps & UI_THEME_SKY) && !theme->saver_content)
+	if (!(theme->caps & UI_THEME_SKY) && !theme->saver_content && !gif_saver_selected())
 		return;
 	if (app.sys.shutting_down || !app.sys.screen_on)
 		return;
@@ -424,6 +425,8 @@ void opensky_saver_open(void)
 	lv_obj_move_foreground(s->root);
 	refresh(s);
 	app_listen(s->root, EV_SECOND | EV_SONG | EV_SETTINGS, on_event, s);
+	if (gif_saver_selected())
+		gif_saver_start(s->root);
 }
 
 void opensky_saver_close(void)
@@ -454,7 +457,7 @@ void opensky_saver_tick(void)
 		last_activity_ms = now;
 		return;
 	}
-	if ((!ui_theme_is_opensky() && !ui_theme_current()->saver_content) || cur_saver || !app.sys.screen_on ||
+	if ((!ui_theme_is_opensky() && !ui_theme_current()->saver_content && !gif_saver_selected()) || cur_saver || !app.sys.screen_on ||
 	    app.sys.shutting_down || opensky_splash_active() || opensky_firstrun_active() || input_busy()) {
 		last_activity_ms = now;
 		return;
