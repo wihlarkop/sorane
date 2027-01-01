@@ -1,3 +1,4 @@
+#include "cardio.h"
 #include "ui.h"
 #include "lang.h"
 #include "mpdc.h"
@@ -145,6 +146,10 @@ static void idle_pick(int idx, void *ctx)
 		else
 			ui_toast(tr("No previous queue"));
 	} else if (idx == 1) {
+		if (!card_present()) {
+			ui_toast("No SD card inserted");
+			return;
+		}
 		if (mpdc_set_order("random") && mpdc_play_all("library:Songs") == 0)
 			ui_toast(tr("No music here"));
 	}

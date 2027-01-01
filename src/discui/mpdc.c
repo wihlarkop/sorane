@@ -1,3 +1,4 @@
+#include "cardio.h"
 #include "dtsguard.h"
 #include "mpdc.h"
 #include "ui.h"
@@ -491,9 +492,37 @@ void mpdc_init(void)
 	try_connect(NULL);
 }
 
+static bool need_card(void)
+{
+	if (card_present())
+		return true;
+	ui_toast("No SD card inserted");
+	return false;
+}
+
+static bool is_local_origin(const char *o)
+{
+	return !o || strcmp(o, "radio") != 0;
+}
+
+static bool is_local_cur(void)
+{
+	const char *uri = app.mpd.cur.uri;
+
+	if (!is_local_origin(origin))
+		return false;
+	if (!strncmp(uri, "http://", 7) || !strncmp(uri, "https://", 8))
+		return false;
+	if (strstr(uri, "sanctuary.wav"))
+		return false;
+	return true;
+}
+
 bool mpdc_toggle(void)
 {
 	if (!strcmp(origin, "radio") && app.mpd.state != PS_PLAY && !radio_has_wifi())
+		return false;
+	if (app.mpd.state != PS_PLAY && is_local_cur() && !need_card())
 		return false;
 	struct mpd_connection *c = mpdc();
 
@@ -526,6 +555,8 @@ bool mpdc_prev(void)
 bool mpdc_play_pos(int pos)
 {
 	if (!strcmp(origin, "radio") && !radio_has_wifi())
+		return false;
+	if (is_local_origin(origin) && !need_card())
 		return false;
 	return start_play(pos, "play");
 }
@@ -978,9 +1009,13 @@ void mpdc_append_report(int added, int requested)
 
 int mpdc_play_uris(char *const *uris, int n, int start, const char *o)
 {
-	struct mpd_connection *c = mpdc();
+	struct mpd_connection *c;
 	bool *ok;
 	int pos = 0, added;
+
+	if (is_local_origin(o) && !need_card())
+		return -1;
+	c = mpdc();
 
 	if (!c)
 		return toast_failure("start playback"), -1;
@@ -1641,6 +1676,8 @@ void mpdc_playlist_play(const char *name, int pos, const char *order, bool show_
 		ui_toast("Still loading a playlist");
 		return;
 	}
+	if (!need_card())
+		return;
 	if (!(c = mpdc()) || !mpd_command_list_begin(c, false) || !mpd_send_clear(c) || !mpd_send_load(c, name) ||
 	    !mpd_command_list_end(c)) {
 		done("load", "load the playlist");
@@ -2398,6 +2435,8 @@ int mpdc_play_all(const char *o)
 {
 	int n;
 
+	if (is_local_origin(o) && !need_card())
+		return -1;
 	if (!mpdc_queue_clear() || !add_all())
 		return -1;
 	if ((n = mpdc_queue_len()) <= 0) {
