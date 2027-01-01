@@ -1,4 +1,4 @@
-# Sorane
+# <img src="sorane/site/public/favicon.svg" width="36" height="36" alt="Sorane logo" align="absmiddle"> Sorane
 
 **Open Sky firmware & Sorane Studio companion app for the [FiiO Snowsky Disc](https://www.fiio.com/disc)**, built on [discfw](https://github.com/olegantonyan/discfw) **1.0.2+** (`ce6f6584ee057e477ce34f4bbea04bea9a279827`) and crediting [diskOS](https://github.com/b0hemia/diskOS).
 
