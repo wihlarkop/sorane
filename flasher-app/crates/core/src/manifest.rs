@@ -6,11 +6,19 @@ use std::collections::HashMap;
 
 /// Release keys compiled into the application.
 /// Key ID: 63e583268ac1fd2b (Sorane v1.0.0 Ed25519 release key)
-pub const TRUSTED_KEYS: &[[u8; 32]] = &[[
-    0xfd, 0xc7, 0x94, 0x6a, 0x4f, 0xf0, 0x56, 0x4f, 0xaf, 0x7d, 0x78, 0xe7, 0x22, 0x7f, 0x97,
-    0x73, 0xee, 0x78, 0xaf, 0x01, 0x01, 0x4d, 0x82, 0x00, 0xab, 0x18, 0xc2, 0xa9, 0xe1, 0x03,
-    0x32, 0x02,
-]];
+/// Key ID: 3a00ac924303bafb (Sorane Ed25519 release key)
+pub const TRUSTED_KEYS: &[[u8; 32]] = &[
+    [
+        0xfd, 0xc7, 0x94, 0x6a, 0x4f, 0xf0, 0x56, 0x4f, 0xaf, 0x7d, 0x78, 0xe7, 0x22, 0x7f, 0x97,
+        0x73, 0xee, 0x78, 0xaf, 0x01, 0x01, 0x4d, 0x82, 0x00, 0xab, 0x18, 0xc2, 0xa9, 0xe1, 0x03,
+        0x32, 0x02,
+    ],
+    [
+        0x99, 0x34, 0xee, 0xc3, 0x98, 0xf3, 0x32, 0xf1, 0x69, 0x39, 0xb5, 0x56, 0x57, 0x7d, 0xab,
+        0x1e, 0xe6, 0x4c, 0x30, 0x7e, 0x9a, 0x48, 0xa5, 0x80, 0xb3, 0xd3, 0xbf, 0xc4, 0x38, 0xc5,
+        0xa2, 0x8c,
+    ],
+];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
     pub name: String,
@@ -151,7 +159,7 @@ pub fn parse(text: &[u8]) -> Result<Manifest, &'static str> {
             "name" => {
                 v.len() < 128
                     && v.len() > 16
-                    && v.starts_with("discfw-")
+                    && (v.starts_with("discfw-") || v.starts_with("sorane-"))
                     && v.ends_with(".squashfs")
                     && !v.contains("..")
                     && v.bytes()
@@ -348,5 +356,26 @@ mod tests {
         assert_eq!(parsed.version, "1.0.0");
         assert_eq!(parsed.seq, Some(1));
         assert_eq!(verify(line.as_bytes(), 2, &[pk]), Err("downgrade"));
+    }
+
+    #[test]
+    fn accepts_sorane_prefix_image_name() {
+        let sk = SigningKey::from_bytes(&[9u8; 32]);
+        let pk = sk.verifying_key().to_bytes();
+        let pem = sk
+            .to_pkcs8_pem(ed25519_dalek::pkcs8::spki::der::pem::LineEnding::LF)
+            .unwrap();
+        let (line, _) = sign(
+            pem.as_str(),
+            "sorane-v1.2.0.squashfs",
+            b"fake-sorane-payload",
+            "1.2.0",
+            "def5678",
+            2,
+            "2026-12-31T09:00:00Z",
+        )
+        .unwrap();
+        let parsed = verify(line.as_bytes(), 2, &[pk]).unwrap();
+        assert_eq!(parsed.name, "sorane-v1.2.0.squashfs");
     }
 }

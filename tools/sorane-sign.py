@@ -39,7 +39,7 @@ MANIFEST_MAX_BYTES = 1024     # matches dd bs=1024 count=1 in src/ota/ota
 PAYLOAD_DOMAIN = "sorane-ota-v1"
 ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
-RE_NAME = re.compile(r"^discfw-[0-9A-Za-z.-]+\.squashfs$")
+RE_NAME = re.compile(r"^(?:discfw|sorane)-[0-9A-Za-z.-]+\.squashfs$")
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_BUILT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 RE_COMMIT = re.compile(r"^[0-9a-f]{7,40}(-dirty)?$")
@@ -415,7 +415,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_s = sub.add_parser("sign", help="Sign a squashfs image and emit ota.txt.")
     p_s.add_argument("--key", required=True, help="Path to Ed25519 private key PEM")
-    p_s.add_argument("--image", required=True, help="Path to discfw-*.squashfs image")
+    p_s.add_argument("--image", required=True, help="Path to discfw-*.squashfs or sorane-*.squashfs image")
     p_s.add_argument("--name", help="Override manifest name (defaults to image basename)")
     p_s.add_argument("--built", help="UTC timestamp YYYY-MM-DDTHH:MM:SSZ (defaults to now)")
     p_s.add_argument("--commit", required=True, help="Git commit hex (7-40 lowercase hex)")

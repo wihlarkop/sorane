@@ -512,7 +512,7 @@ export component AppWindow inherits Window {
                         // === INSTALL & RESTORE (HOME) ===
                         if root.screen == Screen.home: PageTitle {
                             title: "Install & Restore";
-                            subtitle: "Safely update discfw, perform a mask-ROM install, or restore stock firmware.";
+                            subtitle: "Safely update Sorane, perform a mask-ROM install, or restore stock firmware.";
                         }
 
                         if root.screen == Screen.home && root.udev-banner: AlertBox {
@@ -566,7 +566,7 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        // Primary CTA Card: Update discfw
+                        // Primary CTA Card: Update Sorane
                         if root.screen == Screen.home: Rectangle {
                             vertical-stretch: 0;
                             border-radius: Theme.radius-lg;
@@ -583,7 +583,7 @@ export component AppWindow inherits Window {
                                         spacing: 8px;
                                         alignment: LayoutAlignment.start;
                                         Text {
-                                            text: "Update discfw";
+                                            text: "Update Sorane";
                                             font-size: 16px;
                                             font-weight: 600;
                                             vertical-alignment: center;
@@ -595,7 +595,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                     Text {
-                                        text: "Already running discfw? Update over USB or Wi-Fi without entering mask-ROM mode.";
+                                        text: "Already running Sorane? Update over USB or Wi-Fi without entering mask-ROM mode.";
                                         font-size: 13px;
                                         wrap: word-wrap;
                                         color: Theme.muted;
@@ -674,9 +674,9 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             SectionHeading { text: "SETUP & RECOVERY"; }
                             ActionCard {
-                                heading: "Install discfw";
+                                heading: "Install Sorane";
                                 tag: "Mask-ROM";
-                                text: "Full write of discfw onto mtd2 over USB in mask-ROM mode.";
+                                text: "Full write of Sorane onto mtd2 over USB in mask-ROM mode.";
                                 clicked => { root.choose(Action.install); }
                             }
                             ActionCard {
@@ -790,7 +790,7 @@ export component AppWindow inherits Window {
                             ActionCard {
                                 heading: "Back up / Restore Settings";
                                 tag: "Wi-Fi · SSH";
-                                text: "Archive or restore discfw settings, EQ presets, and playlists (secrets excluded).";
+                                text: "Archive or restore Sorane settings, EQ presets, and playlists (secrets excluded).";
                                 clicked => { root.open-settings-backup(); }
                             }
                             ActionCard {
@@ -1013,7 +1013,7 @@ export component AppWindow inherits Window {
                         if root.screen == Screen.connect: PageTitle {
                             title: root.action == Action.update ? "Connect the player" : "Put the Disc in mask-ROM mode";
                             subtitle: root.action == Action.update
-                                ? "Choose USB or Wi-Fi to reach the player running discfw."
+                                ? "Choose USB or Wi-Fi to reach the player running Sorane."
                                 : "Follow these steps so the Disc appears in mask-ROM mode over USB.";
                         }
 
@@ -1027,7 +1027,7 @@ export component AppWindow inherits Window {
 
                         if root.screen == Screen.connect && (root.action != Action.update || root.update-transport == UpdateTransport.usb): StepsCard {
                             lines: root.action == Action.update ? [
-                                "Turn the player on; it must run discfw in player mode.",
+                                "Turn the player on; it must run Sorane in player mode.",
                                 "Connect it to this computer with a USB data cable.",
                             ] : [
                                 "Unplug USB and turn the Disc off (hold Power until it is off).",

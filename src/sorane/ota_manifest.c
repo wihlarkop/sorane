@@ -66,16 +66,23 @@ static bool all_lower_hex(const char *s, size_t n)
 
 static bool valid_name(const char *s, size_t len)
 {
-	static const char prefix[] = "discfw-";
+	static const char prefix_discfw[] = "discfw-";
+	static const char prefix_sorane[] = "sorane-";
 	static const char suffix[] = ".squashfs";
-	const size_t plen = sizeof(prefix) - 1u;
 	const size_t slen = sizeof(suffix) - 1u;
+	size_t plen = 0;
 
 	if (len == 0 || len >= SOR_OTA_NAME_MAX)
 		return false;
-	if (len <= plen + slen)
+	if (len > sizeof(prefix_discfw) - 1u &&
+	    memcmp(s, prefix_discfw, sizeof(prefix_discfw) - 1u) == 0)
+		plen = sizeof(prefix_discfw) - 1u;
+	else if (len > sizeof(prefix_sorane) - 1u &&
+		 memcmp(s, prefix_sorane, sizeof(prefix_sorane) - 1u) == 0)
+		plen = sizeof(prefix_sorane) - 1u;
+	else
 		return false;
-	if (memcmp(s, prefix, plen) != 0)
+	if (len <= plen + slen)
 		return false;
 	if (memcmp(s + len - slen, suffix, slen) != 0)
 		return false;
