@@ -29,12 +29,12 @@ pub struct Cli {
 
 #[derive(Args)]
 pub struct Source {
-    /// discfw image (*.squashfs); omit with --latest or --nightly
+    /// Sorane image (*.squashfs); omit with --latest or --nightly
     image: Option<PathBuf>,
-    /// download the newest stable discfw image from GitHub
+    /// download the newest stable Sorane image from GitHub
     #[arg(long, conflicts_with_all = ["image", "nightly"])]
     latest: bool,
-    /// download the newest nightly discfw image from GitHub
+    /// download the newest nightly Sorane image from GitHub
     #[arg(long, conflicts_with = "image")]
     nightly: bool,
     /// allow flashing an unverified image file after typed confirmation
@@ -73,11 +73,11 @@ pub enum Cmd {
         /// directory containing mtd2.bin and manifest.json
         dir: PathBuf,
     },
-    /// Update a player that runs discfw, over USB or Wi-Fi (no mask-ROM needed)
+    /// Update a player that runs Sorane, over USB or Wi-Fi (no mask-ROM needed)
     Update {
         #[command(flatten)]
         src: Source,
-        /// USB serial port (default: the one discfw player found)
+        /// USB serial port (default: the one compatible player found)
         #[arg(long, conflicts_with = "host")]
         port: Option<String>,
         /// IP address or hostname of the Disc for Wi-Fi update over SSH
