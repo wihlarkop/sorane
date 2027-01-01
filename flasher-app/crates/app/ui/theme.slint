@@ -18,6 +18,7 @@ export enum Screen {
     library-doctor,
     tag-cover-fixer,
     device,
+    settings,
 }
 
 export enum NavSection {
@@ -26,6 +27,7 @@ export enum NavSection {
     personalize,
     library,
     device,
+    settings,
 }
 
 export enum Action { install, update, restore, backup, restore-backup }
@@ -86,45 +88,48 @@ export struct HistoryItem {
 }
 
 export global Theme {
-    // Open Sky calm dark surfaces
-    out property <color> bg: #0f141d;
-    out property <color> rail: #121824;
-    out property <color> header: #141b28;
-    out property <color> panel: #192231;
-    out property <color> panel-hover: #212d40;
-    out property <color> panel-active: #1b2a42;
-    out property <color> inset: #111722;
+    in-out property <bool> is-light: false;
+
+    // Open Sky surfaces (Dark default / Light option)
+    out property <color> bg: is-light ? #f3f6fa : #0f141d;
+    out property <color> rail: is-light ? #eaf0f6 : #121824;
+    out property <color> header: is-light ? #f7f9fc : #141b28;
+    out property <color> panel: is-light ? #ffffff : #192231;
+    out property <color> panel-hover: is-light ? #eef3f9 : #212d40;
+    out property <color> panel-active: is-light ? #e6effc : #1b2a42;
+    out property <color> inset: is-light ? #f1f4f9 : #111722;
 
     // Borders & focus (>= 3.0:1 for interactive borders & focus rings)
-    out property <color> border: #5d7294;
-    out property <color> border-subtle: #293548;
-    out property <color> border-accent: #4c7dd4;
-    out property <color> border-ok: #337a52;
-    out property <color> border-warn: #8c6a2b;
-    out property <color> border-danger: #99434f;
-    out property <color> focus: #78b4ff;
+    out property <color> border: is-light ? #7c8fa8 : #5d7294;
+    out property <color> border-subtle: is-light ? #d3dce8 : #293548;
+    out property <color> border-accent: is-light ? #2465d8 : #4c7dd4;
+    out property <color> border-ok: is-light ? #2f8a57 : #337a52;
+    out property <color> border-warn: is-light ? #b07a16 : #8c6a2b;
+    out property <color> border-danger: is-light ? #c03b48 : #99434f;
+    out property <color> focus: is-light ? #1b59c9 : #78b4ff;
 
-    // Text hierarchy (all >= 5.8:1 on panel, >= 6.7:1 on bg)
-    out property <color> text: #ecf1f8;
-    out property <color> muted: #a9b7cc;
-    out property <color> dim: #8d9db5;
+    // Text hierarchy (WCAG AA compliant in both Dark and Light)
+    out property <color> text: is-light ? #131b29 : #ecf1f8;
+    out property <color> muted: is-light ? #44536b : #a9b7cc;
+    out property <color> dim: is-light ? #5c6b82 : #8d9db5;
 
-    // Accent & button roles (on-accent #fff on accent #2465d8 = 5.35:1)
-    out property <color> accent: #2465d8;
-    out property <color> accent-hover: #2b6ee6;
-    out property <color> accent-soft: #192c4a;
-    out property <color> accent-text: #8fc0ff;
+    // Accent & button roles
+    out property <color> accent: is-light ? #1d5cc9 : #2465d8;
+    out property <color> accent-hover: is-light ? #174ca8 : #2b6ee6;
+    out property <color> accent-soft: is-light ? #e3edfc : #192c4a;
+    out property <color> accent-text: is-light ? #184ea8 : #8fc0ff;
     out property <color> on-accent: #ffffff;
 
-    // Semantic status (all >= 6.8:1 on matching soft surface & panel)
-    out property <color> ok: #55d187;
-    out property <color> ok-soft: #142920;
-    out property <color> warn: #f0be5b;
-    out property <color> warn-soft: #2c2313;
-    out property <color> danger: #ff8585;
-    out property <color> danger-soft: #311920;
+    // Semantic status
+    out property <color> ok: is-light ? #166d3e : #55d187;
+    out property <color> ok-soft: is-light ? #e4f6ec : #142920;
+    out property <color> ok-soft-hover: is-light ? #d2eee0 : #1a3529;
+    out property <color> warn: is-light ? #8a5600 : #f0be5b;
+    out property <color> warn-soft: is-light ? #fdf3df : #2c2313;
+    out property <color> danger: is-light ? #b02230 : #ff8585;
+    out property <color> danger-soft: is-light ? #fde9eb : #311920;
     out property <color> danger-btn: #b83543;
-    out property <color> danger-btn-hover: #c93f4d;
+    out property <color> danger-btn-hover: is-light ? #9f2936 : #c93f4d;
 
     // Shared spacing & radii tokens
     out property <length> radius-sm: 6px;

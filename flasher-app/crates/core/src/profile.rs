@@ -62,6 +62,7 @@ pub struct Profile {
     pub last_backup: Option<LastBackup>,
     pub last_sync: Option<LastSync>,
     pub last_settings_backup: Option<LastSettingsBackup>,
+    pub light_theme: bool,
     pub history: Vec<HistoryEntry>,
 }
 
@@ -115,6 +116,7 @@ impl Profile {
             && self.last_backup.is_none()
             && self.last_sync.is_none()
             && self.last_settings_backup.is_none()
+            && !self.light_theme
             && self.history.is_empty()
     }
 
@@ -220,6 +222,7 @@ impl Profile {
             "last_backup": last_backup,
             "last_sync": last_sync,
             "last_settings_backup": last_settings_backup,
+            "theme": if self.light_theme { "light" } else { "dark" },
             "history": history,
         });
         serde_json::to_string_pretty(&v)
@@ -287,6 +290,11 @@ impl Profile {
                 })
             });
 
+        let light_theme = obj
+            .get("theme")
+            .and_then(|x| x.as_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("light"));
+
         let mut history = Vec::new();
         if let Some(arr) = obj.get("history").and_then(|h| h.as_array()) {
             for item in arr.iter().take(MAX_HISTORY) {
@@ -312,6 +320,7 @@ impl Profile {
             last_backup,
             last_sync,
             last_settings_backup,
+            light_theme,
             history,
         })
     }
@@ -761,5 +770,20 @@ mod tests {
         assert_eq!(parsed.history[0].action, "Settings restore");
         assert_eq!(parsed.history[1].action, "Settings backup");
         assert_eq!(parsed.history[2].action, "Music sync");
+    }
+
+    #[test]
+    fn theme_defaults_dark_and_roundtrips_light() {
+        let dark = Profile::from_json_bytes(br#"{"version": 1, "history": []}"#).unwrap();
+        assert!(!dark.light_theme);
+        assert!(dark.is_empty());
+
+        let mut light = Profile::default();
+        light.light_theme = true;
+        assert!(!light.is_empty());
+        let raw = light.to_json_pretty().unwrap();
+        assert!(raw.contains("\"theme\": \"light\""));
+        let parsed = Profile::from_json_bytes(raw.as_bytes()).unwrap();
+        assert!(parsed.light_theme);
     }
 }

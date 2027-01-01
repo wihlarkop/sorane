@@ -220,9 +220,12 @@ struct Flasher {
     wifi_scanning: bool,
     wifi_scan_status: String,
     update_checking: bool,
+    update_is_auto: bool,
     update_status: String,
     update_tone: Tone,
     update_release_url: Option<String>,
+    update_toast_visible: bool,
+    update_toast_version: String,
     discovered_devices: Vec<DiscoveredDevice>,
     discovered_dirty: bool,
     log_copied: bool,
@@ -328,9 +331,12 @@ impl Flasher {
             wifi_scanning: false,
             wifi_scan_status: String::new(),
             update_checking: false,
+            update_is_auto: false,
             update_status: String::new(),
             update_tone: Tone::Muted,
             update_release_url: None,
+            update_toast_visible: false,
+            update_toast_version: String::new(),
             discovered_devices: Vec::new(),
             discovered_dirty: true,
             log_copied: false,
@@ -589,22 +595,29 @@ impl Flasher {
                 changed = true;
             }
             if let Some(res) = sh.studio_update.take() {
+                let was_auto = self.update_is_auto;
                 self.update_checking = false;
+                self.update_is_auto = false;
                 match res {
                     Ok(Some(upd)) if upd.is_newer => {
                         self.update_status = format!("Update available: Sorane Studio {}", upd.version);
                         self.update_tone = Tone::Warn;
+                        self.update_toast_version = upd.version;
+                        self.update_toast_visible = true;
                         self.update_release_url = Some(upd.url);
                     }
                     Ok(_) => {
                         self.update_status = format!("Sorane Studio {} is up to date", env!("CARGO_PKG_VERSION"));
                         self.update_tone = Tone::Ok;
                         self.update_release_url = None;
+                        self.update_toast_visible = false;
                     }
                     Err(e) => {
-                        self.update_status = e.to_string();
-                        self.update_tone = Tone::Danger;
-                        self.update_release_url = None;
+                        if !was_auto {
+                            self.update_status = e.to_string();
+                            self.update_tone = Tone::Danger;
+                            self.update_release_url = None;
+                        }
                     }
                 }
                 changed = true;
@@ -870,6 +883,17 @@ impl Flasher {
         self.go(Screen::Device);
     }
 
+    fn open_settings(&mut self) {
+        self.go(Screen::Settings);
+    }
+
+    fn set_light_theme(&mut self, light: bool) {
+        if self.profile.light_theme != light {
+            self.profile.light_theme = light;
+            self.save_profile();
+        }
+    }
+
     fn open_library_doctor(&mut self) {
         self.doctor_action_note = None;
         self.doctor_resize_confirmed = false;
@@ -1005,7 +1029,7 @@ impl Flasher {
         match self.screen {
             Screen::Connect => self.go(Screen::Source),
             Screen::TagCoverFixer if self.fixer.from_doctor => self.go(Screen::LibraryDoctor),
-            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::ThemeStudio | Screen::GifStudio | Screen::LibraryDoctor | Screen::Device => {
+            Screen::Sync | Screen::SettingsBackup | Screen::Hotreload | Screen::SkyPresets | Screen::PresetPacks | Screen::ThemeStudio | Screen::GifStudio | Screen::LibraryDoctor | Screen::Device | Screen::Settings => {
                 self.wifi_password.clear();
                 self.go(Screen::Home);
             }
@@ -1133,13 +1157,20 @@ impl Flasher {
     }
 
     fn check_studio_update(&mut self) {
+        self.start_studio_update_check(false);
+    }
+
+    fn start_studio_update_check(&mut self, auto: bool) {
         if self.update_checking {
             return;
         }
         self.update_checking = true;
-        self.update_status = "Checking for updates…".into();
-        self.update_tone = Tone::Muted;
-        self.update_release_url = None;
+        self.update_is_auto = auto;
+        if !auto {
+            self.update_status = "Checking for updates…".into();
+            self.update_tone = Tone::Muted;
+            self.update_release_url = None;
+        }
         let shared = self.shared.clone();
         std::thread::spawn(move || {
             let res = release::check_studio_update(env!("CARGO_PKG_VERSION"));
@@ -2302,6 +2333,10 @@ impl Flasher {
         ui.set_update_status(self.update_status.as_str().into());
         ui.set_update_tone(self.update_tone);
         ui.set_update_release_url(self.update_release_url.as_deref().unwrap_or("").into());
+        ui.set_update_toast_visible(self.update_toast_visible);
+        ui.set_update_toast_version(self.update_toast_version.as_str().into());
+        ui.set_light_theme(self.profile.light_theme);
+        ui.global::<Theme>().set_is_light(self.profile.light_theme);
         if self.discovered_dirty {
             self.discovered_dirty = false;
             ui.set_discovered_devices(discovered_model(&self.discovered_devices));
@@ -3092,6 +3127,16 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         }
     }));
     ui.on_open_device(handler(&ui, &app, Flasher::open_device));
+    ui.on_open_settings(handler(&ui, &app, Flasher::open_settings));
+    ui.on_set_light_theme({
+        let (weak, app) = (ui.as_weak(), app.clone());
+        move |light| {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut fl = app.borrow_mut();
+            fl.set_light_theme(light);
+            fl.sync(&ui);
+        }
+    });
     ui.on_open_sync(handler(&ui, &app, Flasher::open_sync));
     ui.on_open_library_doctor(handler(&ui, &app, Flasher::open_library_doctor));
     ui.on_open_settings_backup(handler(&ui, &app, Flasher::open_settings_backup));
@@ -3371,8 +3416,18 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             }
         }
     });
+    ui.on_dismiss_update_toast(handler(&ui, &app, |fl| {
+        fl.update_toast_visible = false;
+    }));
 
     app.borrow_mut().sync(&ui);
+    let auto_update_timer = Timer::default();
+    auto_update_timer.start(TimerMode::SingleShot, Duration::from_secs(1), {
+        let app = app.clone();
+        move || {
+            app.borrow_mut().start_studio_update_check(true);
+        }
+    });
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(100), {
         let (weak, app) = (ui.as_weak(), app.clone());
@@ -3386,7 +3441,24 @@ fn window(initial: Option<PathBuf>) -> Result<(), slint::PlatformError> {
             }
         }
     });
+    ui.show()?;
+    center_window(&ui);
     ui.run()
+}
+
+fn center_window(ui: &AppWindow) {
+    ui.window().with_winit_window(|w| {
+        if let Some(monitor) = w.current_monitor().or_else(|| w.primary_monitor()) {
+            let m_pos = monitor.position();
+            let m_size = monitor.size();
+            let w_size = w.outer_size();
+            if w_size.width < m_size.width && w_size.height < m_size.height {
+                let x = m_pos.x + ((m_size.width - w_size.width) / 2) as i32;
+                let y = m_pos.y + ((m_size.height - w_size.height) / 2) as i32;
+                w.set_outer_position(slint::winit_030::winit::dpi::PhysicalPosition::new(x, y));
+            }
+        }
+    });
 }
 
 fn sky_presets_model() -> slint::ModelRc<SkyPresetItem> {

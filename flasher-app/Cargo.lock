@@ -1233,7 +1233,7 @@ dependencies = [
 
 [[package]]
 name = "discfw-flasher"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "arboard",
  "clap",
@@ -1249,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "discfw-flasher-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "aes",
  "bytes",

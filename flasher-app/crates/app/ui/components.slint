@@ -348,6 +348,33 @@ export component UpdateTransportSwitch inherits Rectangle {
     }
 }
 
+export component ThemeModeSwitch inherits Rectangle {
+    in property <bool> is-light;
+    in property <bool> enabled: true;
+    callback changed(bool);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.inset;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        Segment {
+            text: "Dark";
+            selected: !root.is-light;
+            enabled: root.enabled;
+            clicked => { root.changed(false); }
+        }
+        Segment {
+            text: "Light";
+            selected: root.is-light;
+            enabled: root.enabled;
+            clicked => { root.changed(true); }
+        }
+    }
+}
+
 export component SettingsModeSwitch inherits Rectangle {
     in property <SettingsMode> mode;
     in property <bool> enabled: true;
