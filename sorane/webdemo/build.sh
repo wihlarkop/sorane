@@ -185,7 +185,13 @@ emcc -O2 -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 \
 	--preload-file "$FS_DIR@/" \
 	-o "$WEBDEMO_OUT/discui.js"
 
-cp "$TOP/sorane/webdemo/index.html" "$WEBDEMO_OUT/index.html"
+# The website's own /demo/ page is built as demo/index.html, so the player
+# must use another name there or the page overwrites it.
+case "$WEBDEMO_OUT" in
+*/site/public/demo|*/site/public/demo/) HTML_NAME=player.html ;;
+*) HTML_NAME=index.html ;;
+esac
+cp "$TOP/sorane/webdemo/index.html" "$WEBDEMO_OUT/$HTML_NAME"
 cp "$TOP/sorane/webdemo/style.css" "$WEBDEMO_OUT/style.css"
 cp "$TOP/sorane/webdemo/app.js" "$WEBDEMO_OUT/app.js"
 cp "$FONT_SRC" "$WEBDEMO_OUT/assets/IBMPlexSans-Regular.ttf"

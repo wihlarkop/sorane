@@ -10,7 +10,7 @@ Requires Docker or Podman. The build script uses the pinned `emscripten/emsdk:3.
 sh sorane/webdemo/build.sh
 ```
 
-Output is written to `output/webdemo/` (`index.html`, `style.css`, `app.js`, `discui.js`, `discui.wasm`, `discui.data`, `assets/IBMPlexSans-Regular.ttf`).
+Output is written to `output/webdemo/` (`index.html`, `style.css`, `app.js`, `discui.js`, `discui.wasm`, `discui.data`, `assets/IBMPlexSans-Regular.ttf`). With `--out sorane/site/public/demo` the page is named `player.html`, because the website builds its own `/demo/` page as `demo/index.html`.
 
 ### Selecting a theme (Open Sky / Vinyl Deck)
 
