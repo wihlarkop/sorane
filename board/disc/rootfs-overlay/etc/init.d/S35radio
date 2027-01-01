@@ -68,6 +68,7 @@ wifi_start() {
 }
 
 wifi_stop() {
+	/etc/init.d/S55discweb stop
 	for p in wpa_cli udhcpc wpa_supplicant; do $R -s /run/$p.respawn $p; done
 	killall mdnsd ntpd 2>/dev/null
 	ip addr flush dev wlan0 2>/dev/null

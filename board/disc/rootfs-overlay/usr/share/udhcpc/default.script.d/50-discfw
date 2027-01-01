@@ -4,10 +4,12 @@ bound|renew)
 	wpa_cli -i wlan0 status | sed -n 's/^ssid=//p' > /run/dhcp.wlan0.ssid
 	iw dev wlan0 set power_save on
 	/usr/libexec/discfw/mdns start
+	/etc/init.d/S55discweb start
 	[ "$(discfw cfg time.ntp)" = 0 ] || /usr/libexec/discfw/ntp start
 	;;
 deconfig)
 	rm -f /run/dhcp.wlan0.ssid
+	/etc/init.d/S55discweb stop
 	/usr/libexec/discfw/mdns stop
 	;;
 esac

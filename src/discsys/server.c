@@ -93,6 +93,7 @@ static void snapshot(struct client *cl, const char *tag)
 	kv_str(&b, "screen", sys.screen == SCR_ON ? "on" : sys.screen == SCR_DIM ? "dim" : "off");
 	kv_int(&b, "locked", sys.locked);
 	kv_int(&b, "vol", sys.volume);
+	kv_int(&b, "volmax", set_get_int("audio.vol_max"));
 	kv_str(&b, "out", output_name(sys.output));
 	kv_int(&b, "jack", sys.jack);
 	kv_int(&b, "mpd", mpdc_connected());
@@ -227,11 +228,23 @@ static void handle(struct client *cl, char *line)
 		else
 			err(cl, "unknown action");
 	} else if (!strcmp(cmd, "vol")) {
-		if (a1[0] == '+' || a1[0] == '-')
+		if (!strcmp(a1, "remote")) {
+			char *end = NULL;
+			long val = (a2[0] >= '0' && a2[0] <= '9') ? strtol(a2, &end, 10) : -1;
+			int max = set_get_int("audio.vol_max");
+			if (!end || *end || val < 0 || val > max)
+				err(cl, val > max ? "volume above maximum limit" : "invalid volume");
+			else {
+				volume_set((int)val);
+				ok(cl);
+			}
+		} else if (a1[0] == '+' || a1[0] == '-') {
 			volume_step(atoi(a1));
-		else
+			ok(cl);
+		} else {
 			volume_set(atoi(a1));
-		ok(cl);
+			ok(cl);
+		}
 	} else if (!strcmp(cmd, "voltemp")) {
 		if (!strcmp(a1, "off") || !a1[0] || atoi(a1) < 0)
 			volume_temporary(-1);
