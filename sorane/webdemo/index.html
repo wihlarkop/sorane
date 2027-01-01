@@ -48,23 +48,26 @@
               <span class="port-tag">4.4</span>
             </div>
 
+            <button type="button" class="hw-btn hw-power hw-power-top" data-action="0" title="Power: screen on / off (P)">
+              <span class="hw-cap"></span>
+              <span class="hw-label">PWR</span>
+            </button>
+
             <div class="hw-buttons" aria-label="Physical device buttons">
-              <button type="button" class="hw-btn hw-power" data-action="0" title="Power: screen on / off (P)">
-                <span class="hw-cap"></span>
-                <span class="hw-label">PWR</span>
-              </button>
-              <button type="button" class="hw-btn hw-volup" data-action="2" title="Volume Up (Up Arrow / +)">
-                <span class="hw-cap"></span>
-                <span class="hw-label">VOL +</span>
-              </button>
               <button type="button" class="hw-btn hw-play" data-action="1" title="Play / Pause (Space)">
                 <span class="hw-cap"></span>
                 <span class="hw-label">PLAY</span>
               </button>
-              <button type="button" class="hw-btn hw-voldown" data-action="3" title="Volume Down (Down Arrow / -)">
-                <span class="hw-cap"></span>
-                <span class="hw-label">VOL &minus;</span>
-              </button>
+              <div class="hw-rocker" role="group" aria-label="Volume rocker">
+                <button type="button" class="hw-btn hw-volup" data-action="2" title="Volume Up (Up Arrow / +)">
+                  <span class="hw-cap"></span>
+                  <span class="hw-label">VOL +</span>
+                </button>
+                <button type="button" class="hw-btn hw-voldown" data-action="3" title="Volume Down (Down Arrow / -)">
+                  <span class="hw-cap"></span>
+                  <span class="hw-label">VOL &minus;</span>
+                </button>
+              </div>
             </div>
           </div>
 

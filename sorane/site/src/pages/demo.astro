@@ -18,12 +18,10 @@ import SiteFooter from '../components/SiteFooter.astro';
 
     <main>
       <div class="sky-container">
-        <header class="sky-page-head">
-          <h1>Interactive Firmware Demo</h1>
-          <p>
-            Embeds the real <code>src/discui</code> + LVGL&nbsp;9.6 interface compiled to
-            single-threaded WebAssembly by <code>sorane/webdemo/build.sh</code>. Zero tracking,
-            zero external network requests, and <code>localStorage</code> persistence for demo settings.
+        <header class="sky-page-head" style="padding: 1.5rem 0 1rem;">
+          <h1>Live Demo</h1>
+          <p style="margin-top: 0.35rem;">
+            Try the real Sorane 360&times;360 UI right in your browser &mdash; runs locally, zero tracking.
           </p>
         </header>
 
@@ -53,7 +51,9 @@ import SiteFooter from '../components/SiteFooter.astro';
             class="demo-frame"
             src="/demo/index.html"
             title="Sorane Interactive Open Sky WebAssembly Demo"
-            loading="lazy"
+            scrolling="no"
+            style="width: 100%; min-height: 920px; border: 0; overflow: hidden; display: block;"
+            loading="eager"
           ></iframe>
         </div>
 
@@ -85,6 +85,28 @@ import SiteFooter from '../components/SiteFooter.astro';
 
     <script>
       (async function () {
+        const frame = document.getElementById('demo-iframe') as HTMLIFrameElement | null;
+        const fit = () => {
+          try {
+            const doc = frame?.contentDocument;
+            if (!frame || !doc) return;
+            const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0);
+            if (h > 400) frame.style.height = `${h + 16}px`;
+          } catch {}
+        };
+        if (frame) {
+          frame.addEventListener('load', () => {
+            fit();
+            try {
+              const doc = frame.contentDocument;
+              if (doc && 'ResizeObserver' in window) {
+                new ResizeObserver(fit).observe(doc.body);
+              }
+            } catch {}
+          });
+          window.addEventListener('resize', fit);
+        }
+
         try {
           const res = await fetch('/demo/discui.wasm', { method: 'HEAD' });
           if (!res.ok) {

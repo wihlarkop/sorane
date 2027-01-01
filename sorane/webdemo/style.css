@@ -298,6 +298,36 @@ a {
   border: 1px solid rgba(210, 224, 242, 0.16);
 }
 
+.hw-power-top {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column-reverse;
+  gap: 0;
+}
+
+.hw-power-top .hw-cap {
+  width: 54px;
+  height: 11px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #ba5e5e, #8b4545);
+  border: 1px solid #d07b7b;
+  border-bottom: 0;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.hw-power-top .hw-label {
+  position: static;
+  margin-bottom: 4px;
+  font-size: 0.62rem;
+}
+
+.hw-power-top:active .hw-cap,
+.hw-power-top.is-active .hw-cap {
+  transform: translateY(2px);
+}
+
 .hw-buttons {
   position: absolute;
   right: -12px;
@@ -305,7 +335,25 @@ a {
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.hw-rocker {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.hw-volup .hw-cap {
+  height: 46px;
+  border-radius: 0 6px 0 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.55);
+}
+
+.hw-voldown .hw-cap {
+  height: 46px;
+  border-radius: 0 0 6px 0;
+  border-top: 0;
 }
 
 .hw-btn {
@@ -332,14 +380,8 @@ a {
   transition: transform 0.08s ease, background 0.1s ease;
 }
 
-.hw-power .hw-cap {
-  height: 36px;
-  background: linear-gradient(90deg, #8b4545, #ba5e5e);
-  border-color: #d07b7b;
-}
-
 .hw-play .hw-cap {
-  height: 50px;
+  height: 42px;
   background: linear-gradient(90deg, #2d7a89, #4ab0c4);
   border-color: #6fd3e6;
 }
