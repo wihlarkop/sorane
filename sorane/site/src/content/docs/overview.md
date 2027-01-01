@@ -19,7 +19,7 @@ description: What Sorane firmware is, its architecture, and key highlights for t
 - **[Features](/features/)** — Explore every theme, DSP mode, utility, and Wi-Fi tool included in Sorane.
 - **[Install & Migrate](/install-and-restore/)** — Step-by-step migration from StockOS (V2.57 / V2.73), `diskOS` / `disco!`, or `discfw`.
 - **[Updates & Recovery](/updates-and-recovery/)** — On-device Ed25519 OTA, online updates via Sorane Studio, and restoring stock firmware.
-- **[Changelog / Release Notes](/release-notes/)** — Full release history for `1.3.0`, `1.2.0`, `1.1.0`, and `1.0.0`.
+- **[Changelog / Release Notes](/release-notes/)** — Full release history for `1.3.1`, `1.3.0`, `1.2.0`, `1.1.0`, and `1.0.0`.
 - **[Sorane Studio (Desktop App)](/studio/overview/)** — Flash, update, back up, customize themes/GIFs, and manage your library.
 
 ## Scope notes

@@ -1,6 +1,6 @@
 ---
 title: Changelog / Release Notes
-description: Official release history for Sorane firmware (1.3.0, 1.2.0, 1.1.0, and 1.0.0).
+description: Official release history for Sorane firmware (1.3.1, 1.3.0, 1.2.0, 1.1.0, and 1.0.0).
 ---
 
 :::tip[Standalone Changelog]
@@ -8,6 +8,25 @@ For the dedicated release timeline view, see the **[Changelog](/changelog/)** pa
 :::
 
 All Sorane releases are built on top of `discfw` `1.0.2+` (commit `ce6f658`, FiiO stock Linux `4.4.94` kernel) and licensed under **GNU GPL-3.0-or-later**. Downloads are published on [GitHub Releases](https://github.com/wihlarkop/sorane/releases).
+
+## [1.3.1] - 2027-01-01
+
+Bug fixes on top of 1.3.0.
+
+### Changed
+
+- Updated user-facing firmware and Studio naming to Sorane.
+
+### Fixed
+
+- Retried missing current-song and thumbnail cover art after an SD card mount or MPD database update completes.
+- Reduced the boot wait for an absent SD card while preserving the retry window when its block device is present.
+- Suppressed UI toasts while the boot splash is active.
+- Moved Open Sky Now Playing A-B and bookmark controls into the side pills.
+
+### Known issue
+
+- A brief garbled frame can appear when the panel first lights up, during the stock boot stage before Sorane starts.
 
 ## [1.3.0] - 2027-01-01
 
