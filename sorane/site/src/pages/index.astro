@@ -41,6 +41,13 @@ import SiteFooter from '../components/SiteFooter.astro';
 
           <div class="disc-mockup-wrap" aria-label="Snowsky Disc Open Sky UI preview">
             <div class="disc-chassis">
+              <span class="disc-key disc-key-power"></span>
+              <span class="disc-key disc-key-play"></span>
+              <span class="disc-key disc-key-volume"></span>
+              <svg class="disc-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path d="M20.5 13.6A7 7 0 1 1 14.2 4a5.6 5.6 0 0 0 6.3 9.6Z" fill="currentColor"/>
+                <path d="M3 27q13-8 26 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
               <div class="disc-bezel">
                 <div class="disc-screen">
                   <Image
@@ -54,8 +61,43 @@ import SiteFooter from '../components/SiteFooter.astro';
                   />
                 </div>
               </div>
-              <div class="disc-label-bottom">SORANE &middot; DISC</div>
             </div>
+            <div class="disc-swatches" role="group" aria-label="Disc color">
+              <button type="button" class="disc-swatch" data-disc-color="black" style="--dot: #3a3a3a" aria-label="Black" aria-pressed="true" title="Black"></button>
+              <button type="button" class="disc-swatch" data-disc-color="white" style="--dot: #f1f1f1" aria-label="White" aria-pressed="false" title="White"></button>
+              <button type="button" class="disc-swatch" data-disc-color="teal" style="--dot: #539ca4" aria-label="Teal" aria-pressed="false" title="Teal"></button>
+              <button type="button" class="disc-swatch" data-disc-color="pink" style="--dot: #dea3a5" aria-label="Pink" aria-pressed="false" title="Pink"></button>
+            </div>
+            <p class="disc-color-note">Colors are approximate and may differ from the actual device.</p>
+            <script is:inline>
+(function () {
+  const DISC_KEY = "sorane-disc-color";
+  const swatches = document.querySelectorAll("[data-disc-color]");
+  function syncDisc() {
+    let color = null;
+    try {
+      color = localStorage.getItem(DISC_KEY);
+    } catch (_) {}
+    showDisc(["white", "teal", "pink"].includes(color) ? color : "black");
+  }
+  function showDisc(color) {
+    document.documentElement.dataset.disc = color;
+    swatches.forEach(function (el) {
+      el.setAttribute("aria-pressed", String(el.dataset.discColor === color));
+    });
+  }
+  swatches.forEach(function (el) {
+    el.addEventListener("click", function () {
+      showDisc(el.dataset.discColor);
+      try {
+        localStorage.setItem(DISC_KEY, el.dataset.discColor);
+      } catch (_) {}
+    });
+  });
+  syncDisc();
+  window.addEventListener("storage", syncDisc);
+})();
+            </script>
           </div>
         </div>
       </section>

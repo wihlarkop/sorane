@@ -59,10 +59,6 @@
   /* Hardware shadows — soft offset, zero neon halo */
   --sky-shot-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
   --sky-device-shadow: 0 32px 64px rgba(0, 0, 0, 0.56), 0 8px 20px rgba(0, 0, 0, 0.38);
-  --sky-device-bg: linear-gradient(155deg, #2a2a28 0%, #191917 52%, #111110 100%);
-  --sky-device-border: rgba(255, 255, 255, 0.14);
-  --sky-device-bezel: linear-gradient(145deg, #232321, #0d0d0c);
-  --sky-device-label: rgba(243, 241, 236, 0.42);
 
   /* Selection & focus */
   --sky-selection-bg: rgba(130, 169, 204, 0.28);
@@ -161,10 +157,6 @@
   /* Hardware shadows — soft natural studio light */
   --sky-shot-shadow: 0 10px 26px rgba(20, 20, 18, 0.14);
   --sky-device-shadow: 0 28px 54px rgba(20, 20, 18, 0.20), 0 6px 16px rgba(20, 20, 18, 0.10);
-  --sky-device-bg: linear-gradient(155deg, #2d2d2b 0%, #1d1d1b 55%, #141412 100%);
-  --sky-device-border: rgba(20, 20, 18, 0.28);
-  --sky-device-bezel: linear-gradient(145deg, #252522, #0f0f0e);
-  --sky-device-label: rgba(243, 241, 236, 0.48);
 
   /* Selection & focus */
   --sky-selection-bg: rgba(44, 82, 122, 0.18);
@@ -1026,45 +1018,161 @@ starlight-toc a[aria-current="true"] {
   align-items: center;
 }
 
-.disc-chassis {
-  position: relative;
-  width: min(324px, 84vw);
-  aspect-ratio: 1 / 1;
-  border-radius: 30px;
-  background: var(--sky-device-bg);
-  border: 1px solid var(--sky-device-border);
-  box-shadow:
-    var(--sky-device-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1.35rem;
+/* Snowsky Disc body colours, sampled from product photos.
+   Keep in sync between webdemo/style.css and site/src/styles/opensky.css. */
+:root {
+  --disc-hi: #474747;
+  --disc-mid: #3a3a3a;
+  --disc-lo: #2e2e2e;
+  --disc-key-lo: #2b2b2b;
+  --disc-key-hi: #555;
+  --disc-mark: #d6d6d4;
+  --disc-edge: rgba(255, 255, 255, 0.13);
 }
 
-/* Subtle anodized side buttons */
-.disc-chassis::before {
+:root[data-disc="teal"] {
+  --disc-hi: #6bb3ba;
+  --disc-mid: #539ca4;
+  --disc-lo: #438891;
+  --disc-key-lo: #2f6a72;
+  --disc-key-hi: #7cc3ca;
+  --disc-mark: #f1f8f8;
+}
+
+:root[data-disc="pink"] {
+  --disc-hi: #ebbabb;
+  --disc-mid: #dea3a5;
+  --disc-lo: #cd9092;
+  --disc-key-lo: #a86d70;
+  --disc-key-hi: #f0c4c5;
+  --disc-mark: #fff6f5;
+}
+
+.disc-swatches {
+  display: flex;
+  gap: 4px;
+}
+
+/* 36px target around a 24px colour dot */
+.disc-swatch {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.disc-swatch::before {
   content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.55);
+  transition: transform 0.12s ease-out;
+}
+
+.disc-swatch:active::before {
+  transform: scale(0.92);
+}
+
+.disc-swatch[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--sky-heading);
+}
+
+.disc-swatch:focus-visible {
+  outline: 2px solid var(--sky-focus-ring);
+  outline-offset: 2px;
+}
+
+.disc-mockup-wrap {
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+:root[data-disc="white"] {
+  --disc-hi: #f8f8f8;
+  --disc-mid: #f1f1f1;
+  --disc-lo: #e6e6e6;
+  --disc-key-lo: #bdbdbd;
+  --disc-key-hi: #ececec;
+  --disc-mark: #a3a3a3;
+  --disc-edge: rgba(0, 0, 0, 0.14);
+}
+
+.disc-color-note {
+  margin: -1.25rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--sky-text-muted);
+}
+
+/* Front view of the Snowsky Disc, proportions measured from product photos.
+   Keep in sync with .device-body in sorane/webdemo/style.css. */
+.disc-chassis {
+  --s: min(380px, 80vw);
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  border-radius: calc(var(--s) * 0.05);
+  background: linear-gradient(150deg, var(--disc-hi) 0%, var(--disc-mid) 45%, var(--disc-lo) 100%);
+  box-shadow:
+    var(--sky-device-shadow),
+    inset 0 0 0 1px var(--disc-edge),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.disc-mark {
   position: absolute;
-  right: -3px;
-  top: 30%;
-  width: 3px;
-  height: 44px;
-  border-radius: 0 2px 2px 0;
-  background: #2f2f2c;
-  box-shadow: 0 58px 0 #262624;
+  top: 5%;
+  left: 6%;
+  width: 9%;
+  color: var(--disc-mark);
+}
+
+.disc-key {
+  position: absolute;
+  left: 100%;
+  width: 5px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, var(--disc-key-lo), var(--disc-key-hi));
+}
+
+.disc-key-play {
+  top: 10%;
+  height: 6.5%;
+}
+
+.disc-key-volume {
+  top: 23%;
+  height: 34%;
+}
+
+.disc-key-power {
+  top: -4px;
+  left: 82%;
+  width: 8%;
+  height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(0deg, var(--disc-key-lo), var(--disc-key-hi));
 }
 
 .disc-bezel {
-  width: 262px;
-  height: 262px;
+  width: 84%;
+  height: 84%;
   border-radius: 50%;
-  padding: 7px;
-  background: var(--sky-device-bezel);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.78);
+  padding: calc(var(--s) * 0.06);
+  background: #090909;
+  box-shadow:
+    0 0 0 1.5px #1b1b1b,
+    0 0 0 2.5px rgba(255, 255, 255, 0.15),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
 .disc-screen {
@@ -1082,19 +1190,6 @@ starlight-toc a[aria-current="true"] {
   border-radius: 50%;
   object-fit: cover;
   display: block;
-}
-
-.disc-label-bottom {
-  position: absolute;
-  bottom: 14px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 0.56rem;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  color: var(--sky-device-label);
-  user-select: none;
 }
 
 /* Page header (Showcase, Demo) */
@@ -1397,18 +1492,9 @@ starlight-toc a[aria-current="true"] {
 }
 
 /* Interactive Demo frame */
-.demo-frame-wrap {
-  position: relative;
-  border-radius: var(--sky-radius-lg);
-  border: 1px solid var(--sky-border-strong);
-  background: var(--sky-frame-bg);
-  overflow: hidden;
-  min-height: 720px;
-}
-
 .demo-frame {
   width: 100%;
-  height: 780px;
+  height: 700px;
   border: 0;
   display: block;
 }
@@ -1472,24 +1558,11 @@ starlight-toc a[aria-current="true"] {
   .sky-section {
     padding: 2.75rem 0;
   }
-
-  .demo-frame {
-    height: 920px;
-  }
 }
 
 @media (max-width: 600px) {
   .sky-container {
     padding: 0 1.15rem;
-  }
-
-  .disc-chassis {
-    border-radius: 26px;
-  }
-
-  .disc-bezel {
-    width: 226px;
-    height: 226px;
   }
 }
 

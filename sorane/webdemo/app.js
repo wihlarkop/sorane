@@ -2,6 +2,49 @@
 (function () {
   "use strict";
 
+  /* Follow the website theme, and drop the standalone header/footer when embedded. */
+  const root = document.documentElement;
+  const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
+  function syncTheme() {
+    let stored = null;
+    try {
+      stored = localStorage.getItem("starlight-theme");
+    } catch (_) {}
+    root.dataset.theme =
+      stored === "light" || stored === "dark" ? stored : lightQuery.matches ? "light" : "dark";
+  }
+  syncTheme();
+  lightQuery.addEventListener("change", syncTheme);
+  window.addEventListener("storage", syncTheme);
+  root.classList.toggle("embedded", window.self !== window.top);
+
+  /* Body colour of the mockup, shared with the website home page. */
+  const DISC_KEY = "sorane-disc-color";
+  const swatches = document.querySelectorAll("[data-disc-color]");
+  function syncDisc() {
+    let color = null;
+    try {
+      color = localStorage.getItem(DISC_KEY);
+    } catch (_) {}
+    showDisc(["white", "teal", "pink"].includes(color) ? color : "black");
+  }
+  function showDisc(color) {
+    document.documentElement.dataset.disc = color;
+    swatches.forEach(function (el) {
+      el.setAttribute("aria-pressed", String(el.dataset.discColor === color));
+    });
+  }
+  swatches.forEach(function (el) {
+    el.addEventListener("click", function () {
+      showDisc(el.dataset.discColor);
+      try {
+        localStorage.setItem(DISC_KEY, el.dataset.discColor);
+      } catch (_) {}
+    });
+  });
+  syncDisc();
+  window.addEventListener("storage", syncDisc);
+
   const STORAGE_PREFIX = "sorane-webdemo-v1:";
   const DEMO_DIR = "/demo";
   const SCR_W = 360;

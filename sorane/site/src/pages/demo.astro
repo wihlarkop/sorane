@@ -21,7 +21,7 @@ import SiteFooter from '../components/SiteFooter.astro';
         <header class="sky-page-head" style="padding: 1.5rem 0 1rem;">
           <h1>Live Demo</h1>
           <p style="margin-top: 0.35rem;">
-            Try the real Sorane 360&times;360 UI right in your browser &mdash; runs locally, zero tracking.
+            The real Sorane interface, running in your browser. Click or drag the round screen.
           </p>
         </header>
 
@@ -36,7 +36,7 @@ import SiteFooter from '../components/SiteFooter.astro';
           </h3>
           <p style="margin: 0 0 0.85rem; color: var(--sky-text-muted); font-size: 0.92rem; max-width: 64ch;">
             The compiled WebAssembly assets (<code>discui.wasm</code>, <code>discui.js</code>,
-            <code>discui.data</code>) are generated locally or in CI and are not committed to git.
+            <code>discui.data</code>) are missing from this build.
             Run the Emscripten build script from the repository root:
           </p>
           <pre class="sky-pre"><code>sh sorane/webdemo/build.sh --out sorane/site/public/demo</code></pre>
@@ -45,39 +45,17 @@ import SiteFooter from '../components/SiteFooter.astro';
           </p>
         </div>
 
-        <div id="demo-frame-container" class="demo-frame-wrap">
+        <div id="demo-frame-container">
           <iframe
             id="demo-iframe"
             class="demo-frame"
             src="/demo/index.html"
             title="Sorane Interactive Open Sky WebAssembly Demo"
             scrolling="no"
-            style="width: 100%; height: 960px; border: 0; overflow: hidden; display: block;"
-            loading="eager"
+           loading="eager"
           ></iframe>
         </div>
 
-        <section class="sky-section">
-          <div class="sky-grid-2">
-            <div class="sky-info-item">
-              <h3>Controls &amp; Shortcuts</h3>
-              <p>
-                Use mouse or touch on the 360&times;360 round screen, click the physical chassis
-                buttons, or use keyboard shortcuts: <kbd>Space</kbd> play/pause,
-                <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next,
-                <kbd>Esc</kbd> back, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver.
-              </p>
-            </div>
-            <div class="sky-info-item">
-              <h3>Privacy &amp; Offline Operation</h3>
-              <p>
-                All audio metadata, generated cover art, synced LRC lyrics, and weather moods are
-                simulated locally inside WebAssembly. Read more in the
-                <a href="/demo-guide/">Demo Guide</a>.
-              </p>
-            </div>
-          </div>
-        </section>
       </div>
     </main>
 
@@ -86,21 +64,22 @@ import SiteFooter from '../components/SiteFooter.astro';
     <script>
       (async function () {
         const frame = document.getElementById('demo-iframe') as HTMLIFrameElement | null;
-        const fit = () => {
-          try {
-            const doc = frame?.contentDocument;
-            if (!frame || !doc) return;
-            const main = doc.querySelector('main') || doc.body;
+        // Measure <main>, never <body>: its height does not depend on the iframe height,
+        // so observing it cannot start a resize loop.
+        const attach = () => {
+          const main = frame?.contentDocument?.querySelector('main');
+          if (!frame || !main) return;
+          const fit = () => {
             const h = Math.ceil(main.getBoundingClientRect().height);
-            if (h > 400) frame.style.height = `${h + 24}px`;
-          } catch {}
+            if (h > 0) frame.style.height = `${h}px`;
+          };
+          fit();
+          new ResizeObserver(fit).observe(main);
         };
         if (frame) {
-          frame.addEventListener('load', () => {
-            fit();
-            setTimeout(fit, 300);
-          });
-          window.addEventListener('resize', fit);
+          frame.addEventListener('load', attach);
+          // The iframe may already have finished loading before this script ran.
+          if (frame.contentDocument?.readyState === 'complete') attach();
         }
 
         try {

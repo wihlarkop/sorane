@@ -16,9 +16,19 @@ The [Live Web Demo](/demo/) compiles the real `src/discui` firmware interface an
 - **Mouse / Touch:** Click or drag on the `360x360` round screen; swipe right from the left edge for Back; swipe down from the top for Quick Shade; press and hold rows for context menu.
 - **Keyboard:** `Space` (Play/Pause), `Up`/`Down` (Volume), `Left`/`Right` (Prev/Next), `Esc` (Back), `P` (Screen on/off), `L` (Lock screen), `S` (Screensaver), `1`/`2` (Daylight/Night).
 
+## Licenses
+
+| Component | License |
+| --- | --- |
+| Sorane / discfw UI | GPL-3.0-or-later |
+| LVGL 9.6.0 | MIT |
+| IBM Plex Sans | SIL Open Font License 1.1 |
+| jsmn | MIT |
+| Emscripten / musl / dlmalloc | MIT / NCSA |
+
 ## Building the WASM bundle into `public/demo/`
 
-The compiled `.wasm` and `.data` files are not committed to git. To populate `sorane/site/public/demo/` using Docker or Podman:
+The compiled bundle is committed, so the website build does not need Emscripten. To rebuild `sorane/site/public/demo/` after changing the UI, use Docker or Podman:
 
 ```sh
 sh sorane/webdemo/build.sh --out sorane/site/public/demo
