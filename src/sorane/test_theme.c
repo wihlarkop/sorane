@@ -20,7 +20,7 @@ static void test_presets_and_accents(void)
 	const struct sor_theme_tokens *cas;
 	struct sor_theme_tokens copy;
 
-	assert(sor_theme_preset_count() == 5);
+	assert(sor_theme_preset_count() == 6);
 	assert(sor_theme_preset_at(5) == NULL);
 	assert(sor_theme_preset_find(NULL) == NULL);
 	assert(sor_theme_preset_find("") == NULL);
