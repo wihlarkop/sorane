@@ -150,6 +150,7 @@ a {
   align-items: center;
   gap: 14px;
   width: 100%;
+  margin-top: 28px;
 }
 
 .device-body {
@@ -305,6 +306,7 @@ a {
   transform: translateX(-50%);
   flex-direction: column-reverse;
   gap: 0;
+  z-index: 3;
 }
 
 .hw-power-top .hw-cap {
@@ -318,8 +320,10 @@ a {
 }
 
 .hw-power-top .hw-label {
-  position: static;
-  margin-bottom: 4px;
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
   font-size: 0.62rem;
 }
 
