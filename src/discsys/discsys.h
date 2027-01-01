@@ -192,6 +192,7 @@ int volume_fade_limit(int pct);
 bool volume_fading(void);
 void volume_fade_set(int pct);
 void volume_switch_toast(void);
+void volume_fade(int gain);
 void volume_abs_sync(void);
 void volume_abs_done(int err);
 void volume_on_headset(int level);

@@ -178,7 +178,7 @@ static void abs_send(int level)
 
 static void abs_enter(void)
 {
-	int level = to_avrcp(sys.volume);
+	int level = to_avrcp(output_level());
 
 	if (av.restore_src) {
 		g_source_remove(av.restore_src);
@@ -280,7 +280,7 @@ static gboolean echo_due(gpointer data)
 	(void)data;
 	av.echo_src = 0;
 	if (av.active && !av.verified)
-		abs_send(to_avrcp(sys.volume));
+		abs_send(to_avrcp(output_level()));
 	return G_SOURCE_REMOVE;
 }
 
@@ -326,9 +326,9 @@ void volume_abs_done(int err)
 		return;
 	}
 	if (av.active && !av.verified) {
-		if (av.sent != to_avrcp(sys.volume)) {
+		if (av.sent != to_avrcp(output_level())) {
 			if (bt_abs_level() == av.sent)
-				abs_send(to_avrcp(sys.volume));
+				abs_send(to_avrcp(output_level()));
 			else
 				av.echo_src = g_timeout_add(ECHO_MS, echo_due, NULL);
 			return;
@@ -356,7 +356,7 @@ void volume_on_headset(int level)
 		return;
 	}
 	if (av.echo_src && level == av.sent) {
-		abs_send(to_avrcp(sys.volume));
+		abs_send(to_avrcp(output_level()));
 		return;
 	}
 	if (!ready || sys.output != OUT_BT || !pinned() || av.inflight ||
@@ -566,4 +566,12 @@ bool volume_temporary(int pct)
 	if (show)
 		volume_switch_toast();
 	return true;
+}
+
+void volume_fade(int gain)
+{
+	if (gain >= 100)
+		volume_temporary(-1);
+	else
+		volume_temporary((sys.volume * gain + 50) / 100);
 }

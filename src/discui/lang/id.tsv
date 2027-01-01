@@ -255,3 +255,30 @@ Export bug report	Ekspor laporan bug
 Secret-free snapshot to SD	Cuplikan bebas rahasia ke SD
 System service not running	Layanan sistem tidak berjalan
 Saved: %s	Tersimpan: %s
+Tools	Alat
+Sleep Sanctuary	Suasana Tidur
+Rainfall	Rintik
+Shore	Pantai
+Hearth	Perapian
+Rain	Hujan
+Pink Noise	Derau Pink
+Brown Noise	Derau Cokelat
+Ocean Waves	Ombak Laut
+Campfire	Api Unggun
+Vinyl Crackle	Desis Vinil
+15 min	15 mnt
+30 min	30 mnt
+45 min	45 mnt
+60 min	60 mnt
+Play	Putar
+Stop	Hentikan
+Stop unconfirmed	Belum pasti berhenti
+Sanctuary stop could not be confirmed	Suara tidur belum dipastikan berhenti
+Sanctuary playback was interrupted	Pemutaran suara tidur terputus
+Raise at least one sound level	Naikkan setidaknya satu tingkat suara
+Sanctuary could not read MPD status	Status MPD tidak dapat dibaca
+Sanctuary needs RAM storage under /run	Suara tidur memerlukan penyimpanan RAM di /run
+Could not create the Sanctuary loop	Gagal membuat putaran suara tidur
+MPD rejected the Sanctuary WAV under /run/discfw/ambient	MPD menolak WAV suara tidur di /run/discfw/ambient
+Sanctuary playback result is unknown	Hasil pemutaran suara tidur belum diketahui
+MPD could not start the Sanctuary loop	MPD gagal memulai suara tidur

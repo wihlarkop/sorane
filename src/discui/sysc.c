@@ -3,6 +3,7 @@
 #include "fsdir.h"
 #include "mpdc.h"
 #include "sleep_fade.h"
+#include "scr_sanctuary.h"
 #include "ui.h"
 #include "weather.h"
 
@@ -94,6 +95,8 @@ static void parse_screen(const char *line, const char *key)
 	app.sys.screen_on = strcmp(st, "off") != 0;
 	app.sys.dimmed = !strcmp(st, "dim");
 	app.sys.locked = kv_get_int(line, "locked", 0);
+	if (!app.sys.screen_on || app.sys.locked)
+		sanctuary_pause();
 	disp_set_active(app.sys.screen_on);
 	if (!app.sys.screen_on)
 		opensky_saver_close();
@@ -437,6 +440,7 @@ static void on_line(struct lconn *c, char *line, void *arg)
 			lc_flush(&conn);
 			state_set("sleep.restore_vol", NULL);
 		}
+		sanctuary_pause();
 		opensky_saver_close();
 		state_save();
 		favs_save();
@@ -499,6 +503,7 @@ static void disconnect(void)
 	lc_close(&conn);
 	conn.fd = -1;
 	app.sys.connected = false;
+	sanctuary_pause();
 	app.sys.wifi_connected = false;
 	sleep_fade_init(&sleep_fade);
 	if (was_wifi) {
