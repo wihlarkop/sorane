@@ -14,23 +14,9 @@ Runs on the stock FiiO Linux 4.4.94 kernel (`MAINLINE=0`), defaults to the **Ope
 | FiiO stock firmware | **V2.73** (recommended) · **V2.57** (fallback) |
 | Kernel | Stock FiiO Linux `4.4.94` (`MAINLINE=0`) |
 
-## Screenshots
+## Screenshots & Documentation
 
-### Open Sky UI
-| | | |
-|:---:|:---:|:---:|
-| <img src="sorane/docs/img/home-day.png" width="220" alt="Home (Day)"> | <img src="sorane/docs/img/home-snow.png" width="220" alt="Home (Snowy night)"> | <img src="sorane/docs/img/lock-sunset.png" width="220" alt="Lock screen (Sunset sleep)"> |
-| Home — clear day | Home — snowy night | Lock screen — sunset sleep |
-| <img src="sorane/docs/img/splash.png" width="220" alt="Boot splash"> | <img src="sorane/docs/img/eq3.png" width="220" alt="Simple 3-point EQ"> | <img src="sorane/docs/img/settings.png" width="220" alt="Settings"> |
-| Boot & shutdown splash | Simple EQ + A/B compare | 9-row Settings |
-| <img src="sorane/docs/img/saver.png" width="220" alt="Constellation Clock Screensaver"> | | |
-| Constellation Clock Screensaver | | |
-
-### Sorane Studio (`flasher-app/`, Rust + Slint)
-| | |
-|:---:|:---:|
-| <img src="sorane/docs/img/flasher-home.png" width="320" alt="Sorane Studio home"> | <img src="sorane/docs/img/flasher-hotreload.png" width="320" alt="Hot-Reload discui"> |
-| Home & companion tools | Developer Hot-Reload (`discui`) |
+See all screenshots, live documentation, and guides at **[sorane.wihlarkop.com](https://sorane.wihlarkop.com)** (gallery: [sorane.wihlarkop.com/showcase](https://sorane.wihlarkop.com/showcase/)).
 
 ## Features
 

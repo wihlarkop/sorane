@@ -1,5 +1,5 @@
-# Build-verify the Sorane documentation website (sorane/site/).
-# Path-filtered to conserve private repo Actions minutes; never deploys automatically.
+# Build-verify the Sorane documentation website (sorane/site/) using Bun.
+# Path-filtered to conserve Actions minutes; never deploys automatically.
 
 name: site
 
@@ -33,15 +33,15 @@ jobs:
         working-directory: sorane/site
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
+          bun-version: latest
       - name: Install dependencies
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
+          if [ -f bun.lock ] || [ -f bun.lockb ]; then
+            bun install --frozen-lockfile
           else
-            npm install --no-audit --no-fund
+            bun install
           fi
       - name: Build Astro site
-        run: npm run build
+        run: bun run build

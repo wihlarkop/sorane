@@ -1,19 +1,17 @@
-# Multi-stage Dockerfile for Sorane Site Hub (Astro + Starlight -> nginx:alpine)
-# For low-RAM VPS deployments where `npm run build` cannot run on the host,
-# build `dist/` in CI or locally and see sorane/site/README.md for pre-built mode.
+# Multi-stage Dockerfile for Sorane Site Hub (Astro + Starlight with Bun -> nginx:alpine)
 
-FROM node:22-alpine AS builder
+FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then \
-      npm ci --no-audit --no-fund; \
+COPY package.json bun.lock* bun.lockb* ./
+RUN if [ -f bun.lock ] || [ -f bun.lockb ]; then \
+      bun install --frozen-lockfile; \
     else \
-      npm install --no-audit --no-fund; \
+      bun install; \
     fi
 
 COPY . .
-RUN npm run build
+RUN bun run build
 
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/nginx.conf
