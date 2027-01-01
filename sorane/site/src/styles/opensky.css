@@ -855,7 +855,7 @@ starlight-toc a[aria-current="true"] {
 .sky-nav-links {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  margin-left: auto;
   gap: 0.4rem 1.35rem;
   font-size: 0.89rem;
 }
@@ -883,6 +883,81 @@ starlight-toc a[aria-current="true"] {
   height: 1.5px;
   background: var(--sky-heading);
   border-radius: 1px;
+}
+
+.sky-nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sky-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sky-heading);
+  cursor: pointer;
+}
+
+.sky-menu-btn path {
+  transform-origin: 12px 12px;
+  transition: transform 180ms var(--ease-out);
+}
+
+.is-open .line-top {
+  transform: rotate(45deg) translateY(4px);
+}
+
+.is-open .line-bottom {
+  transform: rotate(-45deg) translateY(-4px);
+}
+
+@media (max-width: 720px) {
+  .sky-menu-btn {
+    display: inline-flex;
+  }
+
+  .sky-nav-tools .sky-theme-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .sky-nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.5rem 1.15rem 1rem;
+    background: var(--sky-bg-0);
+    border-bottom: 1px solid var(--sky-border-strong);
+    font-size: 1.05rem;
+  }
+
+  .is-open .sky-nav-links {
+    display: flex;
+  }
+
+  .sky-nav-links a {
+    padding: 0.75rem 0;
+  }
+
+  .sky-nav-links a + a {
+    border-top: 1px solid var(--sky-border);
+  }
+
+  .sky-nav-links a[aria-current="page"]::after {
+    content: none;
+  }
 }
 
 /* Buttons */

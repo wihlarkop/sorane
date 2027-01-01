@@ -672,3 +672,65 @@ a {
     padding: 16px 12px 28px;
   }
 }
+
+.compact-only {
+  display: none;
+}
+
+/* Phones: drop the side labels so the Disc can use the full width. The keys
+   stay usable, and the same actions get proper buttons below the device. */
+@media (max-width: 520px) {
+  .device-wrap {
+    padding-top: 8px;
+  }
+
+  .device-body {
+    --s: min(500px, 100cqw - 14px);
+    margin: 0;
+  }
+
+  .hw-label {
+    display: none;
+  }
+
+  .hw-btn::after,
+  .hw-play::after {
+    inset: -4px -8px -4px -14px;
+  }
+
+  .hw-power::after {
+    inset: -8px -8px -14px;
+  }
+
+  .compact-only {
+    display: inline-block;
+  }
+
+  .card {
+    padding: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ctrl-btn,
+  .chip-btn {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .disc-swatches {
+    gap: 8px;
+  }
+
+  .disc-swatch {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .keyboard-only {
+    display: none;
+  }
+}

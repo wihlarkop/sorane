@@ -68,6 +68,9 @@
             <button type="button" class="ctrl-btn" data-action="4" title="Previous track (Left Arrow)">Previous</button>
             <button type="button" class="ctrl-btn" data-action="1" title="Play / Pause (Space)">Play / Pause</button>
             <button type="button" class="ctrl-btn" data-action="5" title="Next track (Right Arrow)">Next</button>
+            <button type="button" class="ctrl-btn compact-only" data-action="3">Vol &minus;</button>
+            <button type="button" class="ctrl-btn compact-only" data-action="2">Vol +</button>
+            <button type="button" class="ctrl-btn compact-only" data-action="0">Power</button>
           </div>
           <p class="status-line" id="status-line">Initializing WebAssembly&hellip;</p>
         </div>
@@ -115,14 +118,14 @@
         </div>
 
         <div class="card">
-          <h2>Touch &amp; Keyboard</h2>
+          <h2>Touch<span class="keyboard-only"> &amp; Keyboard</span></h2>
           <ul class="tips">
-            <li><strong>Back:</strong> drag right from the left edge, or press <kbd>Esc</kbd></li>
+            <li><strong>Back:</strong> drag right from the left edge<span class="keyboard-only">, or press <kbd>Esc</kbd></span></li>
             <li><strong>Quick shade:</strong> drag down from the top edge</li>
             <li><strong>Context menu:</strong> press and hold any song, folder, or playlist row</li>
             <li><strong>Unlock:</strong> swipe up on the lock screen</li>
             <li><strong>Seek / Lyrics:</strong> in Now Playing, drag around the cover/orb to scrub, or tap the cover for full-screen cover &amp; synced lyrics</li>
-            <li><strong>Keys:</strong> <kbd>Space</kbd> play/pause, <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver</li>
+            <li class="keyboard-only"><strong>Keys:</strong> <kbd>Space</kbd> play/pause, <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> volume, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> prev/next, <kbd>P</kbd> screen on/off, <kbd>L</kbd> lock, <kbd>S</kbd> screensaver</li>
           </ul>
         </div>
       </aside>

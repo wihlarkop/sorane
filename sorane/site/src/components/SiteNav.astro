@@ -36,14 +36,46 @@ const { active = 'home' } = Astro.props;
       </svg>
       <span>Sorane</span>
     </a>
-    <nav class="sky-nav-links" aria-label="Primary navigation">
+    <nav class="sky-nav-links" id="sky-nav-links" aria-label="Primary navigation">
       <a href="/overview/">Docs</a>
       <a href="/studio/overview/">Studio</a>
       <a href="/demo/" aria-current={active === 'demo' ? 'page' : undefined}>Live Demo</a>
       <a href="/showcase/" aria-current={active === 'showcase' ? 'page' : undefined}>Showcase</a>
       <a href="/changelog/" aria-current={active === 'changelog' ? 'page' : undefined}>Changelog</a>
       <a href="https://github.com/wihlarkop/sorane" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <ThemeToggle />
     </nav>
+    <div class="sky-nav-tools">
+      <ThemeToggle />
+      <button type="button" class="sky-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="sky-nav-links">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path class="line-top" d="M4 8h16"></path>
+          <path class="line-bottom" d="M4 16h16"></path>
+        </svg>
+      </button>
+    </div>
   </div>
 </header>
+
+<script is:inline>
+  (() => {
+    const nav = document.querySelector('.sky-nav');
+    const btn = nav.querySelector('.sky-menu-btn');
+    const setOpen = (open) => {
+      nav.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    btn.addEventListener('click', () => setOpen(!nav.classList.contains('is-open')));
+    document.addEventListener('click', (ev) => {
+      if (!nav.contains(ev.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && nav.classList.contains('is-open')) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+    // A tap inside the demo iframe moves focus there without a click event here.
+    window.addEventListener('blur', () => setOpen(false));
+    window.addEventListener('pageshow', () => setOpen(false));
+  })();
+</script>
